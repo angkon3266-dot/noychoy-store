@@ -141,67 +141,6 @@ class WalletService
         });
     }
 
-    /** The thank-you credit per delivered order (owner, 2026-11-29: ৳30); 0 turns it off. */
-    public function rewardAmount(): float
-    {
-        return round(max(0, (float) \App\Models\Setting::get('order_reward_amount', 30)), 2);
-    }
-
-    /**
-     * Credit the thank-you amount to the order's number when it is delivered
-     * (owner, 2026-11-29 — "add 30 taka voucher for each customer for each
-     * order in their wallet"). Delivery, not placement, so a parcel that is
-     * cancelled or refused never earns it. Once per order, whatever the
-     * status does afterwards: the ledger row is the record, read under a
-     * lock on the order. The thank-you card tells the customer in Bangla.
-     */
-    public function rewardForOrder(Order $order): ?WalletTransaction
-    {
-        $amount = $this->rewardAmount();
-        if ($amount <= 0) {
-            return null;
-        }
-
-        return DB::transaction(function () use ($order, $amount) {
-            $order = Order::whereKey($order->id)->lockForUpdate()->first();
-            $phone = bd_phone((string) $order?->customer_phone);
-
-            if (! $order || $phone === '' || WalletTransaction::where('order_id', $order->id)->where('type', 'reward')->exists()) {
-                return null;
-            }
-
-            $wallet = $this->lockedWallet($phone, create: true);
-
-            return $this->move($wallet, $amount, 'reward', 'Thank-you credit for order '.$order->order_number, $order);
-        });
-    }
-
-    /**
-     * A delivered order that unwinds (returned, cancelled) takes its
-     * thank-you credit back — as much of it as is still in the wallet, since
-     * she may already have spent it on another order. Once per order.
-     */
-    public function reverseRewardForOrder(Order $order): ?WalletTransaction
-    {
-        return DB::transaction(function () use ($order) {
-            $order = Order::whereKey($order->id)->lockForUpdate()->first();
-            if (! $order) {
-                return null;
-            }
-
-            $given = (float) WalletTransaction::where('order_id', $order->id)->where('type', 'reward')->sum('amount');
-            $taken = (float) -WalletTransaction::where('order_id', $order->id)->where('type', 'reward_back')->sum('amount');
-            $wallet = $this->lockedWallet(bd_phone((string) $order->customer_phone), create: false);
-            $back = $wallet ? round(min($given - $taken, (float) $wallet->balance), 2) : 0.0;
-
-            if ($back <= 0) {
-                return null;
-            }
-
-            return $this->move($wallet, -$back, 'reward_back', 'Order '.$order->order_number.' '.$order->status.' — thank-you credit taken back', $order);
-        });
-    }
-
     /**
      * The WhatsApp message offered after credit is added (owner, 2026-11-03:
      * "message the customer via whatsapp about the offer with pre filled

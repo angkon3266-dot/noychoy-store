@@ -8,8 +8,8 @@
         The folded card in every parcel: 4 × 3.5 inch on 300 gsm art paper, six to an A4 sheet, folded down the
         middle. The <strong>left</strong> half carries your logo, website, Facebook page, care points and one QR code
         that opens the order’s review page, where each piece is rated on its own. The <strong>right</strong> half says
-        “Dear <em>first name</em>,” one of the quotes below (picked at random for each order) and, in Bangla, the
-        thank-you credit. A gift order prints the buyer’s own message instead of a quote.
+        “Dear <em>first name</em>,” and one of the quotes below, picked at random for each order. A gift order prints
+        the buyer’s own message instead of a quote.
         <a href="{{ route('admin.orders.cards') }}" target="_blank" class="text-gold-700 underline">Preview / print</a>
     </p>
 
@@ -51,22 +51,8 @@
             <div>
                 <label class="label" for="card-care">Care points</label>
                 <textarea id="card-care" name="care" rows="4" maxlength="300" class="input text-sm">{{ old('care', $care) }}</textarea>
-                <p class="text-[11px] text-ink-700/50 mt-1">One point per line — three short ones fit best. Leave it empty to leave care off.</p>
+                <p class="text-[11px] text-ink-700/50 mt-1">One point per line, in Bangla — three short ones fit best. Leave it empty to leave care off.</p>
             </div>
-        </div>
-
-        <div class="card p-5 mb-4">
-            <h2 class="font-semibold text-sm mb-3">Right half</h2>
-            <label class="label" for="card-signoff">Sign-off under the quote</label>
-            <input id="card-signoff" name="signoff" value="{{ old('signoff', $signoff) }}" maxlength="60" class="input">
-
-            <label class="label mt-4" for="card-reward">Thank-you credit per delivered order (৳)</label>
-            <input id="card-reward" type="number" name="reward" min="0" max="1000" step="1"
-                   value="{{ old('reward', (int) $reward) }}" class="input w-32">
-            <p class="text-[11px] text-ink-700/50 mt-1">
-                Added to the customer’s wallet (Customers → Wallets) once the order is delivered, and announced on the
-                card in Bangla. Taken back if a delivered order is later returned. 0 turns it off.
-            </p>
         </div>
 
         <button class="btn-primary">Save card</button>

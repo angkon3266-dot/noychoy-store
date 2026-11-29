@@ -5,7 +5,6 @@ namespace App\Support;
 use App\Http\Controllers\Shop\ReviewController;
 use App\Models\Order;
 use App\Models\Setting;
-use App\Services\WalletService;
 
 /**
  * The folded thank-you card slipped into every parcel (owner, 2026-11-29).
@@ -13,11 +12,12 @@ use App\Services\WalletService;
  * Printed 4 × 3.5 inch on 300 gsm art paper, six to an A4 sheet, then folded
  * down the middle into two 2 × 3.5 inch panels:
  *
- *  - left: the logo, website and Facebook page, care points, and one QR code
- *    that opens the order's review page, where each piece is rated on its own;
- *  - right: "Dear {first name}," a motivational quote — Bangla or English,
- *    never both — picked at random per order, and in Bangla, the ৳30 thank-you
- *    credit that lands in her wallet when the parcel is delivered.
+ *  - left: the logo, website and Facebook page, care points in Bangla, and
+ *    one QR code that opens the order's review page, where each piece is
+ *    rated on its own;
+ *  - right: "Dear {first name}," and a motivational quote — Bangla or
+ *    English, never both — picked at random per order. Nothing else: the
+ *    sign-off and a wallet-credit note were tried and taken off the same day.
  *
  * Everything is printed by the browser, not a PHP PDF library: those break
  * Bangla conjuncts (ক্ষ, ঙ্ক, ত্র), and the browser shapes them correctly.
@@ -64,8 +64,8 @@ class ThankYouCard
         'আজকের চেষ্টাই আগামীর সাফল্য।',
     ];
 
-    /** One point per line. */
-    public const DEFAULT_CARE = "Keep away from water and perfume\nWipe with a soft, dry cloth\nStore in its pouch";
+    /** One point per line, in Bangla (owner, 2026-11-29). */
+    public const DEFAULT_CARE = "পানি ও পারফিউম থেকে দূরে রাখুন\nনরম, শুকনো কাপড় দিয়ে মুছে নিন\nব্যবহারের পর পাউচে রেখে দিন";
 
     /** @return string[] */
     public static function quotes(): array
@@ -122,11 +122,6 @@ class ThankYouCard
         return $url === '' ? '' : rtrim((string) preg_replace('#^https?://(www\.|m\.)?#i', '', $url), '/');
     }
 
-    public static function signoff(): string
-    {
-        return trim((string) Setting::get('card_signoff', '— Team '.store_name()));
-    }
-
     /** The shop's logo for the card, or null to fall back to the name. */
     public static function logo(): ?string
     {
@@ -161,12 +156,6 @@ class ThankYouCard
     public static function isBangla(string $text): bool
     {
         return (bool) preg_match('/\p{Bengali}/u', $text);
-    }
-
-    /** Western digits as Bangla ones: 30 → ৩০. */
-    public static function bnDigits(string $text): string
-    {
-        return strtr($text, ['0' => '০', '1' => '১', '2' => '২', '3' => '৩', '4' => '৪', '5' => '৫', '6' => '৬', '7' => '৭', '8' => '৮', '9' => '৯']);
     }
 
     /**
@@ -215,31 +204,6 @@ class ThankYouCard
         $url = ReviewController::shortLink((string) $order->order_number);
 
         return ['url' => $url, 'svg' => QrCode::svg($url, 2)];
-    }
-
-    /**
-     * The thank-you credit, said in Bangla on the card, or null while it is
-     * off. Credited when the parcel is delivered (WalletService::rewardForOrder),
-     * so the card says it "will be added" — the card can be read before the
-     * courier's update reaches the shop.
-     *
-     * @return array{title: string, text: string}|null
-     */
-    public static function rewardNote(Order $order): ?array
-    {
-        $amount = app(WalletService::class)->rewardAmount();
-        if ($amount <= 0) {
-            return null;
-        }
-
-        $taka = '৳'.self::bnDigits((string) (int) round($amount));
-        $phone = bd_phone((string) $order->customer_phone);
-        $masked = strlen($phone) === 11 ? substr($phone, 0, 5).'•••'.substr($phone, -3) : 'এই';
-
-        return [
-            'title' => "আপনার জন্য {$taka} উপহার",
-            'text' => "ডেলিভারির পর {$taka} আপনার ওয়ালেটে জমা হবে। পরের অর্ডারে {$masked} নম্বরটি দিলেই দাম থেকে কেটে যাবে।",
-        ];
     }
 
     /** Inline @font-face rules for the card's typefaces only. */

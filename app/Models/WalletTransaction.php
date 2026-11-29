@@ -13,8 +13,6 @@ class WalletTransaction extends Model
         'debit' => 'Taken off',
         'spend' => 'Used on order',
         'refund' => 'Returned from order',
-        'reward' => 'Thank-you credit',
-        'reward_back' => 'Thank-you credit taken back',
     ];
 
     protected $fillable = [

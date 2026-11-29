@@ -21,8 +21,9 @@
     @endif
     <style>
         /*
-         * The look (2026-11-29 redesign): white stock, one ink and one muted
-         * gold, generous margins, everything on the centre line of its panel.
+         * The look (2026-11-29 redesign): white stock, every letter in black
+         * (owner), a muted gold only for the hairlines and the small diamonds,
+         * generous margins, everything on the centre line of its panel.
          * Three type voices only — a script for the name, a book serif for the
          * words that matter, a small tracked sans for the practical lines —
          * plus Tiro Bangla wherever the text is Bangla.
@@ -34,7 +35,7 @@
             --f-script: 'Great Vibes', 'Segoe Script', 'Brush Script MT', cursive;
             --f-bn: 'Tiro Bangla', 'Noto Serif Bengali', 'Nirmala UI', 'Vrinda', serif;
             --f-bn-script: 'Galada', 'Tiro Bangla', 'Nirmala UI', serif;
-            --ink: #1a1a1c; --soft: #5e5850; --gold: #a8854f; --hair: #dccfb8;
+            --ink: #000; --gold: #a8854f; --hair: #dccfb8;
         }
         body { background: #e9e7e3; color: var(--ink); font-family: var(--f-sans); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
@@ -59,7 +60,8 @@
         .card .fold { position: absolute; left: 50.8mm; top: 0; bottom: 0; border-left: .1mm solid var(--hair); }
         .panel { width: 50.8mm; height: 100%; position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
 
-        .label { font: 600 5.2pt/1 var(--f-sans); letter-spacing: .3em; text-transform: uppercase; color: var(--gold); padding-left: .3em; }
+        .label { font: 600 5.2pt/1 var(--f-sans); letter-spacing: .3em; text-transform: uppercase; color: var(--ink); padding-left: .3em; }
+        .label.bn { font: 600 6.8pt/1 var(--f-bn); letter-spacing: .04em; padding-left: 0; }
         .orn { display: flex; align-items: center; gap: 1.6mm; margin: 3mm 0 2.6mm; }
         .orn::before, .orn::after { content: ''; width: 7mm; border-top: .12mm solid var(--hair); }
         .orn i { width: 1.1mm; height: 1.1mm; background: var(--gold); transform: rotate(45deg); }
@@ -68,26 +70,26 @@
         .left { padding: 6.5mm 4.6mm 5mm; }
         .logo { max-height: 9.5mm; max-width: 30mm; object-fit: contain; display: block; }
         .brand { font: 600 12pt/1 var(--f-serif); letter-spacing: .2em; text-transform: uppercase; padding-left: .2em; }
-        .site { margin-top: 2.2mm; font: 500 5.8pt/1 var(--f-sans); letter-spacing: .26em; text-transform: uppercase; color: var(--soft); padding-left: .26em; }
-        .fb { margin-top: 1.4mm; font: 500 5.8pt/1.2 var(--f-sans); color: var(--soft); display: flex; align-items: center; gap: .9mm; }
+        .site { margin-top: 2.2mm; font: 500 5.8pt/1 var(--f-sans); letter-spacing: .26em; text-transform: uppercase; color: var(--ink); padding-left: .26em; }
+        .fb { margin-top: 1.4mm; font: 500 5.8pt/1.2 var(--f-sans); color: var(--ink); display: flex; align-items: center; gap: .9mm; }
         .fb svg { width: 2.3mm; height: 2.3mm; flex: none; }
         .care { margin-top: 1.8mm; list-style: none; text-align: left; max-width: 38mm; }
-        .care li { position: relative; padding-left: 2.6mm; font: 500 5.8pt/1.38 var(--f-sans); color: var(--soft); }
+        .care li { position: relative; padding-left: 2.6mm; font: 500 5.8pt/1.38 var(--f-sans); color: var(--ink); }
         .care li + li { margin-top: .5mm; }
         .care li::before { content: ''; position: absolute; left: .2mm; top: .55em; width: .9mm; height: .9mm; background: var(--gold); transform: rotate(45deg); }
-        .care.bn li { font: 6.8pt/1.45 var(--f-bn); }
+        .care.bn li { font: 7pt/1.45 var(--f-bn); }
         .review { margin-top: auto; padding-top: 2.6mm; display: flex; flex-direction: column; align-items: center; }
         .qr { margin-top: 1.8mm; padding: 1.1mm; border: .12mm solid var(--hair); border-radius: 1mm; }
         .qr svg { width: 19mm; height: 19mm; display: block; }
-        .review .bn { margin-top: 1.6mm; font: 6.5pt/1.3 var(--f-bn); color: var(--soft); }
-        .ref { position: absolute; left: 2.4mm; bottom: 1.8mm; font: 500 4.8pt/1 var(--f-sans); color: #b8b2a8; letter-spacing: .06em; }
+        .review .bn { margin-top: 1.6mm; font: 6.5pt/1.3 var(--f-bn); color: var(--ink); }
+        .ref { position: absolute; left: 2.4mm; bottom: 1.8mm; font: 500 4.8pt/1 var(--f-sans); color: var(--ink); letter-spacing: .06em; }
 
         /* Right: the note */
-        .right { padding: 8.5mm 5.5mm 5.5mm; }
+        .right { padding: 7mm 5.5mm; }
         .note { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; width: 100%; }
         .dear { font: 17pt/1.05 var(--f-script); color: var(--ink); }
         .dear.bn { font: 14pt/1.3 var(--f-bn-script); }
-        .qmark { font: 600 24pt/.5 var(--f-serif); color: var(--gold); margin-top: 4.2mm; height: 3.4mm; }
+        .qmark { font: 600 24pt/.5 var(--f-serif); color: var(--ink); margin-top: 4.2mm; height: 3.4mm; }
         .quote { margin-top: 1.2mm; max-width: 38.5mm; }
         .quote p { text-wrap: balance; }
         .quote p + p { margin-top: 1.4mm; }
@@ -95,16 +97,12 @@
         .quote .bn { font: 10.5pt/1.55 var(--f-bn); color: var(--ink); }
         .quote.long .en { font-size: 10pt; } .quote.long .bn { font-size: 9.3pt; }
         .quote.xlong .en { font-size: 8.6pt; } .quote.xlong .bn { font-size: 8pt; }
-        .sign { margin-top: 3.2mm; font: 500 7.5pt/1 var(--f-serif); letter-spacing: .08em; color: var(--gold); }
-        .gift { width: 100%; margin-top: 3mm; padding: 2.1mm 2.4mm 2.3mm; border: .15mm solid var(--gold); border-radius: 1.4mm; }
-        .gift b { display: block; font: 600 8.4pt/1.3 var(--f-bn); color: var(--gold); }
-        .gift p { margin-top: .8mm; font: 6.8pt/1.5 var(--f-bn); color: var(--soft); }
 
         /* Screen-only editing tools */
         .tools { position: absolute; top: 1.2mm; right: 1.2mm; display: flex; gap: 1mm; opacity: 0; transition: opacity .15s; }
         .card:hover .tools, .card.editing .tools { opacity: 1; }
         .tools button { font: 11px Arial, sans-serif; border: 1px solid #ddd; background: #fff; color: #444; border-radius: 4px; padding: 2px 6px; cursor: pointer; }
-        .edit-box { position: absolute; inset: 7mm 3mm 22mm; font: 12px/1.4 Arial, sans-serif; padding: 6px; border: 1px solid #c9ad74; border-radius: 4px; resize: none; background: #fffdf6; z-index: 2; }
+        .edit-box { position: absolute; inset: 7mm 3mm 10mm; font: 12px/1.4 Arial, sans-serif; padding: 6px; border: 1px solid #c9ad74; border-radius: 4px; resize: none; background: #fffdf6; z-index: 2; }
         .card.edited .right::after { content: 'edited'; position: absolute; left: 2mm; top: 1.4mm; font: 6.5pt Arial, sans-serif; color: #c0a165; }
 
         @media print {
@@ -174,7 +172,7 @@
 
                     @if($carePoints !== [])
                         <div class="orn"><i></i></div>
-                        <div class="label">Care</div>
+                        <div class="label bn">যত্নের নিয়ম</div>
                         <ul class="care {{ $card::isBangla(implode(' ', $carePoints)) ? 'bn' : '' }}">
                             @foreach($carePoints as $point)
                                 <li>{{ $point }}</li>
@@ -205,16 +203,7 @@
                                 <p class="{{ $line['bn'] ? 'bn' : 'en' }}">{{ $line['text'] }}</p>
                             @endforeach
                         </div>
-                        @if($signoff !== '')
-                            <div class="sign">{{ $signoff }}</div>
-                        @endif
                     </div>
-                    @if($c['reward'])
-                        <div class="gift">
-                            <b>{{ $c['reward']['title'] }}</b>
-                            <p>{{ $c['reward']['text'] }}</p>
-                        </div>
-                    @endif
                     <div class="tools">
                         <button type="button" data-act="next" title="Use the next quote from your list">↻ Quote</button>
                         <button type="button" data-act="edit" title="Write this customer’s message">✎ Edit</button>

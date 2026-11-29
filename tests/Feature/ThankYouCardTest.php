@@ -126,48 +126,36 @@ class ThankYouCardTest extends TestCase
         }
     }
 
-    public function test_care_prints_as_points_and_the_credit_in_bangla(): void
+    public function test_care_prints_as_bangla_points(): void
     {
-        $this->assertCount(3, ThankYouCard::carePoints());   // the default
+        // The default is three Bangla points (owner, 2026-11-29).
+        $points = ThankYouCard::carePoints();
+        $this->assertCount(3, $points);
+        foreach ($points as $point) {
+            $this->assertTrue(ThankYouCard::isBangla($point), $point);
+        }
 
-        Setting::put('card_care', "Keep away from water\nWipe it gently\n");
-        $this->assertSame(['Keep away from water', 'Wipe it gently'], ThankYouCard::carePoints());
+        Setting::put('card_care', "পানিতে ভেজাবেন না\nপাউচে রাখুন\n");
+        $this->assertSame(['পানিতে ভেজাবেন না', 'পাউচে রাখুন'], ThankYouCard::carePoints());
         // A paragraph saved before the points layout still prints as points.
-        Setting::put('card_care', 'Keep it dry. Store it in the pouch.');
-        $this->assertSame(['Keep it dry', 'Store it in the pouch'], ThankYouCard::carePoints());
-
-        $order = $this->order('processing', '30050', 'Nusrat');
-        $note = ThankYouCard::rewardNote($order);
-        $this->assertSame('আপনার জন্য ৳৩০ উপহার', $note['title']);
-        $this->assertStringContainsString('01712•••678', $note['text']);
-
-        Setting::put('order_reward_amount', 0);
-        $this->assertNull(ThankYouCard::rewardNote($order));
+        Setting::put('card_care', 'পানিতে ভেজাবেন না। পাউচে রাখুন।');
+        $this->assertSame(['পানিতে ভেজাবেন না', 'পাউচে রাখুন'], ThankYouCard::carePoints());
     }
 
-    public function test_a_delivered_order_earns_the_thank_you_credit_once(): void
+    public function test_the_card_carries_no_sign_off_and_no_wallet_note(): void
+    {
+        $this->order('processing', '30050', 'Nusrat');
+
+        $this->actingAs($this->admin())->get('/admin/orders/cards')->assertOk()
+            ->assertDontSee('Team ')
+            ->assertDontSee('ওয়ালেট')
+            ->assertSee('যত্নের নিয়ম');
+    }
+
+    public function test_a_delivered_order_adds_nothing_to_the_wallet(): void
     {
         $order = $this->order('processing', '30060', 'Nusrat');
-        $wallet = app(\App\Services\WalletService::class);
-        $move = fn (string $status) => app(\App\Actions\TransitionOrderStatus::class)->handle($order->fresh(), $status, null, 'Admin');
-
-        $move('delivered');
-        $this->assertSame(30.0, $wallet->balanceFor('01712345678'));
-
-        // Flip-flopping the status never pays twice.
-        $move('shipped');
-        $move('delivered');
-        $this->assertSame(30.0, $wallet->balanceFor('01712345678'));
-
-        // A delivered order that comes back takes its credit back.
-        $move('returned');
-        $this->assertSame(0.0, $wallet->balanceFor('01712345678'));
-    }
-
-    public function test_a_cancelled_order_earns_nothing(): void
-    {
-        $order = $this->order('processing', '30070', 'Nusrat');
-        app(\App\Actions\TransitionOrderStatus::class)->handle($order, 'cancelled', null, 'Admin');
+        app(\App\Actions\TransitionOrderStatus::class)->handle($order, 'delivered', null, 'Admin');
 
         $this->assertSame(0.0, app(\App\Services\WalletService::class)->balanceFor('01712345678'));
     }
@@ -194,21 +182,16 @@ class ThankYouCardTest extends TestCase
             'care' => "Keep it dry\nStore it in the pouch",
             'website' => 'noychoy.com',
             'facebook' => 'fb.com/noychoy',
-            'signoff' => '— With love, NoyChoy',
-            'reward' => 50,
         ])->assertRedirect()->assertSessionHas('success');
 
         $this->assertSame(["ভালো থাকুন।\nStay lovely."], ThankYouCard::quotes());
-        $this->assertSame(50.0, app(\App\Services\WalletService::class)->rewardAmount());
         $this->order('processing', '30040', 'Nusrat');
 
         $this->get('/admin/orders/cards')->assertOk()
             ->assertSee('Stay lovely.')
             ->assertSee('<li>Keep it dry</li>', false)
             ->assertSee('<li>Store it in the pouch</li>', false)
-            ->assertSee('আপনার জন্য ৳৫০ উপহার')
-            ->assertSee('fb.com/noychoy')
-            ->assertSee('— With love, NoyChoy');
+            ->assertSee('fb.com/noychoy');
 
         $this->get(route('admin.orders.card-templates'))->assertOk()->assertSee('Quotes');
     }

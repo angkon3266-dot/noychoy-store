@@ -2052,8 +2052,6 @@ class OrderController extends Controller
             'websiteDefault' => $card::website(),
             'facebook' => (string) Setting::get('card_facebook', ''),
             'facebookDefault' => $card::facebook(),
-            'signoff' => $card::signoff(),
-            'reward' => app(\App\Services\WalletService::class)->rewardAmount(),
         ]);
     }
 
@@ -2063,10 +2061,8 @@ class OrderController extends Controller
             'quotes' => ['required', 'array', 'min:1', 'max:100'],
             'quotes.*' => ['nullable', 'string', 'max:300'],
             'care' => ['nullable', 'string', 'max:300'],
-            'reward' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             'website' => ['nullable', 'string', 'max:60'],
             'facebook' => ['nullable', 'string', 'max:80'],
-            'signoff' => ['nullable', 'string', 'max:60'],
         ]);
 
         // An empty "add another" row must not become a blank card.
@@ -2082,10 +2078,6 @@ class OrderController extends Controller
         Setting::put('card_care', trim((string) ($data['care'] ?? '')));
         Setting::put('card_website', trim((string) ($data['website'] ?? '')));
         Setting::put('card_facebook', trim((string) ($data['facebook'] ?? '')));
-        Setting::put('card_signoff', trim((string) ($data['signoff'] ?? '')));
-        if (array_key_exists('reward', $data)) {
-            Setting::put('order_reward_amount', (float) ($data['reward'] ?? 0));
-        }
 
         return back()->with('success', 'Thank-you card saved.');
     }
@@ -2120,7 +2112,6 @@ class OrderController extends Controller
             'quoteIndex' => $card::quoteIndex($order, count($quotes)),
             'custom' => filled($order->card_message),
             'qr' => $card::qr($order),
-            'reward' => $card::rewardNote($order),
         ]);
 
         return view('admin.orders.cards', [
@@ -2130,7 +2121,6 @@ class OrderController extends Controller
             'website' => $card::website(),
             'facebook' => $card::facebook(),
             'carePoints' => $card::carePoints(),
-            'signoff' => $card::signoff(),
             'logo' => $card::logo(),
             'fontCss' => $card::fontCss(),
         ]);
