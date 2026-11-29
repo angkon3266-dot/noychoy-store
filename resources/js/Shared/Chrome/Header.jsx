@@ -101,8 +101,8 @@ export default function Header() {
                         </SmartLink>
 
                         {/* Phones and tablets: the centre of the bar. The admin's optional
-                            centre image when one is set; otherwise the animated wordmark
-                            (owner, 2026-10-24), with the cart's saving tucked under it. */}
+                            centre image when one is set; otherwise the plain "NoyChoy.com"
+                            wordmark (owner, 2026-11-29), with the cart's saving tucked under it. */}
                         {!savedText && logo.center ? (
                             <a href={logo.centerLink} className="lg:hidden absolute left-1/2 -translate-x-1/2">
                                 <img src={logo.center} alt="" height={logo.centerH} decoding="async" className="logo-center w-auto" />
@@ -214,32 +214,34 @@ export default function Header() {
 function wordmarkName(home, storeName) {
     try {
         const host = new URL(home).hostname.replace(/^www\./, '');
-        if (host.includes('.') && !/^[\d.]+$/.test(host)) return host.charAt(0).toUpperCase() + host.slice(1);
+        if (host.includes('.') && !/^[\d.]+$/.test(host)) {
+            // The brand's own capitals when the domain is the store name:
+            // "NoyChoy.com", not "Noychoy.com".
+            const dot = host.indexOf('.');
+            if (storeName && host.slice(0, dot).toLowerCase() === storeName.toLowerCase().replace(/\s+/g, '')) {
+                return storeName.replace(/\s+/g, '') + host.slice(dot);
+            }
+            return host.charAt(0).toUpperCase() + host.slice(1);
+        }
     } catch {
         // no usable URL — the store name below
     }
     return storeName;
 }
 
-// The wordmark: the brand's navy and orange through the letters, one band of
-// light crossing them as the page opens, and a small glint at the end of the
-// name as the light leaves — then everything rests (calmed 2026-11-29; it used
-// to loop for ever). All of it in app.css (.wordmark), and all of it still for
-// reduced-motion visitors.
+// The wordmark: the name in the heading serif, solid ink, a touch of tracking,
+// and nothing moving (owner, 2026-11-29 — the way premium jewellery houses set
+// their name). The ".com" stays, a little smaller so the name leads. It used to
+// carry a navy-and-orange gradient, a sweeping shine and a glint.
 function Wordmark({ name, compact = false }) {
     const dot = name.indexOf('.');
     const base = dot > 0 ? name.slice(0, dot) : name;
     const tld = dot > 0 ? name.slice(dot) : '';
 
     return (
-        <span className="relative inline-flex items-baseline whitespace-nowrap">
-            <span className={`wordmark font-display leading-none ${compact ? 'text-[1.05rem]' : 'text-[1.3rem] sm:text-[1.45rem]'}`}>
-                {base}
-                {tld && <span className="italic text-[0.78em]">{tld}</span>}
-            </span>
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="wordmark-glint absolute -top-1.5 -right-2.5 w-2.5 h-2.5 text-gold-500">
-                <path fill="currentColor" d="M12 0c.6 5.6 6.4 11.4 12 12-5.6.6-11.4 6.4-12 12-.6-5.6-6.4-11.4-12-12C5.6 11.4 11.4 5.6 12 0z" />
-            </svg>
+        <span className={`inline-flex items-baseline whitespace-nowrap font-display leading-none text-ink-900 tracking-[0.03em] ${compact ? 'text-[1.05rem]' : 'text-[1.3rem] sm:text-[1.45rem]'}`}>
+            {base}
+            {tld && <span className="text-[0.72em] tracking-[0.02em]">{tld}</span>}
         </span>
     );
 }
