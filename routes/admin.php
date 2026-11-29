@@ -81,6 +81,8 @@ Route::middleware('admin')->group(function () {
     Route::put('products/{product}', [ProductController::class, 'update'])->name('products.update');
     Route::post('products/{product}/duplicate', [ProductController::class, 'duplicate'])->name('products.duplicate');
     Route::patch('products/{product}/quick', [ProductController::class, 'quickUpdate'])->name('products.quick');
+    // One size/colour, from an order's item row.
+    Route::patch('products/{product}/variants/{variant}/quick', [ProductController::class, 'quickVariantUpdate'])->name('products.variant-quick');
     // A sold-out product's answer from the bell or its page: draft | preorder.
     Route::post('products/{product}/sold-out/{choice}', [ProductController::class, 'soldOut'])
         ->whereIn('choice', ['draft', 'preorder'])->name('products.sold-out');

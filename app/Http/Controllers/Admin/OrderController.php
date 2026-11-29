@@ -225,7 +225,7 @@ class OrderController extends Controller
 
     public function show(Order $order, CustomerInsight $insight, SteadfastService $steadfast)
     {
-        $order->load('items.product.images', 'items.variant.image', 'history', 'shipment', 'customer');
+        $order->load('items.product.images', 'items.product.variants', 'items.variant.image', 'history', 'shipment', 'customer');
 
         // Best-effort live Steadfast status refresh for this order's consignment.
         //

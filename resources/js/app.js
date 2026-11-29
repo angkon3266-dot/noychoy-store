@@ -887,6 +887,44 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // ── Admin: quick-edit a product (or one size/colour) from an order ──────
+    // Saves over fetch so the order page — and anything typed on it — stays put.
+    window.Alpine.data('orderItemQuick', (url, stock) => ({
+        open: false,
+        busy: false,
+        state: 'idle',
+        message: '',
+        stock,
+
+        async save(form) {
+            if (this.busy || !url) return;
+            this.busy = true;
+            this.message = '';
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    body: new FormData(form),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    const first = data.errors ? Object.values(data.errors)[0]?.[0] : null;
+                    throw new Error(first || data.message || `Couldn't save (${res.status}).`);
+                }
+                if (this.stock !== null && data.stock_quantity !== undefined) this.stock = data.stock_quantity;
+                this.state = 'saved';
+                this.message = '✓ Saved';
+            } catch (e) {
+                this.state = 'error';
+                // A TypeError is the network itself ("Failed to fetch").
+                this.message = (e instanceof TypeError || !e.message)
+                    ? 'Couldn\'t reach the store — try again.' : e.message;
+            } finally {
+                this.busy = false;
+            }
+        },
+    }));
+
     // ── Admin: inline price/stock save on the product list ──────────────────
     // Posts the row's form and patches the margin cell from the response, so
     // editing a price never reloads the page and loses the admin's place.

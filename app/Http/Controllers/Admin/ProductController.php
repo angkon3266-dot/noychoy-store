@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\ContentTemplate;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Models\ProductVariant;
 use App\Services\ImageOptimizer;
 use App\Services\NotificationService;
 use App\Services\StockAlertService;
@@ -765,6 +766,66 @@ class ProductController extends Controller
         }
 
         return back()->with('success', $product->name.' updated.');
+    }
+
+    /**
+     * Quick-save one size/colour of a variable product — from an order's item
+     * row, where the owner sees what was ordered and wants to fix its stock or
+     * price without opening the full editor (owner, 2026-11-29).
+     *
+     * The parent's price, compare-at and stock are re-derived exactly as the
+     * full editor's save does (lowest variant price, its compare-at when it is a
+     * real discount, summed stock), so cards and the catalogue feed stay right.
+     */
+    public function quickVariantUpdate(Request $request, Product $product, ProductVariant $variant)
+    {
+        abort_unless($variant->product_id === $product->id, 404);
+
+        $data = $request->validate([
+            'price' => ['nullable', 'numeric', 'min:0'],
+            'compare_at_price' => ['nullable', 'numeric', 'min:0'],
+            'stock_quantity' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $wasAvailable = $product->isAvailable();
+        $oldPrice = (float) $product->price;
+
+        if (array_key_exists('price', $data) && $data['price'] !== null) {
+            $variant->price = $data['price'];
+        }
+        if ($request->has('compare_at_price')) {
+            $variant->compare_at_price = filled($data['compare_at_price'] ?? null) ? $data['compare_at_price'] : null;
+        }
+        if (array_key_exists('stock_quantity', $data) && $data['stock_quantity'] !== null) {
+            $variant->stock_quantity = $data['stock_quantity'];
+        }
+        $variant->save();
+
+        $variants = $product->variants()->get();
+        $priced = $variants->filter(fn ($v) => (float) $v->price > 0)->sortBy(fn ($v) => (float) $v->price);
+        $cheapest = $priced->first();
+        $product->price = $cheapest ? (float) $cheapest->price : 0;
+        $cheapestCompare = (float) ($cheapest?->compare_at_price ?? 0);
+        $product->compare_at_price = $cheapestCompare > (float) $product->price ? $cheapestCompare : null;
+        $product->manage_stock = true;
+        $product->stock_quantity = (int) $variants->sum('stock_quantity');
+        $product->in_stock = $product->stock_quantity > 0;
+        $product->save();
+
+        $product = $product->fresh();
+        app(StockAlertService::class)->handleProductChange($product, $wasAvailable, $oldPrice);
+
+        $variant = $variant->fresh();
+        $payload = [
+            'ok' => true,
+            'price' => (float) $variant->effective_price,
+            'compare_at_price' => $variant->compare_at_price === null ? null : (float) $variant->compare_at_price,
+            'stock_quantity' => (int) $variant->stock_quantity,
+            'product_stock' => (int) $product->stock_quantity,
+            'message' => $product->name.' ('.$variant->label.') updated.',
+        ];
+
+        return $request->expectsJson() ? response()->json($payload) : back()->with('success', $payload['message']);
     }
 
     /**
