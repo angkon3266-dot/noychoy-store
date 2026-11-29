@@ -64,17 +64,17 @@
 
         .label { font: 700 6pt/1 var(--f-sans); letter-spacing: .26em; text-transform: uppercase; color: var(--ink); padding-left: .26em; }
         .label.bn { font: 700 8pt/1 var(--f-bn); letter-spacing: .04em; padding-left: 0; }
-        .orn { display: flex; align-items: center; gap: 1.6mm; margin: 2.6mm 0 2.3mm; }
+        .orn { display: flex; align-items: center; gap: 1.6mm; margin: 2.3mm 0 2mm; }
         .orn::before, .orn::after { content: ''; width: 7mm; border-top: .12mm solid var(--hair); }
         .orn i { width: 1.1mm; height: 1.1mm; background: var(--gold); transform: rotate(45deg); }
 
         /* Left: the house */
-        .left { padding: 5.5mm 4mm 4.6mm; }
-        .logo { max-height: 10.5mm; max-width: 30mm; object-fit: contain; display: block; }
+        .left { padding: 4.8mm 3.6mm 4.4mm; }
+        .logo { max-height: 13mm; max-width: 34mm; object-fit: contain; display: block; }
         .brand { font: 600 12pt/1 var(--f-serif); letter-spacing: .2em; text-transform: uppercase; padding-left: .2em; }
-        .site { margin-top: 2mm; font: 600 6.8pt/1 var(--f-sans); letter-spacing: .22em; text-transform: uppercase; color: var(--ink); padding-left: .22em; }
-        .fb { margin-top: 1.3mm; font: 600 6.4pt/1.2 var(--f-sans); color: var(--ink); display: flex; align-items: center; gap: .9mm; }
-        .fb svg { width: 2.6mm; height: 2.6mm; flex: none; }
+        .site { margin-top: 2mm; font: 600 7.8pt/1 var(--f-sans); letter-spacing: .2em; text-transform: uppercase; color: var(--ink); padding-left: .2em; }
+        .fb { margin-top: 1.4mm; font: 600 7.2pt/1.2 var(--f-sans); color: var(--ink); display: flex; align-items: center; gap: .9mm; }
+        .fb svg { width: 3mm; height: 3mm; flex: none; }
         .care { margin-top: 1.7mm; list-style: none; text-align: left; max-width: 42mm; }
         .care li { position: relative; padding-left: 2.6mm; font: 500 6.4pt/1.38 var(--f-sans); color: var(--ink); }
         .care li + li { margin-top: .5mm; }
