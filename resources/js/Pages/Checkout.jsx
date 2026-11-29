@@ -7,6 +7,7 @@ import MemberPill from '../Shared/MemberPill';
 import { useCart } from '../Shared/CartContext';
 import OfferCountdown from '../Shared/OfferCountdown';
 import { SpinCard, DONE_EVENT } from '../Shared/SpinWheel';
+import ExitOffer from '../Shared/ExitOffer';
 
 // Mirrors app/helpers.php bd_phone() so the client and the server agree on
 // what "the same number" is — and so "017 1234 5678" is not silently dropped.
@@ -20,7 +21,7 @@ const bdPhone = (v) => {
 // COD checkout — the money page. Faithful port of shop/checkout.blade.php:
 // live shipping-zone totals, abandoned-cart lead capture on phone blur,
 // loyalty point redemption, and the InitiateCheckout pixel event.
-export default function Checkout({ items, summary, prefill, loyalty, registerPct, ic, urls, coupon, freeShipping, gift, spin, wallet }) {
+export default function Checkout({ items, summary, prefill, loyalty, registerPct, ic, urls, coupon, freeShipping, gift, spin, wallet, exitOffer, trust }) {
     const { props } = usePage();
     const chromeUrls = props.chrome?.urls || {};
     const errors = props.errors || {};
@@ -73,7 +74,7 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
     // because the checkout redirects an empty basket there.
     const { remove: removeFromCart } = useCart();
     const [removing, setRemoving] = useState(null);
-    const RELOAD_ONLY = ['items', 'summary', 'coupon', 'freeShipping', 'gift', 'loyalty', 'cart', 'ladder', 'flash', 'errors', 'spin', 'wallet'];
+    const RELOAD_ONLY = ['items', 'summary', 'coupon', 'freeShipping', 'gift', 'loyalty', 'cart', 'ladder', 'flash', 'errors', 'spin', 'wallet', 'exitOffer'];
     const removeItem = async (key) => {
         if (!key || removing) return;
         setRemoving(key);
@@ -273,6 +274,14 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                 she sees, so the prize is on the total before she starts typing. */}
             {spin && <div className="mb-6"><SpinCard spin={spin} /></div>}
 
+            {/* Once, as she goes to leave: one reason to stay (Offers page). */}
+            <ExitOffer
+                offer={exitOffer}
+                url={urls.exitOffer}
+                paused={form.processing}
+                onClaimed={() => router.reload({ only: RELOAD_ONLY, preserveScroll: true, onSuccess: () => setLive(null) })}
+            />
+
             <form onSubmit={submit} className="space-y-6">
                 <div className="card p-6 space-y-4">
                     <h2 className="font-display text-2xl tracking-[-0.01em] text-ink-900">Delivery details</h2>
@@ -351,10 +360,7 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                                 <span>You're saving {money(saved)}</span>
                             </p>
                         )}
-                        <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-ink-700/70">
-                            <Icon name="cash" className="w-4 h-4 shrink-0" />
-                            <span>Cash on delivery — no advance payment, we call to confirm.</span>
-                        </p>
+                        <TrustStrip trust={trust} inside={inside} />
                     </div>
 
                     {/* Gift option. Every string here is editable in
@@ -548,6 +554,55 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                     </div>
                 )}
             </form>
+        </div>
+    );
+}
+
+// Under Place order (owner, 2026-11-29): the answers to "is this safe?" at the
+// moment she decides — pay on delivery, when it arrives, the return promise,
+// what other buyers rated us, and a person to ask.
+function TrustStrip({ trust, inside }) {
+    if (!trust) {
+        return (
+            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-ink-700/70">
+                <Icon name="cash" className="w-4 h-4 shrink-0" />
+                <span>Cash on delivery — no advance payment, we call to confirm.</span>
+            </p>
+        );
+    }
+    const arrives = inside ? trust.arrives?.inside : trust.arrives?.outside;
+    return (
+        <div className="mt-3 rounded-2xl border border-ink-900/10 bg-mist-50/60 px-4 py-3">
+            <ul className="grid gap-2 text-xs text-ink-800 sm:grid-cols-2">
+                <li className="flex items-start gap-2">
+                    <Icon name="cash" className="w-4 h-4 shrink-0 text-gold-700" />
+                    <span><strong className="font-semibold">Cash on delivery</strong> — no advance, pay when it arrives</span>
+                </li>
+                {arrives && (
+                    <li className="flex items-start gap-2">
+                        <Icon name="truck" className="w-4 h-4 shrink-0 text-gold-700" />
+                        <span><strong className="font-semibold">Arrives {arrives}</strong>{inside ? ' in Dhaka' : ' outside Dhaka'}</span>
+                    </li>
+                )}
+                <li className="flex items-start gap-2">
+                    <Icon name="shieldCheck" className="w-4 h-4 shrink-0 text-gold-700" />
+                    <a href={trust.returnUrl} target="_blank" rel="noopener" className="hover:underline">
+                        <strong className="font-semibold">{trust.returnText}</strong>
+                    </a>
+                </li>
+                {trust.rating && (
+                    <li className="flex items-start gap-2">
+                        <span className="w-4 shrink-0 text-center text-sm leading-4 text-gold-600" aria-hidden="true">★</span>
+                        <span><strong className="font-semibold">{trust.rating.avg} out of 5</strong> from {trust.rating.count.toLocaleString('en-US')} customer reviews</span>
+                    </li>
+                )}
+            </ul>
+            {trust.whatsapp && (
+                <a href={trust.whatsapp} target="_blank" rel="noopener"
+                   className="mt-2.5 flex items-center justify-center gap-1.5 border-t border-ink-900/10 pt-2.5 text-xs font-medium text-success-700 hover:underline">
+                    <Icon name="chat" className="w-4 h-4 shrink-0" />Questions before you order? Chat with us on WhatsApp
+                </a>
+            )}
         </div>
     );
 }

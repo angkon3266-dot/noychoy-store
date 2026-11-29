@@ -164,6 +164,10 @@ class CheckoutController extends Controller
                 'numItems' => $icCount,
             ],
             'spin' => $spin,
+            // The last-chance offer shown when she goes to leave (Offers page),
+            // and the reassurance under Place order.
+            'exitOffer' => app(\App\Support\ExitOffer::class)->forCheckout($this->cart),
+            'trust' => $this->trust(),
             // Credit on the number already in the form (a member's own, or one
             // typed earlier). A number typed now brings its own card back from
             // the lead capture, which fires when the phone field is left.
@@ -186,6 +190,7 @@ class CheckoutController extends Controller
                 'lead' => route('checkout.lead'),
                 'couponRemove' => route('cart.coupon.remove'),
                 'spin' => route('checkout.spin'),
+                'exitOffer' => route('checkout.exit-offer'),
             ],
         ])->withViewData(['pageTitle' => 'Checkout']);
     }
@@ -495,5 +500,39 @@ class CheckoutController extends Controller
                 'tracking_code' => $tracking['tracking_code'],
             ] : null,
         ])->withViewData(['pageTitle' => 'Track Order']);
+    }
+
+    /**
+     * What sits under Place order to settle the last doubts (owner,
+     * 2026-11-29): pay on delivery, when it arrives, the return promise, what
+     * other buyers rated us, and a person to ask.
+     *
+     * The return line is editable (Offers → Last-chance offer) and defaults to
+     * what the refund policy page promises.
+     */
+    protected function trust(): array
+    {
+        $reviews = \Illuminate\Support\Facades\Cache::remember('checkout.trust.reviews', 3600, fn () => [
+            'count' => \App\Models\Review::approved()->count(),
+            'avg' => round((float) \App\Models\Review::approved()->avg('rating'), 1),
+        ]);
+        $span = fn ($a, $b) => (int) $a === (int) $b ? (string) (int) $a : ((int) $a).'–'.((int) $b);
+        $wa = preg_replace('/\D/', '', (string) theme('whatsapp_number'));
+
+        return [
+            // Dates when the store shows estimates, else the day ranges.
+            'arrives' => [
+                'inside' => DeliveryEstimate::for(true)?->label()
+                    ?? $span(theme('delivery_days_inside_min', 1), theme('delivery_days_inside_max', 2)).' days',
+                'outside' => DeliveryEstimate::for(false)?->label()
+                    ?? $span(theme('delivery_days_min', 2), theme('delivery_days_max', 4)).' days',
+            ],
+            'returnText' => (string) (Setting::get('checkout_return_text') ?: '7-day easy return or exchange'),
+            'returnUrl' => route('page.refund'),
+            // Only once it says something: a handful of reviews, rated well.
+            'rating' => $reviews['count'] >= 5 && $reviews['avg'] >= 4
+                ? ['avg' => number_format($reviews['avg'], 1), 'count' => $reviews['count']] : null,
+            'whatsapp' => $wa !== '' ? 'https://wa.me/'.$wa.'?text='.rawurlencode('Hi! I have a question before placing my order.') : null,
+        ];
     }
 }

@@ -66,6 +66,19 @@ class OfferController extends Controller
                 'won' => \App\Models\Coupon::where('source', \App\Support\SpinWheel::SOURCE)->count(),
                 'used' => \App\Models\Coupon::where('source', \App\Support\SpinWheel::SOURCE)->where('used_count', '>', 0)->count(),
             ],
+            'exitOffer' => [
+                'enabled' => (bool) \App\Models\Setting::get('exit_offer_enabled', false),
+                'type' => app(\App\Support\ExitOffer::class)->type(),
+                'value' => \App\Models\Setting::get('exit_offer_value'),
+                'min_order' => \App\Models\Setting::get('exit_offer_min_order'),
+                'minutes' => app(\App\Support\ExitOffer::class)->validMinutes(),
+                'headline' => \App\Models\Setting::get('exit_offer_headline'),
+                'body' => \App\Models\Setting::get('exit_offer_body'),
+                'return_text' => \App\Models\Setting::get('checkout_return_text'),
+                // Claimed, and how many of those reached an order.
+                'claimed' => \App\Models\Coupon::where('source', \App\Support\ExitOffer::SOURCE)->count(),
+                'used' => \App\Models\Coupon::where('source', \App\Support\ExitOffer::SOURCE)->where('used_count', '>', 0)->count(),
+            ],
             'occasions' => [
                 'enabled' => \App\Support\Occasions::enabled(),
                 'sms' => \App\Support\Occasions::smsEnabled(),
@@ -163,6 +176,37 @@ class OfferController extends Controller
     }
 
     /** Save the checkout spin wheel: its slices, and the rules around a spin. */
+    /** The checkout's last-chance offer and the return line under Place order. */
+    public function saveExitOffer(Request $request)
+    {
+        $data = $request->validate([
+            'type' => ['required', 'in:'.implode(',', \App\Support\ExitOffer::TYPES)],
+            'value' => ['nullable', 'required_unless:type,free_delivery', 'numeric', 'min:1', 'max:100000'],
+            'min_order' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'minutes' => ['required', 'integer', 'min:5', 'max:1440'],
+            'headline' => ['nullable', 'string', 'max:60'],
+            'body' => ['nullable', 'string', 'max:200'],
+            'return_text' => ['nullable', 'string', 'max:60'],
+        ], [
+            'value.required_unless' => 'A ৳ or % offer needs its amount.',
+        ]);
+        if ($data['type'] === 'percent' && (float) $data['value'] > 90) {
+            return back()->withInput()->with('error', 'A percentage offer can be at most 90%.')->with('offers_card', 'exit-offer');
+        }
+
+        $enabled = $request->boolean('enabled');
+        \App\Models\Setting::put('exit_offer_enabled', $enabled);
+        \App\Models\Setting::put('exit_offer_type', $data['type']);
+        \App\Models\Setting::put('exit_offer_value', $data['type'] === 'free_delivery' ? null : (float) $data['value']);
+        \App\Models\Setting::put('exit_offer_min_order', filled($data['min_order'] ?? null) ? (float) $data['min_order'] : null);
+        \App\Models\Setting::put('exit_offer_minutes', (int) $data['minutes']);
+        \App\Models\Setting::put('exit_offer_headline', $data['headline'] ?? null);
+        \App\Models\Setting::put('exit_offer_body', $data['body'] ?? null);
+        \App\Models\Setting::put('checkout_return_text', $data['return_text'] ?? null);
+
+        return back()->with('success', $enabled ? 'Last-chance offer saved and live on checkout.' : 'Last-chance offer saved (off).')->with('offers_card', 'exit-offer');
+    }
+
     public function saveSpinWheel(Request $request)
     {
         $data = $request->validate([

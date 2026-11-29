@@ -285,6 +285,7 @@ Route::middleware('admin')->group(function () {
     Route::post('offers/gift-ladder', [OfferController::class, 'saveGiftLadder'])->name('offers.gift-ladder');
     Route::post('offers/occasions', [OfferController::class, 'saveOccasions'])->name('offers.occasions');
     Route::post('offers/spin-wheel', [OfferController::class, 'saveSpinWheel'])->name('offers.spin-wheel');
+    Route::post('offers/exit-offer', [OfferController::class, 'saveExitOffer'])->name('offers.exit-offer');
     Route::get('offers/spin-wheel/report', \App\Http\Controllers\Admin\SpinWheelReportController::class)->name('offers.spin-report');
 
     // Media library (browse / optimize / delete uploaded images & videos)

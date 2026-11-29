@@ -283,6 +283,12 @@ class Coupon extends Model
             return true;
         }
 
+        // The checkout's last-chance offer: once per number, across every code
+        // it minted — the same reasoning as the wheel above.
+        if ($this->source === \App\Support\ExitOffer::SOURCE && \App\Support\ExitOffer::phoneHasUsedOne($phone)) {
+            return true;
+        }
+
         if ($this->per_customer_limit === null) {
             return false;
         }

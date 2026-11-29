@@ -190,6 +190,10 @@ Route::post('/checkout/lead', [LeadController::class, 'capture'])->name('checkou
 // not spin twice and mint two prizes.
 Route::post('/checkout/spin', SpinWheelController::class)->name('checkout.spin')
     ->middleware('throttle:10,10')->block(15, 20);
+// The last-chance offer: claimed once, and like the wheel it must not mint
+// twice on a double tap.
+Route::post('/checkout/exit-offer', \App\Http\Controllers\Shop\ExitOfferController::class)->name('checkout.exit-offer')
+    ->middleware('throttle:10,10')->block(15, 20);
 
 // Rebuilds a saved cart from the abandoned-cart reminder SMS. Signed, because
 // a cart's contents are the shopper's business and the id is guessable.

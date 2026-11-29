@@ -260,6 +260,71 @@
     </div>
 </x-admin.settings-card>
 
+{{-- Last-chance offer — shown once to a shopper who starts the checkout and then goes to leave --}}
+@php $xo = $exitOffer; $xoOld = fn ($k, $v) => old('_card') === 'exit-offer' ? old($k) : $v; @endphp
+<x-admin.settings-card id="exit-offer" title="Last-chance offer at checkout" :open="$openCard === 'exit-offer'">
+    <x-slot:status>
+        {!! $xo['enabled'] ? sprintf($onBadge, 'Live') : $offBadge !!}
+        <span class="text-xs text-ink-700/50">{{ $xo['claimed'] }} claimed, {{ $xo['used'] }} used on an order</span>
+    </x-slot:status>
+    <p class="text-xs text-ink-700/60 mb-3">
+        When a shopper has started filling in the checkout and then goes to leave — on a computer, the mouse heading
+        for the tab bar; on a phone, coming back after switching to another app, or sitting idle — she sees <strong>one</strong>
+        offer, once. If she taps it, a single-use code goes onto her order and counts down. It never replaces a code
+        she already has (a wheel prize or one she typed), and each phone number can use it once.
+        Free delivery usually persuades as well as a discount and costs less.
+    </p>
+    <form action="{{ route('admin.offers.exit-offer') }}" method="POST" x-data="{ type: @js($xoOld('type', $xo['type'])) }">
+        @csrf
+        <input type="hidden" name="_card" value="exit-offer">
+        @if($err = $cardError('exit-offer'))<div class="rounded bg-red-50 text-red-700 text-sm px-3 py-2 mb-3">{{ $err }}</div>@endif
+        <label class="inline-flex items-center gap-2 rounded-lg border border-ink-100 px-3 py-2.5 text-sm mb-3">
+            <input type="checkbox" name="enabled" value="1" @checked($xoOld('enabled', $xo['enabled']))>
+            Offer is live
+        </label>
+        <div class="grid sm:grid-cols-2 gap-3 mb-3">
+            <div>
+                <label class="label">Offer</label>
+                <select name="type" x-model="type" class="input">
+                    <option value="free_delivery">Free delivery</option>
+                    <option value="flat">৳ off</option>
+                    <option value="percent">% off</option>
+                </select>
+            </div>
+            <div x-show="type !== 'free_delivery'" x-cloak>
+                <label class="label" x-text="type === 'percent' ? 'Percent off' : 'Taka off'">Amount</label>
+                <input name="value" type="number" step="0.01" min="1" value="{{ $xoOld('value', $xo['value']) }}" class="input">
+            </div>
+            <div>
+                <label class="label">Minimum order (৳)</label>
+                <input name="min_order" type="number" step="1" min="0" value="{{ $xoOld('min_order', $xo['min_order']) }}" class="input" placeholder="None">
+            </div>
+            <div>
+                <label class="label">Code lasts (minutes)</label>
+                <input name="minutes" type="number" min="5" max="1440" value="{{ $xoOld('minutes', $xo['minutes']) }}" class="input" required>
+            </div>
+            <div>
+                <label class="label">Heading</label>
+                <input name="headline" maxlength="60" value="{{ $xoOld('headline', $xo['headline']) }}" class="input" placeholder="Wait — before you go">
+            </div>
+            <div>
+                <label class="label">Message</label>
+                <input name="body" maxlength="200" value="{{ $xoOld('body', $xo['body']) }}" class="input"
+                       placeholder="Place your order in the next 30 minutes and get free delivery on it.">
+            </div>
+        </div>
+        <div class="border-t border-ink-100 pt-3 mb-3">
+            <label class="label">Return promise under “Place order”</label>
+            <input name="return_text" maxlength="60" value="{{ $xoOld('return_text', $xo['return_text']) }}" class="input" placeholder="7-day easy return or exchange">
+            <p class="text-xs text-ink-700/50 mt-1">
+                One line beside cash on delivery, delivery dates, your review rating and WhatsApp. It links to your
+                <a href="{{ route('page.refund') }}" target="_blank" class="text-gold-700 underline">refund policy</a> — keep the two saying the same thing.
+            </p>
+        </div>
+        <button class="btn-primary">Save</button>
+    </form>
+</x-admin.settings-card>
+
 {{-- Registration offer (shown to guests, applied automatically to logged-in members) --}}
 <x-admin.settings-card id="register-offer" title="Register-for-discount offer" :open="$openCard === 'register'">
     <x-slot:status>
