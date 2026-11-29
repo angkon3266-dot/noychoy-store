@@ -74,6 +74,7 @@ class CartService
     protected function forgetMemo(): void
     {
         $this->memo = [];
+        $this->spinGiftOut = null;
         $this->offerCache = null;
         $this->resolvedCustomerOffer = null;
         $this->customerOfferResolved = false;
@@ -323,7 +324,7 @@ class CartService
             $coupon = $this->storedCoupon();
 
             if (! $coupon || $coupon->source !== \App\Support\SpinWheel::SOURCE || $coupon->applies_to !== 'products'
-                || isset($this->suppressedCoupons[$coupon->id]) || ! $coupon->is_active
+                || isset($this->suppressedCoupons[$coupon->id]) || $coupon->id === $this->spinGiftOut || ! $coupon->is_active
                 || $coupon->expires_at?->isPast()
                 || ($coupon->usage_limit !== null && $coupon->used_count >= $coupon->usage_limit)) {
                 return false;
@@ -611,9 +612,15 @@ class CartService
 
         // The wheel's gift unit was held out of the offers for its coupon; if
         // that coupon did not apply after all, price again with it back in.
+        // The gift coupon sits that second pass out: it already lost the first
+        // one, priced fairly. Left in, the offers now took their percentage of
+        // the gift unit, the other coupon could shrink below the gift's worth,
+        // and the gift coupon then won with nothing held out — the double
+        // discount the hold exists to stop (review, 2026-11-29).
         $hold = $this->spinGiftHold();
         if ($hold && (int) ($result['coupon_model']?->id ?? 0) !== $hold['coupon_id']) {
-            $this->memo = ['spin_gift_hold' => false];
+            $this->memo = [];
+            $this->spinGiftOut = $hold['coupon_id'];
             $result = $this->computeCascade();
         }
 
@@ -870,7 +877,8 @@ class CartService
     {
         $typed = $this->storedCoupon();
 
-        if ($typed && (isset($this->suppressedCoupons[$typed->id]) || ! $this->couponUsableHere($typed, $base))) {
+        if ($typed && (isset($this->suppressedCoupons[$typed->id]) || $typed->id === $this->spinGiftOut
+            || ! $this->couponUsableHere($typed, $base))) {
             $typed = null;
         }
 
@@ -955,6 +963,12 @@ class CartService
      * @var array<int,true>
      */
     protected array $suppressedCoupons = [];
+
+    /**
+     * The wheel's gift coupon, sitting out cascade()'s second pass. Reset
+     * with the memo, so a changed bag gets a fresh first pass.
+     */
+    protected ?int $spinGiftOut = null;
 
     public function suppressCoupon(int $couponId): void
     {

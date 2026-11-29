@@ -421,6 +421,37 @@ class SpinWheelTest extends TestCase
         $this->assertSame(800.0, (float) Order::firstOrFail()->subtotal - (float) Order::firstOrFail()->discount);
     }
 
+    public function test_a_gift_that_lost_to_another_coupon_sits_out_the_second_pass(): void
+    {
+        // Review 2026-11-29. With the gift held out, a 70% automatic coupon
+        // beats the ৳500 gift, so the bag is priced again with the gift unit
+        // back in. That second pass must never hand the win back to the gift
+        // coupon (the offers have now taken their share of the gift unit too):
+        // the gift coupon sits it out, and the gift is an ordinary paid piece.
+        \App\Models\Offer::create([
+            'title' => '20% off everything', 'type' => 'order_percent', 'applies_to' => 'all',
+            'percent' => 20, 'is_active' => true,
+        ]);
+        Coupon::create([
+            'code' => 'AUTO70', 'type' => 'percent', 'value' => 70, 'applies_to' => 'all',
+            'is_active' => true, 'auto_apply' => true,
+        ]);
+        $gift = $this->product(['name' => 'Pouch', 'slug' => 'pouch', 'price' => 500]);
+        $this->giftWheel($gift);
+        $this->inCart(1000);
+        $this->postJson('/checkout/spin')->assertJson(['ok' => true]);
+
+        $this->app->forgetInstance(CartService::class);
+        $cart = app(CartService::class);
+
+        $this->assertSame('AUTO70', $cart->coupon()?->code);
+        $this->assertSame(1500.0, $cart->subtotal());
+        // 20% of ৳1,500, then 70% of the ৳1,200 left.
+        $this->assertSame(300.0, $cart->promoDiscount());
+        $this->assertSame(840.0, $cart->couponDiscount());
+        $this->assertSame(360.0, round($cart->subtotal() - $cart->discount(), 2));
+    }
+
     public function test_a_gift_waiting_for_its_minimum_still_gets_the_offer(): void
     {
         // The coupon does not apply yet (the bag is under the prize's ৳2,000

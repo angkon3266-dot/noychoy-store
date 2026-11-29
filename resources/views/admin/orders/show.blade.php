@@ -966,7 +966,7 @@
             <form action="{{ route('admin.orders.cards.messages') }}" method="POST" class="space-y-2">
                 @csrf
                 <textarea name="messages[{{ $order->id }}]" rows="4" class="input text-sm"
-                          placeholder="ছোট্ট একটা উপহার…&#10;A little sparkle, just for you.">{{ $order->card_message }}</textarea>
+                          placeholder="নিজের আলোয় উজ্জ্বল হোন।">{{ $order->card_message }}</textarea>
                 @if(blank($order->card_message))
                     <p class="text-[11px] text-ink-700/50 whitespace-pre-line border-l-2 border-ink-100 pl-2">{{ \App\Http\Controllers\Admin\OrderController::cardMessageFor($order) }}</p>
                 @endif

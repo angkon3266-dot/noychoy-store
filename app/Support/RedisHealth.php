@@ -85,11 +85,35 @@ class RedisHealth
     /** True while the config cache is being (re)built. Same test as SystemConfig\ConfigApplier. */
     public static function cachingConfig(): bool
     {
+        // The admin's config restore rebuilds the cache from a queued job
+        // (RebuildConfigCache), where argv says queue:work, not config:cache.
+        if (static::$rebuildingConfig) {
+            return true;
+        }
+
         if (! app()->runningInConsole()) {
             return false;
         }
 
         return in_array($_SERVER['argv'][1] ?? '', ['config:cache', 'optimize', 'config:clear'], true);
+    }
+
+    /** Set while code in this process rebuilds the config cache (2026-11-29). */
+    protected static bool $rebuildingConfig = false;
+
+    /**
+     * Run a config:cache from inside the app. Artisan builds the fresh config
+     * in this same PHP process, so the flag reaches its RedisHealth::apply().
+     */
+    public static function whileCachingConfig(\Closure $fn): mixed
+    {
+        static::$rebuildingConfig = true;
+
+        try {
+            return $fn();
+        } finally {
+            static::$rebuildingConfig = false;
+        }
     }
 
     public static function fallenBack(): bool

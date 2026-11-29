@@ -22,10 +22,12 @@ class RebuildConfigCache implements ShouldQueue
             $wasCached = app()->configurationIsCached();
             Artisan::call('config:clear');
             if ($wasCached) {
-                Artisan::call('config:cache');
+                // Never bake a Redis-outage fallback into the cached config.
+                \App\Support\RedisHealth::whileCachingConfig(fn () => Artisan::call('config:cache'));
             }
         } catch (\Throwable $e) {
-            Log::warning('RebuildConfigCache failed', ['error' => $e->getMessage()]);
+            // Error, not warning: production logs at error only.
+            Log::error('RebuildConfigCache failed', ['error' => $e->getMessage()]);
         }
     }
 }

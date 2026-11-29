@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Http\Controllers\Shop\ReviewController;
 use App\Models\Order;
 use App\Models\Setting;
+use App\Services\WalletService;
 
 /**
  * The folded thank-you card slipped into every parcel (owner, 2026-11-29).
@@ -12,21 +13,17 @@ use App\Models\Setting;
  * Printed 4 × 3.5 inch on 300 gsm art paper, six to an A4 sheet, then folded
  * down the middle into two 2 × 3.5 inch panels:
  *
- *  - left: the website, the Facebook page, a short care line, and QR codes
- *    that open the order's review page — one per product for up to three
- *    products, or a single "review your order" code for more (three codes is
- *    all a 2-inch panel holds at the 15 mm a phone needs to read them);
- *  - right: "Dear {first name}," and a quote from the owner's own list,
- *    Bangla and English mixed, picked at random per order.
+ *  - left: the logo, website and Facebook page, care points, and one QR code
+ *    that opens the order's review page, where each piece is rated on its own;
+ *  - right: "Dear {first name}," a motivational quote — Bangla or English,
+ *    never both — picked at random per order, and in Bangla, the ৳30 thank-you
+ *    credit that lands in her wallet when the parcel is delivered.
  *
  * Everything is printed by the browser, not a PHP PDF library: those break
  * Bangla conjuncts (ক্ষ, ঙ্ক, ত্র), and the browser shapes them correctly.
  */
 class ThankYouCard
 {
-    /** Codes that fit on the left panel at a scannable size. */
-    public const MAX_CODES = 3;
-
     /** Font families the card uses — built by Vite (see vite.config.js), never preloaded elsewhere. */
     public const FONT_ALIASES = ['great-vibes', 'cormorant-garamond', 'montserrat', 'tiro-bangla', 'galada'];
 
@@ -34,16 +31,41 @@ class ThankYouCard
     protected const PREFIXES = ['md', 'mohammad', 'mohammed', 'muhammad', 'mohd', 'mst', 'mosammat', 'mosammot',
         'mrs', 'mr', 'ms', 'miss', 'dr', 'sk', 'sheikh', 'syed', 'sayed', 'engr', 'prof'];
 
+    /**
+     * Motivational, one language each, and never about the shop (owner,
+     * 2026-11-29: "it should be all motivational quote").
+     */
     public const DEFAULT_QUOTES = [
-        "ছোট্ট একটা উপহার, অনেকখানি ভালোবাসা।\nA little sparkle, made just for you.",
-        "আপনার হাসিটাই সবচেয়ে সুন্দর গয়না।\nYour smile is the finest jewel you own.",
-        "নিজেকে ভালোবাসুন — প্রতিদিন।\nWear it for no reason at all.",
-        "সুন্দর মুহূর্তগুলো যত্নে সাজিয়ে রাখুন।\nSome moments deserve to shine.",
-        "Thank you for choosing us.\nআপনার বিশ্বাসই আমাদের অনুপ্রেরণা।",
-        "Made to be worn, loved and remembered.\nভালো থাকুন, ঝলমলে থাকুন।",
+        'Shine in your own way.',
+        'You are stronger than you know.',
+        'Little by little, a little becomes a lot.',
+        'Be proud of how far you have come.',
+        'Your story is still being written — make it beautiful.',
+        'Bloom where you are planted.',
+        'Every day is a fresh start.',
+        'Believe in yourself, and the way will open.',
+        'Small steps every day lead to big dreams.',
+        'Kindness is the brightest thing you can wear.',
+        'You were made to shine.',
+        'Good things take time — keep going.',
+        'Carry your confidence like your favourite jewel.',
+        'নিজের আলোয় উজ্জ্বল হোন।',
+        'আপনি যতটা ভাবেন, তার চেয়েও বেশি শক্তিশালী।',
+        'প্রতিটি নতুন দিন, নতুন একটি শুরু।',
+        'ছোট ছোট পদক্ষেপেই বড় স্বপ্ন পূরণ হয়।',
+        'নিজের উপর বিশ্বাস রাখুন — পথ নিজেই খুলে যাবে।',
+        'হাসিমুখে এগিয়ে চলুন, সুন্দর দিন আসবেই।',
+        'আপনার গল্পটা আপনিই লিখবেন — সুন্দর করে লিখুন।',
+        'ধৈর্য রাখুন, ভালো কিছু সময় নিয়েই আসে।',
+        'নিজেকে ভালোবাসাই সবচেয়ে সুন্দর সাজ।',
+        'স্বপ্ন দেখুন, আর সাহস করে এগিয়ে যান।',
+        'যেখানেই থাকুন, ফুলের মতো ফুটে উঠুন।',
+        'দয়া আর হাসি — দুটোই কখনো পুরনো হয় না।',
+        'আজকের চেষ্টাই আগামীর সাফল্য।',
     ];
 
-    public const DEFAULT_CARE = 'Keep away from water, perfume and lotion. Wipe with a soft cloth and store in the pouch.';
+    /** One point per line. */
+    public const DEFAULT_CARE = "Keep away from water and perfume\nWipe with a soft, dry cloth\nStore in its pouch";
 
     /** @return string[] */
     public static function quotes(): array
@@ -55,9 +77,24 @@ class ThankYouCard
         return $saved !== [] ? $saved : self::DEFAULT_QUOTES;
     }
 
+    /** The care text as the owner saved it (one point per line). */
     public static function care(): string
     {
-        return trim((string) Setting::get('card_care', self::DEFAULT_CARE));
+        return trim(str_replace("\r\n", "\n", (string) Setting::get('card_care', self::DEFAULT_CARE)));
+    }
+
+    /**
+     * The care points. A paragraph saved before the points layout is split
+     * at its full stops, so an old setting still prints as points.
+     *
+     * @return string[]
+     */
+    public static function carePoints(): array
+    {
+        $care = self::care();
+        $parts = str_contains($care, "\n") ? explode("\n", $care) : preg_split('/(?<=[.।])\s+/u', $care);
+
+        return array_values(array_filter(array_map(fn ($p) => rtrim(trim((string) $p), '.।'), $parts), 'filled'));
     }
 
     public static function website(): string
@@ -90,6 +127,12 @@ class ThankYouCard
         return trim((string) Setting::get('card_signoff', '— Team '.store_name()));
     }
 
+    /** The shop's logo for the card, or null to fall back to the name. */
+    public static function logo(): ?string
+    {
+        return theme_asset(theme('logo')) ?: (theme_asset(theme('logo_mobile')) ?: null);
+    }
+
     /** "Dear ___," — the first name, without Md./Mst. and friends, in Title Case when typed in one case. */
     public static function firstName(Order $order): string
     {
@@ -120,6 +163,12 @@ class ThankYouCard
         return (bool) preg_match('/\p{Bengali}/u', $text);
     }
 
+    /** Western digits as Bangla ones: 30 → ৩০. */
+    public static function bnDigits(string $text): string
+    {
+        return strtr($text, ['0' => '০', '1' => '১', '2' => '২', '3' => '৩', '4' => '৪', '5' => '৫', '6' => '৬', '7' => '৭', '8' => '৮', '9' => '৯']);
+    }
+
     /**
      * The order's own message wins (the buyer's gift note, or one the owner
      * wrote for this customer); otherwise a quote from the list — random, but
@@ -142,8 +191,8 @@ class ThankYouCard
     }
 
     /**
-     * The quote as lines, each tagged with its script so Bangla and English get
-     * their own typeface.
+     * The message as lines, each tagged with its script so Bangla and English
+     * get their own typeface (a buyer's gift note may still mix them).
      *
      * @return array<int, array{text: string, bn: bool}>
      */
@@ -157,28 +206,40 @@ class ThankYouCard
     }
 
     /**
-     * The review codes for the left panel: one per product for up to three
-     * products, else one for the whole order.
-     *
-     * @return array<int, array{label: string, url: string, svg: string}>
+     * One QR code for the whole order (owner, 2026-11-29). It opens the
+     * order's review page, where each piece has its own stars and photos —
+     * one code is larger and quicker to scan than three small ones.
      */
-    public static function codes(Order $order): array
+    public static function qr(Order $order): array
     {
-        $products = $order->items
-            ->filter(fn ($i) => $i->product_id)
-            ->unique('product_id')
-            ->values();
+        $url = ReviewController::shortLink((string) $order->order_number);
 
-        $base = ReviewController::shortLink((string) $order->order_number);
+        return ['url' => $url, 'svg' => QrCode::svg($url, 2)];
+    }
 
-        $codes = $products->count() >= 1 && $products->count() <= self::MAX_CODES
-            ? $products->map(fn ($i) => [
-                'label' => (string) ($i->product?->name ?? $i->name ?? 'Your piece'),
-                'url' => $base.'/'.$i->product_id,
-            ])->all()
-            : [['label' => 'Review your order', 'url' => $base]];
+    /**
+     * The thank-you credit, said in Bangla on the card, or null while it is
+     * off. Credited when the parcel is delivered (WalletService::rewardForOrder),
+     * so the card says it "will be added" — the card can be read before the
+     * courier's update reaches the shop.
+     *
+     * @return array{title: string, text: string}|null
+     */
+    public static function rewardNote(Order $order): ?array
+    {
+        $amount = app(WalletService::class)->rewardAmount();
+        if ($amount <= 0) {
+            return null;
+        }
 
-        return array_map(fn ($c) => $c + ['svg' => QrCode::svg($c['url'], 2)], $codes);
+        $taka = '৳'.self::bnDigits((string) (int) round($amount));
+        $phone = bd_phone((string) $order->customer_phone);
+        $masked = strlen($phone) === 11 ? substr($phone, 0, 5).'•••'.substr($phone, -3) : 'এই';
+
+        return [
+            'title' => "আপনার জন্য {$taka} উপহার",
+            'text' => "ডেলিভারির পর {$taka} আপনার ওয়ালেটে জমা হবে। পরের অর্ডারে {$masked} নম্বরটি দিলেই দাম থেকে কেটে যাবে।",
+        ];
     }
 
     /** Inline @font-face rules for the card's typefaces only. */

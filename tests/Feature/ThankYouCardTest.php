@@ -100,21 +100,76 @@ class ThankYouCardTest extends TestCase
         );
     }
 
-    public function test_up_to_three_products_get_a_code_each_more_get_one(): void
+    public function test_one_code_opens_the_whole_orders_review_page(): void
     {
-        $three = $this->order('processing', '30020', 'A', 3);
-        $codes = ThankYouCard::codes($three->load('items.product'));
-        $this->assertCount(3, $codes);
-        $base = ReviewController::shortLink('30020');
-        $this->assertSame($base.'/'.$three->items[0]->product_id, $codes[0]['url']);
-        $this->assertSame('Piece 30020-1', $codes[0]['label']);
-        $this->assertStringStartsWith('<svg', $codes[0]['svg']);
+        $order = $this->order('processing', '30020', 'A', 3);
+        $qr = ThankYouCard::qr($order);
 
-        $four = $this->order('processing', '30021', 'B', 4);
-        $codes = ThankYouCard::codes($four->load('items.product'));
-        $this->assertCount(1, $codes);
-        $this->assertSame(ReviewController::shortLink('30021'), $codes[0]['url']);
-        $this->assertSame('Review your order', $codes[0]['label']);
+        $this->assertSame(ReviewController::shortLink('30020'), $qr['url']);
+        $this->assertStringStartsWith('<svg', $qr['svg']);
+
+        // Where it lands: every piece of the order, each reviewed on its own.
+        $order->update(['status' => 'delivered']);
+        $page = $this->get($qr['url'])->assertRedirect()->headers->get('Location');
+        $this->get($page)->assertOk()
+            ->assertInertia(fn ($p) => $p->component('ReviewInvite')->has('items', 3));
+    }
+
+    public function test_the_default_quotes_are_motivational_and_one_language_each(): void
+    {
+        $this->assertGreaterThanOrEqual(26, count(ThankYouCard::DEFAULT_QUOTES));
+
+        foreach (ThankYouCard::DEFAULT_QUOTES as $quote) {
+            $this->assertStringNotContainsString("\n", $quote);
+            // Bangla or English, never both.
+            $this->assertTrue(! ThankYouCard::isBangla($quote) || ! preg_match('/[A-Za-z]/', $quote), $quote);
+        }
+    }
+
+    public function test_care_prints_as_points_and_the_credit_in_bangla(): void
+    {
+        $this->assertCount(3, ThankYouCard::carePoints());   // the default
+
+        Setting::put('card_care', "Keep away from water\nWipe it gently\n");
+        $this->assertSame(['Keep away from water', 'Wipe it gently'], ThankYouCard::carePoints());
+        // A paragraph saved before the points layout still prints as points.
+        Setting::put('card_care', 'Keep it dry. Store it in the pouch.');
+        $this->assertSame(['Keep it dry', 'Store it in the pouch'], ThankYouCard::carePoints());
+
+        $order = $this->order('processing', '30050', 'Nusrat');
+        $note = ThankYouCard::rewardNote($order);
+        $this->assertSame('আপনার জন্য ৳৩০ উপহার', $note['title']);
+        $this->assertStringContainsString('01712•••678', $note['text']);
+
+        Setting::put('order_reward_amount', 0);
+        $this->assertNull(ThankYouCard::rewardNote($order));
+    }
+
+    public function test_a_delivered_order_earns_the_thank_you_credit_once(): void
+    {
+        $order = $this->order('processing', '30060', 'Nusrat');
+        $wallet = app(\App\Services\WalletService::class);
+        $move = fn (string $status) => app(\App\Actions\TransitionOrderStatus::class)->handle($order->fresh(), $status, null, 'Admin');
+
+        $move('delivered');
+        $this->assertSame(30.0, $wallet->balanceFor('01712345678'));
+
+        // Flip-flopping the status never pays twice.
+        $move('shipped');
+        $move('delivered');
+        $this->assertSame(30.0, $wallet->balanceFor('01712345678'));
+
+        // A delivered order that comes back takes its credit back.
+        $move('returned');
+        $this->assertSame(0.0, $wallet->balanceFor('01712345678'));
+    }
+
+    public function test_a_cancelled_order_earns_nothing(): void
+    {
+        $order = $this->order('processing', '30070', 'Nusrat');
+        app(\App\Actions\TransitionOrderStatus::class)->handle($order, 'cancelled', null, 'Admin');
+
+        $this->assertSame(0.0, app(\App\Services\WalletService::class)->balanceFor('01712345678'));
     }
 
     public function test_a_scanned_product_code_opens_the_review_page_on_that_piece(): void
@@ -136,18 +191,22 @@ class ThankYouCardTest extends TestCase
     {
         $this->actingAs($this->admin())->post(route('admin.orders.card-templates.save'), [
             'quotes' => ["ভালো থাকুন।\nStay lovely.", '', '  '],
-            'care' => 'Keep it dry.',
+            'care' => "Keep it dry\nStore it in the pouch",
             'website' => 'noychoy.com',
             'facebook' => 'fb.com/noychoy',
             'signoff' => '— With love, NoyChoy',
+            'reward' => 50,
         ])->assertRedirect()->assertSessionHas('success');
 
         $this->assertSame(["ভালো থাকুন।\nStay lovely."], ThankYouCard::quotes());
+        $this->assertSame(50.0, app(\App\Services\WalletService::class)->rewardAmount());
         $this->order('processing', '30040', 'Nusrat');
 
         $this->get('/admin/orders/cards')->assertOk()
             ->assertSee('Stay lovely.')
-            ->assertSee('Keep it dry.')
+            ->assertSee('<li>Keep it dry</li>', false)
+            ->assertSee('<li>Store it in the pouch</li>', false)
+            ->assertSee('আপনার জন্য ৳৫০ উপহার')
             ->assertSee('fb.com/noychoy')
             ->assertSee('— With love, NoyChoy');
 
