@@ -388,26 +388,26 @@ html {
     background-clip: text;
     -webkit-text-fill-color: transparent;
     color: transparent;
-    /* Shine + colour flow on a 12s loop; the letters breathe apart and back
-       together on their own slower 6s loop (owner, 2026-10-24). */
-    animation: wordmark-shine 12s linear infinite, wordmark-breathe 6s ease-in-out infinite;
+    /* Calmed (owner, 2026-11-29: "looks distracting"). It used to loop for
+       ever — a 12s shine and colour drift, and the letters breathing apart and
+       back every 6s, which shifted the whole header while people read. Now the
+       spacing is fixed, the light crosses once as the page opens, and the
+       colours come to rest. */
+    letter-spacing: 0.02em;
+    background-position: 0% 0, 25% 0;
+    animation: wordmark-shine 2.4s var(--ease-lux) 0.6s 1 both;
     padding: 0.08em 0.04em 0.12em;   /* room for the italic and the descender inside the clip */
-}
-@keyframes wordmark-breathe {
-    0%, 100% { letter-spacing: -0.01em; }
-    50%      { letter-spacing: 0.16em; }
 }
 @keyframes wordmark-shine {
     0%   { background-position: 100% 0, 0% 0; }
-    20%  { background-position: 0% 0, 20% 0; }
-    100% { background-position: 0% 0, 100% 0; }
+    100% { background-position: 0% 0, 25% 0; }
 }
-.wordmark-glint { opacity: 0; transform-origin: center; animation: wordmark-glint 12s var(--ease-lux) infinite; }
+/* The glint flashes once as the light leaves the last letter, then rests. */
+.wordmark-glint { opacity: 0.75; transform-origin: center; animation: wordmark-glint 2.4s var(--ease-lux) 0.6s 1 both; }
 @keyframes wordmark-glint {
-    0%, 14%  { opacity: 0; transform: scale(0.3) rotate(0deg); }
-    21%      { opacity: 1; transform: scale(1) rotate(45deg); }
-    30%      { opacity: 0; transform: scale(0.4) rotate(90deg); }
-    100%     { opacity: 0; transform: scale(0.3) rotate(90deg); }
+    0%, 55%  { opacity: 0; transform: scale(0.3) rotate(0deg); }
+    75%      { opacity: 1; transform: scale(1) rotate(45deg); }
+    100%     { opacity: 0.75; transform: scale(0.75) rotate(90deg); }
 }
 
 /* Product cards: the lift lives on the image well, not the whole card. */

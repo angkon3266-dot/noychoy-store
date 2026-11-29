@@ -221,10 +221,11 @@ function wordmarkName(home, storeName) {
     return storeName;
 }
 
-// The wordmark: the brand's navy and orange drifting through the letters, a
-// band of light passing over them every twelve seconds, and a small glint at
-// the end of the name as the light leaves. All of it in app.css (.wordmark),
-// and all of it still for reduced-motion visitors.
+// The wordmark: the brand's navy and orange through the letters, one band of
+// light crossing them as the page opens, and a small glint at the end of the
+// name as the light leaves — then everything rests (calmed 2026-11-29; it used
+// to loop for ever). All of it in app.css (.wordmark), and all of it still for
+// reduced-motion visitors.
 function Wordmark({ name, compact = false }) {
     const dot = name.indexOf('.');
     const base = dot > 0 ? name.slice(0, dot) : name;
