@@ -25,7 +25,7 @@ use App\Models\Setting;
 class ThankYouCard
 {
     /** Font families the card uses — built by Vite (see vite.config.js), never preloaded elsewhere. */
-    public const FONT_ALIASES = ['great-vibes', 'cormorant-garamond', 'montserrat', 'tiro-bangla', 'galada'];
+    public const FONT_ALIASES = ['great-vibes', 'cormorant-garamond', 'montserrat', 'noto-serif-bengali', 'galada'];
 
     /** Honorifics a Bangladeshi name often starts with — "Dear Md," reads wrong. */
     protected const PREFIXES = ['md', 'mohammad', 'mohammed', 'muhammad', 'mohd', 'mst', 'mosammat', 'mosammot',

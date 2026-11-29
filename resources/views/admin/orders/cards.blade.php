@@ -26,15 +26,17 @@
          * generous margins, everything on the centre line of its panel.
          * Three type voices only — a script for the name, a book serif for the
          * words that matter, a small tracked sans for the practical lines —
-         * plus Tiro Bangla wherever the text is Bangla.
+         * plus Noto Serif Bengali wherever the text is Bangla, chosen over
+         * Tiro Bangla for its real semibold and bold (2026-11-29: bigger, bolder
+         * type to fill the panels).
          */
         * { box-sizing: border-box; margin: 0; padding: 0; }
         :root {
             --f-sans: 'Montserrat', 'Helvetica Neue', Arial, sans-serif;
             --f-serif: 'Cormorant Garamond', Garamond, Georgia, serif;
             --f-script: 'Great Vibes', 'Segoe Script', 'Brush Script MT', cursive;
-            --f-bn: 'Tiro Bangla', 'Noto Serif Bengali', 'Nirmala UI', 'Vrinda', serif;
-            --f-bn-script: 'Galada', 'Tiro Bangla', 'Nirmala UI', serif;
+            --f-bn: 'Noto Serif Bengali', 'Nirmala UI', 'Vrinda', serif;
+            --f-bn-script: 'Galada', 'Noto Serif Bengali', 'Nirmala UI', serif;
             --ink: #000; --gold: #a8854f; --hair: #dccfb8;
         }
         body { background: #e9e7e3; color: var(--ink); font-family: var(--f-sans); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -60,43 +62,44 @@
         .card .fold { position: absolute; left: 50.8mm; top: 0; bottom: 0; border-left: .1mm solid var(--hair); }
         .panel { width: 50.8mm; height: 100%; position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
 
-        .label { font: 600 5.2pt/1 var(--f-sans); letter-spacing: .3em; text-transform: uppercase; color: var(--ink); padding-left: .3em; }
-        .label.bn { font: 600 6.8pt/1 var(--f-bn); letter-spacing: .04em; padding-left: 0; }
-        .orn { display: flex; align-items: center; gap: 1.6mm; margin: 3mm 0 2.6mm; }
+        .label { font: 700 6pt/1 var(--f-sans); letter-spacing: .26em; text-transform: uppercase; color: var(--ink); padding-left: .26em; }
+        .label.bn { font: 700 8pt/1 var(--f-bn); letter-spacing: .04em; padding-left: 0; }
+        .orn { display: flex; align-items: center; gap: 1.6mm; margin: 2.6mm 0 2.3mm; }
         .orn::before, .orn::after { content: ''; width: 7mm; border-top: .12mm solid var(--hair); }
         .orn i { width: 1.1mm; height: 1.1mm; background: var(--gold); transform: rotate(45deg); }
 
         /* Left: the house */
-        .left { padding: 6.5mm 4.6mm 5mm; }
-        .logo { max-height: 9.5mm; max-width: 30mm; object-fit: contain; display: block; }
+        .left { padding: 5.5mm 4mm 4.6mm; }
+        .logo { max-height: 10.5mm; max-width: 30mm; object-fit: contain; display: block; }
         .brand { font: 600 12pt/1 var(--f-serif); letter-spacing: .2em; text-transform: uppercase; padding-left: .2em; }
-        .site { margin-top: 2.2mm; font: 500 5.8pt/1 var(--f-sans); letter-spacing: .26em; text-transform: uppercase; color: var(--ink); padding-left: .26em; }
-        .fb { margin-top: 1.4mm; font: 500 5.8pt/1.2 var(--f-sans); color: var(--ink); display: flex; align-items: center; gap: .9mm; }
-        .fb svg { width: 2.3mm; height: 2.3mm; flex: none; }
-        .care { margin-top: 1.8mm; list-style: none; text-align: left; max-width: 38mm; }
-        .care li { position: relative; padding-left: 2.6mm; font: 500 5.8pt/1.38 var(--f-sans); color: var(--ink); }
+        .site { margin-top: 2mm; font: 600 6.8pt/1 var(--f-sans); letter-spacing: .22em; text-transform: uppercase; color: var(--ink); padding-left: .22em; }
+        .fb { margin-top: 1.3mm; font: 600 6.4pt/1.2 var(--f-sans); color: var(--ink); display: flex; align-items: center; gap: .9mm; }
+        .fb svg { width: 2.6mm; height: 2.6mm; flex: none; }
+        .care { margin-top: 1.7mm; list-style: none; text-align: left; max-width: 42mm; }
+        .care li { position: relative; padding-left: 2.6mm; font: 500 6.4pt/1.38 var(--f-sans); color: var(--ink); }
         .care li + li { margin-top: .5mm; }
-        .care li::before { content: ''; position: absolute; left: .2mm; top: .55em; width: .9mm; height: .9mm; background: var(--gold); transform: rotate(45deg); }
-        .care.bn li { font: 7pt/1.45 var(--f-bn); }
-        .review { margin-top: auto; padding-top: 2.6mm; display: flex; flex-direction: column; align-items: center; }
-        .qr { margin-top: 1.8mm; padding: 1.1mm; border: .12mm solid var(--hair); border-radius: 1mm; }
-        .qr svg { width: 19mm; height: 19mm; display: block; }
-        .review .bn { margin-top: 1.6mm; font: 6.5pt/1.3 var(--f-bn); color: var(--ink); }
-        .ref { position: absolute; left: 2.4mm; bottom: 1.8mm; font: 500 4.8pt/1 var(--f-sans); color: var(--ink); letter-spacing: .06em; }
+        .care li::before { content: ''; position: absolute; left: .2mm; top: .62em; width: .9mm; height: .9mm; background: var(--gold); transform: rotate(45deg); }
+        .care.bn li { font: 400 7.8pt/1.4 var(--f-bn); }
+        .review { margin-top: auto; padding-top: 2.4mm; display: flex; flex-direction: column; align-items: center; }
+        .qr { margin-top: 1.6mm; padding: 1.1mm; border: .12mm solid var(--hair); border-radius: 1mm; }
+        .qr svg { width: 20mm; height: 20mm; display: block; }
+        .review .bn { margin-top: 1.5mm; font: 600 7.4pt/1.3 var(--f-bn); color: var(--ink); }
+        .ref { position: absolute; left: 2.4mm; bottom: 1.8mm; font: 600 5.2pt/1 var(--f-sans); color: var(--ink); letter-spacing: .06em; }
 
         /* Right: the note */
-        .right { padding: 7mm 5.5mm; }
+        .right { padding: 6mm 4.6mm; }
         .note { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; width: 100%; }
-        .dear { font: 17pt/1.05 var(--f-script); color: var(--ink); }
-        .dear.bn { font: 14pt/1.3 var(--f-bn-script); }
-        .qmark { font: 600 24pt/.5 var(--f-serif); color: var(--ink); margin-top: 4.2mm; height: 3.4mm; }
-        .quote { margin-top: 1.2mm; max-width: 38.5mm; }
+        .dear { font: 21pt/1.05 var(--f-script); color: var(--ink); }
+        .dear.bn { font: 17pt/1.3 var(--f-bn-script); }
+        .qmark { font: 600 30pt/.5 var(--f-serif); color: var(--ink); margin-top: 4.8mm; height: 4.2mm; }
+        .quote { margin-top: 1.6mm; max-width: 41.5mm; }
         .quote p { text-wrap: balance; }
         .quote p + p { margin-top: 1.4mm; }
-        .quote .en { font: italic 500 11.5pt/1.28 var(--f-serif); color: var(--ink); }
-        .quote .bn { font: 10.5pt/1.55 var(--f-bn); color: var(--ink); }
-        .quote.long .en { font-size: 10pt; } .quote.long .bn { font-size: 9.3pt; }
-        .quote.xlong .en { font-size: 8.6pt; } .quote.xlong .bn { font-size: 8pt; }
+        .quote .en { font: italic 600 14pt/1.24 var(--f-serif); color: var(--ink); }
+        .quote .bn { font: 700 13pt/1.5 var(--f-bn); color: var(--ink); }
+        .quote.short .en { font-size: 16pt; } .quote.short .bn { font-size: 15pt; }
+        .quote.long .en { font-size: 12pt; } .quote.long .bn { font-size: 11.2pt; }
+        .quote.xlong .en { font-size: 10pt; } .quote.xlong .bn { font-size: 9.4pt; }
 
         /* Screen-only editing tools */
         .tools { position: absolute; top: 1.2mm; right: 1.2mm; display: flex; gap: 1mm; opacity: 0; transition: opacity .15s; }
@@ -148,7 +151,7 @@
             @php
                 $order = $c['order'];
                 $len = mb_strlen($c['quote']);
-                $size = $len > 130 ? 'xlong' : ($len > 70 ? 'long' : '');
+                $size = $len > 130 ? 'xlong' : ($len > 70 ? 'long' : ($len <= 30 ? 'short' : ''));
             @endphp
             <div class="card {{ $c['custom'] ? 'edited' : '' }}" data-order="{{ $order->id }}"
                  data-quote-index="{{ $c['quoteIndex'] }}"
@@ -248,6 +251,7 @@
             p.textContent = line;
             box.appendChild(p);
         });
+        box.classList.toggle('short', text.length <= 30);
         box.classList.toggle('long', text.length > 70 && text.length <= 130);
         box.classList.toggle('xlong', text.length > 130);
     }

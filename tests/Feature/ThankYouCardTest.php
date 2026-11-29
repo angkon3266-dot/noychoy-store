@@ -204,6 +204,6 @@ class ThankYouCardTest extends TestCase
             $this->markTestSkipped('No built font manifest here.');
         }
         $this->assertStringNotContainsString('Great Vibes', $css);
-        $this->assertStringNotContainsString('Tiro Bangla', $css);
+        $this->assertStringNotContainsString('Noto Serif Bengali', $css);
     }
 }
