@@ -211,10 +211,14 @@
                                 // older order's variant_id can point at a row that is gone:
                                 // fall back to the live variant with the same size/colour.
                                 $norm = fn ($a) => collect($a ?? [])->map(fn ($v) => (string) $v)->sortKeys()->all();
-                                $itemVariant = $item->variant
-                                    ?? ($itemProduct?->has_variants && $item->attributes
-                                        ? $itemProduct->variants->first(fn ($v) => $norm($v->attributes) === $norm($item->attributes))
-                                        : null);
+                                // Only for a product that is sized today: a simple product can
+                                // still hold leftover variant rows, and editing one of those
+                                // would re-derive its price from them.
+                                $itemVariant = ! $itemProduct?->has_variants ? null
+                                    : ($item->variant?->product_id === $itemProduct->id ? $item->variant
+                                        : ($item->attributes
+                                            ? $itemProduct->variants->first(fn ($v) => $norm($v->attributes) === $norm($item->attributes))
+                                            : null));
                                 // Prefer the exact variation's photo, same as the packing label,
                                 // so the picture matches the colour/size actually ordered.
                                 $itemImg = $item->variant?->image?->url ?? $itemProduct?->thumbnail;
@@ -225,9 +229,8 @@
                                 $stockNow = $itemVariant ? (int) $itemVariant->stock_quantity : (int) $itemProduct?->stock_quantity;
                             @endphp
                             <tbody class="border-t border-ink-100 first:border-t-0"
-                                   x-data="orderItemQuick({{ Illuminate\Support\Js::from($quickable ? ($itemVariant
-                                        ? route('admin.products.variant-quick', [$itemProduct, $itemVariant])
-                                        : route('admin.products.quick', $itemProduct)) : null) }}, {{ $tracksStock ? $stockNow : 'null' }})">
+                                   x-data="{ open: false, stock: {{ $tracksStock ? $stockNow : 'null' }} }"
+                                   @product-saved="if (stock !== null) stock = $event.detail.stock_quantity">
                             <tr>
                                 <td class="px-5 py-3">
                                     <div class="flex items-center gap-3">
@@ -278,38 +281,7 @@
                                      "Amend amounts" is for the order's own figures. --}}
                                 <tr x-show="open" x-cloak>
                                     <td colspan="3" class="bg-ink-50/60 px-5 py-3">
-                                        <form @submit.prevent="save($event.target)" class="flex flex-wrap items-end gap-3">
-                                            @csrf @method('PATCH')
-                                            <div>
-                                                <label class="label">Price (৳)</label>
-                                                <input name="price" type="number" step="0.01" min="0" class="input py-1 w-24 text-xs"
-                                                       value="{{ $itemVariant ? $itemVariant->effective_price : $itemProduct->price }}">
-                                            </div>
-                                            <div>
-                                                <label class="label">Compare-at (৳)</label>
-                                                <input name="compare_at_price" type="number" step="0.01" min="0" class="input py-1 w-24 text-xs" placeholder="None"
-                                                       value="{{ $itemVariant ? $itemVariant->compare_at_price : $itemProduct->compare_at_price }}">
-                                            </div>
-                                            <div>
-                                                <label class="label">Stock{{ $itemVariant ? ' ('.collect($itemVariant->attributes)->implode(' / ').')' : '' }}</label>
-                                                <input name="stock_quantity" type="number" min="0" class="input py-1 w-20 text-xs"
-                                                       value="{{ $tracksStock ? $stockNow : '' }}" @disabled(! $tracksStock) placeholder="∞"
-                                                       @if(! $tracksStock) title="Stock isn't tracked for this product — turn it on in the editor." @endif>
-                                            </div>
-                                            @unless($itemVariant)
-                                                <div>
-                                                    <label class="label">Status</label>
-                                                    <select name="status" class="input py-1 w-28 text-xs">
-                                                        <option value="published" @selected($itemProduct->status === 'published')>Published</option>
-                                                        <option value="draft" @selected($itemProduct->status === 'draft')>Draft</option>
-                                                    </select>
-                                                </div>
-                                            @endunless
-                                            <button class="btn-primary text-xs py-1.5" :disabled="busy"
-                                                    x-text="busy ? 'Saving…' : 'Save'">Save</button>
-                                            <span class="text-xs" x-show="message" x-text="message"
-                                                  :class="state === 'error' ? 'text-red-600' : 'text-green-700'"></span>
-                                        </form>
+                                        @include('admin.products._quick-form', ['product' => $itemProduct, 'variant' => $itemVariant])
                                         <p class="mt-2 text-[11px] text-ink-700/50">
                                             Updates the product in the catalogue — this order keeps the price it was placed at.
                                             @if($itemVariant) Only the {{ collect($itemVariant->attributes)->implode(' / ') }} option changes. @endif

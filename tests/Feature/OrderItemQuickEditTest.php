@@ -61,7 +61,7 @@ class OrderItemQuickEditTest extends TestCase
     protected function order(Product $p, array $item = []): Order
     {
         $order = Order::create([
-            'order_number' => '30001', 'customer_name' => 'Linda', 'customer_phone' => '01712345678',
+            'order_number' => (string) (30001 + Order::count()), 'customer_name' => 'Linda', 'customer_phone' => '01712345678',
             'shipping_address' => 'Chattogram', 'subtotal' => 1150, 'shipping_cost' => 80, 'discount' => 0,
             'total' => 1230, 'payment_method' => 'cod', 'payment_status' => 'unpaid',
             'status' => 'processing', 'source' => 'web',
@@ -147,5 +147,54 @@ class OrderItemQuickEditTest extends TestCase
         $p->refresh();
         $this->assertSame(0, $p->stock_quantity);
         $this->assertFalse($p->in_stock);
+    }
+
+    // ── Orders list ──────────────────────────────────────────────────────────
+
+    public function test_the_orders_list_shows_what_each_customer_ordered(): void
+    {
+        $p = $this->product();
+        $p->images()->create(['path' => 'products/blush-hero.webp', 'position' => 0, 'is_primary' => true]);
+        $this->order($p, ['quantity' => 2]);
+
+        $this->actingAs($this->admin())->get('/admin/orders')
+            ->assertOk()
+            ->assertSee('Products')
+            ->assertSee('products/blush-hero.webp', false)
+            ->assertSee('×2');
+    }
+
+    public function test_the_prepare_panel_links_and_quick_edits_each_piece(): void
+    {
+        $simple = $this->product();
+        $this->order($simple);
+        $sized = $this->variable();
+        $size7 = $sized->variants->firstWhere('stock_quantity', 3);
+        $this->order($sized, ['variant_id' => $size7->id, 'attributes' => ['Size' => '7']]);
+
+        $res = $this->actingAs($this->admin())->get('/admin/orders')->assertOk();
+
+        $res->assertSee(route('admin.products.edit', $simple), false)
+            ->assertSee($this->js(route('admin.products.quick', $simple)), false)
+            ->assertSee(route('admin.products.edit', $sized), false);
+        // A sized piece gets one form per size.
+        foreach ($sized->variants as $v) {
+            $res->assertSee($this->js(route('admin.products.variant-quick', [$sized, $v])), false);
+        }
+    }
+
+    public function test_leftover_size_rows_on_a_simple_product_are_never_edited(): void
+    {
+        $p = $this->product(['price' => 1150]);
+        $stale = $p->variants()->create(['attributes' => ['Size' => '6'], 'price' => 300, 'stock_quantity' => 1, 'is_active' => true]);
+        $order = $this->order($p, ['variant_id' => $stale->id, 'attributes' => ['Size' => '6']]);
+
+        $this->actingAs($this->admin())->get('/admin/orders/'.$order->id)
+            ->assertOk()
+            ->assertSee($this->js(route('admin.products.quick', $p)), false)
+            ->assertDontSee($this->js(route('admin.products.variant-quick', [$p, $stale])), false);
+
+        $this->patchJson(route('admin.products.variant-quick', [$p, $stale]), ['stock_quantity' => 9])->assertNotFound();
+        $this->assertEquals(1150, $p->fresh()->price);
     }
 }

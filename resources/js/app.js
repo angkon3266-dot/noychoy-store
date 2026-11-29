@@ -887,14 +887,15 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    // ── Admin: quick-edit a product (or one size/colour) from an order ──────
-    // Saves over fetch so the order page — and anything typed on it — stays put.
-    window.Alpine.data('orderItemQuick', (url, stock) => ({
-        open: false,
+    // ── Admin: quick-edit a product (or one size/colour) ───────────────────
+    // The form in admin/products/_quick-form, on the order page and the orders
+    // list's "To prepare" panel. Saves over fetch so the page — and anything
+    // typed on it — stays put, then fires a bubbling `product-saved` event
+    // with the server's figures so the stock line around it can repaint.
+    window.Alpine.data('productQuick', (url) => ({
         busy: false,
         state: 'idle',
         message: '',
-        stock,
 
         async save(form) {
             if (this.busy || !url) return;
@@ -911,14 +912,14 @@ document.addEventListener('alpine:init', () => {
                     const first = data.errors ? Object.values(data.errors)[0]?.[0] : null;
                     throw new Error(first || data.message || `Couldn't save (${res.status}).`);
                 }
-                if (this.stock !== null && data.stock_quantity !== undefined) this.stock = data.stock_quantity;
                 this.state = 'saved';
                 this.message = '✓ Saved';
+                this.$dispatch('product-saved', data);
             } catch (e) {
                 this.state = 'error';
                 // A TypeError is the network itself ("Failed to fetch").
                 this.message = (e instanceof TypeError || !e.message)
-                    ? 'Couldn\'t reach the store — try again.' : e.message;
+                    ? "Couldn't reach the store — try again." : e.message;
             } finally {
                 this.busy = false;
             }

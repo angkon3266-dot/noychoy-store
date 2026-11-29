@@ -284,6 +284,7 @@
                 <tr>
                     <th class="px-3 py-3 w-8"><input type="checkbox" :checked="allChecked" @change="toggleAll($event)"></th>
                     <th class="px-4 py-3">Order</th><th class="px-4 py-3">Customer</th>
+                    <th class="px-4 py-3">Products</th>
                     @if($bdCourierOn)
                         <th class="px-4 py-3" title="This customer's delivery record across every courier (BDCourier)">Courier History</th>
                     @endif
@@ -347,6 +348,33 @@
                                             <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 18.15h-.01a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.83 2.42a8.19 8.19 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.16.24-.64.8-.79.97-.14.16-.29.18-.54.06-.25-.13-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.5.11-.11.25-.29.37-.43.13-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.47c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.11-.22-.17-.47-.29Z"/>
                                         </svg>
                                     </a>
+                                @endif
+                            </div>
+                        </td>
+                        {{-- What was ordered, at a glance: the ordered size/colour's own
+                             photo when it has one, the product's otherwise. --}}
+                        <td class="px-4 py-3">
+                            @php
+                                $thumbs = $order->items;
+                                $shown = $thumbs->take(4);
+                            @endphp
+                            <div class="flex items-center gap-1">
+                                @foreach($shown as $ti)
+                                    @php $tImg = $ti->variant?->image?->url ?? $ti->product?->thumbnail; @endphp
+                                    <span class="relative w-9 h-9 rounded-md bg-ink-100 overflow-hidden shrink-0 ring-1 ring-ink-100"
+                                          title="{{ $ti->name }}{{ $ti->attributes ? ' ('.collect($ti->attributes)->implode(', ').')' : '' }} × {{ $ti->quantity }}">
+                                        @if($tImg)
+                                            <img src="{{ $tImg }}" alt="{{ $ti->name }}" class="w-full h-full object-cover" loading="lazy">
+                                        @else
+                                            <span class="grid h-full w-full place-items-center text-[9px] text-ink-700/40">?</span>
+                                        @endif
+                                        @if($ti->quantity > 1)
+                                            <span class="absolute bottom-0 right-0 rounded-tl bg-ink-900/75 px-1 text-[9px] font-semibold leading-tight text-white">×{{ $ti->quantity }}</span>
+                                        @endif
+                                    </span>
+                                @endforeach
+                                @if($thumbs->count() > $shown->count())
+                                    <span class="text-[11px] text-ink-700/50 pl-0.5" title="{{ $thumbs->slice(4)->pluck('name')->implode(', ') }}">+{{ $thumbs->count() - $shown->count() }}</span>
                                 @endif
                             </div>
                         </td>
@@ -436,7 +464,7 @@
                         <td class="px-4 py-3 text-ink-700/60">{{ $order->created_at->format('d M, g:i a') }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $bdCourierOn ? 10 : 9 }}" class="px-4 py-10 text-center text-ink-700/50">No orders found.</td></tr>
+                    <tr><td colspan="{{ $bdCourierOn ? 11 : 10 }}" class="px-4 py-10 text-center text-ink-700/50">No orders found.</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -455,20 +483,60 @@
             delivered parcels left out.
         </p>
         @forelse($processingItems as $it)
-            <div class="flex items-start gap-2.5 py-2 border-b border-ink-50 last:border-0 text-sm">
-                <span class="w-10 h-10 rounded-md bg-ink-100 overflow-hidden shrink-0">
-                    @if($it->product_id && ($processingImages[$it->product_id] ?? null))
-                        <img src="{{ $processingImages[$it->product_id] }}" alt="" class="w-full h-full object-cover" loading="lazy">
-                    @endif
-                </span>
-                <div class="min-w-0 flex-1">
-                    <div class="truncate">{{ $it->name }}</div>
-                    <div class="text-[11px] text-ink-700/45">
-                        @if($it->product_id)ID #{{ $processingSerials[$it->product_id] ?? $it->product_id }}@else (deleted) @endif
-                        · {{ $it->orders }} order{{ $it->orders > 1 ? 's' : '' }}
+            @php
+                $pp = $it->product_id ? ($processingProducts[$it->product_id] ?? null) : null;
+                $ppVariants = $pp?->has_variants ? $pp->variants : collect();
+                // A sized product with no sizes left has nothing safe to quick-edit.
+                $ppQuick = $pp && (! $pp->has_variants || $ppVariants->isNotEmpty());
+                $ppTracks = $pp && ($pp->has_variants || $pp->manage_stock);
+            @endphp
+            <div class="py-2 border-b border-ink-50 last:border-0 text-sm"
+                 x-data="{ open: false, stock: {{ $ppTracks ? (int) $pp->stock_quantity : 'null' }} }"
+                 @product-saved="if (stock !== null) stock = $event.detail.product_stock ?? $event.detail.stock_quantity">
+                <div class="flex items-start gap-2.5">
+                    <span class="w-10 h-10 rounded-md bg-ink-100 overflow-hidden shrink-0">
+                        @if($it->product_id && ($processingImages[$it->product_id] ?? null))
+                            <img src="{{ $processingImages[$it->product_id] }}" alt="" class="w-full h-full object-cover" loading="lazy">
+                        @endif
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        @if($pp)
+                            <a href="{{ route('admin.products.edit', $pp) }}" target="_blank" rel="noopener"
+                               class="block truncate hover:text-gold-700 hover:underline" title="Open this product's editor in a new tab">{{ $it->name }}</a>
+                        @else
+                            <div class="truncate">{{ $it->name }}</div>
+                        @endif
+                        <div class="text-[11px] text-ink-700/45">
+                            @if($it->product_id)ID #{{ $processingSerials[$it->product_id] ?? $it->product_id }}@else (deleted) @endif
+                            · {{ $it->orders }} order{{ $it->orders > 1 ? 's' : '' }}
+                        </div>
+                        @if($pp)
+                            <div class="text-[11px] mt-0.5 flex flex-wrap items-center gap-x-2">
+                                @if($ppTracks)
+                                    <span :class="stock > 0 ? 'text-green-700' : 'text-red-600'"
+                                          x-text="stock > 0 ? stock + ' in stock' : 'Out of stock'">{{ $pp->stock_quantity > 0 ? $pp->stock_quantity.' in stock' : 'Out of stock' }}</span>
+                                @endif
+                                @if($pp->status !== 'published')<span class="text-ink-700/50 capitalize">· {{ $pp->status }}</span>@endif
+                                @if($ppQuick)
+                                    <button type="button" @click="open = !open" class="text-gold-700 hover:underline"
+                                            x-text="open ? 'Close' : 'Quick edit'">Quick edit</button>
+                                @endif
+                            </div>
+                        @endif
                     </div>
+                    <span class="shrink-0 font-semibold text-gold-700">×{{ $it->qty }}</span>
                 </div>
-                <span class="shrink-0 font-semibold text-gold-700">×{{ $it->qty }}</span>
+                @if($ppQuick)
+                    <div x-show="open" x-cloak class="mt-2 rounded-md bg-ink-50/70 p-2.5 space-y-2.5">
+                        @if($pp->has_variants)
+                            @foreach($ppVariants as $ppv)
+                                @include('admin.products._quick-form', ['product' => $pp, 'variant' => $ppv])
+                            @endforeach
+                        @else
+                            @include('admin.products._quick-form', ['product' => $pp, 'variant' => null])
+                        @endif
+                    </div>
+                @endif
             </div>
         @empty
             <p class="text-sm text-ink-700/50">

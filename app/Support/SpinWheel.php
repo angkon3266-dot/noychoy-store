@@ -326,6 +326,10 @@ class SpinWheel
         session([self::SESSION_KEY => $spin]);
         Cookie::queue(self::COOKIE, json_encode($spin), $this->holdMinutes());
 
+        // For the wheel report: every spin, "Try again" included, with where
+        // the spinner came from.
+        \App\Models\SpinWheelSpin::log($segment, $coupon?->code, $cart->subtotal());
+
         return ['ok' => true, 'index' => $index, 'result' => $this->present($spin, $cart)];
     }
 

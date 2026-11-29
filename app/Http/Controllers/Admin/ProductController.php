@@ -779,7 +779,9 @@ class ProductController extends Controller
      */
     public function quickVariantUpdate(Request $request, Product $product, ProductVariant $variant)
     {
-        abort_unless($variant->product_id === $product->id, 404);
+        // A simple product can still hold leftover variant rows; re-deriving
+        // its price from those would overwrite the price it actually sells at.
+        abort_unless($variant->product_id === $product->id && $product->has_variants, 404);
 
         $data = $request->validate([
             'price' => ['nullable', 'numeric', 'min:0'],

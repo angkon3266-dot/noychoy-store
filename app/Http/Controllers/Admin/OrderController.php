@@ -84,7 +84,9 @@ class OrderController extends Controller
             ->when($selected->isNotEmpty(), fn ($q) => $q->whereIn('status', $selected->all()))
             ->when($term !== '', $search)
             ->withCount('items')
-            ->with('shipment')
+            // The Products column's thumbnails: the ordered size/colour's own
+            // photo when it has one, the product's otherwise.
+            ->with(['shipment', 'items.product.images', 'items.variant.image'])
             ->latest()
             ->paginate(20)
             ->withQueryString();
@@ -122,8 +124,10 @@ class OrderController extends Controller
             ->groupBy('product_id', 'name')
             ->orderByDesc('qty')
             ->get();
+        // Variants too: the panel links each piece to its editor and can
+        // quick-edit its price and stock — per size for a sized product.
         $processingProducts = Product::whereIn('id', $processingItems->pluck('product_id')->filter())
-            ->with('images')->get();
+            ->with(['images', 'variants' => fn ($v) => $v->orderBy('id')])->get();
         $processingSerials = $processingProducts->pluck('serial', 'id');
         $processingImages = $processingProducts->mapWithKeys(fn ($p) => [$p->id => $p->thumbnail]);
 
@@ -197,6 +201,7 @@ class OrderController extends Controller
             'processingItems' => $processingItems,
             'processingSerials' => $processingSerials,
             'processingImages' => $processingImages,
+            'processingProducts' => $processingProducts->keyBy('id'),
             'trashed' => $trashed,
             'trashCount' => Order::onlyTrashed()->count(),
             // Courier wallet, cached — if it runs dry, bookings start failing,

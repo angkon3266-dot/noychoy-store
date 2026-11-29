@@ -122,6 +122,11 @@
             total() { return this.segs.reduce((n, s) => n + (Math.max(0, +s.weight) || 0), 0) },
             chance(s) { const t = this.total(); return t ? Math.round((Math.max(0, +s.weight) || 0) / t * 1000) / 10 : 0 },
          }">
+    <a href="{{ route('admin.offers.spin-report') }}"
+       class="mb-3 flex items-center justify-between gap-3 rounded-md border border-gold-200 bg-gold-50 px-3 py-2 text-sm text-gold-800 hover:bg-gold-100">
+        <span>📊 <strong>Spin report</strong> — spins, prizes, discount given and where spinners came from</span>
+        <span aria-hidden="true">→</span>
+    </a>
     <p class="text-xs text-ink-700/60 mb-3">
         A casino-style wheel. It pops up while a visitor browses (once per visit), and is also in the menu, a floating
         button, a homepage band (move or hide it in Appearance → Homepage), the cart and the top of the checkout.
