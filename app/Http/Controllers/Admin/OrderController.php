@@ -1652,7 +1652,10 @@ class OrderController extends Controller
      */
     protected function releaseStockOnDelete(Order $order): void
     {
-        if (! $order->stock_restored && ! in_array($order->status, Order::NOT_SALES, true)) {
+        // Only while the pieces are still on the shelf. A shipped or delivered
+        // order's goods have left the shop: trashing one put phantom stock back
+        // and let the shop oversell (review, 2026-11-29).
+        if (! $order->stock_restored && in_array($order->status, ['pending', 'confirmed', 'processing', 'booked'], true)) {
             $this->adjustStock($order, +1);
             $order->update(['stock_restored' => true]);
         }
@@ -2026,99 +2029,65 @@ class OrderController extends Controller
         return back()->with($ok ? 'success' : 'error', $ok ? 'SMS sent.' : 'SMS failed (check SMS settings/logs).');
     }
 
-    // ── Thank-you cards (6×6 cm inserts printed with the parcel) ─────────────
-
-    /** Saved message templates, always including the two built-in defaults. */
-    public static function cardTemplates(): array
-    {
-        $saved = Setting::get('thankyou_templates', []);
-
-        return is_array($saved) && $saved !== [] ? $saved : [
-            ['name' => 'New customer', 'text' => "Dear {name},\n\nThank you for your first order with {store}. We hope this piece brings you joy — and we'd be delighted to see you again."],
-            ['name' => 'Repeat customer', 'text' => "Dear {name},\n\nThank you for coming back to {store}. It means the world to us. Enjoy your new piece — you have wonderful taste."],
-        ];
-    }
-
-    /** Printed card dimensions in millimetres (Appearance → Cards & print). */
-    public static function cardSize(): array
-    {
-        return [
-            'w' => max(30, min(150, (int) theme('card_w', 60))),
-            'h' => max(30, min(200, (int) theme('card_h', 60))),
-        ];
-    }
-
-    /** Fill {name} / {store} / {order_number} for one order. */
-    public static function renderCardText(string $text, Order $order): string
-    {
-        return strtr($text, [
-            '{name}' => trim((string) $order->customer_name),
-            '{store}' => store_name(),
-            '{order_number}' => (string) $order->order_number,
-        ]);
-    }
+    // ── Thank-you cards: the folded 4 × 3.5 inch insert (App\Support\ThankYouCard) ──
 
     /**
-     * The message that will print for this order: its own override if one was
-     * saved, otherwise the new- or repeat-customer default.
+     * What the right-hand panel will say for this order: its own message (the
+     * buyer's gift note, or one written for this customer), else its quote.
      */
     public static function cardMessageFor(Order $order): string
     {
-        if (filled($order->card_message)) {
-            return static::renderCardText((string) $order->card_message, $order);
-        }
-
-        $templates = collect(static::cardTemplates());
-        $isRepeat = (int) ($order->customer?->total_orders ?? 0) > 1;
-        $name = Setting::get($isRepeat ? 'thankyou_default_repeat' : 'thankyou_default_new', $isRepeat ? 'Repeat customer' : 'New customer');
-        $tpl = $templates->firstWhere('name', $name) ?? $templates->first();
-
-        return static::renderCardText((string) ($tpl['text'] ?? ''), $order);
+        return \App\Support\ThankYouCard::quoteFor($order);
     }
 
-    /** Template manager: edit the message library and pick the two defaults. */
+    /** The card's words: quotes, care line, website, Facebook page, sign-off. */
     public function cardSettings()
     {
+        $card = \App\Support\ThankYouCard::class;
+
         return view('admin.orders.card-templates', [
-            'templates' => static::cardTemplates(),
-            'defaultNew' => Setting::get('thankyou_default_new', 'New customer'),
-            'defaultRepeat' => Setting::get('thankyou_default_repeat', 'Repeat customer'),
-            'size' => static::cardSize(),
+            'quotes' => $card::quotes(),
+            'care' => $card::care(),
+            'website' => (string) Setting::get('card_website', ''),
+            'websiteDefault' => $card::website(),
+            'facebook' => (string) Setting::get('card_facebook', ''),
+            'facebookDefault' => $card::facebook(),
+            'signoff' => $card::signoff(),
         ]);
     }
 
     public function saveCardSettings(Request $request)
     {
         $data = $request->validate([
-            'templates' => ['required', 'array', 'min:1'],
-            'templates.*.name' => ['nullable', 'string', 'max:60'],
-            'templates.*.text' => ['nullable', 'string', 'max:400'],
-            'default_new' => ['nullable', 'string', 'max:60'],
-            'default_repeat' => ['nullable', 'string', 'max:60'],
+            'quotes' => ['required', 'array', 'min:1', 'max:100'],
+            'quotes.*' => ['nullable', 'string', 'max:300'],
+            'care' => ['nullable', 'string', 'max:200'],
+            'website' => ['nullable', 'string', 'max:60'],
+            'facebook' => ['nullable', 'string', 'max:80'],
+            'signoff' => ['nullable', 'string', 'max:60'],
         ]);
 
-        // Keep only fully-filled rows so an empty "add another" row can't create
-        // a blank template that then prints blank cards.
-        $templates = collect($data['templates'])
-            ->filter(fn ($t) => filled($t['name'] ?? null) && filled($t['text'] ?? null))
-            ->map(fn ($t) => ['name' => trim($t['name']), 'text' => trim($t['text'])])
-            ->values()->all();
+        // An empty "add another" row must not become a blank card.
+        $quotes = collect($data['quotes'])
+            ->map(fn ($q) => trim(str_replace(["\r\n", "\r"], "\n", (string) $q)))
+            ->filter()->values()->all();
 
-        if ($templates === []) {
-            return back()->with('error', 'Keep at least one template with a name and a message.');
+        if ($quotes === []) {
+            return back()->withInput()->with('error', 'Keep at least one quote.');
         }
 
-        Setting::put('thankyou_templates', $templates);
-        Setting::put('thankyou_default_new', $data['default_new'] ?? $templates[0]['name']);
-        Setting::put('thankyou_default_repeat', $data['default_repeat'] ?? $templates[0]['name']);
+        Setting::put('card_quotes', $quotes);
+        Setting::put('card_care', trim((string) ($data['care'] ?? '')));
+        Setting::put('card_website', trim((string) ($data['website'] ?? '')));
+        Setting::put('card_facebook', trim((string) ($data['facebook'] ?? '')));
+        Setting::put('card_signoff', trim((string) ($data['signoff'] ?? '')));
 
-        return back()->with('success', 'Thank-you card messages saved.');
+        return back()->with('success', 'Thank-you card saved.');
     }
 
     /**
-     * Printable 6×6 cm thank-you cards for the given orders (or all recent).
-     * Each card picks the new-customer or repeat-customer template based on
-     * how many orders that phone has placed, unless one is forced via ?template.
+     * The print sheet: folded cards, six to an A4, for the orders being packed
+     * (or the ones selected on the orders list).
      */
     public function cards(Request $request)
     {
@@ -2127,7 +2096,7 @@ class OrderController extends Controller
         // Cards are packing-slip inserts, so only orders being packed get one —
         // which now runs right up to the handover, since a booked order is still
         // sitting in the shop waiting for its label.
-        $orders = Order::with('customer')
+        $orders = Order::with(['customer', 'items.product'])
             ->whereIn('status', ['processing', 'booked'])
             ->when($ids, fn ($q) => $q->whereIn('id', $ids))
             ->latest()->take(300)->get();
@@ -2136,33 +2105,27 @@ class OrderController extends Controller
         // than silently printing fewer cards than they expected.
         $skipped = $ids ? count($ids) - $orders->count() : 0;
 
-        $templates = collect(static::cardTemplates());
-        $forced = $request->query('template');
-        $forcedTpl = filled($forced)
-            ? ($templates->firstWhere('name', $forced) ?? $templates->first())
-            : null;
+        $card = \App\Support\ThankYouCard::class;
+        $quotes = $card::quotes();
 
-        $cards = $orders->map(function (Order $order) use ($forcedTpl) {
-            // Forcing a template from the toolbar overrides everything (it's a
-            // deliberate one-off), otherwise the order's own saved message wins,
-            // then the new/repeat default.
-            $text = $forcedTpl
-                ? static::renderCardText((string) ($forcedTpl['text'] ?? ''), $order)
-                : static::cardMessageFor($order);
-
-            return [
-                'order' => $order,
-                'text' => $text,
-                'custom' => ! $forcedTpl && filled($order->card_message),
-            ];
-        });
+        $cards = $orders->map(fn (Order $order) => [
+            'order' => $order,
+            'name' => $card::firstName($order),
+            'quote' => $card::quoteFor($order),
+            'quoteIndex' => $card::quoteIndex($order, count($quotes)),
+            'custom' => filled($order->card_message),
+            'codes' => $card::codes($order),
+        ]);
 
         return view('admin.orders.cards', [
             'cards' => $cards,
-            'templates' => $templates,
-            'forced' => $forced,
-            'size' => static::cardSize(),
+            'quotes' => $quotes,
             'skipped' => $skipped,
+            'website' => $card::website(),
+            'facebook' => $card::facebook(),
+            'care' => $card::care(),
+            'signoff' => $card::signoff(),
+            'fontCss' => $card::fontCss(),
         ]);
     }
 

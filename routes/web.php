@@ -213,8 +213,10 @@ Route::get('/order/{orderNumber}/review', [ReviewController::class, 'invite'])->
 // The short form of the same link, for SMS — a signed URL's 64-character
 // signature is most of a 160-character message. Throttled because its token is
 // shorter than a full signature, so guessing must stay expensive.
-Route::get('/r/{orderNumber}/{token}', [ReviewController::class, 'shortInvite'])
-    ->name('order.review.short')->middleware('throttle:20,1');
+// The thank-you card's QR codes add a product id, so the page opens on the
+// piece that was scanned (owner, 2026-11-29).
+Route::get('/r/{orderNumber}/{token}/{product?}', [ReviewController::class, 'shortInvite'])
+    ->name('order.review.short')->whereNumber('product')->middleware('throttle:20,1');
 // Turns the guest customer row a checkout created into a real login. Gated by
 // proof the order is yours, never by the phone number alone.
 Route::post('/order/{orderNumber}/claim', [CheckoutController::class, 'claimAccount'])

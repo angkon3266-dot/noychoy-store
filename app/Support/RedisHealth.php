@@ -51,6 +51,14 @@ class RedisHealth
     {
         static::$fallenBack = false;
 
+        // config:cache / optimize boot the providers and then write config()
+        // to bootstrap/cache/config.php. Swapping here during an outage would
+        // bake 'database' into that file and keep the site off Redis long after
+        // it recovered (2026-11-29).
+        if (static::cachingConfig()) {
+            return;
+        }
+
         $cacheOnRedis = config('cache.default') === 'redis';
         $sessionsOnRedis = config('session.driver') === 'redis';
         if (! $cacheOnRedis && ! $sessionsOnRedis) {
@@ -72,6 +80,16 @@ class RedisHealth
             $changes['session.store'] = null;
         }
         config($changes);
+    }
+
+    /** True while the config cache is being (re)built. Same test as SystemConfig\ConfigApplier. */
+    public static function cachingConfig(): bool
+    {
+        if (! app()->runningInConsole()) {
+            return false;
+        }
+
+        return in_array($_SERVER['argv'][1] ?? '', ['config:cache', 'optimize', 'config:clear'], true);
     }
 
     public static function fallenBack(): bool

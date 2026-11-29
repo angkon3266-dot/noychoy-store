@@ -76,6 +76,8 @@ class RunAbandonedCartSms extends Command
             ->where('recovered', false)
             ->whereNull('sms_reminded_at')
             ->whereNotNull('phone')
+            // A number blocked after it left the cart is not chased.
+            ->whereNotIn('phone', \App\Models\BlockedPhone::select('phone'))
             ->where('item_count', '>', 0)
             ->where('updated_at', '<=', now()->subMinutes($delayMinutes))
             ->where('updated_at', '>=', now()->subHours($maxHours));

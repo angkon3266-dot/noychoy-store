@@ -14,7 +14,7 @@ class SetProductVariants extends ProductTool
 {
     protected string $name = 'set_product_variants';
 
-    protected string $description = 'REPLACES all of a product\'s options and variants (e.g. Size 6/7/8, Colour Gold/Silver) with the list you pass — the same rebuild the admin form does on save, so existing variant ids change. Pass the complete list every time. An empty variants list turns it back into a simple product. The product\'s stock becomes the sum of its variants\' stock. Call get_product first to see the current variants.';
+    protected string $description = 'REPLACES all of a product\'s options and variants (e.g. Size 6/7/8, Colour Gold/Silver) with the list you pass — the same rebuild the admin form does on save, so existing variant ids change. Pass the complete list every time. An empty variants list turns it back into a simple product. The product\'s stock becomes the sum of its variants\' stock, and its price (and compare-at) follow the cheapest variant — unless a variant has no price of its own, in which case the product price is left as it is. Call get_product first to see the current variants.';
 
     public function schema(JsonSchema $schema): array
     {

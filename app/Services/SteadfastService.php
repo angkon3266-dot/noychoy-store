@@ -636,6 +636,16 @@ class SteadfastService
             return false;
         }
 
+        // In-flight news never reopens an order that is settled here. A parcel
+        // the shop cancelled is still "pending" at the courier on its way back,
+        // and every tracking update was flipping the order to shipped and
+        // taking its restocked pieces off the shelf again (review, 2026-11-29).
+        // A final verdict (delivered, returned…) still lands through
+        // applyCourierVerdict().
+        if (in_array($order->status, ['delivered', 'partially_delivered', 'cancelled', 'returned'], true)) {
+            return false;
+        }
+
         $progress = match (strtolower(trim((string) $raw))) {
             'hold' => 'processing',
             'pending' => 'shipped',

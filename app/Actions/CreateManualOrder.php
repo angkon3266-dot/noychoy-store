@@ -141,7 +141,9 @@ class CreateManualOrder
             // never passed through TransitionOrderStatus. Now nothing is taken
             // and the flag says the stock is free, so moving it to a live
             // status later takes it then, like any cancelled order.
-            $holdsStock = ($data['status'] ?? 'confirmed') !== 'cancelled';
+            // Returned and partially delivered (= cancelled) are not sales
+            // either: nothing ever releases their stock (2026-11-29).
+            $holdsStock = ! in_array($data['status'] ?? 'confirmed', \App\Models\Order::NOT_SALES, true);
 
             $order = $this->createWithUniqueNumber([
                 'stock_restored' => ! $holdsStock,

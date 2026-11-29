@@ -182,6 +182,8 @@ class CatalogApi
 
             $validImageIds = $product->images()->pluck('id')->flip();
             $total = 0;
+            $cheapest = null;
+            $inherits = false;
 
             foreach ($variants as $row) {
                 $attrs = collect((array) ($row['attributes'] ?? []))
@@ -193,7 +195,7 @@ class CatalogApi
                 $total += $stock;
                 $imageId = (int) ($row['image_id'] ?? 0);
 
-                $product->variants()->create([
+                $variant = $product->variants()->create([
                     'attributes' => $attrs,
                     'sku' => $row['sku'] ?? null,
                     'price' => filled($row['price'] ?? null) ? (float) $row['price'] : null,
@@ -202,6 +204,25 @@ class CatalogApi
                     'image_id' => $validImageIds->has($imageId) ? $imageId : null,
                     'is_active' => true,
                 ]);
+
+                if ((float) $variant->price <= 0) {
+                    $inherits = true;
+                } elseif (! $cheapest || (float) $variant->price < (float) $cheapest->price) {
+                    $cheapest = $variant;
+                }
+            }
+
+            // The product's own price follows its cheapest variant, as the admin
+            // editor sets it (ProductController::update): cards, sorting and the
+            // "from" price read it. Compare-at only when it is a real discount.
+            // A variant with no price sells at the product price, so while one
+            // exists that price stays put: moving it would reprice that variant
+            // too (2026-11-29).
+            $pricing = [];
+            if ($cheapest && ! $inherits) {
+                $pricing['price'] = (float) $cheapest->price;
+                $pricing['compare_at_price'] = (float) $cheapest->compare_at_price > (float) $cheapest->price
+                    ? (float) $cheapest->compare_at_price : null;
             }
 
             // Options default to what the variants use, in first-seen order.
@@ -226,7 +247,7 @@ class CatalogApi
                 'manage_stock' => true,
                 'stock_quantity' => $total,
                 'in_stock' => $total > 0,
-            ]);
+            ] + $pricing);
         });
 
         app(StockAlertService::class)->handleProductChange($product->fresh(), $wasAvailable, $oldPrice);

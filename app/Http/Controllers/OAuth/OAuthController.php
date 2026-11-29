@@ -138,9 +138,16 @@ class OAuthController extends Controller
             return $this->page('oauth.error', ['message' => 'Only staff with access to this store\'s admin panel can connect Claude.'], 403);
         }
 
+        // Registration is open and client_name is self-chosen, so the name on
+        // this page proves nothing. Show where the code is actually sent, and
+        // warn loudly when that is not Claude (2026-11-29).
+        $redirectHost = strtolower((string) parse_url((string) $request->input('redirect_uri'), PHP_URL_HOST));
+
         return $this->page('oauth.authorize', [
             'client' => $client,
             'user' => $user,
+            'redirectHost' => $redirectHost,
+            'isClaudeHost' => $this->isClaudeHost($redirectHost),
             'params' => $request->only(['client_id', 'redirect_uri', 'response_type', 'code_challenge', 'code_challenge_method', 'state', 'scope', 'resource']),
             'sections' => array_values(array_filter(
                 ['products', 'categories', 'collections', 'menu', 'orders', 'customers', 'coupons', 'offers', 'reviews', 'dashboard'],
@@ -338,6 +345,18 @@ class OAuthController extends Controller
 
         return $parts['scheme'] === 'https'
             || ($parts['scheme'] === 'http' && in_array($parts['host'], ['localhost', '127.0.0.1', '[::1]'], true));
+    }
+
+    /** claude.ai / claude.com or a subdomain of either. Other hosts are allowed, just flagged. */
+    private function isClaudeHost(string $host): bool
+    {
+        foreach (['claude.ai', 'claude.com'] as $domain) {
+            if ($host === $domain || str_ends_with($host, '.'.$domain)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function withQuery(string $uri, array $params): string

@@ -25,7 +25,8 @@ class CreateCollection extends CollectionTool
 
     protected function run(Request $request): Response
     {
-        $input = self::input($request->all(), ['type' => 'smart', 'match' => 'all', 'sort' => 'new', 'is_active' => 1]);
+        // meta_sync on unless asked otherwise, as the admin form's box starts ticked.
+        $input = self::input($request->all(), ['type' => 'smart', 'match' => 'all', 'sort' => 'new', 'is_active' => 1, 'meta_sync' => 1]);
         $message = AdminAction::run(CollectionController::class, 'store', $input);
 
         $collection = Collection::where('name', $input['name'])->latest('id')->first();

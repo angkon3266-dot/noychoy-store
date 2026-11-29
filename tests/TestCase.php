@@ -21,5 +21,7 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         Setting::flushMemo();
+        // Same trap: a number blocked in one test stayed "blocked" in the next.
+        \App\Models\BlockedPhone::forgetMemo();
     }
 }

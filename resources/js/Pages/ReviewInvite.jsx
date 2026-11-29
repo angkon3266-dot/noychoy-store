@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import Layout from '../Shared/Chrome/Layout';
 import Icon from '../Shared/Icons';
@@ -10,8 +10,18 @@ import Icon from '../Shared/Icons';
 // prefill the buyer's phone — so a review arriving from our own request would
 // come back unverified. Here the phone travels as a hidden field, which is what
 // earns the "Verified buyer" badge on the way in.
-export default function ReviewInvite({ order, items, perk }) {
+export default function ReviewInvite({ order, items, perk, focus }) {
     const { props } = usePage();
+    const focusRef = useRef(null);
+
+    // Scanned from one product's QR code on the thank-you card: that piece
+    // first, and in view (owner, 2026-11-29).
+    const ordered = focus
+        ? [...items].sort((a, b) => (b.productId === focus) - (a.productId === focus))
+        : items;
+    useEffect(() => {
+        focusRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, []);
 
     // Which products this browser has just submitted, so the card can flip to
     // a thank-you without a round trip. The server-side `done` flag covers
@@ -50,9 +60,10 @@ export default function ReviewInvite({ order, items, perk }) {
             )}
 
             <div className="mt-8 space-y-5">
-                {items.map((item) => (
+                {ordered.map((item) => (
                     <ReviewCard
                         key={item.productId}
+                        cardRef={item.productId === focus ? focusRef : undefined}
                         item={item}
                         order={order}
                         done={item.done || justDone.includes(item.productId)}
@@ -64,7 +75,7 @@ export default function ReviewInvite({ order, items, perk }) {
     );
 }
 
-function ReviewCard({ item, order, done, onDone }) {
+function ReviewCard({ item, order, done, onDone, cardRef }) {
     const { props } = usePage();
     const [rating, setRating] = useState(0);
     const [hover, setHover] = useState(0);
@@ -85,7 +96,7 @@ function ReviewCard({ item, order, done, onDone }) {
     };
 
     return (
-        <div className="card p-5">
+        <div ref={cardRef} className="card p-5 scroll-mt-24">
             <div className="flex items-start gap-4">
                 {item.image
                     ? <img src={item.image} alt="" className="w-20 h-20 rounded-lg object-cover border border-ink-100 shrink-0" />

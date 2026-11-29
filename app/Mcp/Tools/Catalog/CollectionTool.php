@@ -33,6 +33,7 @@ abstract class CollectionTool extends StoreTool
             'sort' => $schema->string()->enum(['new', 'price_asc', 'price_desc', 'name', 'popular', 'best_selling']),
             'is_active' => $schema->boolean(),
             'show_in_menu' => $schema->boolean()->description('Offer it in the menu builder (it still has to be added with update_menu).'),
+            'meta_sync' => $schema->boolean()->description('Keep a matching product set in the Meta catalogue for ads. On by default; false deletes the set from Meta.'),
             'meta_title' => $schema->string(),
             'meta_description' => $schema->string(),
         ];
@@ -57,7 +58,7 @@ abstract class CollectionTool extends StoreTool
                 'value' => isset($r['value']) ? (string) $r['value'] : null,
             ], array_filter($args['rules'], 'is_array')));
         }
-        foreach (['is_active', 'show_in_menu'] as $flag) {
+        foreach (['is_active', 'show_in_menu', 'meta_sync'] as $flag) {
             if (array_key_exists($flag, $args)) {
                 $args[$flag] = filter_var($args[$flag], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
             }
@@ -80,6 +81,7 @@ abstract class CollectionTool extends StoreTool
             'sort' => $c->sort,
             'is_active' => (bool) $c->is_active,
             'show_in_menu' => (bool) $c->show_in_menu,
+            'meta_sync' => (bool) $c->meta_sync,
             'description' => $c->description,
             'meta_title' => $c->meta_title,
             'meta_description' => $c->meta_description,

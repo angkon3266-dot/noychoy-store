@@ -253,6 +253,41 @@
                     <a href="{{ route('admin.customers.show', $customer) }}" class="text-xs text-gold-700 hover:underline">Open customer →</a>
                 </div>
             @endif
+
+            {{-- Block the number from the lead itself (owner, 2026-11-29) —
+                 the same list as Customers → Blocked numbers. --}}
+            @if($blockedPhone)
+                <div class="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
+                    <p class="font-medium">🚫 This number is blocked from ordering.</p>
+                    @if($blockedPhone->reason)<p class="mt-0.5">{{ $blockedPhone->reason }}</p>@endif
+                    <p class="mt-0.5 text-red-800/60">Blocked {{ store_time($blockedPhone->created_at)->format('d M Y') }}{{ $blockedPhone->blockedBy ? ' by '.$blockedPhone->blockedBy->name : '' }}</p>
+                    @if($canBlock)
+                        <form action="{{ route('admin.customers.blocked.destroy', $blockedPhone) }}" method="POST" class="mt-1.5"
+                              onsubmit="return confirm(@js('Let '.$cart->phone.' order again?'))">
+                            @csrf @method('DELETE')
+                            <button class="font-medium underline hover:no-underline">Unblock</button>
+                        </form>
+                    @endif
+                </div>
+            @elseif($canBlock && bd_phone((string) $cart->phone) !== '')
+                <div x-data="{ blocking: false }" class="mt-3 border-t border-ink-100 pt-3">
+                    <button type="button" x-show="!blocking" @click="blocking = true" class="text-xs text-red-600 hover:underline">🚫 Block this number</button>
+                    <form x-show="blocking" x-cloak action="{{ route('admin.customers.blocked.quick') }}" method="POST" class="space-y-2"
+                          onsubmit="return confirm(@js('Block '.$cart->phone.'? They will not be able to place an order.'))">
+                        @csrf
+                        <input type="hidden" name="phone" value="{{ $cart->phone }}">
+                        <div>
+                            <label class="label text-xs" for="block-reason">Why — shown on the blocked list</label>
+                            <input id="block-reason" name="reason" value="Abandoned cart" maxlength="200" class="input py-1.5 text-sm">
+                        </div>
+                        <p class="text-[11px] text-ink-700/50">They will not be able to order — on the site, through the chat assistant, or typed in by staff — and this lead will not be texted.</p>
+                        <div class="flex items-center gap-2">
+                            <button class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">Block {{ $cart->phone }}</button>
+                            <button type="button" @click="blocking = false" class="text-xs text-ink-700/60 hover:underline">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            @endif
         </div>
 
         <div class="card p-5 text-sm">

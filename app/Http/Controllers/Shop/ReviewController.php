@@ -35,14 +35,17 @@ class ReviewController extends Controller
      * its own three-way allow list, and nothing about who may read or write a
      * review changes here.
      */
-    public function shortInvite(string $orderNumber, string $token)
+    public function shortInvite(string $orderNumber, string $token, ?string $product = null)
     {
         if (! hash_equals(static::shortToken($orderNumber), strtolower($token))) {
             return redirect()->route('track')
                 ->with('error', 'That review link is not valid. Please look your order up below.');
         }
 
-        return redirect()->to(URL::signedRoute('order.review', ['orderNumber' => $orderNumber]));
+        return redirect()->to(URL::signedRoute('order.review', array_filter([
+            'orderNumber' => $orderNumber,
+            'focus' => $product !== null ? (int) $product : null,
+        ])));
     }
 
     /** The opaque half of a short review link. */
@@ -107,6 +110,8 @@ class ReviewController extends Controller
                     'done' => in_array((int) $i->product_id, $done, true),
                 ])->values(),
             'perk' => $loyalty->enabled() ? $loyalty->reviewPoints() : 0,
+            // The product whose QR code on the thank-you card was scanned.
+            'focus' => (int) $request->query('focus') ?: null,
         ])->withViewData(['pageTitle' => 'Rate your order']);
     }
 

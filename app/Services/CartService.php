@@ -296,6 +296,30 @@ class CartService
     protected function spinGiftHold(): array|false
     {
         return $this->memo('spin_gift_hold', function () {
+            $line = $this->spinGiftLine();
+            if (! $line) {
+                return false;
+            }
+
+            $ladderFree = app(\App\Support\GiftLadder::class)->freeUnitsByLine($this);
+            $item = $this->items()->firstWhere('key', $line['key']);
+
+            return $item && (int) $item['qty'] - ($ladderFree[$line['key']] ?? 0) >= 1 ? $line : false;
+        });
+    }
+
+    /**
+     * The bag line carrying the wheel's free gift, from the coupon row and the
+     * bag alone — it never asks the reward ladder, because the ladder asks it:
+     * the gift unit is not a piece she paid for, so it must not count towards
+     * a rung (review, 2026-11-29 — a ৳1,000 ring plus a ৳500 wheel gift had
+     * unlocked "2 pieces → 10% off", 10% of ৳1,500 included).
+     *
+     * @return array{key:string, coupon_id:int}|false
+     */
+    public function spinGiftLine(): array|false
+    {
+        return $this->memo('spin_gift_line', function () {
             $coupon = $this->storedCoupon();
 
             if (! $coupon || $coupon->source !== \App\Support\SpinWheel::SOURCE || $coupon->applies_to !== 'products'
@@ -306,10 +330,9 @@ class CartService
             }
 
             $giftId = (int) (($coupon->product_ids ?? [])[0] ?? 0);
-            $ladderFree = app(\App\Support\GiftLadder::class)->freeUnitsByLine($this);
 
             foreach ($this->items() as $item) {
-                if ((int) $item['product_id'] === $giftId && (int) $item['qty'] - ($ladderFree[$item['key']] ?? 0) >= 1) {
+                if ((int) $item['product_id'] === $giftId && (int) $item['qty'] >= 1) {
                     return ['key' => $item['key'], 'coupon_id' => (int) $coupon->id];
                 }
             }

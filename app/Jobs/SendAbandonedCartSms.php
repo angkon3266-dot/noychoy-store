@@ -45,6 +45,11 @@ class SendAbandonedCartSms implements ShouldQueue
             return;
         }
 
+        // Blocked after the lead was captured: the shop does not chase them.
+        if (\App\Models\BlockedPhone::blocks($cart->phone)) {
+            return;
+        }
+
         // Signed, and it rebuilds the cart on the far side — a bare link to the
         // shop would land them on an empty cart and waste the message.
         $link = URL::signedRoute('cart.restore', ['cart' => $cart->id]);

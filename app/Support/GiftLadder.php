@@ -157,7 +157,18 @@ class GiftLadder
      */
     public function resolve(CartService $cart): array
     {
-        return $this->resolveItems($cart->items());
+        $items = $cart->items();
+
+        // The spin wheel's free gift is not a piece she paid for: one unit of
+        // it never counts towards a rung, nor into a percentage rung's base.
+        if ($gift = $cart->spinGiftLine()) {
+            $items = $items
+                ->map(fn ($i) => $i['key'] === $gift['key'] ? array_merge($i, ['qty' => (int) $i['qty'] - 1]) : $i)
+                ->filter(fn ($i) => $i['qty'] > 0)
+                ->values();
+        }
+
+        return $this->resolveItems($items);
     }
 
     /**

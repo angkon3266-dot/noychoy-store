@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Jobs\SendAbandonedCartSms;
 use App\Models\AbandonedCart;
 use App\Models\AbandonedCartContact;
+use App\Models\BlockedPhone;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Visit;
@@ -82,8 +83,15 @@ class AbandonedCartController extends Controller
             // Abandoned list can never be read as a different filter.
             ->appends(['filter' => $filter]);
 
+        // Which of these numbers are already refused, so the list can say so
+        // instead of offering to chase them (owner, 2026-11-29).
+        $pagePhones = $carts->pluck('phone')->filter()->unique()->values()->all();
+        $blocked = $pagePhones === [] ? [] : BlockedPhone::whereIn('phone', $pagePhones)->pluck('phone')->flip()->all();
+
         return view('admin.abandoned.index', [
             'carts' => $carts,
+            'blocked' => $blocked,
+            'canBlock' => (bool) $request->user()?->canAccess('customers'),
             'filter' => $filter,
             'filters' => self::FILTERS,
             'q' => $q,
@@ -127,6 +135,9 @@ class AbandonedCartController extends Controller
             // Whether this number has bought before, and how those parcels went.
             'insight' => app(CustomerInsight::class)->forPhone($cart->phone),
             'customer' => Customer::firstWhere('phone', $cart->phone),
+            'blockedPhone' => bd_phone((string) $cart->phone) === '' ? null
+                : BlockedPhone::with('blockedBy:id,name')->where('phone', bd_phone((string) $cart->phone))->first(),
+            'canBlock' => (bool) request()->user()?->canAccess('customers'),
             // Only resolvable for carts captured after the visitor token was
             // stored on the row — older leads simply have no source.
             'attribution' => $cart->visitor_token ? Visit::attributionFor($cart->visitor_token) : [],
@@ -205,6 +216,10 @@ class AbandonedCartController extends Controller
             return back()->with('warning', 'This cart was already recovered — no message sent.');
         }
 
+        if (BlockedPhone::blocks($cart->phone)) {
+            return back()->with('warning', 'This number is blocked — no message sent.');
+        }
+
         if (! app(SmsService::class)->isEnabled()) {
             return back()->with('error', 'SMS is off or missing credentials. Turn it on under Settings → Integrations first.');
         }
@@ -234,7 +249,7 @@ class AbandonedCartController extends Controller
             // Not "action": a field of that name shadows form.action in the
             // browser, and the admin's ajax layer then posts to
             // "[object HTMLInputElement]" — a 404 with no obvious cause.
-            'bulk_action' => ['required', 'string', 'in:sms,contacted,delete'],
+            'bulk_action' => ['required', 'string', 'in:sms,contacted,block,delete'],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
         ]);
@@ -245,9 +260,15 @@ class AbandonedCartController extends Controller
             return back()->with('warning', 'Nothing selected.');
         }
 
+        // Blocking is a Customers-section decision, wherever the button sits.
+        if ($data['bulk_action'] === 'block' && ! $request->user()?->canAccess('customers')) {
+            abort(403);
+        }
+
         return match ($data['bulk_action']) {
             'sms' => $this->bulkSms($carts, $request->user()?->id),
             'contacted' => $this->bulkContacted($carts, $request->user()?->id),
+            'block' => $this->bulkBlock($carts, $request->user()?->id),
             default => $this->bulkDelete($carts),
         };
     }
@@ -261,10 +282,16 @@ class AbandonedCartController extends Controller
         $queued = 0;
         $recovered = 0;
         $recent = 0;
+        $blocked = 0;
 
         foreach ($carts as $cart) {
             if ($cart->recovered) {
                 $recovered++;
+
+                continue;
+            }
+            if (BlockedPhone::blocks($cart->phone)) {
+                $blocked++;
 
                 continue;
             }
@@ -284,6 +311,7 @@ class AbandonedCartController extends Controller
         $skipped = array_filter([
             $recovered ? "{$recovered} already recovered" : null,
             $recent ? "{$recent} texted in the last 24 hours" : null,
+            $blocked ? "{$blocked} blocked" : null,
         ]);
 
         return back()->with('success',
@@ -299,6 +327,31 @@ class AbandonedCartController extends Controller
         }
 
         return back()->with('success', $carts->count().' lead(s) marked as contacted.');
+    }
+
+    /**
+     * Block every selected number (owner, 2026-11-29) — the same list as
+     * Customers → Blocked numbers. The leads stay, marked, so the owner can
+     * still see what was left; they are no longer texted.
+     */
+    protected function bulkBlock($carts, ?int $userId)
+    {
+        $phones = $carts->pluck('phone')->map(fn ($p) => bd_phone((string) $p))->filter()->unique();
+
+        if ($phones->isEmpty()) {
+            return back()->with('warning', 'None of the selected leads has a number that can be blocked.');
+        }
+
+        $added = 0;
+        foreach ($phones as $phone) {
+            $added += BlockedPhone::block($phone, 'Abandoned cart', $userId)?->wasRecentlyCreated ? 1 : 0;
+        }
+        $already = $phones->count() - $added;
+
+        return back()->with('success', trim(
+            ($added ? $added.' number'.($added === 1 ? '' : 's').' blocked. ' : '')
+            .($already ? $already.' already blocked.' : '')
+        ));
     }
 
     protected function bulkDelete($carts)

@@ -155,11 +155,27 @@ class ExitOffer
         }
         // Never swap out a better or earned discount: a wheel prize, a code
         // she typed, or one assigned to her number.
-        if ($cart->coupon()) {
+        if ($cart->coupon() || $this->heldCode($cart)) {
             return 'A code is already on your order.';
         }
 
         return null;
+    }
+
+    /**
+     * A live code sitting on the cart that does not apply yet — a wheel prize
+     * waiting on its minimum, say. coupon() only returns one that applies now,
+     * so claiming used to overwrite it and the prize was gone for good
+     * (review, 2026-11-29).
+     */
+    protected function heldCode(CartService $cart): bool
+    {
+        $code = $cart->storedCouponCode();
+
+        return $code !== null && Coupon::where('code', $code)
+            ->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->exists();
     }
 
     protected function mint(): Coupon

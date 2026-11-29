@@ -23,6 +23,14 @@ export default defineConfig({
                     weights: [500, 600, 700],
                     subsets: ['latin'],
                 }),
+                // The printed thank-you card's typefaces (App\Support\ThankYouCard).
+                // Never preloaded, and kept out of the storefront's inline
+                // font CSS by brand_font_css() — only the card sheet loads them.
+                bunny('Great Vibes', { weights: [400], subsets: ['latin'], preload: false, optimizedFallbacks: false }),
+                bunny('Cormorant Garamond', { weights: [500, 600], styles: ['normal', 'italic'], subsets: ['latin'], preload: false, optimizedFallbacks: false }),
+                bunny('Montserrat', { weights: [500, 600], subsets: ['latin'], preload: false, optimizedFallbacks: false }),
+                bunny('Tiro Bangla', { weights: [400], subsets: ['bengali', 'latin'], preload: false, optimizedFallbacks: false }),
+                bunny('Galada', { weights: [400], subsets: ['bengali', 'latin'], preload: false, optimizedFallbacks: false }),
             ],
         }),
         tailwindcss(),

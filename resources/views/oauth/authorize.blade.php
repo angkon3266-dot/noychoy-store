@@ -27,12 +27,25 @@
                 @endforeach
             </ul>
 
-            <p class="text-xs text-ink-700/60 mb-6">
+            <p class="text-xs text-ink-700/60 mb-4">
                 Claude asks you before deleting anything, changing an order's status or texting a customer.
                 Every action is recorded in Admin → Claude connector, where you can also disconnect it at any time.
             </p>
 
-            <form method="POST" action="{{ route('oauth.approve') }}" class="flex gap-3">
+            {{-- Any app can register under any name; the return host is the part it cannot fake. --}}
+            <p class="text-sm text-ink-700 mb-4">
+                After you allow, you'll be sent to <strong class="font-mono break-all">{{ $redirectHost }}</strong>.
+            </p>
+
+            @unless($isClaudeHost)
+                <div class="rounded-lg border border-red-300 bg-red-50 p-3 mb-6 text-sm text-red-800" role="alert">
+                    <strong>This is not Claude.</strong>
+                    {{ $redirectHost }} is not a claude.ai or claude.com address, whatever name the app gives itself.
+                    Only allow it if you set this connection up yourself and know who runs that site — it will get the same access to your store as you.
+                </div>
+            @endunless
+
+            <form method="POST" action="{{ route('oauth.approve') }}" class="flex gap-3 mt-6">
                 @csrf
                 @foreach($params as $key => $value)
                     @if(is_string($value))

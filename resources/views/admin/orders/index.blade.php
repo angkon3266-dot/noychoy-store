@@ -487,7 +487,8 @@
                 $pp = $it->product_id ? ($processingProducts[$it->product_id] ?? null) : null;
                 $ppVariants = $pp?->has_variants ? $pp->variants : collect();
                 // A sized product with no sizes left has nothing safe to quick-edit.
-                $ppQuick = $pp && (! $pp->has_variants || $ppVariants->isNotEmpty());
+                $canProducts ??= (bool) auth()->user()?->canAccess('products');
+                $ppQuick = $canProducts && $pp && (! $pp->has_variants || $ppVariants->isNotEmpty());
                 $ppTracks = $pp && ($pp->has_variants || $pp->manage_stock);
             @endphp
             <div class="py-2 border-b border-ink-50 last:border-0 text-sm"
@@ -500,7 +501,7 @@
                         @endif
                     </span>
                     <div class="min-w-0 flex-1">
-                        @if($pp)
+                        @if($pp && $canProducts)
                             <a href="{{ route('admin.products.edit', $pp) }}" target="_blank" rel="noopener"
                                class="block truncate hover:text-gold-700 hover:underline" title="Open this product's editor in a new tab">{{ $it->name }}</a>
                         @else

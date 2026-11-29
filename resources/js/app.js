@@ -2508,46 +2508,6 @@ document.addEventListener('alpine:init', () => {
     // Product.jsx emit "prod-{id}-var-{variantId}" for a variant.
 
 
-/**
- * Live preview for the printed thank-you card (Appearance → Cards & print).
- * The size/spacing maths mirrors App\Support\CardDesign so the preview and the
- * printed sheet stay in agreement — change one, change the other.
- */
-    window.Alpine.data('cardDesigner', (cfg) => ({
-        ...cfg,
-        sample: 'Dear Rahim,\n\nThank you for your order. We hope this piece brings you joy.',
-
-        // A4 minus the 8 mm print margin, 4 mm between cards.
-        get cols() { return Math.max(1, Math.floor(198 / (this.w + 4))); },
-        get rows() { return Math.max(1, Math.floor(285 / (this.h + 4))); },
-        get fontStack() {
-            return this.font === 'custom' && this.font_custom
-                ? this.font_custom
-                : (this.fonts[this.font] || this.fonts.serif);
-        },
-        get base() { return Math.round(Math.min(this.w, this.h) * 0.16 * (this.scale / 100) * 100) / 100; },
-
-        get cardStyle() {
-            const valign = this.valign === 'top' ? 'flex-start' : this.valign === 'bottom' ? 'flex-end' : 'center';
-            const halign = this.align === 'left' ? 'flex-start' : this.align === 'right' ? 'flex-end' : 'center';
-            return `width:${this.w}mm;height:${this.h}mm;padding:${this.pad}mm;background:${this.bg};`
-                + `color:${this.color};font-family:${this.fontStack};display:flex;flex-direction:column;`
-                + `align-items:${halign};justify-content:${valign};text-align:${this.align};`;
-        },
-        get frameStyle() {
-            const b = this.border === 'none' ? 'border:0;'
-                : `border:${this.borderWidth}px ${this.border} ${this.borderColor};`;
-            return `position:absolute;inset:${this.inset}mm;pointer-events:none;${b}`;
-        },
-        get logoStyle() { return `max-height:${this.logoH}%;max-width:70%;object-fit:contain;margin-bottom:${this.gap}mm;`; },
-        get brandStyle() {
-            return `font-size:${this.base + 2.5}pt;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:${this.gap}mm;`;
-        },
-        get msgStyle() {
-            return `font-size:${this.base}pt;line-height:${this.line / 100};letter-spacing:${this.tracking / 100}em;`
-                + `text-transform:${this.upper ? 'uppercase' : 'none'};white-space:pre-line;width:100%;`;
-        },
-    }));
 });
 
 // Boot Alpine after all stores/components/plugins are registered above.

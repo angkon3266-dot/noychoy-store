@@ -207,6 +207,8 @@
                         @foreach($order->items as $item)
                             @php
                                 $itemProduct = $item->product;
+                                // Staff open orders but not products: no links or forms that 403.
+                                $canProducts ??= (bool) auth()->user()?->canAccess('products');
                                 // The full editor rebuilds variants on every save, so an
                                 // older order's variant_id can point at a row that is gone:
                                 // fall back to the live variant with the same size/colour.
@@ -224,7 +226,7 @@
                                 $itemImg = $item->variant?->image?->url ?? $itemProduct?->thumbnail;
                                 // A variable product whose ordered size no longer exists has
                                 // nothing safe to quick-edit here: the full editor still works.
-                                $quickable = $itemProduct && (! $itemProduct->has_variants || $itemVariant);
+                                $quickable = $canProducts && $itemProduct && (! $itemProduct->has_variants || $itemVariant);
                                 $tracksStock = $itemVariant || $itemProduct?->manage_stock;
                                 $stockNow = $itemVariant ? (int) $itemVariant->stock_quantity : (int) $itemProduct?->stock_quantity;
                             @endphp
@@ -241,7 +243,7 @@
                                             @endif
                                         </div>
                                         <div>
-                                            @if($itemProduct)
+                                            @if($itemProduct && $canProducts)
                                                 <a href="{{ route('admin.products.edit', $itemProduct) }}" target="_blank" rel="noopener"
                                                    class="hover:text-gold-700 hover:underline" title="Open this product's editor in a new tab">{{ $item->name }}</a>
                                             @else
@@ -265,8 +267,10 @@
                                                         <button type="button" @click="open = !open" class="text-gold-700 hover:underline"
                                                                 x-text="open ? 'Close' : 'Quick edit'">Quick edit</button>
                                                     @endif
-                                                    <a href="{{ route('admin.products.edit', $itemProduct) }}" target="_blank" rel="noopener"
-                                                       class="text-ink-700/60 hover:underline">Edit product ↗</a>
+                                                    @if($canProducts)
+                                                        <a href="{{ route('admin.products.edit', $itemProduct) }}" target="_blank" rel="noopener"
+                                                           class="text-ink-700/60 hover:underline">Edit product ↗</a>
+                                                    @endif
                                                 </div>
                                             @endif
                                         </div>
@@ -955,14 +959,14 @@
         <div class="card p-5">
             <h2 class="font-semibold mb-1">💌 Thank-you card</h2>
             <p class="text-xs text-ink-700/60 mb-3">
-                Printed message for this customer. Leave it empty to use the
-                {{ (int) ($order->customer?->total_orders ?? 0) > 1 ? 'repeat-customer' : 'new-customer' }} default.
-                <a href="{{ route('admin.orders.card-templates') }}" class="text-gold-700 underline">Edit defaults</a>
+                The words under “Dear {{ \App\Support\ThankYouCard::firstName($order) ?: 'customer' }},” on the folded card.
+                Leave it empty for a quote picked at random from your list.
+                <a href="{{ route('admin.orders.card-templates') }}" class="text-gold-700 underline">Edit quotes</a>
             </p>
             <form action="{{ route('admin.orders.cards.messages') }}" method="POST" class="space-y-2">
                 @csrf
                 <textarea name="messages[{{ $order->id }}]" rows="4" class="input text-sm"
-                          placeholder="Dear {{ $order->customer_name }}, thank you for…">{{ $order->card_message }}</textarea>
+                          placeholder="ছোট্ট একটা উপহার…&#10;A little sparkle, just for you.">{{ $order->card_message }}</textarea>
                 @if(blank($order->card_message))
                     <p class="text-[11px] text-ink-700/50 whitespace-pre-line border-l-2 border-ink-100 pl-2">{{ \App\Http\Controllers\Admin\OrderController::cardMessageFor($order) }}</p>
                 @endif

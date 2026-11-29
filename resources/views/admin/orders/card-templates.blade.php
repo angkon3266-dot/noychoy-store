@@ -1,74 +1,66 @@
 @extends('layouts.admin')
-@section('title', 'Thank-you card templates')
-@section('heading', 'Thank-you card messages')
+@section('title', 'Thank-you card')
+@section('heading', 'Thank-you card')
 
 @section('content')
 <div class="max-w-3xl">
     <p class="text-sm text-ink-700/70 mb-4">
-        Messages printed on the cards you slip into parcels — printed for orders in <strong>Processing</strong>,
-        the ones you’re packing right now. Each card shows your logo and the message — nothing else. Pick which message is used automatically for first-time buyers and for returning customers;
-        you can override it at print time, or rewrite any single customer's card on the print preview.
+        The folded card in every parcel: 4 × 3.5 inch on 300 gsm art paper, six to an A4 sheet, folded down the
+        middle. The <strong>left</strong> half carries your website, Facebook page, a care line and QR codes that open
+        the order’s review page. The <strong>right</strong> half says “Dear <em>first name</em>,” and one of the quotes
+        below, picked at random for each order. A gift order prints the buyer’s own message instead.
         <a href="{{ route('admin.orders.cards') }}" target="_blank" class="text-gold-700 underline">Preview / print</a>
     </p>
 
     <form action="{{ route('admin.orders.card-templates.save') }}" method="POST"
-          x-data="{ rows: {{ Js::from(array_values($templates)) }},
-                    defNew: {{ Js::from($defaultNew) }},
-                    defRepeat: {{ Js::from($defaultRepeat) }},
-                    add() { this.rows.push({ name: '', text: '' }); } }">
+          x-data="{ rows: {{ Js::from(array_values(old('quotes', $quotes))) }} }">
         @csrf
 
         <div class="card p-5 mb-4">
-            <h2 class="font-semibold text-sm mb-3">Message library</h2>
+            <h2 class="font-semibold text-sm mb-1">Quotes</h2>
+            <p class="text-xs text-ink-700/60 mb-3">
+                Bangla and English can sit together — put each language on its own line and each gets its own typeface.
+                Two or three short lines fit best; around 120 characters is the comfortable limit.
+            </p>
             <template x-for="(r, i) in rows" :key="i">
-                <div class="rounded-lg border border-ink-100 p-3 mb-3">
-                    <div class="flex items-center gap-2 mb-2">
-                        <input :name="`templates[${i}][name]`" x-model="r.name" class="input py-1.5 text-sm w-56" placeholder="Template name (e.g. Eid special)">
-                        <button type="button" @click="rows.splice(i, 1)" x-show="rows.length > 1"
-                                class="ml-auto text-red-500 text-lg px-2" title="Remove">&times;</button>
-                    </div>
-                    <textarea :name="`templates[${i}][text]`" x-model="r.text" rows="4"
-                              class="input text-sm" placeholder="Thank you for your order…"></textarea>
-                    <p class="text-[11px] text-ink-700/45 mt-1">
-                        Personalise it: <code>&#123;name&#125;</code> prints the customer's name, <code>&#123;store&#125;</code> your store name,
-                        <code>&#123;order_number&#125;</code> their order number — e.g. <em>“Dear &#123;name&#125;, thank you for your order…”</em>.
-                        Keep it under ~200 characters so it stays comfortable on a small card.
-                    </p>
+                <div class="flex items-start gap-2 mb-2">
+                    <textarea :name="`quotes[${i}]`" x-model="rows[i]" rows="2" maxlength="300"
+                              class="input text-sm flex-1" placeholder="ছোট্ট একটা উপহার, অনেকখানি ভালোবাসা।&#10;A little sparkle, made just for you."></textarea>
+                    <span class="text-[11px] text-ink-700/45 w-10 pt-2 text-right" x-text="rows[i].length"></span>
+                    <button type="button" @click="rows.splice(i, 1)" x-show="rows.length > 1"
+                            class="text-red-500 text-lg px-2 pt-1" title="Remove">&times;</button>
                 </div>
             </template>
-            <button type="button" @click="add()" class="btn-outline py-1.5 text-xs">+ Add template</button>
+            <button type="button" @click="rows.push('')" class="btn-outline py-1.5 text-xs">+ Add quote</button>
         </div>
 
-        <div class="card p-5 mb-4">
-            <h2 class="font-semibold text-sm mb-1">Defaults</h2>
-            <p class="text-xs text-ink-700/60 mb-3">Used automatically when you print cards, based on whether the buyer has ordered before.</p>
-            <div class="grid sm:grid-cols-2 gap-4">
-                <div>
-                    <label class="label">New customer (first order)</label>
-                    <select name="default_new" x-model="defNew" class="input">
-                        <template x-for="r in rows.filter(r => r.name)" :key="r.name">
-                            <option :value="r.name" x-text="r.name"></option>
-                        </template>
-                    </select>
-                </div>
-                <div>
-                    <label class="label">Repeat customer</label>
-                    <select name="default_repeat" x-model="defRepeat" class="input">
-                        <template x-for="r in rows.filter(r => r.name)" :key="r.name">
-                            <option :value="r.name" x-text="r.name"></option>
-                        </template>
-                    </select>
-                </div>
+        <div class="card p-5 mb-4 space-y-4">
+            <h2 class="font-semibold text-sm">Left half</h2>
+            <div>
+                <label class="label" for="card-website">Website</label>
+                <input id="card-website" name="website" value="{{ old('website', $website) }}" maxlength="60"
+                       class="input" placeholder="{{ $websiteDefault }}">
+            </div>
+            <div>
+                <label class="label" for="card-facebook">Facebook page, as printed</label>
+                <input id="card-facebook" name="facebook" value="{{ old('facebook', $facebook) }}" maxlength="80"
+                       class="input" placeholder="{{ $facebookDefault ?: 'facebook.com/yourpage' }}">
+                <p class="text-[11px] text-ink-700/50 mt-1">Leave it empty to use the page in your footer settings. Keep it short — it prints at 6.5 pt.</p>
+            </div>
+            <div>
+                <label class="label" for="card-care">Care line</label>
+                <textarea id="card-care" name="care" rows="2" maxlength="200" class="input text-sm">{{ old('care', $care) }}</textarea>
+                <p class="text-[11px] text-ink-700/50 mt-1">One or two short sentences. Leave it empty to leave it off.</p>
             </div>
         </div>
 
-        <div class="rounded-lg border border-gold-200 bg-gold-50/60 p-4 mb-4 text-sm text-ink-700/80">
-            🎨 Card <strong>size, font, spacing, border and colours</strong> live in
-            <a href="{{ route('admin.appearance') }}#cards" class="text-gold-700 underline font-medium">Appearance → Cards &amp; print</a>,
-            with a live preview. Currently {{ $size['w'] }} × {{ $size['h'] }} mm.
+        <div class="card p-5 mb-4">
+            <h2 class="font-semibold text-sm mb-3">Right half</h2>
+            <label class="label" for="card-signoff">Sign-off under the quote</label>
+            <input id="card-signoff" name="signoff" value="{{ old('signoff', $signoff) }}" maxlength="60" class="input">
         </div>
 
-        <button class="btn-primary">Save messages</button>
+        <button class="btn-primary">Save card</button>
     </form>
 </div>
 @endsection

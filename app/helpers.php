@@ -69,6 +69,18 @@ if (! function_exists('brand_font_css')) {
             return $css;
         }
 
+        // Only the storefront's own families: the manifest also holds the
+        // printed thank-you card's typefaces, which no shopper page needs.
+        $manifest = public_path('build/fonts-manifest.json');
+        $styles = is_file($manifest)
+            ? (json_decode((string) file_get_contents($manifest), true)['style']['familyStyles'] ?? null)
+            : null;
+        if (is_array($styles) && $styles !== []) {
+            $own = array_diff_key($styles, array_flip(\App\Support\ThankYouCard::FONT_ALIASES));
+
+            return $css = trim(implode("\n", array_filter($own, 'is_string'))) ?: null;
+        }
+
         if (! ($url = brand_font_css_url())) {
             return $css = null;
         }

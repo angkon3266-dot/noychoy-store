@@ -30,6 +30,9 @@ class UpdateCollection extends CollectionTool
             ->when(is_numeric($ref), fn ($q) => $q->where('id', (int) $ref), fn ($q) => $q->where('slug', $ref)->orWhere('name', $ref))
             ->first() ?? throw new ToolError("No collection matches \"{$ref}\". Call list_collections.");
 
+        // The admin form always posts every field; start from what is saved.
+        // meta_sync was missing, so any edit switched it off and the job then
+        // deleted the collection's Meta product set (2026-11-29).
         $current = [
             'name' => $collection->name,
             'description' => $collection->description,
@@ -39,6 +42,7 @@ class UpdateCollection extends CollectionTool
             'position' => $collection->position,
             'is_active' => $collection->is_active ? 1 : 0,
             'show_in_menu' => $collection->show_in_menu ? 1 : 0,
+            'meta_sync' => $collection->meta_sync ? 1 : 0,
             'meta_title' => $collection->meta_title,
             'meta_description' => $collection->meta_description,
             'rules' => $collection->rules ?: [],

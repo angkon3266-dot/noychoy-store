@@ -64,7 +64,9 @@ class QuickPickData
             'id' => $p->id,
             'name' => $p->name,
             'url' => route('product.show', $p),
-            'image' => $p->images->first()?->url,
+            // The card's own photo (is_primary), not the gallery's first —
+            // the sheet used to swap pictures as it opened (2026-11-29).
+            'image' => $p->thumbnail,
             'has_variants' => (bool) $p->has_variants && $options->isNotEmpty(),
             'available' => $p->isAvailable(),
             'preorder' => $p->isPreorder(),
