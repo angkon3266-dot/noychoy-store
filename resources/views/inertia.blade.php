@@ -46,7 +46,14 @@
         <link rel="stylesheet" href="{{ $fontCss }}">
     @endif
     @viteReactRefresh
-    @vite(['resources/css/app.css', 'resources/js/inertia.jsx'])
+    {{-- The page's own chunk too, so the browser preloads it alongside the
+         entry instead of discovering it one round trip later (Laravel's
+         documented Inertia pattern; 2026-11-30). --}}
+    @php
+        $pageChunk = 'resources/js/Pages/'.($page['component'] ?? '').'.jsx';
+        $pageChunk = (filled($page['component'] ?? null) && is_file(base_path($pageChunk))) ? $pageChunk : null;
+    @endphp
+    @vite(array_values(array_filter(['resources/css/app.css', 'resources/js/inertia.jsx', $pageChunk])))
 
     {{-- Brand fonts + admin theme palette — identical to layouts/shop.blade.php
          so Blade and React pages render pixel-identical brand styling. --}}
@@ -122,6 +129,11 @@
         @include('partials.meta-pixel')
         @include('partials.google-tag')
         @include('partials.visit-seen')
+        {{-- Session recording (resources/js/Shared/sessionRecorder.js): the
+             share of new tabs to record. Absent = not recorded. --}}
+        @if(\App\Support\SessionRecorder::enabled() && \App\Support\SessionRecorder::sample() > 0)
+            <meta name="nc-rec" content="{{ \App\Support\SessionRecorder::sample() }}">
+        @endif
     @endunless
 </head>
 <body class="min-h-screen" data-shop>

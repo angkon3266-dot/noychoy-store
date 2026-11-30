@@ -151,7 +151,20 @@ class TrackVisit
 
     protected function shouldTrack(Request $request): bool
     {
-        if (! $request->isMethod('GET') || $request->ajax() || $request->wantsJson()) {
+        if (! $request->isMethod('GET') || $request->wantsJson()) {
+            return false;
+        }
+        // An Inertia visit is a page the shopper opened, even though it comes
+        // as XHR: the storefront is React, so every page after the first hard
+        // load arrives this way. Skipping all ajax (as before 2026-11-30) kept
+        // only landing pages, so product views opened from the homepage or a
+        // collection never counted and the funnel's "viewed" step sat below
+        // "added to cart". A partial reload (a filter, a refreshed total) or a
+        // hover prefetch is not a new page, and other XHR is not a page at all.
+        if ($request->ajax() && (! $request->header('X-Inertia')
+            || $request->header('X-Inertia-Partial-Component')
+            || $request->header('Purpose') === 'prefetch'
+            || $request->header('Sec-Purpose') === 'prefetch')) {
             return false;
         }
         // Admin, auth flows, and machine endpoints aren't customer traffic.

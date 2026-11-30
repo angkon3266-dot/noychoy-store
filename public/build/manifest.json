@@ -44,8 +44,8 @@
       "_vendor-CbkBc-rd.js"
     ]
   },
-  "_ProductCard-Dh2c8A-I.js": {
-    "file": "assets/ProductCard-Dh2c8A-I.js",
+  "_ProductCard-DoQtNRHF.js": {
+    "file": "assets/ProductCard-DoQtNRHF.js",
     "name": "ProductCard",
     "imports": [
       "_rolldown-runtime-Bh1tDfsg.js",
@@ -629,7 +629,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-BSxZ5nCU.css",
+    "file": "assets/app-5LRe6UW_.css",
     "name": "app",
     "names": [
       "app.css"
@@ -662,7 +662,7 @@
     ]
   },
   "resources/js/Pages/Account/Loved.jsx": {
-    "file": "assets/Loved-B25mzKsq.js",
+    "file": "assets/Loved-BdY0016w.js",
     "name": "Loved",
     "src": "resources/js/Pages/Account/Loved.jsx",
     "isDynamicEntry": true,
@@ -671,7 +671,7 @@
       "_AccountShell-BLu5DKPO.js",
       "_Layout-BaNJ3LzM.js",
       "_Pagination-BJSot7eh.js",
-      "_ProductCard-Dh2c8A-I.js"
+      "_ProductCard-DoQtNRHF.js"
     ]
   },
   "resources/js/Pages/Account/Notifications.jsx": {
@@ -798,7 +798,7 @@
     ]
   },
   "resources/js/Pages/Cart.jsx": {
-    "file": "assets/Cart-BdxJQKnj.js",
+    "file": "assets/Cart-E4TdkRCs.js",
     "name": "Cart",
     "src": "resources/js/Pages/Cart.jsx",
     "isDynamicEntry": true,
@@ -807,11 +807,11 @@
       "_vendor-CbkBc-rd.js",
       "_Layout-BaNJ3LzM.js",
       "_MemberPill-v_sOXqiY.js",
-      "_ProductCard-Dh2c8A-I.js"
+      "_ProductCard-DoQtNRHF.js"
     ]
   },
   "resources/js/Pages/Catalog.jsx": {
-    "file": "assets/Catalog-D3RLkZP3.js",
+    "file": "assets/Catalog-BKupk5wX.js",
     "name": "Catalog",
     "src": "resources/js/Pages/Catalog.jsx",
     "isDynamicEntry": true,
@@ -820,7 +820,7 @@
       "_vendor-CbkBc-rd.js",
       "_Layout-BaNJ3LzM.js",
       "_Pagination-BJSot7eh.js",
-      "_ProductCard-Dh2c8A-I.js"
+      "_ProductCard-DoQtNRHF.js"
     ]
   },
   "resources/js/Pages/Checkout.jsx": {
@@ -867,7 +867,7 @@
     ]
   },
   "resources/js/Pages/Home.jsx": {
-    "file": "assets/Home-DLY4VX6_.js",
+    "file": "assets/Home-DCzuYu1P.js",
     "name": "Home",
     "src": "resources/js/Pages/Home.jsx",
     "isDynamicEntry": true,
@@ -876,7 +876,7 @@
       "_vendor-CbkBc-rd.js",
       "_AutoVideo-CN-gbt-z.js",
       "_Layout-BaNJ3LzM.js",
-      "_ProductCard-Dh2c8A-I.js"
+      "_ProductCard-DoQtNRHF.js"
     ]
   },
   "resources/js/Pages/Legal.jsx": {
@@ -890,7 +890,7 @@
     ]
   },
   "resources/js/Pages/Product.jsx": {
-    "file": "assets/Product-DKF-UdrQ.js",
+    "file": "assets/Product-rFcI1QAr.js",
     "name": "Product",
     "src": "resources/js/Pages/Product.jsx",
     "isDynamicEntry": true,
@@ -899,7 +899,7 @@
       "_vendor-CbkBc-rd.js",
       "_AutoVideo-CN-gbt-z.js",
       "_Layout-BaNJ3LzM.js",
-      "_ProductCard-Dh2c8A-I.js"
+      "_ProductCard-DoQtNRHF.js"
     ]
   },
   "resources/js/Pages/ReviewInvite.jsx": {
@@ -935,7 +935,7 @@
     ]
   },
   "resources/js/Pages/Wishlist.jsx": {
-    "file": "assets/Wishlist-DGTrpXLb.js",
+    "file": "assets/Wishlist-CeSWhEDS.js",
     "name": "Wishlist",
     "src": "resources/js/Pages/Wishlist.jsx",
     "isDynamicEntry": true,
@@ -943,7 +943,22 @@
       "_rolldown-runtime-Bh1tDfsg.js",
       "_vendor-CbkBc-rd.js",
       "_Layout-BaNJ3LzM.js",
-      "_ProductCard-Dh2c8A-I.js"
+      "_ProductCard-DoQtNRHF.js"
+    ]
+  },
+  "resources/js/Shared/sessionRecorder.js": {
+    "file": "assets/sessionRecorder-CimUHf2p.js",
+    "name": "sessionRecorder",
+    "src": "resources/js/Shared/sessionRecorder.js",
+    "isDynamicEntry": true
+  },
+  "resources/js/admin-replay.js": {
+    "file": "assets/admin-replay-tkDYHJzr.js",
+    "name": "admin-replay",
+    "src": "resources/js/admin-replay.js",
+    "isEntry": true,
+    "css": [
+      "assets/admin-replay-D8h9Bpuc.css"
     ]
   },
   "resources/js/app.js": {
@@ -953,7 +968,7 @@
     "isEntry": true
   },
   "resources/js/inertia.jsx": {
-    "file": "assets/inertia-CupEqPmI.js",
+    "file": "assets/inertia-hzSksmdi.js",
     "name": "inertia",
     "src": "resources/js/inertia.jsx",
     "isEntry": true,
@@ -961,6 +976,7 @@
       "_vendor-CbkBc-rd.js"
     ],
     "dynamicImports": [
+      "resources/js/Shared/sessionRecorder.js",
       "resources/js/Pages/Account/Addresses.jsx",
       "resources/js/Pages/Account/Dashboard.jsx",
       "resources/js/Pages/Account/Loved.jsx",

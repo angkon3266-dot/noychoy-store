@@ -46,9 +46,13 @@
         n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];
         var loaded=false,load=function(){if(loaded)return;loaded=true;t=b.createElement(e);t.async=!0;
         t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)};
-        var later=function(){setTimeout(load,1200)};
+        // 2.5 s after load, or on a real tap/key. Not on scroll/touchstart
+        // (2026-11-30): a phone's first swipe is exactly when ~240 KB of
+        // script then got parsed, ~1.3 s of main thread mid-scroll. Events
+        // queue meanwhile, and the server (CAPI) copies cover early bounces.
+        var later=function(){setTimeout(load,2500)};
         if(b.readyState==='complete')later();else f.addEventListener('load',later);
-        ['scroll','touchstart','pointerdown','keydown'].forEach(function(ev){f.addEventListener(ev,load,{once:true,passive:true})});
+        ['click','keydown'].forEach(function(ev){f.addEventListener(ev,load,{once:true,passive:true})});
         }(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
         window.META_EVENTS = {!! \Illuminate\Support\Js::from($events) !!};
         fbq('init', {!! \Illuminate\Support\Js::from($pixelId) !!}{!! $am ? ', '.\Illuminate\Support\Js::from($am) : '' !!});

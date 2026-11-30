@@ -34,6 +34,19 @@ router.on('navigate', (event) => {
     if (window.track) window.track('PageView', {}, pageViewId ? { eventID: pageViewId } : undefined);
 });
 
+// Session recording for the admin's replay screen. Only when the page asks
+// for it (<meta name="nc-rec">), and only once the page has fully loaded and
+// gone idle: the recorder is its own chunk and never delays the first paint.
+const recSample = Number(document.querySelector('meta[name="nc-rec"]')?.content || 0);
+if (recSample > 0) {
+    const begin = () => import('./Shared/sessionRecorder.js')
+        .then((m) => m.startSessionRecording({ sample: recSample, router }))
+        .catch(() => {});
+    const idle = () => (window.requestIdleCallback ? requestIdleCallback(begin, { timeout: 3000 }) : setTimeout(begin, 1500));
+    if (document.readyState === 'complete') idle();
+    else window.addEventListener('load', idle, { once: true });
+}
+
 createInertiaApp({
     // Lazy, so Vite emits one chunk per page: a first-time visitor downloads
     // the shell plus the page they asked for, not all 23 pages. The shared

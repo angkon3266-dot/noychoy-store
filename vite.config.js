@@ -8,7 +8,7 @@ export default defineConfig({
     plugins: [
         laravel({
             // app.js = Alpine (Blade pages + admin) · inertia.jsx = React storefront
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/inertia.jsx'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/inertia.jsx', 'resources/js/admin-replay.js'],
             refresh: true,
             fonts: [
                 // latin only. Without this the build also ships Cyrillic,

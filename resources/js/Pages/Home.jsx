@@ -111,13 +111,24 @@ function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
     // DOM. They are all absolutely positioned inside the viewport, so
     // loading="lazy" does nothing — eight hero images would all be fetched at
     // first paint, competing with the LCP image and the JS bundle.
-    const [mounted, setMounted] = useState(() => new Set(slides.length > 1 ? [0, 1] : [0]));
+    //
+    // The slide queued behind waits for the window's load event: mounting it
+    // at once fetched a 5.4 MB slide-2 image at high priority during the
+    // first paint (Lighthouse, 2026-11-30).
+    const [warm, setWarm] = useState(false);
+    useEffect(() => {
+        const on = () => setWarm(true);
+        if (document.readyState === 'complete') on(); else window.addEventListener('load', on, { once: true });
+        return () => window.removeEventListener('load', on);
+    }, []);
+    const [mounted, setMounted] = useState(() => new Set([0]));
     useEffect(() => {
         setMounted((prev) => {
-            const next = new Set(prev).add(i).add((i + 1) % slides.length);
+            const next = new Set(prev).add(i);
+            if (warm || i > 0) next.add((i + 1) % slides.length);
             return next.size === prev.size ? prev : next;
         });
-    }, [i, slides.length]);
+    }, [i, slides.length, warm]);
 
     const go = (k) => setI(((k % slides.length) + slides.length) % slides.length);
     const many = slides.length > 1;
@@ -392,9 +403,13 @@ function Spotlight({ spot }) {
         }
         const el = band.current;
         if (!el || typeof IntersectionObserver === 'undefined') { setNear(true); return undefined; }
-        const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: '400px 0px' });
-        io.observe(el);
-        return () => io.disconnect();
+        // On screen, after the page has loaded: with a 400px margin the band
+        // (right under the hero on a phone) started its 6 MB film during the
+        // first paint for everyone, scrolling or not (2026-11-30).
+        const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { threshold: 0.3 });
+        const watch = () => io.observe(el);
+        if (document.readyState === 'complete') watch(); else window.addEventListener('load', watch, { once: true });
+        return () => { io.disconnect(); window.removeEventListener('load', watch); };
     }, []);
 
     if (!spot?.show) return null;
@@ -432,7 +447,7 @@ function Spotlight({ spot }) {
                                     poster={spot.image900 || spot.image || undefined}
                                     loop
                                     playsInline
-                                    preload="auto"
+                                    preload="metadata"
                                     className="absolute inset-0 h-full w-full object-cover"
                                 />
                             )}

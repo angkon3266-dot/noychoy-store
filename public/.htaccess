@@ -51,7 +51,7 @@
 # ── Static asset caching ──────────────────────────────────────────────────────
 # Vite build assets are content-hashed, so they can be cached forever.
 <IfModule mod_headers.c>
-    <FilesMatch "\.(css|js|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|ico|avif)$">
+    <FilesMatch "\.(css|js|woff2?|ttf|otf|eot|svg|png|jpe?g|gif|webp|ico|avif|mp4|webm)$">
         Header set Cache-Control "public, max-age=31536000"
     </FilesMatch>
     # Hashed build assets never change at the same URL → immutable. The hash

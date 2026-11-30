@@ -128,6 +128,16 @@ Route::post('/visit/seen', [VisitSeenController::class, 'store'])
     ->middleware([ReadOnlySession::class, 'throttle:20,1'])
     ->name('visit.seen');
 
+// Session recordings: a shopper's tab uploading its rrweb events every few
+// seconds (SessionRecordingController). Read-only session, like the report
+// above — an upload racing a cart change must never write the session back.
+// Generous throttle: one tab sends ~8 a minute and carrier NAT puts many
+// shoppers behind one address.
+Route::post('/rec/{uuid}/{seq}', [\App\Http\Controllers\Shop\SessionRecordingController::class, 'store'])
+    ->where(['uuid' => '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', 'seq' => '[0-9]{1,5}'])
+    ->middleware([ReadOnlySession::class, 'throttle:600,1'])
+    ->name('session-recording.store');
+
 // Meta (Facebook/Instagram) product catalog feed for Commerce Manager
 Route::get('/feed/meta.csv', [ProductFeedController::class, 'meta'])->name('feed.meta');
 // Google Shopping feed for Merchant Center's scheduled file fetch

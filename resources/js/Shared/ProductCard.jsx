@@ -8,7 +8,9 @@ import OfferCountdown from './OfferCountdown';
 import { openQuickPick } from './QuickPick';
 
 // Storefront product card — data shape comes from ProductCardData::make().
-export default function ProductCard({ product: p }) {
+// `priority`: the first cards of a listing are the page's largest paint on a
+// phone, so they load eagerly at high priority instead of lazily (2026-11-30).
+export default function ProductCard({ product: p, priority = false }) {
     const { add, gift } = useCart();
     const { props } = usePage();
     const lang = props.chrome?.lang || 'en';
@@ -92,7 +94,7 @@ export default function ProductCard({ product: p }) {
                                 <img
                                     src={p.thumb}
                                     alt={p.name}
-                                    loading="lazy"
+                                    {...(priority ? { loading: 'eager', fetchPriority: 'high' } : { loading: 'lazy' })}
                                     decoding="async"
                                     width="450"
                                     height="563"

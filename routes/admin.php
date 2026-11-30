@@ -357,6 +357,14 @@ Route::middleware('admin')->group(function () {
     Route::patch('abandoned-carts/{cart}/contacted', [AbandonedCartController::class, 'markContacted'])->name('abandoned.contacted')->missing($leadIsGone);
     Route::delete('abandoned-carts/{cart}', [AbandonedCartController::class, 'destroy'])->name('abandoned.destroy')->missing($leadIsGone);
 
+    // ── Session recordings (watch what shoppers did) ──────────────────────
+    Route::get('recordings', [\App\Http\Controllers\Admin\SessionRecordingController::class, 'index'])->name('recordings.index');
+    Route::post('recordings/settings', [\App\Http\Controllers\Admin\SessionRecordingController::class, 'settings'])->name('recordings.settings');
+    Route::get('recordings/{recording}', [\App\Http\Controllers\Admin\SessionRecordingController::class, 'show'])->name('recordings.show');
+    Route::get('recordings/{recording}/events', [\App\Http\Controllers\Admin\SessionRecordingController::class, 'events'])->name('recordings.events');
+    Route::post('recordings/{recording}/star', [\App\Http\Controllers\Admin\SessionRecordingController::class, 'star'])->name('recordings.star');
+    Route::delete('recordings/{recording}', [\App\Http\Controllers\Admin\SessionRecordingController::class, 'destroy'])->name('recordings.destroy');
+
     // ── Call reminders ────────────────────────────────────────────────────
     // Numbers to ring back later, with what they asked about (owner,
     // 2026-09-17: "create a reminder option where I can add customer lead

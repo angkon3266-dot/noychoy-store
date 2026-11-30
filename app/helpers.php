@@ -78,7 +78,12 @@ if (! function_exists('brand_font_css')) {
         if (is_array($styles) && $styles !== []) {
             $own = array_diff_key($styles, array_flip(\App\Support\ThankYouCard::FONT_ALIASES));
 
-            return $css = trim(implode("\n", array_filter($own, 'is_string'))) ?: null;
+            // The plugin writes a woff2 block AND a woff-only block for each
+            // face; the later one wins, so every phone was fetching the bigger
+            // .woff (2026-11-30). Every browser the shop supports reads woff2.
+            $own = preg_replace('/@font-face\s*\{[^}]*format\("woff"\)[^}]*\}\s*/', '', array_filter($own, 'is_string'));
+
+            return $css = trim(implode("\n", $own)) ?: null;
         }
 
         if (! ($url = brand_font_css_url())) {

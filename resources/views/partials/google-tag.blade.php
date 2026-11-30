@@ -41,9 +41,11 @@
                 var f = document.getElementsByTagName('script')[0];
                 f.parentNode.insertBefore(s, f);
             };
-            var later = function () { setTimeout(load, 1200); };
+            // After the Pixel (2.5 s), so the two never parse together, and
+            // never on a swipe — see partials/meta-pixel (2026-11-30).
+            var later = function () { setTimeout(load, 4000); };
             if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
-            ['scroll', 'touchstart', 'pointerdown', 'keydown'].forEach(function (ev) {
+            ['click', 'keydown'].forEach(function (ev) {
                 window.addEventListener(ev, load, { once: true, passive: true });
             });
 

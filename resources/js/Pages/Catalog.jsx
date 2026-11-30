@@ -240,7 +240,7 @@ export default function Catalog({ title, description = null, products, filters, 
                     ) : (
                         <>
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 sm:gap-x-5 gap-y-10 lg:gap-y-14">
-                                {products.data.map((p) => <ProductCard key={p.id} product={p} />)}
+                                {products.data.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 2 && products.current_page === 1} />)}
                             </div>
                             <div className="mt-14">
                                 <Pagination links={products.links} />

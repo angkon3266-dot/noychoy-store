@@ -301,6 +301,26 @@ class MoneyLeakTest extends TestCase
         $this->assertSame(2, app(CartService::class)->count());
     }
 
+    public function test_the_recovery_link_never_doubles_a_cart_that_is_still_there(): void
+    {
+        // The reminder goes out inside the session lifetime, so the cart it
+        // rebuilds is often still in the session. Opening the link (twice,
+        // even) must leave her with what she left — not 4, then 6.
+        $product = $this->product('restore-twice');
+
+        $cart = AbandonedCart::create([
+            'session_id' => 'sess-4b', 'phone' => '01788888899',
+            'items' => [['product_id' => $product->id, 'variant_id' => null, 'name' => $product->name, 'qty' => 2, 'price' => 3000]],
+            'subtotal' => 6000, 'item_count' => 2, 'recovered' => false,
+        ]);
+        $link = URL::signedRoute('cart.restore', ['cart' => $cart->id]);
+
+        $this->get($link)->assertRedirect(route('cart'));
+        $this->get($link)->assertRedirect(route('cart'));
+
+        $this->assertSame(2, app(CartService::class)->count());
+    }
+
     public function test_an_unsigned_recovery_link_is_refused(): void
     {
         $cart = AbandonedCart::create([

@@ -318,7 +318,12 @@ class CartController extends Controller
                 continue;
             }
 
-            $this->cart->add($product, $variant, max(1, (int) ($line['qty'] ?? 1)));
+            // ensure(), not add(): the reminder goes out while the shopper's
+            // session (and so her cart) can still be alive, and add() stacked
+            // the snapshot on top of it — qty 2 became 4, a second tap 6, and
+            // the COD parcel went out doubled. ensure() tops the line up to
+            // what she left and never past it.
+            $this->cart->ensure($product, $variant, max(1, (int) ($line['qty'] ?? 1)));
             $restored++;
         }
 
