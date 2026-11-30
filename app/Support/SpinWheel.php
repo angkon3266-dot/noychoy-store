@@ -537,7 +537,9 @@ class SpinWheel
         $live = $coupon && $this->stillSpendable($coupon);
 
         $min = (float) ($coupon?->min_order ?? 0);
-        $short = $min - $cart->couponBase();
+        // The gift piece is not part of its own minimum (Coupon::heldGiftValue).
+        $paid = $cart->couponBase() - ($coupon ? $coupon->heldGiftValue($cart) : 0);
+        $short = $min - $paid;
 
         $note = null;
         if ($live && ! $applied && $min > 0 && $cart->isEmpty()) {
@@ -554,7 +556,7 @@ class SpinWheel
             $note = match (true) {
                 $coupon->used_count >= (int) ($coupon->usage_limit ?? 1) => 'Already used on an earlier order.',
                 ! $this->stillSpendable($coupon) => 'This prize has expired.',
-                $coupon->min_order !== null && $cart->couponBase() < (float) $coupon->min_order => 'Spend '.money((float) $coupon->min_order).' to use it.',
+                $coupon->min_order !== null && $paid < (float) $coupon->min_order => 'Spend '.money((float) $coupon->min_order).' to use it.',
                 $cart->storedCouponCode() !== null && $cart->storedCouponCode() !== $coupon->code => 'Your other coupon is on this order instead.',
                 default => 'Not applied — the discount already on this order saves you more.',
             };

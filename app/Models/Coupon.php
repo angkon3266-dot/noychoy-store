@@ -84,7 +84,11 @@ class Coupon extends Model
         if ($this->usage_limit !== null && $this->used_count >= $this->usage_limit) {
             return false;
         }
-        if ($this->min_order !== null && $subtotal < (float) $this->min_order) {
+        // A wheel gift never counts towards its own minimum (owner, 2026-11-30):
+        // a "৳2,000+" free piece needs ৳2,000 of things she pays for. The held
+        // gift unit is still in the base handed in, so it comes off here —
+        // before, a ৳1,600 ring plus the ৳500 gift reached ৳2,100 and won it.
+        if ($this->min_order !== null && $subtotal - $this->heldGiftValue($cart) < (float) $this->min_order) {
             return false;
         }
 
@@ -318,6 +322,27 @@ class Coupon extends Model
         }
 
         return $cart->discountableItems()->filter(fn ($item) => $this->itemEligible($item));
+    }
+
+    /** What the wheel's free unit adds to the cart's base: one unit of the gift piece, or 0. */
+    public function heldGiftValue($cart): float
+    {
+        if (! $cart instanceof CartService || $this->source !== \App\Support\SpinWheel::SOURCE || $this->applies_to !== 'products') {
+            return 0.0;
+        }
+
+        if ($held = $cart->heldSpinGift($this)) {
+            return (float) $held->sum(fn ($i) => $i['price'] * $i['qty']);
+        }
+
+        // Not held — including the cascade's second pass, which releases the
+        // hold once this coupon has failed. The piece is still in the bag at
+        // full price there, and counting it would let the coupon pass on
+        // that pass instead.
+        $giftId = (int) (($this->product_ids ?? [])[0] ?? 0);
+        $line = $cart->items()->first(fn ($i) => (int) $i['product_id'] === $giftId);
+
+        return $line ? (float) $line['price'] : 0.0;
     }
 
     public function eligibleSubtotal(CartService $cart): float

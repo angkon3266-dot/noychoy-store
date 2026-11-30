@@ -475,6 +475,29 @@ class SpinWheelTest extends TestCase
         $this->assertSame(300.0, $cart->promoDiscount());
     }
 
+    public function test_a_gift_never_counts_towards_its_own_minimum(): void
+    {
+        // Owner, 2026-11-30: a "৳2,000+" gift needs ৳2,000 she pays for. A
+        // ৳1,600 ring plus the ৳500 gift reads ৳2,100, and used to win it.
+        $gift = $this->product(['name' => 'Pouch', 'slug' => 'pouch', 'price' => 500]);
+        $this->wheel([
+            ['label' => 'Free gift', 'type' => 'free_gift', 'product_id' => $gift->id, 'weight' => 1, 'min_order' => 2000],
+            ['label' => 'Try again', 'type' => 'none', 'weight' => 0],
+        ]);
+        $this->inCart(1600);
+
+        $spin = $this->postJson('/checkout/spin')->assertJson(['ok' => true, 'result' => ['applied' => false]]);
+        // Told the real shortfall: ৳400 more of things she pays for.
+        $this->assertStringContainsString('400', (string) $spin->json('result.note'));
+        $this->app->forgetInstance(CartService::class);
+        $this->assertSame(0.0, app(CartService::class)->couponDiscount());
+
+        // ৳400 more of real goods, and the gift comes off.
+        $this->post('/cart/add/'.$this->product(['name' => 'Studs', 'slug' => 'studs', 'price' => 400])->slug, ['qty' => 1]);
+        $this->app->forgetInstance(CartService::class);
+        $this->assertSame(500.0, app(CartService::class)->couponDiscount());
+    }
+
     public function test_a_prize_that_ran_out_before_place_order_sends_her_back_instead_of_charging_more(): void
     {
         // Review 2026-11-28: the checkout showed ৳1,800 + delivery with the
