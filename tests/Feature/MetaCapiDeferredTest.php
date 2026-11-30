@@ -33,6 +33,9 @@ class MetaCapiDeferredTest extends TestCase
     {
         parent::setUp();
 
+        // A shopper whose browser has run a page before (TrackVisit::confirmed).
+        $this->asSeenBrowser();
+
         // Same shape as MetaCapiPayloadTest::configureMeta().
         \App\Models\Setting::put('meta_integration', [
             'enabled' => true,

@@ -25,6 +25,9 @@ class MetaMatchQualityTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // A shopper whose browser has run a page before (TrackVisit::confirmed).
+        $this->asSeenBrowser();
         $this->configureMeta();
         Http::fake(['graph.facebook.com/*' => Http::response(['events_received' => 1], 200)]);
         $this->withHeader('User-Agent', self::AGENT);
@@ -134,7 +137,7 @@ class MetaMatchQualityTest extends TestCase
     {
         $this->pastBuyer();
 
-        $html = $this->withCookie('visitor_token', 'buyer-browser')->viewProduct()->getContent();
+        $html = $this->asSeenBrowser('buyer-browser')->viewProduct()->getContent();
 
         $user = $this->userData('ViewContent');
         $this->assertSame([hash('sha256', MetaIdentity::normalize('ph', '01712345678'))], $user['ph']);
@@ -152,7 +155,7 @@ class MetaMatchQualityTest extends TestCase
     {
         $this->pastBuyer(recovered: false);
 
-        $this->withCookie('visitor_token', 'buyer-browser')->viewProduct();
+        $this->asSeenBrowser('buyer-browser')->viewProduct();
 
         $this->assertArrayNotHasKey('ph', $this->userData('ViewContent'));
     }
@@ -161,7 +164,7 @@ class MetaMatchQualityTest extends TestCase
     {
         $this->pastBuyer();
 
-        $this->withCookie('visitor_token', 'someone-else')->viewProduct();
+        $this->asSeenBrowser('someone-else')->viewProduct();
 
         $this->assertArrayNotHasKey('ph', $this->userData('ViewContent'));
     }

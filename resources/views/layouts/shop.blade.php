@@ -120,6 +120,7 @@
     </style>
     @include('partials.meta-pixel')
     @include('partials.google-tag')
+    @include('partials.visit-seen')
 </head>
 <body class="min-h-screen flex flex-col" data-shop>
     @php

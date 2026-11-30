@@ -121,6 +121,7 @@
     @unless($noTracking ?? false)
         @include('partials.meta-pixel')
         @include('partials.google-tag')
+        @include('partials.visit-seen')
     @endunless
 </head>
 <body class="min-h-screen" data-shop>

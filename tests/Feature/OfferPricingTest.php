@@ -342,7 +342,7 @@ class OfferPricingTest extends TestCase
         $ring = $this->product('Rose Ring', 1250);
         $this->offer();
 
-        $this->withHeader('User-Agent', 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36')
+        $this->asSeenBrowser()->withHeader('User-Agent', 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36')
             ->get(route('product.show', $ring))->assertOk();
 
         $event = Http::recorded(fn (ClientRequest $r) => str_contains($r->url(), '/events'))

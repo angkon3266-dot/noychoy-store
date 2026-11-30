@@ -3,6 +3,7 @@
 namespace App\Jobs\Meta;
 
 use App\Models\Product;
+use App\Models\Visit;
 use App\Services\Meta\MetaTrackingService;
 use App\Support\MetaIdentity;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -34,6 +35,12 @@ class SendDeferredBrowserEvent implements ShouldQueue
     public const DELAY = 20;
 
     /**
+     * A second, last wait for a browser that has not reported in yet — a slow
+     * phone on a weak connection can take longer than DELAY to run the page.
+     */
+    public const RECHECK_DELAY = 60;
+
+    /**
      * @param  array<string,mixed>  $user  raw match fields; hashed on send
      * @param  array<string,mixed>  $context  MetaTrackingService::captureClientContext()
      */
@@ -43,9 +50,10 @@ class SendDeferredBrowserEvent implements ShouldQueue
         public array $user,
         public array $context,
         public ?int $productId = null,
+        public bool $recheck = false,
     ) {
         $this->onQueue(config('meta.sync.queue'));
-        $this->delay(self::DELAY);
+        $this->delay($recheck ? self::RECHECK_DELAY : self::DELAY);
     }
 
     /** One try: send() never throws, and a second copy would be a duplicate. */
@@ -56,6 +64,16 @@ class SendDeferredBrowserEvent implements ShouldQueue
 
     public function handle(MetaTrackingService $tracking): void
     {
+        // A page from a browser that never ran it — a scraper or scanner
+        // under a browser's name — was not a shopper, so its event never goes.
+        if (! self::browserSeen($this->context)) {
+            if (! $this->recheck) {
+                dispatch(new self($this->event, $this->eventId, $this->user, $this->context, $this->productId, recheck: true));
+            }
+
+            return;
+        }
+
         $context = self::withReportedIp($this->context);
 
         if ($this->event === 'PageView') {
@@ -90,6 +108,30 @@ class SendDeferredBrowserEvent implements ShouldQueue
     }
 
     /**
+     * Whether the browser behind a context has shown it is one: it already
+     * held the seen cookie, or it has reported in since (Visit::confirm()).
+     * A context captured before this existed carries neither key and passes,
+     * as does any check the cache cannot answer — an outage should cost the
+     * filter, not the shoppers' events.
+     *
+     * @param  array<string,mixed>  $context
+     */
+    public static function browserSeen(array $context): bool
+    {
+        if (! array_key_exists('seen', $context) || ! empty($context['seen']) || empty($context['seen_key'])) {
+            return true;
+        }
+
+        try {
+            return Visit::seenRecently($context['seen_key']);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return true;
+        }
+    }
+
+    /**
      * Send now, or hold it for the browser's report when this is the visit's
      * first page. The one decision both landing-page senders share.
      *
@@ -105,12 +147,21 @@ class SendDeferredBrowserEvent implements ShouldQueue
         // crawler or a prefetch is never sent at all, and is not worth a row
         // in the jobs table on the way to being dropped — about half of all
         // product-page requests are crawlers, and none of them keeps cookies.
-        $wait = ! empty($context['ip6_pending'])
+        //
+        // A browser that has not proved itself yet waits too, Pixel or not:
+        // its report (partials/visit-seen) decides whether it goes at all.
+        $forIp6 = ! empty($context['ip6_pending'])
             && ! empty($context['ip6_key'])
+            && $tracking->pixelEnabled();
+        $forBrowser = array_key_exists('seen', $context)
+            && empty($context['seen'])
+            && ! empty($context['seen_key']);
+
+        $wait = ($forIp6 || $forBrowser)
             && $tracking->enabled()
-            && $tracking->pixelEnabled()
             && $tracking->eventEnabled($event)
             && ! MetaTrackingService::isMachineAgent($context['ua'] ?? null)
+            && empty($context['crawler_net'])
             && empty($context['prefetch']);
 
         if ($wait) {

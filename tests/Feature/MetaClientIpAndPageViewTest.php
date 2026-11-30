@@ -37,6 +37,9 @@ class MetaClientIpAndPageViewTest extends TestCase
     {
         parent::setUp();
 
+        // A shopper whose browser has run a page before (TrackVisit::confirmed).
+        $this->asSeenBrowser();
+
         \App\Models\Setting::put('meta_integration', [
             'enabled' => true,
             'pixel_id' => '1234567890',
@@ -140,11 +143,11 @@ class MetaClientIpAndPageViewTest extends TestCase
     public function test_the_held_event_goes_out_with_the_reported_address(): void
     {
         Queue::fake();
-        $this->withCookie('visitor_token', 'visitor-abc')
+        $this->asSeenBrowser('visitor-abc')
             ->get('/product/'.$this->product()->slug)->assertOk();
 
         // The browser's report, through the real endpoint.
-        $this->withCookie('visitor_token', 'visitor-abc')
+        $this->asSeenBrowser('visitor-abc')
             ->withCredentials()->postJson(route('meta.ip6'), ['ip' => self::V6])->assertNoContent();
 
         $jobs = Queue::pushed(SendDeferredBrowserEvent::class);
@@ -198,11 +201,11 @@ class MetaClientIpAndPageViewTest extends TestCase
     {
         $key = 'meta.ip6.'.MetaIdentity::pseudonym('visitor:visitor-xyz');
 
-        $this->withCookie('visitor_token', 'visitor-xyz')
+        $this->asSeenBrowser('visitor-xyz')
             ->withCredentials()->postJson(route('meta.ip6'), ['ip' => '10.1.2.3'])->assertNoContent();
         $this->assertNull(Cache::get($key));
 
-        $this->withCookie('visitor_token', 'visitor-xyz')
+        $this->asSeenBrowser('visitor-xyz')
             ->withCredentials()->postJson(route('meta.ip6'), ['ip' => self::V6])->assertNoContent();
         $this->assertSame(self::V6, Cache::get($key));
     }

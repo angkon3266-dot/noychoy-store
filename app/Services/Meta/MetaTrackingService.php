@@ -6,6 +6,7 @@ use App\Http\Middleware\TrackVisit;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\Visit;
 use App\Services\Meta\Credentials\MetaCredentialResolver;
 use App\Support\MetaIdentity;
 use Illuminate\Http\Client\Response;
@@ -272,6 +273,14 @@ class MetaTrackingService
                 && ! str_contains((string) $ip, ':'),
             'ip6_key' => MetaIdentity::ip6CacheKey(),
             'buyer' => app(self::class)->returningBuyerData(),
+            // Has this browser proved it runs the page (TrackVisit::confirmed)?
+            // Until it has, a landing event waits for its report under
+            // seen_key, and one that never comes was not a shopper.
+            'seen' => TrackVisit::confirmed(request()),
+            'seen_key' => is_string($token = request()->cookie('visitor_token')) && $token !== ''
+                ? Visit::seenKey($token)
+                : null,
+            'crawler_net' => TrackVisit::fromCrawlerNetwork(request()->ip()),
         ];
     }
 
@@ -655,6 +664,11 @@ class MetaTrackingService
         $live = $context === null;
 
         if (self::isMachineAgent($live ? request()->userAgent() : ($context['ua'] ?? null))) {
+            return true;
+        }
+
+        // Meta's, Google's and Bing's own fetchers under a browser's name.
+        if ($live ? TrackVisit::fromCrawlerNetwork(request()->ip()) : ! empty($context['crawler_net'])) {
             return true;
         }
 

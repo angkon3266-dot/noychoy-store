@@ -17,6 +17,7 @@ use App\Http\Controllers\Shop\LeadController;
 use App\Http\Controllers\Shop\LoveController;
 use App\Http\Controllers\Shop\ManifestController;
 use App\Http\Controllers\Shop\MetaIpController;
+use App\Http\Controllers\Shop\VisitSeenController;
 use App\Http\Controllers\Shop\PageController;
 use App\Http\Controllers\Shop\ProductFeedController;
 use App\Http\Controllers\Shop\PushController;
@@ -120,6 +121,12 @@ Route::get('/search/suggest', [CatalogController::class, 'suggest'])->name('sear
 Route::post('/meta/ip6', [MetaIpController::class, 'store'])
     ->middleware([ReadOnlySession::class, 'throttle:20,1'])
     ->name('meta.ip6');
+
+// A page's script reporting that a real browser loaded it: until then its
+// pageviews are held and Meta's landing events wait (VisitSeenController).
+Route::post('/visit/seen', [VisitSeenController::class, 'store'])
+    ->middleware([ReadOnlySession::class, 'throttle:20,1'])
+    ->name('visit.seen');
 
 // Meta (Facebook/Instagram) product catalog feed for Commerce Manager
 Route::get('/feed/meta.csv', [ProductFeedController::class, 'meta'])->name('feed.meta');

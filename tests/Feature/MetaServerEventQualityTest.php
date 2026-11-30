@@ -63,6 +63,9 @@ class MetaServerEventQualityTest extends TestCase
     {
         parent::setUp();
 
+        // A shopper whose browser has run a page before (TrackVisit::confirmed).
+        $this->asSeenBrowser();
+
         // Same shape as MetaCapiPayloadTest::configureMeta().
         Setting::put('meta_integration', [
             'enabled' => true,

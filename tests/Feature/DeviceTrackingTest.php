@@ -66,7 +66,7 @@ class DeviceTrackingTest extends TestCase
     public function test_a_visit_records_what_it_was_made_on(): void
     {
         $this->withHeader('User-Agent', self::agents()['Facebook in-app on Android'][0])
-            ->withCookie('visitor_token', 'tok-1')
+            ->asSeenBrowser('tok-1')
             ->get('/shop')->assertOk();
 
         $visit = Visit::firstOrFail();

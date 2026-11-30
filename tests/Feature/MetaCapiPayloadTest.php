@@ -28,6 +28,9 @@ class MetaCapiPayloadTest extends TestCase
     {
         parent::setUp();
 
+        // A shopper whose browser has run a page before (TrackVisit::confirmed).
+        $this->asSeenBrowser();
+
         $this->configureMeta();
 
         Http::fake([

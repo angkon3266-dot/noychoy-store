@@ -113,7 +113,7 @@ class TrafficAttributionTest extends TestCase
 
     public function test_a_tagged_visit_stores_the_whole_tag(): void
     {
-        $this->get('/?utm_source=fb&utm_medium=paid_social&utm_campaign=eid&utm_content=carousel-v2&ad_id=9911');
+        $this->asSeenBrowser()->get('/?utm_source=fb&utm_medium=paid_social&utm_campaign=eid&utm_content=carousel-v2&ad_id=9911');
 
         $visit = Visit::latest('id')->first();
 
@@ -131,7 +131,7 @@ class TrafficAttributionTest extends TestCase
         // rather than losing every pageview to a missing column.
         app()->instance(Visit::AD_READY_KEY, false);
 
-        $this->get('/?utm_source=fb&utm_campaign=eid');
+        $this->asSeenBrowser()->get('/?utm_source=fb&utm_campaign=eid');
 
         $visit = Visit::latest('id')->first();
 
@@ -178,10 +178,13 @@ class TrafficAttributionTest extends TestCase
             'manage_stock' => true, 'stock_quantity' => 5, 'in_stock' => true,
         ]);
 
-        // Arrive from a tagged Facebook ad, browse, then check out.
-        $this->get('/?utm_source=facebook&utm_medium=cpc&utm_campaign=eid-bridal');
-        $token = Visit::latest('id')->first()?->visitor_token;
-        $this->assertNotNull($token, 'the landing pageview should have been tracked');
+        // Arrive from a tagged Facebook ad, the page's script reports in,
+        // then check out.
+        $token = $this->get('/?utm_source=facebook&utm_medium=cpc&utm_campaign=eid-bridal')
+            ->getCookie('visitor_token')?->getValue();
+        $this->assertNotNull($token);
+        $this->withCookie('visitor_token', $token)->post('/visit/seen')->assertNoContent();
+        $this->assertSame($token, Visit::latest('id')->first()?->visitor_token, 'the landing pageview should have been tracked');
 
         $this->withCookie('visitor_token', $token)->post('/cart/add/'.$product->slug, ['qty' => 1]);
         $this->withCookie('visitor_token', $token)->post('/checkout', [

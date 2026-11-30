@@ -24,4 +24,17 @@ abstract class TestCase extends BaseTestCase
         // Same trap: a number blocked in one test stayed "blocked" in the next.
         \App\Models\BlockedPhone::forgetMemo();
     }
+
+    /**
+     * Make the requests that follow come from a browser that has already run
+     * a page and reported in (partials/visit-seen → VisitSeenController), as
+     * every real shopper's does. Without it a request is a client that never
+     * proved itself: its pageviews are held and Meta's landing events wait
+     * (TrackVisit::confirmed()).
+     */
+    protected function asSeenBrowser(string $token = 'seen-browser-token-0000000000000000000000'): static
+    {
+        return $this->withCookie('visitor_token', $token)
+            ->withCookie(\App\Models\Visit::SEEN_COOKIE, $token);
+    }
 }
