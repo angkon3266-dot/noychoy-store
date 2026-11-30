@@ -12,8 +12,6 @@
         $W = 101.6; $H = 88.9;
         $x0 = round((210 - 2 * $W) / 2, 2);   // 3.4
         $y0 = round((297 - 3 * $H) / 2, 2);   // 15.15
-        $cutsX = [$x0, $x0 + $W, $x0 + 2 * $W];
-        $foldsX = [$x0 + $W / 2, $x0 + $W * 1.5];
         $card = \App\Support\ThankYouCard::class;
     @endphp
     @if($fontCss !== '')
@@ -53,8 +51,6 @@
 
         .page { position: relative; width: 210mm; height: 297mm; margin: 12px auto; background: #fff; overflow: hidden;
                 box-shadow: 0 2px 12px rgba(0,0,0,.12); }
-        .mark { position: absolute; width: .15mm; height: 7mm; background: #8a8a8a; }
-        .mark.fold { background: none; border-left: .15mm dashed #8a8a8a; width: 0; }
 
         .card { position: absolute; width: {{ $W }}mm; height: {{ $H }}mm; display: flex; }
         .guides .card { outline: .1mm solid #cfcac2; outline-offset: -.05mm; }
@@ -134,19 +130,10 @@
 @endif
 
 <p class="hint">Hover a card to pick another quote or write one for that customer, then “Save messages”. Clear a message to go back to a random quote.
-    Cut on the solid marks; fold along the fine line down the middle of each card.</p>
+    Cut along the card edges (tick “Cut lines” to print faint guides); fold along the fine line down the middle of each card.</p>
 
 @forelse($cards->chunk(6) as $sheet)
     <div class="page">
-        @foreach($cutsX as $x)
-            <span class="mark" style="left: {{ $x - .075 }}mm; top: 6mm"></span>
-            <span class="mark" style="left: {{ $x - .075 }}mm; top: 284mm"></span>
-        @endforeach
-        @foreach($foldsX as $x)
-            <span class="mark fold" style="left: {{ $x - .075 }}mm; top: 6mm"></span>
-            <span class="mark fold" style="left: {{ $x - .075 }}mm; top: 284mm"></span>
-        @endforeach
-
         @foreach($sheet->values() as $i => $c)
             @php
                 $order = $c['order'];

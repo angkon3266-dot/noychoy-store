@@ -123,6 +123,9 @@ class AdminSidebarTest extends TestCase
     {
         // In the rail an icon is all there is, so two alike are two guesses.
         $nav = strstr(strstr($this->adminPage(), '<nav class="sb-nav'), '</nav>', true);
+        // Section headings (2026-11-30) all carry the same open/close arrow;
+        // they are not links and are hidden in the rail.
+        $nav = preg_replace('/<button[^>]*sb-group-head.*?<\/button>/s', '', $nav);
 
         preg_match_all('/<path[^>]*\sd="([^"]+)"/', $nav, $m);
 

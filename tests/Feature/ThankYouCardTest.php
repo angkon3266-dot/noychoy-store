@@ -117,7 +117,8 @@ class ThankYouCardTest extends TestCase
 
     public function test_the_default_quotes_are_motivational_and_one_language_each(): void
     {
-        $this->assertGreaterThanOrEqual(26, count(ThankYouCard::DEFAULT_QUOTES));
+        $this->assertGreaterThanOrEqual(76, count(ThankYouCard::DEFAULT_QUOTES));
+        $this->assertSame(count(ThankYouCard::DEFAULT_QUOTES), count(array_unique(ThankYouCard::DEFAULT_QUOTES)));
 
         foreach (ThankYouCard::DEFAULT_QUOTES as $quote) {
             $this->assertStringNotContainsString("\n", $quote);

@@ -887,6 +887,68 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // ── Admin: search pages and settings (layouts/_admin-search) ───────────
+    // Every word typed must appear in the name, its section or its keywords.
+    // Names that start with the words come first, then names that contain
+    // them, then keyword matches; pages before settings within each.
+    window.Alpine.data('adminSearch', (items) => ({
+        open: false,
+        q: '',
+        index: 0,
+        items,
+
+        get results() {
+            const words = this.q.toLowerCase().split(/\s+/).filter(Boolean);
+            if (!words.length) {
+                return this.items.filter((r) => r.kind === 'page').slice(0, 40);
+            }
+            const phrase = words.join(' ');
+            return this.items
+                .map((r) => {
+                    const label = r.label.toLowerCase();
+                    const hay = `${label} ${r.where.toLowerCase()} ${r.keywords.toLowerCase()}`;
+                    if (!words.every((w) => hay.includes(w))) return null;
+                    const rank = label.startsWith(phrase) ? 0 : label.includes(phrase) ? 1 : words.every((w) => label.includes(w)) ? 2 : 3;
+                    return { r, rank: rank * 2 + (r.kind === 'setting' ? 1 : 0) };
+                })
+                .filter(Boolean)
+                .sort((a, b) => a.rank - b.rank)
+                .slice(0, 30)
+                .map((x) => x.r);
+        },
+
+        show() {
+            this.open = true;
+            this.q = '';
+            this.index = 0;
+            this.$nextTick(() => this.$refs.q.focus());
+        },
+
+        close() {
+            this.open = false;
+        },
+
+        move(step) {
+            const n = this.results.length;
+            if (!n) return;
+            this.index = (this.index + step + n) % n;
+            this.$nextTick(() => document.getElementById('admin-search-' + this.index)?.scrollIntoView({ block: 'nearest' }));
+        },
+
+        go(r) {
+            if (!r) return;
+            // Appearance keeps its tabs in localStorage; open the right one.
+            if (r.tab) {
+                try { localStorage.setItem('appearanceTab', r.tab); } catch (e) { /* private mode */ }
+            }
+            const target = new URL(r.url, window.location.href);
+            const samePage = target.pathname === window.location.pathname && target.search === window.location.search;
+            window.location.href = r.url;
+            // Only the #hash changed: load the page again so it lands on the setting.
+            if (samePage) window.location.reload();
+        },
+    }));
+
     // ── Admin: quick-edit a product (or one size/colour) ───────────────────
     // The form in admin/products/_quick-form, on the order page and the orders
     // list's "To prepare" panel. Saves over fetch so the page — and anything
@@ -2512,6 +2574,33 @@ document.addEventListener('alpine:init', () => {
 
 // Boot Alpine after all stores/components/plugins are registered above.
 Alpine.start();
+
+// ── Admin: land on a setting found by the search (#find=<heading words>) ──
+// Scrolls to the heading whose words match, lights up its card for a moment,
+// and drops the marker from the address so a reload does not do it again.
+(() => {
+    const hash = window.location.hash;
+    if (!hash.startsWith('#find=')) return;
+    let want = '';
+    try { want = decodeURIComponent(hash.slice(6)).trim().toLowerCase(); } catch (e) { return; }
+    if (!want) return;
+
+    const land = () => {
+        const heads = [...document.querySelectorAll('main h2, main h3, main legend')];
+        const visible = (el) => el.offsetParent !== null;
+        const text = (el) => el.textContent.replace(/\s+/g, ' ').trim().toLowerCase();
+        const el = heads.find((h) => visible(h) && text(h).startsWith(want))
+            || heads.find((h) => visible(h) && text(h).includes(want));
+        if (!el) return;
+        el.scrollIntoView({ block: 'center' });
+        const box = el.closest('.card') || el;
+        box.classList.add('ring-2', 'ring-gold-400', 'ring-offset-2');
+        setTimeout(() => box.classList.remove('ring-2', 'ring-gold-400', 'ring-offset-2'), 2600);
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+    };
+    // After Alpine has shown the right tab.
+    window.addEventListener('load', () => setTimeout(land, 120));
+})();
 
 // ── Storefront scroll-reveal (premium motion) ────────────────────────────────
 // Sections fade-up as they enter the viewport; cards inside a section stagger.
