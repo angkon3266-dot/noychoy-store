@@ -537,7 +537,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h2 class="font-semibold">Story sections</h2>
-                        <p class="text-xs text-ink-700/60">Heading + short text rows under the buy box, beside the product's video or photos. Keep headings to about 3 words and text to about 30. Drop an image or a video onto a box to use it instead.</p>
+                        <p class="text-xs text-ink-700/60">The first row left on “Product's own” is this piece's design line in “Know your piece” on the product page: a heading of about 3 words and about 30 words of text. The product's video now plays in the gallery, not here. A row given its own image or video (drop one onto its box), or set to text only, still shows as a full row under the buy box.</p>
                     </div>
                     <div class="flex items-center gap-2">
                         <select @change="applyTemplate($event)" class="input py-1.5 text-sm w-auto">

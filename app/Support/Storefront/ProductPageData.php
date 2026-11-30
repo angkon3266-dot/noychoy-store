@@ -51,7 +51,6 @@ class ProductPageData
         $fbtProducts = collect([$product])->merge($crossSells)->take(4);
 
         $story = StorySections::for($product);
-        $storyVideos = collect($story)->pluck('media')->filter(fn ($m) => ($m['type'] ?? null) === 'video')->pluck('src')->all();
 
         return [
             'product' => [
@@ -74,13 +73,16 @@ class ProductPageData
                     'thumb' => image_variant($i->url),
                     'alt' => $i->alt,
                 ])->values(),
-                // The story row below plays the product's video, so the
-                // gallery leaves that one out (owner, 2026-10-24); a video
-                // shown nowhere else (a YouTube link) keeps its gallery card.
-                'videos' => array_values(array_filter($product->galleryVideos(), fn ($v) => ! in_array($v['src'] ?? null, $storyVideos, true))),
+                // Every video is a card in the gallery again (owner,
+                // 2026-12-01: shoppers were not scrolling down to the story
+                // row that played it). Picking the card plays it, with sound.
+                'videos' => $product->galleryVideos(),
                 'sections' => $story,
                 'specs' => collect($product->customFieldList())->where('show', true)->values()
                     ->map(fn ($s) => ['label' => $s['label'], 'value' => $s['value']]),
+                // The same lines as tiles with tap-to-explain notes, plus the
+                // piece's own design line (PieceGuide). Null when it has neither.
+                'guide' => PieceGuide::for($product),
                 'available' => $product->isAvailable(),
                 'preorder' => $preorder ? [
                     'note' => $product->preorder_note ?: 'Reserve yours now — booked items ship within about 2 weeks.',

@@ -1,0 +1,370 @@
+{
+ "179": {
+  "name": "Turquoise & Rose Heart Earrings",
+  "Metal": "Brass"
+ },
+ "180": {
+  "name": "Azure Bloom Adjustable Cocktail Ring",
+  "Metal": "Brass"
+ },
+ "181": {
+  "name": "Crimson Bloom Adjustable Cocktail Ring",
+  "Metal": "Brass"
+ },
+ "182": {
+  "name": "Luminous Bridal Cubic Zirconia Ensemble",
+  "Metal": "Brass"
+ },
+ "183": {
+  "name": "Olive Radiance Gold Bridal Set",
+  "Metal": "Brass"
+ },
+ "184": {
+  "name": "Luminescent Pink Water Drop Bridal Set",
+  "Metal": "Brass"
+ },
+ "185": {
+  "name": "Crimson Bow Pearl Drop Earrings",
+  "Metal": "Brass"
+ },
+ "186": {
+  "name": "Emerald Pearls Dangle Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "187": {
+  "name": "Pearl Luminescence Cubic Zirconia Studs",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "188": {
+  "name": "Pearl Cascade Bridal Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "189": {
+  "name": "Turquoise Blossom Heart Earrings",
+  "Metal": "Brass"
+ },
+ "190": {
+  "name": "Prismatic Floral Cubic Zirconia Studs",
+  "Metal": "Brass"
+ },
+ "192": {
+  "name": "Emerald Radiance Gold Square Studs",
+  "Metal": "Brass"
+ },
+ "193": {
+  "name": "Magenta Blossom Pearl Drops",
+  "Metal": "Brass",
+  "Finish": "Gold Plated"
+ },
+ "194": {
+  "name": "Golden Blossom Cubic Zirconia Earrings",
+  "Metal": "Brass"
+ },
+ "195": {
+  "name": "Emerald Luminescence Rhodium Drop Earrings",
+  "Metal": "Brass"
+ },
+ "196": {
+  "name": "Pearl Blossom Bridal Elegance",
+  "Metal": "Brass"
+ },
+ "197": {
+  "name": "Turquoise Blossom Pave Studs",
+  "Metal": "Brass"
+ },
+ "198": {
+  "name": "Feather Pearl Drop Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "199": {
+  "name": "Blush Cascade Pearl Drop Earrings",
+  "Metal": "Brass",
+  "Finish": "Gold Plated"
+ },
+ "201": {
+  "name": "Crescent Brilliance Gold Hoop Earrings",
+  "Metal": "Brass"
+ },
+ "203": {
+  "name": "Blush Cubic Zirconia Fish Earrings",
+  "Metal": "Brass",
+  "Finish": "Rose Gold Plated"
+ },
+ "204": {
+  "name": "Blossom Pearl Drop Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "205": {
+  "name": "Pearl Radiance Statement Studs",
+  "Finish": "Gold Plated"
+ },
+ "206": {
+  "name": "Blossom Pearl Drop Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "207": {
+  "name": "Pearl Elegance Gold Hoop Earrings",
+  "Metal": "Brass"
+ },
+ "208": {
+  "name": "Pearl Scallop CZ Stud Earrings",
+  "Metal": "Brass"
+ },
+ "209": {
+  "name": "Crimson Blossom Geometric Statement Earrings",
+  "Metal": "Brass",
+  "Finish": "Rose Gold Plated"
+ },
+ "210": {
+  "name": "Crimson Cascade Cubic Zirconia Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "211": {
+  "name": "Golden Cascade Cubic Zirconia Drops",
+  "Metal": "Brass",
+  "Finish": "Gold Plated"
+ },
+ "212": {
+  "name": "Magenta Botanica Statement Earrings",
+  "Metal": "Brass"
+ },
+ "213": {
+  "name": "Prismatic Crystal Cascade Earrings",
+  "Metal": "Brass",
+  "Finish": "Rose Gold Plated"
+ },
+ "214": {
+  "name": "Celestial Turquoise Drop Earrings",
+  "Metal": "Brass"
+ },
+ "215": {
+  "name": "Eternal Radiance Bridal Statement Earrings",
+  "Metal": "Brass"
+ },
+ "216": {
+  "name": "Luminous Pearl Drop Earrings",
+  "Metal": "Brass"
+ },
+ "217": {
+  "name": "Pearl Cascade Cubic Zirconia Earrings",
+  "Metal": "Brass",
+  "Finish": "Gold Plated"
+ },
+ "218": {
+  "name": "Emerald Luminescence Pearl Drop Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "219": {
+  "name": "Crimson Pearl Elegance Drops",
+  "Metal": "Brass"
+ },
+ "220": {
+  "name": "Luminous Heart Pearl Drop Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "221": {
+  "name": "Parisian Pearl Cascade Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "242": {
+  "name": "Bohemian Violet Zircon Flower Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated",
+  "Stone": "Cubic Zirconia"
+ },
+ "243": {
+  "name": "Geometric Yellow Zircon Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated",
+  "Stone": "Cubic Zirconia"
+ },
+ "244": {
+  "name": "Crimson Zircon Cluster Statement Earrings",
+  "Metal": "Brass",
+  "Finish": "Gold Plated",
+  "Stone": "Cubic Zirconia"
+ },
+ "245": {
+  "name": "Multicolor Zircon Earrings",
+  "Metal": "Brass",
+  "Stone": "Cubic Zirconia"
+ },
+ "247": {
+  "name": "Crimson Zircon Gold Statement Earrings",
+  "Metal": "Brass",
+  "Stone": "Cubic Zirconia"
+ },
+ "248": {
+  "name": "Prismatic Cascade Zircon Drop Earrings",
+  "Metal": "Brass",
+  "Finish": "Rose Gold Plated"
+ },
+ "249": {
+  "name": "Bohemian Multi Zircon Flower Earrings",
+  "Metal": "Brass",
+  "Finish": "Gold Plated",
+  "Stone": "Cubic Zirconia"
+ },
+ "250": {
+  "name": "Multicolor Zircon Drop Earrings",
+  "Metal": "Brass"
+ },
+ "251": {
+  "name": "Oceanic Bow Zircon Statement Ring",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "253": {
+  "name": "Celestial Zircon Rose Statement Ring",
+  "Metal": "Brass"
+ },
+ "254": {
+  "name": "Geometric Pink Zircon Statement Ring",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated",
+  "Stone": "Cubic Zirconia"
+ },
+ "255": {
+  "name": "Kyra Brilliance Zircon Wedding Ring",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated",
+  "Stone": "Cubic Zirconia"
+ },
+ "256": {
+  "name": "Crimson Blossom Antique Gold Ring",
+  "Metal": "Brass"
+ },
+ "257": {
+  "name": "Rose Quartz Heart Promise Ring",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "258": {
+  "name": "Geometric Platinum Zircon Statement Ring",
+  "Metal": "Brass"
+ },
+ "260": {
+  "name": "Luminous Zircon Platinum Cluster Ring",
+  "Metal": "Brass",
+  "Stone": "Cubic Zirconia"
+ },
+ "261": {
+  "name": "Eternal Radiance Platinum Zircon Ring",
+  "Metal": "Brass",
+  "Stone": "Cubic Zirconia"
+ },
+ "262": {
+  "name": "Kyra Teardrop Cluster Ring Set",
+  "Finish": "Rhodium Plated"
+ },
+ "263": {
+  "name": "Kyra Luminous Zircon Flower Ring",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated",
+  "Stone": "Cubic Zirconia"
+ },
+ "282": {
+  "name": "Golden Butterfly Ring",
+  "Finish": "Gold Plated"
+ },
+ "300": {
+  "name": "Azure Wings Butterfly Drop Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "303": {
+  "name": "Verdant Cascade Cubic Zirconia Earrings",
+  "Metal": "Brass",
+  "Finish": "Gold Plated"
+ },
+ "306": {
+  "name": "Ethereal Azure Tassel Drop Earrings",
+  "Metal": "Brass",
+  "Finish": "Gold Plated"
+ },
+ "307": {
+  "name": "Maharaja Cubic Zirconia Drop Earrings",
+  "Metal": "Brass"
+ },
+ "309": {
+  "name": "Botanical Brilliance Drop Earrings",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "310": {
+  "name": "Luminous Pearl Drop Bridal Earrings",
+  "Metal": "Brass"
+ },
+ "314": {
+  "name": "Magenta Blossom Cubic Zirconia Studs",
+  "Metal": "Brass"
+ },
+ "316": {
+  "name": "Prismatic Tennis Bracelet",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "317": {
+  "name": "Eternal Love Heart Tennis Bracelet",
+  "Finish": "Rhodium Plated"
+ },
+ "321": {
+  "name": "Amethyst Radiance Cubic Zirconia Bracelet",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "322": {
+  "name": "Radiant Citrine Cubic Zirconia Bracelet",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "324": {
+  "name": "Purple Teardrop Necklace and Earrings Set",
+  "Metal": "Brass",
+  "Finish": "Rhodium Plated"
+ },
+ "326": {
+  "name": "Luminous Cubic Zirconia Flower Drops",
+  "Metal": "Brass"
+ },
+ "328": {
+  "name": "Marquise Emerald Cascade Earrings",
+  "Metal": "Brass",
+  "Finish": "Gold Plated"
+ },
+ "329": {
+  "name": "Magenta Geometric Rhodium Drop Earrings",
+  "Metal": "Brass"
+ },
+ "336": {
+  "name": "925 Sterling Silver Opal",
+  "Metal": "925 Sterling Silver",
+  "Finish": "Gold Plated"
+ },
+ "338": {
+  "name": "Yellow Pear Drop Necklace and Earrings Set",
+  "Metal": "Brass"
+ },
+ "339": {
+  "name": "Pink Baguette Tennis Necklace and Earrings Set",
+  "Metal": "Brass"
+ },
+ "340": {
+  "name": "Pavé Flower Pendant Necklace and Earrings Set",
+  "Metal": "Brass"
+ },
+ "341": {
+  "name": "Pink Radiance Square Zircon Studs",
+  "Metal": "Brass"
+ }
+}

@@ -155,6 +155,24 @@ class SessionRecordingTest extends TestCase
         Storage::disk('local')->assertMissing('recordings/'.self::UUID.'/00000.json.gz');
     }
 
+    public function test_the_list_filters_nothing_until_asked(): void
+    {
+        // Owner, 2026-12-01: "don't filter anything by default". A two-second
+        // visit from three weeks ago (starred, so still kept) is on the list.
+        $old = SessionRecording::create(['uuid' => '11111111-2222-4333-8444-555555555555', 'started_at' => now()->subDays(21), 'duration_seconds' => 2, 'starred' => true]);
+        $admin = User::create(['name' => 'Owner', 'email' => 'owner@test.local', 'password' => bcrypt('x'), 'role' => 'admin']);
+
+        $this->actingAs($admin)->get(route('admin.recordings.index'))->assertOk()
+            ->assertSee(route('admin.recordings.show', $old))
+            ->assertSee('all recordings');
+
+        // Asked for, the filters still narrow it.
+        $this->actingAs($admin)->get(route('admin.recordings.index', ['days' => 7]))->assertOk()
+            ->assertDontSee(route('admin.recordings.show', $old));
+        $this->actingAs($admin)->get(route('admin.recordings.index', ['min' => 30]))->assertOk()
+            ->assertDontSee(route('admin.recordings.show', $old));
+    }
+
     public function test_a_manager_cannot_watch_recordings(): void
     {
         $manager = User::create(['name' => 'M', 'email' => 'm@test.local', 'password' => bcrypt('x'), 'role' => 'manager']);

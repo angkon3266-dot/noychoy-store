@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
 import Layout from '../Shared/Chrome/Layout';
 import ProductCard from '../Shared/ProductCard';
@@ -7,10 +7,11 @@ import Icon, { IconOrGlyph, Star, WhatsApp } from '../Shared/Icons';
 import LadderRow from '../Shared/LadderRow';
 import OfferCountdown from '../Shared/OfferCountdown';
 import SizeFinder from '../Shared/SizeFinder';
+import PieceGuide from '../Shared/PieceGuide';
 import { useCart } from '../Shared/CartContext';
 import { csrf, fetchJson, money, newEventId } from '../Shared/format';
 import { ordinal, rewardLabel, rewardPhrase, t } from '../Shared/i18n';
-import AutoVideo, { SpeakerGlyph } from '../Shared/AutoVideo';
+import { SpeakerGlyph } from '../Shared/AutoVideo';
 import { setSoundWanted, useAutoVideo, useSoundPref } from '../Shared/videoSound';
 
 // The React product page — a superset of the Blade "showcase" template:
@@ -71,14 +72,17 @@ export default function Product(props) {
                 </div>
             </div>
 
-            {/* Order (owner, 2026-11-27): the story row (the product video),
-                the description, details and care notes, then customer reviews
-                — folded like the description and care — then more to look at.
+            {/* Order (owner, 2026-12-01): "Know your piece" — this piece's own
+                design line and its Details as tap-to-explain tiles — then any
+                story rows the owner gave their own picture, the long
+                description (folded), care notes and reviews (folded), then
+                more to look at. The product video is a gallery card now.
                 "Frequently bought together" lives in the bag (MiniCart's
                 "Pairs beautifully with"). */}
+            <PieceGuide guide={product.guide} />
             <StorySections sections={product.sections} name={product.name} />
             <Description text={product.description} />
-            <Details specs={product.specs} />
+            {!product.guide && <Details specs={product.specs} />}
             <Care text={props.care} />
             <Reviews {...props} reviewsOpen={reviewsOpen} setReviewsOpen={setReviewsOpen} writeOpen={writeOpen} setWriteOpen={setWriteOpen} />
             <CardStrip title="You may also like" products={props.related} cols="grid-cols-2 md:grid-cols-3 lg:grid-cols-5" />
@@ -332,21 +336,26 @@ const PlayGlyph = ({ className }) => (
 function Gallery({ product, img, setImg, variantId }) {
     const images = product.images;
     const videos = product.videos;
-    // One scroll-snap slide per media item, photos first — a phone swipe moves
-    // through all of them instead of needing the thumbnail strip.
-    const slides = useMemo(() => [
-        ...images.map((im) => ({ kind: 'image', ...im })),
-        ...videos.map((v) => ({ kind: 'video', ...v })),
-    ], [images, videos]);
+    // One scroll-snap slide per media item. The video is the second slide,
+    // right after the main photo (owner, 2026-12-01: shoppers were not
+    // scrolling down to the story row that used to play it), so one swipe —
+    // or its card in the strip below — finds it.
+    const slides = useMemo(() => {
+        const photos = images.map((im, n) => ({ kind: 'image', n: n + 1, ...im }));
+        const clips = videos.map((v, n) => ({ kind: 'video', n: n + 1, poster: v.thumb || images[0]?.thumb || images[0]?.url || null, ...v }));
+        return photos.length ? [photos[0], ...clips, ...photos.slice(1)] : clips;
+    }, [images, videos]);
     const total = slides.length;
 
     const [zoom, setZoom] = useState(null);         // url in the lightbox | null
-    const [playing, setPlaying] = useState(null);   // slide index whose video is playing
-    const [active, setActive] = useState(0);
+    const [embedOn, setEmbedOn] = useState(null);   // slide index whose YouTube/Vimeo player is open
+    const [active, setActive] = useState(0);        // follows the scroll, frame by frame
+    const [settled, setSettled] = useState(0);      // the slide the track came to rest on
     const track = useRef(null);
     const raf = useRef(0);
     const settle = useRef(0);
     const mounted = useRef(false);
+    const players = useRef({});                     // slide index -> GalleryVideo handle
 
     useEffect(() => {
         const esc = (e) => e.key === 'Escape' && setZoom(null);
@@ -385,16 +394,17 @@ function Gallery({ product, img, setImg, variantId }) {
         }
         // Everything else waits for the snap to settle: a smooth scroll from
         // slide 0 to slide 3 passes 1 and 2, and reporting those as chosen
-        // would re-target the scroll mid-flight. Landing on a photo keeps the
-        // rest of the page in sync; leaving a playing video unmounts it so it
-        // does not keep talking off-screen.
+        // would re-target the scroll mid-flight — and start a video the
+        // shopper was only passing. Landing on a photo keeps the rest of the
+        // page in sync; landing on a video plays it; leaving one pauses it.
         clearTimeout(settle.current);
         settle.current = setTimeout(() => {
             const i = indexAt();
             if (i === null) return;
             const slide = slides[i];
+            setSettled(i);
             if (slide.kind === 'image' && slide.url !== current) setImg(slide.url);
-            if (playing !== null && playing !== i) setPlaying(null);
+            if (embedOn !== null && embedOn !== i) setEmbedOn(null);
         }, 120);
     };
 
@@ -404,7 +414,7 @@ function Gallery({ product, img, setImg, variantId }) {
     // video, picking a variant whose photo is already `current` changes no
     // URL, and the photo would otherwise stay out of view.
     useEffect(() => {
-        const i = images.findIndex((im) => im.url === current);
+        const i = slides.findIndex((s) => s.kind === 'image' && s.url === current);
         const behavior = mounted.current ? 'smooth' : 'auto';
         mounted.current = true;
         if (i < 0 || indexAt() === null) return;
@@ -435,7 +445,7 @@ function Gallery({ product, img, setImg, variantId }) {
                         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}
                     >
                         {slides.map((s, i) => s.kind === 'image' ? (
-                            <div key={`img-${s.id}`} role="group" aria-roledescription="slide" aria-label={`Photo ${i + 1} of ${total}`} className="relative h-full w-full shrink-0 snap-center">
+                            <div key={`img-${s.id}`} role="group" aria-roledescription="slide" aria-label={`Photo ${s.n} of ${images.length}`} className="relative h-full w-full shrink-0 snap-center">
                                 <img
                                     src={s.url}
                                     alt={s.alt || product.name}
@@ -450,24 +460,22 @@ function Gallery({ product, img, setImg, variantId }) {
                                 </span>
                             </div>
                         ) : (
-                            // Poster + play button until tapped: a live iframe swallows
-                            // touch events and would kill swiping through the track.
-                            <div key={`vid-${i}`} role="group" aria-roledescription="slide" aria-label={`Video ${i - images.length + 1} of ${total}`} className="relative h-full w-full shrink-0 snap-center bg-ink-900">
-                                {playing === i ? (
-                                    s.embed ? (
-                                        <iframe src={`${s.embed}?autoplay=1`} title={`Video ${i - images.length + 1}`} className="absolute inset-0 h-full w-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+                            <div key={`vid-${s.n}`} role="group" aria-roledescription="slide" aria-label={`Video ${s.n} of ${videos.length}`} className="relative h-full w-full shrink-0 snap-center bg-ink-900">
+                                {s.embed ? (
+                                    // Poster + play button until tapped: a live iframe swallows
+                                    // touch events and would kill swiping through the track.
+                                    embedOn === i ? (
+                                        <iframe src={`${s.embed}?autoplay=1`} title={`Video ${s.n}`} className="absolute inset-0 h-full w-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
                                     ) : (
-                                        // The shopper started it: its own controls own the sound;
-                                        // it only pauses once swiped or scrolled away.
-                                        <AutoVideo managesSound={false} autoplay={false} src={s.src} controls autoPlay playsInline className="absolute inset-0 h-full w-full object-contain bg-black" />
+                                        <button type="button" onClick={() => setEmbedOn(i)} aria-label={`Play video ${s.n}`} className="absolute inset-0 grid place-items-center">
+                                            {s.poster && <img src={s.poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-80" />}
+                                            <span className="relative grid h-14 w-14 place-items-center rounded-full bg-white/90 text-ink-900 shadow">
+                                                <PlayGlyph className="w-6 h-6" />
+                                            </span>
+                                        </button>
                                     )
                                 ) : (
-                                    <button type="button" onClick={() => setPlaying(i)} aria-label={`Play video ${i - images.length + 1}`} className="absolute inset-0 grid place-items-center">
-                                        {s.thumb && <img src={s.thumb} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-80" />}
-                                        <span className="relative grid h-14 w-14 place-items-center rounded-full bg-white/90 text-ink-900 shadow">
-                                            <PlayGlyph className="w-6 h-6" />
-                                        </span>
-                                    </button>
+                                    <GalleryVideo ref={(h) => { players.current[i] = h; }} src={s.src} poster={s.poster} on={settled === i} label={`${product.name} video`} />
                                 )}
                             </div>
                         ))}
@@ -485,18 +493,10 @@ function Gallery({ product, img, setImg, variantId }) {
                         className="hidden md:grid place-items-center absolute right-4 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full glass shadow-[0_10px_30px_-12px_rgb(0_0_0/0.35)] text-ink-900 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition hover:scale-105"><Icon name="chevronRight" className="w-4 h-4" strokeWidth={2} /></button>
                 )}
 
-                {/* Hidden while a video plays: its play/pause control lives in
-                    exactly this corner. */}
-                {total > 1 && playing === null && (
+                {total > 1 && (
                     <span className="absolute bottom-4 left-4 z-10 rounded-full glass px-3 py-1 text-[11px] font-medium tracking-[0.1em] tabular-nums text-ink-900 pointer-events-none">
                         {active + 1} / {total}
                     </span>
-                )}
-
-                {playing !== null && (
-                    <button type="button" onClick={() => { setPlaying(null); if (images.length) scrollTo(images.length - 1); }} className="absolute top-3 right-3 z-10 grid h-8 w-8 place-items-center rounded-full bg-white/85 text-ink-900 shadow hover:bg-white" title="Back to photos" aria-label="Back to photos">
-                        <Icon name="close" className="w-4 h-4" strokeWidth={2} />
-                    </button>
                 )}
             </div>
 
@@ -509,43 +509,123 @@ function Gallery({ product, img, setImg, variantId }) {
 
             {total > 1 && (
                 <div className="mt-3 lg:mt-4 grid grid-cols-5 sm:grid-cols-6 gap-2 lg:gap-3">
-                    {images.map((image, i) => (
+                    {slides.map((s, i) => s.kind === 'image' ? (
                         <button
-                            key={image.id}
+                            key={`t-img-${s.id}`}
                             type="button"
                             onClick={() => scrollTo(i)}
-                            aria-label={`View photo ${i + 1}`}
+                            aria-label={`View photo ${s.n}`}
                             aria-current={active === i ? 'true' : undefined}
                             className={`aspect-square overflow-hidden rounded-xl bg-mist-100 transition duration-300 ${active === i ? 'ring-2 ring-ink-900 ring-offset-2 ring-offset-gold-50' : 'opacity-60 hover:opacity-100'}`}
                         >
-                            <img src={image.thumb || image.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                            <img src={s.thumb || s.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                        </button>
+                    ) : (
+                        // The video's card. Tapping it is a tap the browser
+                        // counts, so the clip starts with its sound on.
+                        <button
+                            key={`t-vid-${s.n}`}
+                            type="button"
+                            onClick={() => { scrollTo(i); if (s.embed) setEmbedOn(i); else players.current[i]?.prime(); }}
+                            aria-label={`Play video ${s.n}`}
+                            aria-current={active === i ? 'true' : undefined}
+                            className={`relative aspect-square overflow-hidden rounded-xl bg-ink-900 transition duration-300 ${active === i ? 'ring-2 ring-ink-900 ring-offset-2 ring-offset-gold-50' : 'hover:opacity-90'}`}
+                        >
+                            {s.poster && <img src={s.poster} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-75" />}
+                            <span className="absolute inset-0 grid place-items-center">
+                                <span className="grid h-8 w-8 place-items-center rounded-full bg-white/95 text-ink-900 shadow">
+                                    <PlayGlyph className="w-4 h-4" />
+                                </span>
+                            </span>
                         </button>
                     ))}
-                    {videos.map((v, j) => {
-                        const i = images.length + j;
-                        return (
-                            <button
-                                key={`v${j}`}
-                                type="button"
-                                onClick={() => scrollTo(i)}
-                                aria-label={`View video ${j + 1}`}
-                                aria-current={active === i ? 'true' : undefined}
-                                className={`relative aspect-square overflow-hidden rounded-xl bg-ink-900 transition duration-300 ${active === i ? 'ring-2 ring-ink-900 ring-offset-2 ring-offset-gold-50' : 'opacity-70 hover:opacity-100'}`}
-                            >
-                                {v.thumb && <img src={v.thumb} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-80" />}
-                                <span className="absolute inset-0 grid place-items-center">
-                                    <span className="grid h-8 w-8 place-items-center rounded-full bg-white/90 text-ink-900">
-                                        <PlayGlyph className="w-4 h-4" />
-                                    </span>
-                                </span>
-                            </button>
-                        );
-                    })}
                 </div>
             )}
         </div>
     );
 }
+
+/**
+ * The product's clip as a gallery slide: plays by itself, with sound, the
+ * moment its slide is the one on screen, and pauses when the shopper swipes
+ * on or scrolls away (owner, 2026-12-01).
+ *
+ * "With sound" is as far as a browser allows it (videoSound.js). A tap on the
+ * video's card or on the slide calls prime(), which starts the clip unmuted
+ * inside that tap — the one moment phones accept sound — and after that the
+ * site's rules keep it in step. Arriving by swipe before any tap on the page
+ * plays it silently, and the "Tap for sound" chip says what the next tap
+ * anywhere will do. The file is not fetched until the slide is first chosen,
+ * so a shopper who never looks pays nothing.
+ *
+ * `src` is set on the element by hand, never as a prop: React re-setting the
+ * attribute would restart the load and cancel a play() already under way.
+ */
+const GalleryVideo = forwardRef(function GalleryVideo({ src, poster, on, label }, handle) {
+    const el = useRef(null);
+    const [shown, setShown] = useState(false);     // first frame decoded — fade the clip over the poster
+    const [playing, setPlaying] = useState(false);
+    const { ref: register, setUserPaused } = useAutoVideo({ enabled: on, autoplay: true, sound: true });
+    const { wanted, unlocked } = useSoundPref();
+    const audible = wanted && unlocked;
+
+    const setEl = useCallback((node) => { el.current = node; register(node); }, [register]);
+
+    const attach = () => {
+        const v = el.current;
+        if (v && !v.getAttribute('src')) v.src = src;
+        return v;
+    };
+
+    const prime = () => {
+        const v = attach();
+        if (!v) return;
+        setUserPaused(false);
+        v.muted = !wanted;
+        const p = v.play();
+        if (p?.catch) p.catch(() => { v.muted = true; v.play().catch(() => {}); });
+    };
+    useImperativeHandle(handle, () => ({ prime }));
+
+    useEffect(() => {
+        if (!on) return;
+        attach();
+        setUserPaused(false);   // choosing the slide again plays it again
+    }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    return (
+        <>
+            {poster && <img src={poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />}
+            <video ref={setEl} muted loop playsInline preload="auto" aria-label={label} tabIndex={-1}
+                onLoadedData={() => setShown(true)}
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${shown ? 'opacity-100' : 'opacity-0'}`} />
+            {!playing && (
+                <button type="button" onClick={prime} aria-label="Play video" className="absolute inset-0 grid place-items-center">
+                    <span className="grid h-14 w-14 place-items-center rounded-full bg-white/90 text-ink-900 shadow"><PlayGlyph className="w-6 h-6" /></span>
+                </button>
+            )}
+            {on && playing && wanted && !unlocked && (
+                <span className="pointer-events-none absolute left-1/2 top-4 -translate-x-1/2 rounded-full bg-ink-900/75 px-3 py-1.5 text-[11px] font-medium tracking-wide text-white backdrop-blur-sm">
+                    Tap for sound
+                </span>
+            )}
+            <div className="absolute bottom-3 right-3 z-10 flex gap-2">
+                <button type="button" onClick={() => setSoundWanted(!audible)} aria-pressed={audible} aria-label={audible ? 'Turn sound off' : 'Turn sound on'}
+                    className="grid h-10 w-10 place-items-center rounded-full border border-white/50 bg-ink-900/70 text-white backdrop-blur-sm transition hover:bg-ink-900/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                    <SpeakerGlyph on={audible} className="w-4 h-4" />
+                </button>
+                <button type="button" onClick={() => (playing ? setUserPaused(true) : prime())} aria-label={playing ? 'Pause video' : 'Play video'}
+                    className="grid h-10 w-10 place-items-center rounded-full border border-white/50 bg-ink-900/70 text-white backdrop-blur-sm transition hover:bg-ink-900/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                    {playing
+                        ? <svg aria-hidden="true" className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
+                        : <PlayGlyph className="w-4 h-4" />}
+                </button>
+            </div>
+        </>
+    );
+});
 
 /* ── Buy box ──────────────────────────────────────────────────────────────── */
 function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints, sizeGuide, reviews, loved, lovesCount, ui, chrome, ladderQuote, onOpenReviews }) {

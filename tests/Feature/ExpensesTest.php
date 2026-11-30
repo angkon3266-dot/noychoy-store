@@ -32,7 +32,7 @@ class ExpensesTest extends TestCase
     {
         return $this->actingAs($this->user())->from(route('admin.expenses.index'))
             ->post(route('admin.expenses.store'), array_merge([
-                'spent_on' => now()->toDateString(),
+                'spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(),
                 'category' => 'Facebook / Instagram ads',
                 'amount' => 2500,
                 'description' => 'Boost for the Eid post',
@@ -179,12 +179,12 @@ class ExpensesTest extends TestCase
         $expense = Expense::sole();
 
         $this->actingAs($this->user())->put(route('admin.expenses.update', $expense), [
-            'spent_on' => now()->toDateString(), 'category' => 'Website & software', 'amount' => 2000, 'vat_rate' => 7.5,
+            'spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Website & software', 'amount' => 2000, 'vat_rate' => 7.5,
         ])->assertRedirect();
         $this->assertEquals(150, (float) $expense->refresh()->vat_amount);
 
         $this->actingAs($this->user())->put(route('admin.expenses.update', $expense), [
-            'spent_on' => now()->toDateString(), 'category' => 'Website & software', 'amount' => 2000,
+            'spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Website & software', 'amount' => 2000,
         ])->assertRedirect();
         $this->assertEquals(0, (float) $expense->refresh()->vat_amount);
         $this->assertNull($expense->vat_rate);
@@ -193,8 +193,8 @@ class ExpensesTest extends TestCase
     public function test_totals_and_the_csv_count_the_vat(): void
     {
         $this->order(10000, 4000);
-        Expense::create(['spent_on' => now()->toDateString(), 'category' => 'Facebook / Instagram ads', 'amount' => 2000, 'vat_rate' => 15, 'vat_amount' => 300]);
-        Expense::create(['spent_on' => now()->toDateString(), 'category' => 'Stock purchase', 'amount' => 1000, 'vat_rate' => 5, 'vat_amount' => 50]);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Facebook / Instagram ads', 'amount' => 2000, 'vat_rate' => 15, 'vat_amount' => 300]);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Stock purchase', 'amount' => 1000, 'vat_rate' => 5, 'vat_amount' => 50]);
 
         $r = ExpenseReport::for(DateRange::preset('month'));
         $this->assertEquals(2300, $r['expenses']);
@@ -260,7 +260,7 @@ class ExpensesTest extends TestCase
         foreach (['manager', 'staff'] as $role) {
             $this->actingAs($this->user($role))->get(route('admin.expenses.index'))->assertForbidden();
             $this->actingAs($this->user($role))->post(route('admin.expenses.store'), [
-                'spent_on' => now()->toDateString(), 'category' => 'Other', 'amount' => 10,
+                'spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Other', 'amount' => 10,
             ])->assertForbidden();
         }
 
@@ -276,12 +276,12 @@ class ExpensesTest extends TestCase
         $this->order(8000, 3000, 'cancelled');   // no money came in
         $this->order(3000, 1000, 'returned');    // nor here
 
-        Expense::create(['spent_on' => now()->toDateString(), 'category' => 'Facebook / Instagram ads', 'amount' => 1500]);
-        Expense::create(['spent_on' => now()->toDateString(), 'category' => 'Courier & delivery', 'amount' => 500]);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Facebook / Instagram ads', 'amount' => 1500]);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Courier & delivery', 'amount' => 500]);
         // Money out, but the pieces' cost already comes off as they sell.
-        Expense::create(['spent_on' => now()->toDateString(), 'category' => 'Stock purchase', 'amount' => 20000]);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Stock purchase', 'amount' => 20000]);
         // Outside the window.
-        Expense::create(['spent_on' => now()->subMonths(2)->toDateString(), 'category' => 'Packaging', 'amount' => 999]);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->subMonths(2)->toDateString(), 'category' => 'Packaging', 'amount' => 999]);
 
         $r = ExpenseReport::for(DateRange::preset('30d'));
 
@@ -298,9 +298,9 @@ class ExpensesTest extends TestCase
 
     public function test_the_window_compares_expense_dates_as_dates(): void
     {
-        Expense::create(['spent_on' => now()->startOfMonth()->toDateString(), 'category' => 'Other', 'amount' => 100]);
-        Expense::create(['spent_on' => now()->toDateString(), 'category' => 'Other', 'amount' => 50]);
-        Expense::create(['spent_on' => now()->startOfMonth()->subDay()->toDateString(), 'category' => 'Other', 'amount' => 7]);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->startOfMonth()->toDateString(), 'category' => 'Other', 'amount' => 100]);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Other', 'amount' => 50]);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->startOfMonth()->subDay()->toDateString(), 'category' => 'Other', 'amount' => 7]);
 
         $this->assertEquals(150, ExpenseReport::for(DateRange::preset('month'))['spent']);
         $this->assertEquals(157, ExpenseReport::for(DateRange::preset('all'))['spent']);
@@ -309,7 +309,7 @@ class ExpensesTest extends TestCase
     public function test_the_page_shows_this_month_and_what_is_left(): void
     {
         $this->order(10000, 4000);
-        Expense::create(['spent_on' => now()->toDateString(), 'category' => 'Packaging', 'amount' => 1000, 'description' => 'Gift boxes']);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Packaging', 'amount' => 1000, 'description' => 'Gift boxes']);
 
         $this->actingAs($this->user())->get(route('admin.expenses.index'))
             ->assertOk()
@@ -320,8 +320,8 @@ class ExpensesTest extends TestCase
 
     public function test_the_list_filters_by_category_and_search(): void
     {
-        Expense::create(['spent_on' => now()->toDateString(), 'category' => 'Packaging', 'amount' => 300, 'description' => 'Bubble wrap']);
-        Expense::create(['spent_on' => now()->toDateString(), 'category' => 'Transport', 'amount' => 120, 'description' => 'Rickshaw to courier']);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Packaging', 'amount' => 300, 'description' => 'Bubble wrap']);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Transport', 'amount' => 120, 'description' => 'Rickshaw to courier']);
 
         $this->actingAs($this->user())->get(route('admin.expenses.index', ['category' => 'Packaging']))
             ->assertSee('Bubble wrap')->assertDontSee('Rickshaw to courier');
@@ -345,7 +345,7 @@ class ExpensesTest extends TestCase
     public function test_the_dashboard_shows_net_profit_to_the_owner_only(): void
     {
         $this->order(10000, 4000);
-        Expense::create(['spent_on' => now()->toDateString(), 'category' => 'Salaries & staff', 'amount' => 3000]);
+        Expense::create(['spent_on' => now(config('store.timezone', 'Asia/Dhaka'))->toDateString(), 'category' => 'Salaries & staff', 'amount' => 3000]);
 
         $this->actingAs($this->user())->get('/admin?period=30d')
             ->assertOk()

@@ -18,11 +18,11 @@
         ['ordered', 'Ordered', $summary['ordered'], 'text-emerald-700'],
         ['rage', 'Rage clicks', $summary['rage'], 'text-ink-800'],
     ] as [$key, $label, $count, $tone])
-        <a href="{{ route('admin.recordings.index', array_filter(['outcome' => $key, 'days' => $days, 'device' => $device])) }}"
+        <a href="{{ route('admin.recordings.index', array_filter(['outcome' => $key === 'all' ? null : $key, 'days' => $days ?: null, 'device' => $device])) }}"
            class="card p-4 hover:ring-2 hover:ring-gold-200 {{ $outcome === $key ? 'ring-2 ring-gold-400' : '' }}">
             <p class="text-xs uppercase tracking-wide text-ink-700/50">{{ $label }}</p>
             <p class="text-2xl font-semibold mt-1 {{ $tone }}">{{ number_format($count) }}</p>
-            <p class="text-[11px] text-ink-700/45 mt-0.5">last {{ $days }} day{{ $days > 1 ? 's' : '' }}</p>
+            <p class="text-[11px] text-ink-700/45 mt-0.5">{{ $days ? 'last '.$days.' day'.($days > 1 ? 's' : '') : 'all recordings' }}</p>
         </a>
     @endforeach
 </div>
@@ -39,7 +39,7 @@
     <label class="text-sm">
         <span class="block text-xs text-ink-700/60 mb-1">Period</span>
         <select name="days" class="input py-2">
-            @foreach([1 => 'Today + yesterday', 3 => '3 days', 7 => '7 days', 14 => '14 days', 30 => '30 days', 90 => '90 days'] as $d => $label)
+            @foreach([0 => 'All time', 1 => 'Today + yesterday', 3 => '3 days', 7 => '7 days', 14 => '14 days', 30 => '30 days', 90 => '90 days'] as $d => $label)
                 <option value="{{ $d }}" @selected($days === $d)>{{ $label }}</option>
             @endforeach
         </select>

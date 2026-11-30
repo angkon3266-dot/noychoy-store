@@ -31,33 +31,25 @@ use Illuminate\Support\Collection;
 class StorySections
 {
     /**
-     * What the product page shows, in the builder's order:
+     * What the product page shows as story rows, in the builder's order:
+     * every row the owner gave its own picture or video ("This image /
+     * video"), and every text-only row ("Nothing") — chosen on purpose
+     * (owner, 2026-11-27: a GRA warranty-card row was not showing).
      *
-     *  - the row that plays the product's own video (one at most);
-     *  - every row given its own picture or video ("This image / video"),
-     *    and every text-only row ("Nothing") — the owner chose those on
-     *    purpose (owner, 2026-11-27: a GRA warranty-card row was not showing);
-     *  - but never an `auto` row that would only repeat a gallery photo
-     *    (owner, 2026-10-24: "keep only one row with videos, if videos not
-     *    available don't add this" — those rows were the auto-written copy
-     *    the 2026_10_24 migration removed).
+     * A row left on `auto` is never a row any more (owner, 2026-12-01). It
+     * used to play the product's video, and session recordings showed
+     * shoppers not scrolling down to it — so the video is a card in the
+     * gallery again, and the row's words are the design line of "Know your
+     * piece" (PieceGuide). Without its video an `auto` row would only repeat
+     * a gallery photo, which the owner ruled out on 2026-10-24.
      */
     public static function for(Product $product): array
     {
         $sections = ContentTemplate::cleanSections($product->content_sections ?? []);
-        $videoShown = false;
 
         return collect(static::resolve($product))
-            ->filter(function ($row, $i) use ($sections, &$videoShown) {
-                if (($sections[$i]['media'] ?? 'auto') !== 'auto') {
-                    return $row['media'] !== null || $row['heading'] !== '' || $row['body'] !== '';
-                }
-                if (! $videoShown && ($row['media']['type'] ?? null) === 'video') {
-                    return $videoShown = true;
-                }
-
-                return false;
-            })
+            ->filter(fn ($row, $i) => ($sections[$i]['media'] ?? 'auto') !== 'auto'
+                && ($row['media'] !== null || $row['heading'] !== '' || $row['body'] !== ''))
             ->values()->all();
     }
 

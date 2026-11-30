@@ -288,19 +288,22 @@ class ProductStoryRowsTest extends TestCase
         $this->assertSame('Edited by the owner', Product::find(182)->content_sections[0]['heading']);
     }
 
-    // ── 24 Oct 2026: only the video row ──────────────────────────────────────
+    // ── 1 Dec 2026: the video is a gallery card; its row's words are the
+    //    design line of "Know your piece" ─────────────────────────────────────
 
-    public function test_the_product_page_shows_only_the_row_that_plays_the_video(): void
+    public function test_the_video_is_a_gallery_card_and_its_row_is_the_design_line(): void
     {
         $product = $this->product($this->rows(), videos: ['product-videos/clip.mp4']);
 
         $this->get(route('product.show', $product))->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('product.sections', 1)
-                ->where('product.sections.0.heading', 'Row 1')
-                ->where('product.sections.0.media.type', 'video')
-                // ...and the gallery no longer repeats that video as a card.
-                ->has('product.videos', 0));
+                // No story row plays the product's video any more...
+                ->where('product.sections', [])
+                // ...it is a card in the gallery...
+                ->has('product.videos', 1)
+                ->where('product.videos.0.type', 'file')
+                // ...and the words written beside it lead "Know your piece".
+                ->where('product.guide.story.heading', 'Row 1'));
     }
 
     public function test_a_product_without_a_video_shows_no_story_rows(): void
@@ -313,7 +316,7 @@ class ProductStoryRowsTest extends TestCase
 
     // ── 27 Nov 2026: rows with their own picture show too ───────────────────
 
-    public function test_a_row_with_its_own_picture_shows_after_the_video_row(): void
+    public function test_rows_with_their_own_picture_or_words_still_show_as_rows(): void
     {
         $product = $this->product([
             ['media' => 'auto', 'image' => '', 'heading' => 'Lucky Clover', 'body' => 'Video row.', 'layout' => 'left'],
@@ -324,14 +327,14 @@ class ProductStoryRowsTest extends TestCase
 
         $this->get(route('product.show', $product))->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->has('product.sections', 3)
-                ->where('product.sections.0.media.type', 'video')
-                ->where('product.sections.1.heading', 'GRA Warranty Card')
-                ->where('product.sections.1.layout', 'right')
-                ->where('product.sections.1.media.type', 'image')
-                ->where('product.sections.1.media.src', 'https://noychoy.test/storage/sections/gra.webp')
-                ->where('product.sections.2.heading', 'Words only')
-                ->where('product.sections.2.media', null));
+                ->has('product.sections', 2)
+                ->where('product.sections.0.heading', 'GRA Warranty Card')
+                ->where('product.sections.0.layout', 'right')
+                ->where('product.sections.0.media.type', 'image')
+                ->where('product.sections.0.media.src', 'https://noychoy.test/storage/sections/gra.webp')
+                ->where('product.sections.1.heading', 'Words only')
+                ->where('product.sections.1.media', null)
+                ->where('product.guide.story.heading', 'Lucky Clover'));
     }
 
     public function test_a_row_with_its_own_picture_shows_even_without_a_product_video(): void
@@ -345,6 +348,50 @@ class ProductStoryRowsTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('product.sections', 1)
                 ->where('product.sections.0.heading', 'GRA Warranty Card'));
+    }
+
+    // ── 1 Dec 2026: Details as tiles with explainers ─────────────────────────
+
+    public function test_details_become_tiles_and_known_materials_carry_an_explainer(): void
+    {
+        $product = $this->product([]);
+        $product->update(['custom_fields' => [
+            ['label' => 'Stone', 'value' => 'Cubic Zirconia & Imitation Pearl', 'show' => true],
+            ['label' => 'Finish', 'value' => 'Rhodium Plated', 'show' => true],
+            ['label' => 'Metal', 'value' => '925 Sterling Silver', 'show' => true],
+            ['label' => 'Earring Size', 'value' => '2.4 cm', 'show' => true],
+            ['label' => 'Supplier code', 'value' => 'X-1', 'show' => false],
+        ]]);
+
+        $this->get(route('product.show', $product))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('product.guide.specs', 4)
+                ->where('product.guide.specs.0.kind', 'stone')
+                ->where('product.guide.specs.0.notes', ['cz', 'imitation-pearl'])
+                ->where('product.guide.specs.1.notes', ['rhodium'])
+                ->where('product.guide.specs.2.notes', ['silver-925'])
+                ->where('product.guide.specs.3.kind', 'size')
+                ->where('product.guide.specs.3.notes', [])
+                // Only the notes this piece uses travel with the page.
+                ->has('product.guide.notes', 4)
+                ->where('product.guide.notes.cz.title', 'Cubic Zirconia (CZ)')
+                ->where('product.guide.notes.cz.hardness', 8.5)
+                ->where('product.guide.notes.rhodium.hardness', null)
+                ->where('product.guide.story', null));
+    }
+
+    public function test_gold_filled_and_gold_plated_are_told_apart(): void
+    {
+        $product = $this->product([]);
+        $product->update(['custom_fields' => [
+            ['label' => 'Finish', 'value' => 'Gold Filled', 'show' => true],
+            ['label' => 'Plating', 'value' => '18k Gold Plated', 'show' => true],
+        ]]);
+
+        $this->get(route('product.show', $product))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('product.guide.specs.0.notes', ['gold-filled'])
+                ->where('product.guide.specs.1.notes', ['gold-plated']));
     }
 
     private function trim(): object

@@ -32,13 +32,15 @@ class SessionRecordingController extends Controller
 
     public function index(Request $request)
     {
-        $days = (int) $request->integer('days', 7);
-        $days = in_array($days, [1, 3, 7, 14, 30, 90], true) ? $days : 7;
+        // Nothing is filtered until the owner asks (owner, 2026-12-01): every
+        // recording kept, any length, any outcome. 0 days = all of them.
+        $days = (int) $request->integer('days', 0);
+        $days = in_array($days, [0, 1, 3, 7, 14, 30, 90], true) ? $days : 0;
         $outcome = array_key_exists($request->query('outcome'), self::OUTCOMES) ? $request->query('outcome') : 'all';
         $device = in_array($request->query('device'), ['mobile', 'desktop', 'tablet'], true) ? $request->query('device') : null;
-        $minSeconds = max(0, min(3600, (int) $request->integer('min', 5)));
+        $minSeconds = max(0, min(3600, (int) $request->integer('min', 0)));
 
-        $base = SessionRecording::query()->where('started_at', '>=', now()->subDays($days));
+        $base = SessionRecording::query()->when($days > 0, fn ($q) => $q->where('started_at', '>=', now()->subDays($days)));
 
         $summary = [
             'total' => (clone $base)->count(),
@@ -50,7 +52,7 @@ class SessionRecordingController extends Controller
 
         $list = (clone $base)
             ->when($device, fn ($q) => $q->where('device', $device))
-            ->where(fn ($q) => $q->where('duration_seconds', '>=', $minSeconds)->orWhere('ordered', true))
+            ->when($minSeconds > 0, fn ($q) => $q->where(fn ($w) => $w->where('duration_seconds', '>=', $minSeconds)->orWhere('ordered', true)))
             ->when($request->filled('source'), fn ($q) => $q->where('source', $request->query('source')))
             ->when($outcome === 'checkout', fn ($q) => $q->checkoutNoOrder())
             ->when($outcome === 'cart', fn ($q) => $q->where('reached_cart', true)->where('reached_checkout', false))
@@ -63,7 +65,7 @@ class SessionRecordingController extends Controller
             ->paginate(40)
             ->withQueryString();
 
-        $sources = SessionRecording::query()->where('started_at', '>=', now()->subDays($days))
+        $sources = (clone $base)
             ->whereNotNull('source')->distinct()->orderBy('source')->pluck('source');
 
         return view('admin.recordings.index', [
