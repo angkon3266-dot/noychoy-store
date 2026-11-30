@@ -676,9 +676,13 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 2026). They were a row of three words under the stars — Love,
                 Share, Drop a hint — and the owner found it busy; Share went,
                 and the hint got words that say what it is for. */}
+            {/* With "আরও জানুন" added (Dec 2026) a phone has no room left for
+                the category beside the buttons — it shrank to "BR…" — so on a
+                phone it steps aside; the breadcrumb above already names it. */}
             <div className="mb-4 flex items-center justify-between gap-3">
-                {product.category ? <p className="eyebrow min-w-0 truncate">{product.category.name}</p> : <span />}
-                <div className="-mr-2 -my-2 flex shrink-0 items-center gap-1">
+                {product.category ? <p className={`eyebrow min-w-0 truncate ${product.guide ? 'hidden sm:block' : ''}`}>{product.category.name}</p> : <span />}
+                <div className={`-my-2 flex shrink-0 items-center gap-1 ${product.guide ? '-ml-0.5 sm:ml-0 -mr-2' : '-mr-2'}`}>
+                    {product.guide && <MoreAbout lang={lang} />}
                     <GiftAsk product={product} storeName={chrome?.storeName} lang={lang} />
                     <LoveButton url={product.love_url} loved={loved} count={lovesCount} />
                 </div>
@@ -1015,6 +1019,36 @@ const RulerGlyph = ({ className }) => (
  * and they choose who gets it (a husband, a parent, a friend). No number of
  * ours is involved and nothing is sent until they press send.
  */
+/**
+ * "আরও জানুন" beside "উপহার হিসেবে চাই" (owner, 2026-12-01): one tap down to
+ * "Know your piece" — the stone, metal and finish tiles and their explainers —
+ * for the shopper who wants to know what it is made of before she buys.
+ */
+function MoreAbout({ lang }) {
+    const bn = lang === 'bn';
+    const go = () => {
+        const target = document.getElementById('know-your-piece');
+        if (!target) return;
+        const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+        // Focus follows, for keyboard and screen-reader users, without a second jump.
+        target.querySelector('h2')?.focus({ preventScroll: true });
+    };
+
+    return (
+        <button
+            type="button"
+            onClick={go}
+            lang={bn ? 'bn' : undefined}
+            title={bn ? 'পাথর, ধাতু ও ফিনিশের বিস্তারিত দেখুন' : 'See the stone, metal and finish'}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink-900/10 px-3 text-xs font-medium text-ink-800 hover:border-ink-900/30 hover:text-ink-900 transition"
+        >
+            <Icon name="diamond" className="w-4 h-4" strokeWidth={1.6} />
+            <span>{bn ? 'আরও জানুন' : 'Learn more'}</span>
+        </button>
+    );
+}
+
 function GiftAsk({ product, storeName, lang }) {
     const store = storeName || 'NoyChoy';
     const bn = lang === 'bn';

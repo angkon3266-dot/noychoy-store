@@ -64,7 +64,8 @@ export default function PieceGuide({ guide, lang = 'bn', setLang }) {
     const t = TEXT[lang] || TEXT.en;
 
     return (
-        <section className="mt-14 sm:mt-20" aria-labelledby="piece-guide-title" lang={lang}>
+        // id + scroll margin: the buy box's "আরও জানুন" lands here, clear of the sticky header.
+        <section id="know-your-piece" className="mt-14 sm:mt-20 scroll-mt-24" aria-labelledby="piece-guide-title" lang={lang}>
             <div className="max-w-3xl">
                 <div className="flex items-center justify-between gap-3">
                     <p className="eyebrow">{t.eyebrow}</p>
@@ -72,7 +73,7 @@ export default function PieceGuide({ guide, lang = 'bn', setLang }) {
                 </div>
                 {/* The piece's own design line stays English in both languages
                     (owner, 2026-12-01: "keep this part english everywhere"). */}
-                <h2 id="piece-guide-title" lang={story?.heading ? 'en' : lang} className="display text-[2rem] sm:text-[2.6rem] leading-[1.15] mt-2">
+                <h2 id="piece-guide-title" tabIndex={-1} lang={story?.heading ? 'en' : lang} className="outline-none display text-[2rem] sm:text-[2.6rem] leading-[1.15] mt-2">
                     {story?.heading || t.fallback}
                 </h2>
                 {story?.body && <p lang="en" className="mt-3 text-base leading-[1.75] text-ink-900/75 whitespace-pre-line">{story.body}</p>}
