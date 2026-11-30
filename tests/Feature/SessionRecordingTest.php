@@ -173,6 +173,32 @@ class SessionRecordingTest extends TestCase
             ->assertDontSee(route('admin.recordings.show', $old));
     }
 
+    public function test_opening_a_recording_marks_it_watched_and_the_list_says_so(): void
+    {
+        // Owner, 2026-12-01: "whatever I have seen, mark them so I know".
+        $seen = SessionRecording::create(['uuid' => '11111111-2222-4333-8444-555555555555', 'started_at' => now()->subHour(), 'duration_seconds' => 40]);
+        $fresh = SessionRecording::create(['uuid' => '66666666-7777-4888-8999-aaaaaaaaaaaa', 'started_at' => now()->subMinutes(5), 'duration_seconds' => 40]);
+        $admin = User::create(['name' => 'Owner', 'email' => 'owner@test.local', 'password' => bcrypt('x'), 'role' => 'admin']);
+
+        $this->actingAs($admin)->get(route('admin.recordings.index'))->assertOk()->assertDontSee('✓ Watched');
+
+        $this->actingAs($admin)->get(route('admin.recordings.show', $seen))->assertOk();
+        $this->assertNotNull($seen->fresh()->watched_at);
+        $this->assertNull($fresh->fresh()->watched_at);
+
+        $this->actingAs($admin)->get(route('admin.recordings.index'))->assertOk()
+            ->assertSee('✓ Watched')->assertSee('Watch again');
+        // The two filters split them.
+        $this->actingAs($admin)->get(route('admin.recordings.index', ['outcome' => 'unwatched']))
+            ->assertSee(route('admin.recordings.show', $fresh))->assertDontSee(route('admin.recordings.show', $seen));
+        $this->actingAs($admin)->get(route('admin.recordings.index', ['outcome' => 'watched']))
+            ->assertSee(route('admin.recordings.show', $seen))->assertDontSee(route('admin.recordings.show', $fresh));
+
+        // And it can be put back.
+        $this->actingAs($admin)->post(route('admin.recordings.unwatch', $seen))->assertRedirect(route('admin.recordings.index'));
+        $this->assertNull($seen->fresh()->watched_at);
+    }
+
     public function test_a_manager_cannot_watch_recordings(): void
     {
         $manager = User::create(['name' => 'M', 'email' => 'm@test.local', 'password' => bcrypt('x'), 'role' => 'manager']);

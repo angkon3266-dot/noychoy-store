@@ -47,6 +47,9 @@ export default function Product(props) {
     // it; "Be the first to review" also unfolds the write-a-review form,
     // since writing is what that link offers.
     const [reviewsOpen, setReviewsOpen] = useState(false);
+    // "Know your piece" reads in Bangla first (owner, 2026-12-01); the
+    // switch inside the section flips it to English.
+    const [guideLang, setGuideLang] = useState('bn');
     const [writeOpen, setWriteOpen] = useState(false);
     const openReviews = useCallback((write = false) => {
         setReviewsOpen(true);
@@ -79,7 +82,7 @@ export default function Product(props) {
                 more to look at. The product video is a gallery card now.
                 "Frequently bought together" lives in the bag (MiniCart's
                 "Pairs beautifully with"). */}
-            <PieceGuide guide={product.guide} />
+            <PieceGuide guide={product.guide} lang={guideLang} setLang={setGuideLang} />
             <StorySections sections={product.sections} name={product.name} />
             <Description text={product.description} />
             {!product.guide && <Details specs={product.specs} />}
@@ -829,7 +832,7 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
             {/* "Why buy from us" — product, else category, else store-wide list */}
             {pdpPoints?.items?.length > 0 && (
                 <div className="mt-7">
-                    {pdpPoints.heading && <p className="mb-3 eyebrow">{pdpPoints.heading}</p>}
+                    {pdpPoints.heading && <p className="mb-3 eyebrow" lang={/[ঀ-৿]/.test(pdpPoints.heading) ? 'bn' : undefined}>{pdpPoints.heading}</p>}
                     <ul className="grid gap-2.5">
                         {pdpPoints.items.map((b, i) => (
                             <li key={i} className="flex items-start gap-3 text-sm leading-snug text-ink-800">
@@ -868,7 +871,7 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                         <button type="button" onClick={addToCart} disabled={!purchase.canBuy} className="btn-outline w-full !min-h-14 text-[14px]">
                             {preorder ? 'Add pre-order to cart' : 'Add to cart'}
                         </button>
-                        <button type="button" onClick={buyNow} disabled={!purchase.canBuy || buying} className={`w-full !min-h-14 text-[14px] ${preorder ? 'inline-flex items-center justify-center rounded-full bg-promo-600 px-4 font-medium text-white hover:bg-promo-700 transition disabled:opacity-50' : 'btn-primary'}`}>
+                        <button type="button" data-buy-cta onClick={buyNow} disabled={!purchase.canBuy || buying} className={`w-full !min-h-14 text-[14px] ${preorder ? 'inline-flex items-center justify-center rounded-full bg-promo-600 px-4 font-medium text-white hover:bg-promo-700 transition disabled:opacity-50' : 'btn-primary'}`}>
                             {buying ? 'Taking you to checkout…' : (preorder ? 'Book now (Pre-order)' : 'Buy now')}
                         </button>
                     </div>
@@ -1501,9 +1504,23 @@ function StickyBar({ product, purchase, ui }) {
         return () => window.removeEventListener('scroll', onScroll);
     }, []);
 
+    // One Buy now at a time (owner, 2026-12-01: "buy now button showing
+    // twice"). The bar is the stand-in for the buy box's own button, so it
+    // steps aside whenever that button is on screen and comes back the moment
+    // it is not — above it while she looks at the photos, below it once she
+    // reads on. The bottom 64px is the phone's tab bar, which covers it.
+    const [ctaOnScreen, setCtaOnScreen] = useState(false);
+    useEffect(() => {
+        const cta = document.querySelector('[data-buy-cta]');
+        if (!cta || !('IntersectionObserver' in window)) { setCtaOnScreen(false); return undefined; }
+        const io = new IntersectionObserver(([e]) => setCtaOnScreen(e.isIntersecting), { rootMargin: '0px 0px -64px 0px' });
+        io.observe(cta);
+        return () => io.disconnect();
+    }, [product.id]);
+
     if (!ui.stickyBar || (!product.available && !preorder)) return null;
 
-    const visible = scrolled || (typeof window !== 'undefined' && window.innerWidth < 768);
+    const visible = !ctaOnScreen && (scrolled || (typeof window !== 'undefined' && window.innerWidth < 768));
 
     const addToCart = async () => {
         if (!purchase.canBuy) return;
@@ -1517,7 +1534,7 @@ function StickyBar({ product, purchase, ui }) {
 
     return (
         <>
-            <div className={`fixed bottom-14 md:bottom-0 inset-x-0 z-40 glass border-t border-ink-900/[0.06] shadow-[0_-12px_30px_-20px_rgb(0_0_0/0.25)] transition-transform duration-500 ease-[var(--ease-lux)] ${visible ? 'translate-y-0' : 'translate-y-[120%]'}`}>
+            <div className={`fixed bottom-14 md:bottom-0 inset-x-0 z-40 glass border-t border-ink-900/[0.06] shadow-[0_-12px_30px_-20px_rgb(0_0_0/0.25)] transition-[transform,opacity] duration-500 ease-[var(--ease-lux)] ${visible ? 'translate-y-0' : 'translate-y-[120%] opacity-0 pointer-events-none'}`} aria-hidden={visible ? undefined : 'true'}>
                 <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-3 flex items-center gap-3">
                     <div className="shrink-0 hidden sm:block">
                         <div className="font-medium text-sm truncate max-w-[14rem]">{product.name}</div>

@@ -52,6 +52,9 @@ class PieceGuide
                 return [
                     'label' => $spec['label'],
                     'value' => $spec['value'],
+                    // The line in Bangla, which the page shows first.
+                    'label_bn' => config('jewelry_guide_bn.labels')[$spec['label']] ?? $spec['label'],
+                    'value_bn' => static::valueInBangla($spec['value']),
                     'kind' => static::kind($spec['label']),
                     'notes' => $notes,
                 ];
@@ -67,16 +70,63 @@ class PieceGuide
             'story' => $story,
             'specs' => $specs,
             'notes' => collect($entries)->only(array_keys($used))
-                ->map(fn ($e) => [
+                ->map(fn ($e, $key) => [
                     'title' => $e['title'],
                     'kicker' => $e['kicker'] ?? null,
                     'summary' => $e['summary'],
                     'points' => array_values($e['points'] ?? []),
                     'care' => $e['care'] ?? null,
                     'hardness' => isset($e['hardness']) ? (float) $e['hardness'] : null,
+                    // The same note in Bangla (config/jewelry_guide_bn.php); null shows the English.
+                    'bn' => static::noteInBangla((string) $key),
                 ])->all(),
-            'scale' => array_values((array) config('jewelry_guide.hardness_scale', [])),
+            'scale' => collect((array) config('jewelry_guide.hardness_scale', []))
+                ->map(fn ($row) => $row + ['label_bn' => config('jewelry_guide_bn.scale')[$row['label']] ?? $row['label']])
+                ->values()->all(),
         ];
+    }
+
+    private static function noteInBangla(string $key): ?array
+    {
+        $bn = config('jewelry_guide_bn.entries')[$key] ?? null;
+        if (! is_array($bn) || blank($bn['title'] ?? null) || blank($bn['summary'] ?? null)) {
+            return null;
+        }
+
+        return [
+            'title' => $bn['title'],
+            'kicker' => $bn['kicker'] ?? null,
+            'summary' => $bn['summary'],
+            'points' => array_values($bn['points'] ?? []),
+            'care' => $bn['care'] ?? null,
+        ];
+    }
+
+    /**
+     * A Details value in Bangla: the phrases the guide knows (longest first,
+     * whole words), units, "&", then the digits. Anything it does not know
+     * stays as typed, and so do grading marks like VVS1.
+     */
+    public static function valueInBangla(string $value): string
+    {
+        $phrases = (array) config('jewelry_guide_bn.phrases', []);
+        uksort($phrases, fn ($a, $b) => strlen($b) <=> strlen($a));
+
+        foreach ($phrases as $en => $bn) {
+            $value = preg_replace('/(?<![A-Za-z])'.preg_quote($en, '/').'(?![A-Za-z])/iu', $bn, $value) ?? $value;
+        }
+
+        $value = preg_replace(
+            ['/(?<=\d)\s*cm\b/iu', '/(?<=\d)\s*mm\b/iu', '/(?<=\d)\s*ct\b/iu', '/(?<=\d)\s*g\b/iu', '/\s*&\s*/u', '/\s*\*\s*/u', '/\s+x\s+/iu'],
+            [' সেমি', ' মিমি', ' ক্যারেট', ' গ্রাম', ' ও ', ' × ', ' × '],
+            $value,
+        ) ?? $value;
+
+        return preg_replace_callback(
+            '/(?<![A-Za-z\d])[\d.]*\d(?![A-Za-z])/u',
+            fn ($m) => strtr($m[0], ['0' => '০', '1' => '১', '2' => '২', '3' => '৩', '4' => '৪', '5' => '৫', '6' => '৬', '7' => '৭', '8' => '৮', '9' => '৯']),
+            $value,
+        ) ?? $value;
     }
 
     /**
@@ -88,6 +138,8 @@ class PieceGuide
     {
         foreach (ContentTemplate::cleanSections($product->content_sections ?? []) as $row) {
             if (($row['media'] ?? 'auto') === 'auto' && (filled($row['heading']) || filled($row['body']))) {
+                // English on purpose (owner, 2026-12-01: "keep this part
+                // english everywhere") — only the explainers and tiles are Bangla.
                 return ['heading' => (string) $row['heading'], 'body' => (string) $row['body']];
             }
         }

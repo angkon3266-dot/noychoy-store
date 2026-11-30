@@ -10,13 +10,14 @@
     leaves their phone, and nothing is recorded on account pages.
 </p>
 
-<div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
+<div class="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-5">
     @foreach([
         ['all', 'Recorded visits', $summary['total'], ''],
         ['checkout', 'Left at checkout', $summary['checkout'], 'text-rose-700'],
         ['cart', 'Left at cart', $summary['cart'], 'text-amber-700'],
         ['ordered', 'Ordered', $summary['ordered'], 'text-emerald-700'],
         ['rage', 'Rage clicks', $summary['rage'], 'text-ink-800'],
+        ['unwatched', 'Not watched yet', $summary['unwatched'], 'text-gold-700'],
     ] as [$key, $label, $count, $tone])
         <a href="{{ route('admin.recordings.index', array_filter(['outcome' => $key === 'all' ? null : $key, 'days' => $days ?: null, 'device' => $device])) }}"
            class="card p-4 hover:ring-2 hover:ring-gold-200 {{ $outcome === $key ? 'ring-2 ring-gold-400' : '' }}">
@@ -91,8 +92,14 @@
             <tbody class="divide-y divide-ink-100">
                 @forelse($recordings as $rec)
                     @php [$label, $badge] = $rec->outcome(); @endphp
-                    <tr class="hover:bg-ink-50/60">
+                    {{-- Watched rows step back: greyed, with a tick. New ones carry a gold dot. --}}
+                    <tr class="hover:bg-ink-50/60 {{ $rec->watched_at ? 'text-ink-700/55 bg-ink-50/40' : '' }}">
                         <td class="px-4 py-2.5 whitespace-nowrap">
+                            @if($rec->watched_at)
+                                <span class="inline-flex items-center gap-1 mr-1.5 rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 px-1.5 py-0.5 text-[11px]" title="Watched {{ $rec->watched_at->timezone(config('store.timezone', 'Asia/Dhaka'))->format('j M, g:i a') }}">✓ Watched</span>
+                            @else
+                                <span class="inline-block w-2 h-2 mr-1.5 rounded-full bg-gold-600 align-middle" title="Not watched yet"></span>
+                            @endif
                             <span title="{{ $rec->started_at?->timezone(config('store.timezone', 'Asia/Dhaka'))->format('j M Y, g:i a') }}">{{ $rec->started_at?->diffForHumans() }}</span>
                             @if($rec->starred)<span class="text-gold-600" title="Starred">★</span>@endif
                         </td>
@@ -105,7 +112,7 @@
                         <td class="px-4 py-2.5 max-w-[16rem] truncate" title="{{ $rec->last_path }}">{{ $rec->last_path }}</td>
                         <td class="px-4 py-2.5 whitespace-nowrap">{{ ucfirst($rec->device ?? '—') }}<span class="text-ink-700/50"> · {{ $rec->browser ?? '—' }}</span></td>
                         <td class="px-4 py-2.5 whitespace-nowrap">{{ $rec->source ? \Illuminate\Support\Str::headline($rec->source) : '—' }}</td>
-                        <td class="px-4 py-2.5 text-right"><a href="{{ route('admin.recordings.show', $rec) }}" class="btn-outline py-1.5 text-xs whitespace-nowrap">▶ Watch</a></td>
+                        <td class="px-4 py-2.5 text-right"><a href="{{ route('admin.recordings.show', $rec) }}" class="btn-outline py-1.5 text-xs whitespace-nowrap">{{ $rec->watched_at ? '↻ Watch again' : '▶ Watch' }}</a></td>
                     </tr>
                 @empty
                     <tr><td colspan="8" class="px-4 py-10 text-center text-ink-700/60">

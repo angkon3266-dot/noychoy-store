@@ -22,12 +22,13 @@ class SessionRecording extends Model
         'chunks', 'events', 'bytes', 'pages', 'clicks', 'rage_clicks',
         'entry_path', 'last_path', 'paths',
         'reached_product', 'reached_cart', 'reached_checkout', 'ordered', 'order_number',
-        'device', 'os', 'browser', 'source', 'viewport_w', 'viewport_h', 'starred',
+        'device', 'os', 'browser', 'source', 'viewport_w', 'viewport_h', 'starred', 'watched_at',
     ];
 
     protected $casts = [
         'started_at' => 'datetime',
         'last_event_at' => 'datetime',
+        'watched_at' => 'datetime',
         'first_event_ms' => 'integer',
         'paths' => 'array',
         'reached_product' => 'boolean',

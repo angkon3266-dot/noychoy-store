@@ -277,6 +277,13 @@ html {
     /* 62%, not 55%: on white that is 5.2:1 (AA needs 4.5); 55% measured 4.0. */
     color: color-mix(in srgb, var(--color-ink-900) 62%, transparent);
 }
+/* Bangla has no capitals, and the wide tracking pulls each word's letters
+   apart ("কে ন  আ মা দে র") — so a Bangla eyebrow is set plainly, a size up. */
+.eyebrow:lang(bn) {
+    font-size: 13px;
+    line-height: 1.5;
+    letter-spacing: 0;
+}
 .display {
     font-family: var(--font-serif);
     font-weight: 400;

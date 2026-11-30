@@ -20,6 +20,10 @@
             @csrf
             <button class="btn-outline py-2 text-sm">{{ $recording->starred ? '★ Starred' : '☆ Star (keep 90 days)' }}</button>
         </form>
+        <form method="POST" action="{{ route('admin.recordings.unwatch', $recording) }}">
+            @csrf
+            <button class="btn-outline py-2 text-sm" title="Opening a recording marks it as watched">Mark as not watched</button>
+        </form>
         <form method="POST" action="{{ route('admin.recordings.destroy', $recording) }}" onsubmit="return confirm('Delete this recording? This cannot be undone.')">
             @csrf @method('DELETE')
             <button class="btn-outline py-2 text-sm text-rose-700">Delete</button>

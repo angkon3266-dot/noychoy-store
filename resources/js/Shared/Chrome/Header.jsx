@@ -16,12 +16,12 @@ import { t } from '../i18n';
 // width panels instead of small dropdowns; search is a full-width overlay with
 // a large input rather than a cramped box in the bar. Every admin setting the
 // old header read (logo sizes + alignment, menu icon, menu items/trigger, CTA,
-// search toggle, the phone "saved" badge, the centre image) still drives it.
+// search toggle, the centre image) still drives it.
 export default function Header() {
     const { props, url } = usePage();
     const chrome = props.chrome || {};
     const { logo = {}, menuIcon = {}, menu = {}, urls = {}, storeName } = chrome;
-    const { count, savedText, openDrawer } = useCart();
+    const { count, openDrawer } = useCart();
     const nav = useMobileNav();
     const [searchOpen, setSearchOpen] = useState(false);
     const [imgOk, setImgOk] = useState(true);
@@ -102,23 +102,16 @@ export default function Header() {
 
                         {/* Phones and tablets: the centre of the bar. The admin's optional
                             centre image when one is set; otherwise the plain "NoyChoy.com"
-                            wordmark (owner, 2026-11-29), with the cart's saving tucked under it. */}
-                        {!savedText && logo.center ? (
+                            wordmark (owner, 2026-11-29). The "৳88 saved" pill that sat
+                            under it is gone for good (owner, 2026-12-01). */}
+                        {logo.center ? (
                             <a href={logo.centerLink} className="lg:hidden absolute left-1/2 -translate-x-1/2">
                                 <img src={logo.center} alt="" height={logo.centerH} decoding="async" className="logo-center w-auto" />
                             </a>
                         ) : (
-                            <div className="lg:hidden absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 pointer-events-none">
-                                <SmartLink href={urls.home || '/'} tabIndex={-1} aria-hidden="true" className="pointer-events-auto">
-                                    <Wordmark name={wordmarkName(urls.home, storeName)} compact={!!savedText} />
-                                </SmartLink>
-                                {savedText && (
-                                    <SmartLink href={urls.cart || '/cart'} className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-ink-900 text-white text-[10px] font-semibold px-2 h-[18px] whitespace-nowrap" aria-label={`${savedText} saved — open cart`} lang={chrome.lang}>
-                                        <Icon name="gift" className="w-2.5 h-2.5 text-gold-400" strokeWidth={2} />
-                                        {chrome.lang === 'bn' ? `${savedText} সাশ্রয়` : `${savedText} saved`}
-                                    </SmartLink>
-                                )}
-                            </div>
+                            <SmartLink href={urls.home || '/'} tabIndex={-1} aria-hidden="true" className="lg:hidden absolute left-1/2 -translate-x-1/2">
+                                <Wordmark name={wordmarkName(urls.home, storeName)} />
+                            </SmartLink>
                         )}
 
                         {/* Desktop nav */}

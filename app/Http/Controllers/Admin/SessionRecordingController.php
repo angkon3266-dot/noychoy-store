@@ -28,6 +28,8 @@ class SessionRecordingController extends Controller
         'bounced' => 'Bounced',
         'rage' => 'Rage clicks',
         'starred' => 'Starred',
+        'unwatched' => 'Not watched yet',
+        'watched' => 'Watched',
     ];
 
     public function index(Request $request)
@@ -48,6 +50,7 @@ class SessionRecordingController extends Controller
             'cart' => (clone $base)->where('reached_cart', true)->where('reached_checkout', false)->count(),
             'ordered' => (clone $base)->where('ordered', true)->count(),
             'rage' => (clone $base)->where('rage_clicks', '>', 0)->count(),
+            'unwatched' => (clone $base)->whereNull('watched_at')->count(),
         ];
 
         $list = (clone $base)
@@ -61,6 +64,8 @@ class SessionRecordingController extends Controller
             ->when($outcome === 'bounced', fn ($q) => $q->where('pages', '<=', 1)->where('reached_product', false))
             ->when($outcome === 'rage', fn ($q) => $q->where('rage_clicks', '>', 0))
             ->when($outcome === 'starred', fn ($q) => $q->where('starred', true))
+            ->when($outcome === 'unwatched', fn ($q) => $q->whereNull('watched_at'))
+            ->when($outcome === 'watched', fn ($q) => $q->whereNotNull('watched_at'))
             ->orderByDesc('started_at')
             ->paginate(40)
             ->withQueryString();
@@ -88,6 +93,12 @@ class SessionRecordingController extends Controller
 
     public function show(SessionRecording $recording)
     {
+        // Opening it is watching it (owner, 2026-12-01: "whatever I have seen,
+        // mark them so I know"). Stamped once; "Mark as not watched" clears it.
+        if (! $recording->watched_at) {
+            $recording->forceFill(['watched_at' => now()])->save();
+        }
+
         $lead = $recording->visitor_token
             ? AbandonedCart::where('visitor_token', $recording->visitor_token)->latest('id')->first()
             : null;
@@ -115,6 +126,14 @@ class SessionRecordingController extends Controller
         $recording->forceFill(['starred' => ! $recording->starred])->save();
 
         return back();
+    }
+
+    /** Put a recording back among the ones still to watch. */
+    public function unwatch(SessionRecording $recording)
+    {
+        $recording->forceFill(['watched_at' => null])->save();
+
+        return redirect()->route('admin.recordings.index')->with('success', 'Marked as not watched.');
     }
 
     public function destroy(SessionRecording $recording)
