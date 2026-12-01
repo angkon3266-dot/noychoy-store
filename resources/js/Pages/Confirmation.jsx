@@ -4,7 +4,7 @@ import Layout from '../Shared/Chrome/Layout';
 import SmartLink from '../Shared/SmartLink';
 import Icon from '../Shared/Icons';
 
-export default function Confirmation({ order, purchase, trackUrl, estimate, storePhone, fixUrl = null }) {
+export default function Confirmation({ order, purchase, trackUrl, estimate, storePhone }) {
     const { props } = usePage();
     const urls = props.chrome?.urls || {};
 
@@ -66,24 +66,6 @@ export default function Confirmation({ order, purchase, trackUrl, estimate, stor
                         <div className="flex justify-between font-semibold text-base"><dt>Total (COD)</dt><dd>{order.totalText}</dd></div>
                     </dl>
                 </div>
-
-                {/* Read back where it is going, so a typo is caught now rather
-                    than on the confirmation call or at the door. */}
-                {(order.address || order.phone) && (
-                    <div className="text-left mt-6 rounded-xl border border-ink-900/10 bg-mist-50/60 p-5 text-sm">
-                        <h2 className="font-semibold flex items-center gap-1.5"><Icon name="truck" className="w-4 h-4 shrink-0 text-gold-700" />Delivering to</h2>
-                        <p className="mt-2 font-medium">{order.name}{order.phone && <span className="font-normal text-ink-700/80"> · {order.phone}</span>}</p>
-                        {order.address && <p className="mt-0.5 text-ink-700/80 break-words">{order.address}</p>}
-                        <p className="mt-3 text-xs text-ink-700/70">
-                            Wrong number or address?{' '}
-                            {fixUrl ? (
-                                <a href={fixUrl} target="_blank" rel="noopener" className="font-medium text-success-700 hover:underline">Tell us on WhatsApp</a>
-                            ) : storePhone ? (
-                                <a href={`tel:${storePhone.tel}`} className="font-medium text-ink-900 hover:underline">Call {storePhone.text}</a>
-                            ) : 'Tell us when we call.'}
-                        </p>
-                    </div>
-                )}
 
                 {/* What actually happens next. Without this the page ends the
                     conversation at "thank you" — and a cash-on-delivery buyer

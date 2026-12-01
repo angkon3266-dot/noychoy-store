@@ -302,12 +302,6 @@ class CheckoutController extends Controller
                     'image' => ($src = $i->variant?->image?->url ?: $i->product?->thumbnail)
                         ? (image_variant($src) ?: $src) : null,   // the 450px card copy every product has
                 ])->values(),
-                // Where it is going, read back to her (2026-12-01): one in five
-                // orders is cancelled, many after the courier has been paid,
-                // and a typo in the number or the address is cheapest to catch
-                // here — before the confirmation call, not at the door.
-                'phone' => $order->customer_phone,
-                'address' => trim(implode(', ', array_filter([$order->shipping_address, $order->area, $order->district]))),
                 'subtotalText' => money($order->subtotal),
                 // Wallet credit is inside `discount`; it is shown on its own
                 // line, since it was her money rather than a saving.
@@ -363,10 +357,6 @@ class CheckoutController extends Controller
                 'text' => strlen($sp) === 11 ? substr($sp, 0, 5).'-'.substr($sp, 5) : $sp,
                 'tel' => strlen($sp) === 11 ? '+88'.$sp : $sp,
             ] : null,
-            // "Something is wrong" goes straight to a person, order number included.
-            'fixUrl' => ($wa = preg_replace('/\D/', '', (string) theme('whatsapp_number'))) !== ''
-                ? 'https://wa.me/'.$wa.'?text='.rawurlencode("Hi! I need to correct the delivery details on order {$order->order_number}.")
-                : null,
             // No "create an account" offer here (owner, 2026-12-01: "remove
             // create account link from thank you page"). The claim route stays
             // for links already sent out.

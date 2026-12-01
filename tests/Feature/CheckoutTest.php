@@ -153,7 +153,7 @@ class CheckoutTest extends TestCase
         $this->get('/order/'.$order->order_number.'/confirmation')->assertOk();
     }
 
-    public function test_the_thank_you_page_reads_back_where_the_order_is_going(): void
+    public function test_the_thank_you_page_shows_thumbnails_and_a_callable_store_number(): void
     {
         \App\Models\Setting::put('store_phone', '8801634347164');
         \App\Models\Setting::put('theme', ['whatsapp_number' => '8801634347164']);
@@ -164,13 +164,13 @@ class CheckoutTest extends TestCase
 
         $this->get('/order/'.$order->order_number.'/confirmation')
             ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
-                ->where('order.phone', '01712345678')
-                ->where('order.address', 'House 4, Road 7, Dhanmondi')
+                // No "Delivering to" read-back (owner, 2026-12-01: cancellations
+                // are not wrong numbers).
+                ->missing('order.address')
+                ->missing('fixUrl')
                 ->has('order.items.0.image')
                 // 8801… as she knows it, and a tap rings it.
-                ->where('storePhone', ['text' => '01634-347164', 'tel' => '+8801634347164'])
-                ->where('fixUrl', fn ($url) => str_starts_with($url, 'https://wa.me/8801634347164?text=')
-                    && str_contains(rawurldecode($url), 'order '.$order->order_number)));
+                ->where('storePhone', ['text' => '01634-347164', 'tel' => '+8801634347164']));
     }
 
     // ── Gift orders ──────────────────────────────────────────────────────────
