@@ -8,6 +8,7 @@ import { useCart } from '../Shared/CartContext';
 import OfferCountdown from '../Shared/OfferCountdown';
 import { SpinCard, DONE_EVENT } from '../Shared/SpinWheel';
 import ExitOffer from '../Shared/ExitOffer';
+import AutoTextarea from '../Shared/AutoTextarea';
 
 // Mirrors app/helpers.php bd_phone() so the client and the server agree on
 // what "the same number" is — and so "017 1234 5678" is not silently dropped.
@@ -333,7 +334,7 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                     )}
                     <div data-field="address">
                         <label className="label" htmlFor="co-address">Full address *</label>
-                        <textarea {...a11y('address')} value={form.data.address} onChange={(e) => form.setData('address', e.target.value)} onBlur={captureLead} rows={2} className="input" required autoComplete="street-address" />
+                        <AutoTextarea {...a11y('address')} value={form.data.address} onChange={(e) => form.setData('address', e.target.value)} onBlur={captureLead} rows={2} className="input" required autoComplete="street-address" />
                         {err('address') && <p id="co-address-error" className="text-xs text-danger-600 mt-1">{err('address')}</p>}
                     </div>
                     {/* Free delivery leaves nothing to choose between: the zone
@@ -395,7 +396,7 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                             {form.data.is_gift && (
                                 <div className="mt-3" data-field="card_message">
                                     <label className="label text-xs" htmlFor="co-card_message">{gift.messageLabel}</label>
-                                    <textarea
+                                    <AutoTextarea
                                         {...a11y('card_message')}
                                         value={form.data.card_message}
                                         onChange={(e) => form.setData('card_message', e.target.value.slice(0, gift.max))}
@@ -418,7 +419,7 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
 
                     <div data-field="notes">
                         <label className="label" htmlFor="co-notes">Order note (optional)</label>
-                        <textarea {...a11y('notes')} value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} rows={2} className="input" />
+                        <AutoTextarea {...a11y('notes')} value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} rows={2} className="input" />
                         {err('notes') && <p id="co-notes-error" className="text-xs text-danger-600 mt-1">{err('notes')}</p>}
                     </div>
                 </div>
