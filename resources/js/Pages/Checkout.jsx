@@ -24,12 +24,16 @@ const bdPhone = (v) => {
 export default function Checkout({ items, summary, prefill, loyalty, registerPct, ic, urls, coupon, freeShipping, gift, spin, wallet, exitOffer, trust }) {
     const { props } = usePage();
     const chromeUrls = props.chrome?.urls || {};
-    const errors = props.errors || {};
+    // A number that can never pass is said at once (2026-12-01), not after a
+    // round trip that on a weak mobile connection takes seconds. The server
+    // still checks everything; this only answers the common typo sooner.
+    const [clientErrors, setClientErrors] = useState({});
+    const errors = { ...(props.errors || {}), ...clientErrors };
     // Per-field messages, the way Account/Profile.jsx:22 already does it — the
     // middleware shares MessageBag::getMessages(), so each value is an array.
     // The old code flattened these into one banner, throwing away which field
     // each message belonged to.
-    const err = (k) => errors[k]?.[0];
+    const err = (k) => [].concat(errors[k] ?? [])[0];
     // DOM order of the form's fields — decides which one gets focus on failure.
     const FIELD_ORDER = ['name', 'phone', 'address', 'is_inside_dhaka', 'is_gift', 'card_message', 'notes'];
     // `email`, `district` and `area` are validated server-side but have no
@@ -231,6 +235,13 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
 
     const submit = (e) => {
         e.preventDefault();
+        // App\Rules\BdPhone's pattern, after the same canonicalisation.
+        if (!/^01[3-9]\d{8}$/.test(bdPhone(form.data.phone))) {
+            setClientErrors({ phone: ['Please enter a valid Bangladeshi mobile number (01XXXXXXXXX).'] });
+            setErrorNonce((n) => n + 1);
+            return;
+        }
+        setClientErrors({});
         // Only credit she was shown: a number changed since its card appeared
         // places the order without it rather than at a total nobody saw.
         // shown_total: what the summary said before wallet credit. The server
@@ -301,7 +312,7 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                                 {...a11y('phone')}
                                 type="tel"
                                 value={form.data.phone}
-                                onChange={(e) => form.setData('phone', e.target.value)}
+                                onChange={(e) => { form.setData('phone', e.target.value); if (clientErrors.phone) setClientErrors({}); }}
                                 onBlur={captureLead}
                                 placeholder="01XXXXXXXXX"
                                 className="input"

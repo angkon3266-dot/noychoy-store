@@ -4,7 +4,7 @@ import Layout from '../Shared/Chrome/Layout';
 import SmartLink from '../Shared/SmartLink';
 import Icon from '../Shared/Icons';
 
-export default function Confirmation({ order, purchase, trackUrl, estimate, storePhone, claimAccount = null }) {
+export default function Confirmation({ order, purchase, trackUrl, estimate, storePhone, fixUrl = null, claimAccount = null }) {
     const { props } = usePage();
     const urls = props.chrome?.urls || {};
 
@@ -46,9 +46,15 @@ export default function Confirmation({ order, purchase, trackUrl, estimate, stor
 
                 <div className="text-left mt-8 border-t border-ink-100 pt-6 space-y-3">
                     {order.items.map((item, i) => (
-                        <div key={i} className="flex justify-between text-sm">
-                            <span>{item.name} <span className="text-ink-700/70">× {item.qty}</span></span>
-                            <span className="font-medium">{item.subtotalText}</span>
+                        <div key={i} className="flex items-center gap-3 text-sm">
+                            {item.image ? (
+                                <img src={item.image} alt="" width="48" height="48" loading="lazy" decoding="async"
+                                     className="h-12 w-12 shrink-0 rounded-lg object-cover bg-mist-50" />
+                            ) : (
+                                <span aria-hidden="true" className="h-12 w-12 shrink-0 rounded-lg bg-mist-50" />
+                            )}
+                            <span className="min-w-0 flex-1">{item.name} <span className="text-ink-700/70">× {item.qty}</span></span>
+                            <span className="font-medium shrink-0">{item.subtotalText}</span>
                         </div>
                     ))}
                     <dl className="border-t border-ink-100 pt-3 space-y-1 text-sm">
@@ -61,6 +67,24 @@ export default function Confirmation({ order, purchase, trackUrl, estimate, stor
                     </dl>
                 </div>
 
+                {/* Read back where it is going, so a typo is caught now rather
+                    than on the confirmation call or at the door. */}
+                {(order.address || order.phone) && (
+                    <div className="text-left mt-6 rounded-xl border border-ink-900/10 bg-mist-50/60 p-5 text-sm">
+                        <h2 className="font-semibold flex items-center gap-1.5"><Icon name="truck" className="w-4 h-4 shrink-0 text-gold-700" />Delivering to</h2>
+                        <p className="mt-2 font-medium">{order.name}{order.phone && <span className="font-normal text-ink-700/80"> · {order.phone}</span>}</p>
+                        {order.address && <p className="mt-0.5 text-ink-700/80 break-words">{order.address}</p>}
+                        <p className="mt-3 text-xs text-ink-700/70">
+                            Wrong number or address?{' '}
+                            {fixUrl ? (
+                                <a href={fixUrl} target="_blank" rel="noopener" className="font-medium text-success-700 hover:underline">Tell us on WhatsApp</a>
+                            ) : storePhone ? (
+                                <a href={`tel:${storePhone.tel}`} className="font-medium text-ink-900 hover:underline">Call {storePhone.text}</a>
+                            ) : 'Tell us when we call.'}
+                        </p>
+                    </div>
+                )}
+
                 {/* What actually happens next. Without this the page ends the
                     conversation at "thank you" — and a cash-on-delivery buyer
                     still has two things to do: take a call, and have the money
@@ -72,7 +96,7 @@ export default function Confirmation({ order, purchase, trackUrl, estimate, stor
                             <span aria-hidden="true" className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-gold-200 text-[11px] font-semibold text-gold-800">1</span>
                             <span className="min-w-0">
                                 We call you to confirm the order
-                                {storePhone && <> — from <strong className="whitespace-nowrap">{storePhone}</strong></>}.
+                                {storePhone && <> — from <a href={`tel:${storePhone.tel}`} className="font-semibold whitespace-nowrap hover:underline">{storePhone.text}</a></>}.
                             </span>
                         </li>
                         {estimate && (

@@ -153,6 +153,26 @@ class CheckoutTest extends TestCase
         $this->get('/order/'.$order->order_number.'/confirmation')->assertOk();
     }
 
+    public function test_the_thank_you_page_reads_back_where_the_order_is_going(): void
+    {
+        \App\Models\Setting::put('store_phone', '8801634347164');
+        \App\Models\Setting::put('theme', ['whatsapp_number' => '8801634347164']);
+        $p = $this->product();
+        $this->addToCart($p, 1);
+        $this->post('/checkout', $this->checkoutData(['address' => 'House 4, Road 7, Dhanmondi']));
+        $order = Order::first();
+
+        $this->get('/order/'.$order->order_number.'/confirmation')
+            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+                ->where('order.phone', '01712345678')
+                ->where('order.address', 'House 4, Road 7, Dhanmondi')
+                ->has('order.items.0.image')
+                // 8801… as she knows it, and a tap rings it.
+                ->where('storePhone', ['text' => '01634-347164', 'tel' => '+8801634347164'])
+                ->where('fixUrl', fn ($url) => str_starts_with($url, 'https://wa.me/8801634347164?text=')
+                    && str_contains(rawurldecode($url), 'order '.$order->order_number)));
+    }
+
     // ── Gift orders ──────────────────────────────────────────────────────────
 
     public function test_a_gift_order_keeps_its_flag_and_card_message(): void
