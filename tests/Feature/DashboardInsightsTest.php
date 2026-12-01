@@ -266,6 +266,10 @@ class DashboardInsightsTest extends TestCase
         $stale = $this->order(['status' => 'cancelled', 'total' => 600]);
         $this->shipment($stale, ['status' => 'in_review', 'cod_amount' => 600], now()->subDays(9));
 
+        // Partial deliveries are not counted anywhere on the card.
+        $partial = $this->order(['status' => 'partially_delivered', 'total' => 800]);
+        $this->shipment($partial, ['status' => 'in_review', 'cod_amount' => 800], now()->subDays(9));
+
         $cash = $this->insights()->cashAtCourier($range);
 
         $this->assertSame(1, $cash['live']['count']);
@@ -275,7 +279,7 @@ class DashboardInsightsTest extends TestCase
         $this->assertSame(['count' => 1, 'amount' => 600.0], $cash['stale']);
     }
 
-    public function test_delivery_outcomes_count_by_settling_day_with_partials_as_cancellations(): void
+    public function test_delivery_outcomes_count_by_settling_day_and_leave_partials_and_confirmed_out(): void
     {
         $range = DateRange::preset('30d');
 
@@ -296,8 +300,8 @@ class DashboardInsightsTest extends TestCase
         $d = $this->order(['status' => 'cancelled'], [], now()->subDays(2));
         $this->history($d, 'cancelled', now()->subDay());
 
-        // A partial delivery is a cancellation.
-        $e = $this->order(['status' => 'partially_delivered'], [], now()->subDays(6));
+        // A partial delivery is not counted at all.
+        $e =$this->order(['status' => 'partially_delivered'], [], now()->subDays(6));
         $this->shipment($e, ['status' => 'partial_delivered'], now()->subDays(5));
         $this->history($e, 'partially_delivered', now()->subDays(2));
 
@@ -305,18 +309,20 @@ class DashboardInsightsTest extends TestCase
         $f = $this->order(['status' => 'returned'], [], now()->subDays(10));
         $this->shipment($f, ['status' => 'returned'], now()->subDays(9));
 
-        // Still travelling, and waiting to be booked (Confirmed counts as unfulfilled).
+        // Still travelling; waiting to be worked on; Confirmed (= booked, not
+        // handed over) is not an unfulfilled order.
         $this->order(['status' => 'shipped'], [], now()->subDays(3));
+        $this->order(['status' => 'processing'], [], now()->subDays(5));
         $this->order(['status' => 'confirmed'], [], now()->subDays(5));
 
         $ops = app(DashboardAnalytics::class)->operations($range);
 
         $this->assertSame(1, $ops['delivered']);
-        $this->assertSame(3, $ops['cancelled']);
-        $this->assertSame(1, $ops['partial']);
+        $this->assertSame(2, $ops['cancelled']);
+        $this->assertArrayNotHasKey('partial', $ops);
         $this->assertSame(1, $ops['returned']);
         $this->assertSame(1, $ops['cancelled_unbooked']);
-        $this->assertSame(25.0, $ops['cod_success'], '1 delivered of 4 booked and settled');
+        $this->assertSame(33.3, $ops['cod_success'], '1 delivered of 3 booked and settled');
         $this->assertSame(1, $ops['pending_aging']['over_3']);
 
         $this->assertNull(app(DashboardAnalytics::class)->codOutcomes(DateRange::preset('today'))['cod_success']);

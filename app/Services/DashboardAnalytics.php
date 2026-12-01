@@ -871,14 +871,14 @@ class DashboardAnalytics
      * and recent windows left out every parcel still on the road). An order
      * with no such row falls back to its placing date.
      *
-     * A partial delivery is a cancellation (owner, 6 Oct 2026), so it sits
-     * inside 'cancelled' and is also reported on its own. COD success is
-     * delivered ÷ every settled order that was handed to the courier: an
-     * order cancelled before it was ever booked (a fake or a changed mind) is
-     * not a delivery failure and is left out of the rate, though it is still
+     * Partial deliveries are not counted at all, in the figures or the rate
+     * (owner, 2026-12-01). COD success is delivered ÷ every delivered,
+     * cancelled or returned order that was handed to the courier: an order
+     * cancelled before it was ever booked (a fake or a changed mind) is not a
+     * delivery failure and is left out of the rate, though it is still
      * counted in 'cancelled'.
      *
-     * @return array{delivered:int, cancelled:int, partial:int, returned:int,
+     * @return array{delivered:int, cancelled:int, returned:int,
      *               cancelled_unbooked:int, cod_success:?float}
      */
     public function codOutcomes(DateRange $range): array
@@ -891,7 +891,7 @@ class DashboardAnalytics
             ->leftJoinSub($settledAt, 'settled', fn ($j) => $j
                 ->on('settled.order_id', '=', 'orders.id')
                 ->on('settled.status', '=', 'orders.status'))
-            ->whereIn('orders.status', ['delivered', 'partially_delivered', 'cancelled', 'returned'])
+            ->whereIn('orders.status', ['delivered', 'cancelled', 'returned'])
             ->where(fn ($q) => $q
                 ->where(fn ($q) => $range->constrain($q->whereNotNull('settled.at'), 'settled.at'))
                 ->orWhere(fn ($q) => $range->constrain($q->whereNull('settled.at'), 'orders.created_at')))
@@ -899,7 +899,6 @@ class DashboardAnalytics
             ->selectRaw("
                 SUM(CASE WHEN orders.status = 'delivered' THEN 1 ELSE 0 END) as delivered,
                 SUM(CASE WHEN orders.status = 'cancelled' THEN 1 ELSE 0 END) as cancelled,
-                SUM(CASE WHEN orders.status = 'partially_delivered' THEN 1 ELSE 0 END) as partial,
                 SUM(CASE WHEN orders.status = 'returned' THEN 1 ELSE 0 END) as returned,
                 SUM(CASE WHEN orders.status = 'cancelled'
                     AND NOT EXISTS (SELECT 1 FROM shipments WHERE shipments.order_id = orders.id)
@@ -909,16 +908,14 @@ class DashboardAnalytics
 
         $delivered = (int) ($row->delivered ?? 0);
         $cancelled = (int) ($row->cancelled ?? 0);
-        $partial = (int) ($row->partial ?? 0);
         $returned = (int) ($row->returned ?? 0);
         $unbooked = (int) ($row->cancelled_unbooked ?? 0);
 
-        $booked = $delivered + ($cancelled - $unbooked) + $partial + $returned;
+        $booked = $delivered + ($cancelled - $unbooked) + $returned;
 
         return [
             'delivered' => $delivered,
-            'cancelled' => $cancelled + $partial,
-            'partial' => $partial,
+            'cancelled' => $cancelled,
             'returned' => $returned,
             'cancelled_unbooked' => $unbooked,
             'cod_success' => $booked ? round($delivered / $booked * 100, 1) : null,
@@ -934,10 +931,10 @@ class DashboardAnalytics
         return $this->remember('ops.'.$range->cacheKey(), function () use ($range) {
             $outcomes = $this->codOutcomes($range);
 
-            // How long unfulfilled orders have been sitting: everything not yet
-            // handed to the courier, Confirmed included (it was left out until
-            // 2026-12-01, which hid month-old orders from this list).
-            $open = Order::whereIn('status', Order::PRE_BOOKING_STATUSES)->get(['created_at']);
+            // How long unfulfilled orders have been sitting. Confirmed is left
+            // out on purpose: in this shop it means "booked, not handed over"
+            // (owner, 2026-12-01), not waiting to be worked on.
+            $open = Order::whereIn('status', ['pending', 'processing'])->get(['created_at']);
             $aging = [
                 'today' => $open->filter(fn ($o) => $o->created_at->isToday())->count(),
                 '1_3' => $open->filter(fn ($o) => $o->created_at->lt(now()->startOfDay()) && $o->created_at->gte(now()->subDays(3)))->count(),

@@ -339,12 +339,12 @@ class DashboardInsights
             $closed = fn (Shipment $s) => in_array($s->order_status, self::CLOSED_ORDER_STATUSES, true);
             $justBooked = fn (Shipment $s) => in_array(strtolower((string) $s->status), self::JUST_BOOKED_STATES, true);
 
-            // Booked, never picked up, and the order moved back to Pending,
-            // Confirmed or Processing by hand: the parcel is in the shop, not
-            // with the courier (2026-12-01 — five such sat in the headline for
-            // up to 58 days). A courier "hold" also sends the order back to
-            // Processing, but that parcel IS with the courier, so only
-            // just-booked consignments count as held.
+            // Booked, never picked up, on a Pending, Confirmed or Processing
+            // order: the parcel is in the shop, not with the courier. Confirmed
+            // means exactly that here (owner, 2026-12-01), and those orders are
+            // not part of this card at all. A courier "hold" also sends the
+            // order back to Processing, but that parcel IS with the courier,
+            // so only just-booked consignments are left out.
             $held = $open->filter(fn (Shipment $s) => ! $closed($s)
                 && in_array($s->order_status, Order::PRE_BOOKING_STATUSES, true)
                 && $justBooked($s));
@@ -352,7 +352,9 @@ class DashboardInsights
 
             // A consignment the rider has reported and the courier is only
             // approving has an outcome already; there is nothing to cancel.
+            // Partial deliveries are not counted (owner, 2026-12-01).
             $stale = $open->filter(fn (Shipment $s) => $closed($s)
+                && $s->order_status !== 'partially_delivered'
                 && ! str_ends_with(strtolower((string) $s->status), 'approval_pending'));
 
             $sum = fn ($rows) => [

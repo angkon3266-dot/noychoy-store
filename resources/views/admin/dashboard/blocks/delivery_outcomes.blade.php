@@ -2,10 +2,9 @@
     @php
         $o = $deep['operations'];
         // Counted by the day each order settled, not the day it was placed
-        // (2026-12-01). Partial deliveries are cancellations here (owner,
-        // 6 Oct 2026); orders cancelled before booking are counted but kept
-        // out of the COD rate. `?? 0` covers a payload cached before then.
-        $partial = $o['partial'] ?? 0;
+        // (2026-12-01). Partial deliveries are not counted (owner, same day);
+        // orders cancelled before booking are counted but kept out of the COD
+        // rate. `?? 0` covers a payload cached before then.
         $unbooked = $o['cancelled_unbooked'] ?? 0;
     @endphp
     {{-- The two three-line lists become three cells across on a phone and
@@ -29,14 +28,8 @@
                 </div>
             @endforeach
         </div>
-        @php
-            $includes = array_filter([
-                $partial > 0 ? $partial.' partial deliver'.($partial === 1 ? 'y' : 'ies') : null,
-                $unbooked > 0 ? $unbooked.' cancelled before booking (left out of COD success)' : null,
-            ]);
-        @endphp
-        @if($includes)
-            <p class="mt-1.5 text-[11px] text-ink-700/50 tabular-nums">Cancelled includes {{ implode(' and ', $includes) }}</p>
+        @if($unbooked > 0)
+            <p class="mt-1.5 text-[11px] text-ink-700/50 tabular-nums">Cancelled includes {{ $unbooked }} cancelled before booking (left out of COD success)</p>
         @endif
         <h3 class="text-xs sm:text-sm font-semibold mt-3 lg:mt-4 mb-1">Unfulfilled orders</h3>
         <div class="grid grid-cols-3 lg:grid-cols-1 gap-1.5 lg:gap-1 text-center lg:text-left text-sm">
@@ -51,6 +44,6 @@
                 </div>
             @endforeach
         </div>
-        <p class="mt-1 text-[11px] text-ink-700/45">Pending, Confirmed or Processing — not yet with the courier</p>
+        <p class="mt-1 text-[11px] text-ink-700/45">Pending or Processing — not yet booked</p>
     </div>
 @endif
