@@ -46,9 +46,17 @@
             </div>
         @endif
 
+        {{-- Booked but never picked up, order moved back to Confirmed/Processing:
+             the parcel is in the shop, so it stays out of the figure above.
+             `?? null` covers a payload cached before 2026-12-01. --}}
+        @if(($c['held']['count'] ?? 0) > 0)
+            <p class="mt-2 text-[11px] sm:text-xs text-amber-700 tabular-nums">
+                Not counted above: {{ $parcels($c['held']['count']) }} booked but never picked up · {{ money($c['held']['amount']) }} — orders moved back to Confirmed or Processing. Send them, or cancel the bookings at Steadfast.
+            </p>
+        @endif
         @if($c['stale']['count'] > 0)
             <p class="mt-2 text-[11px] sm:text-xs text-ink-700/55 tabular-nums">
-                {{ $c['stale']['count'] }} open consignment{{ $c['stale']['count'] === 1 ? '' : 's' }} on settled orders · {{ money($c['stale']['amount']) }} — cancel them at Steadfast
+                {{ $c['stale']['count'] }} consignment{{ $c['stale']['count'] === 1 ? '' : 's' }} still open at Steadfast on orders you've closed · {{ money($c['stale']['amount']) }} — cancel them at Steadfast
             </p>
         @endif
         @if($c['rebooked']['count'] > 0)

@@ -303,6 +303,7 @@ class DashboardInsights
      *   live: array{count:int, amount:float,
      *     stages: array{booked_waiting: array{count:int, amount:float}, out_for_delivery: array{count:int, amount:float}},
      *     ages: array{le3: array{count:int, amount:float}, d4_7: array{count:int, amount:float}, over7: array{count:int, amount:float}}},
+     *   held: array{count:int, amount:float},
      *   stale: array{count:int, amount:float},
      *   rebooked: array{count:int, delivered_after_replacement:int},
      *   balance: ?float,
@@ -335,17 +336,31 @@ class DashboardInsights
                 ])
                 ->reject(fn (Shipment $s) => $s->isSettled());
 
-            $live = $open->reject(fn (Shipment $s) => in_array($s->order_status, self::CLOSED_ORDER_STATUSES, true));
-            $stale = $open->filter(fn (Shipment $s) => in_array($s->order_status, self::CLOSED_ORDER_STATUSES, true));
+            $closed = fn (Shipment $s) => in_array($s->order_status, self::CLOSED_ORDER_STATUSES, true);
+            $justBooked = fn (Shipment $s) => in_array(strtolower((string) $s->status), self::JUST_BOOKED_STATES, true);
+
+            // Booked, never picked up, and the order moved back to Pending,
+            // Confirmed or Processing by hand: the parcel is in the shop, not
+            // with the courier (2026-12-01 — five such sat in the headline for
+            // up to 58 days). A courier "hold" also sends the order back to
+            // Processing, but that parcel IS with the courier, so only
+            // just-booked consignments count as held.
+            $held = $open->filter(fn (Shipment $s) => ! $closed($s)
+                && in_array($s->order_status, Order::PRE_BOOKING_STATUSES, true)
+                && $justBooked($s));
+            $live = $open->reject(fn (Shipment $s, $key) => $closed($s) || $held->has($key));
+
+            // A consignment the rider has reported and the courier is only
+            // approving has an outcome already; there is nothing to cancel.
+            $stale = $open->filter(fn (Shipment $s) => $closed($s)
+                && ! str_ends_with(strtolower((string) $s->status), 'approval_pending'));
 
             $sum = fn ($rows) => [
                 'count' => $rows->count(),
                 'amount' => round((float) $rows->sum(fn (Shipment $s) => (float) $s->cod_amount), 2),
             ];
 
-            $stage = fn (Shipment $s) => in_array(strtolower((string) $s->status), self::JUST_BOOKED_STATES, true)
-                ? 'booked_waiting'
-                : 'out_for_delivery';
+            $stage = fn (Shipment $s) => $justBooked($s) ? 'booked_waiting' : 'out_for_delivery';
 
             $age = function (Shipment $s) {
                 $days = $s->created_at ? (int) floor($s->created_at->diffInDays(now(), true)) : 0;
@@ -386,6 +401,7 @@ class DashboardInsights
 
             return [
                 'live' => $sum($live) + ['stages' => $stages, 'ages' => $ages],
+                'held' => $sum($held),
                 'stale' => $sum($stale),
                 'rebooked' => ['count' => $rebooked, 'delivered_after_replacement' => $deliveredAfter],
                 'balance' => is_numeric($rawBalance) ? (float) $rawBalance : null,

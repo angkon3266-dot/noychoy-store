@@ -145,10 +145,10 @@ class DashboardController extends Controller
         $periodOrders = $sold()->get(['total']);
         $aov = $periodOrders->count() ? round($periodOrders->avg('total'), 0) : 0;
 
-        // COD delivery success across resolved shipments.
-        $resolved = Order::whereIn('status', ['delivered', 'partially_delivered', 'cancelled', 'returned'])->count();
-        $deliveredAll = Order::where('status', 'delivered')->count();
-        $codSuccess = $resolved ? round($deliveredAll / $resolved * 100) : null;
+        // COD delivery success, all time — the same definition as the
+        // Delivery outcomes card (orders cancelled before booking left out).
+        $codSuccess = $analytics->codOutcomes(DateRange::preset('all'))['cod_success'];
+        $codSuccess = $codSuccess === null ? null : round($codSuccess);
 
         $totalCustomers = Customer::count();
         $repeatCustomers = Customer::where('total_orders', '>', 1)->count();

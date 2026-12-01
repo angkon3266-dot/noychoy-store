@@ -25,7 +25,7 @@
         ['Sales', money($stats['sales_period']), 'text-ink-800', money($stats['revenue_period']).' delivered', $ordersUrl, ''],
         ['Profit', $profitValue, ($p['profit'] ?? 0) < 0 ? 'text-red-600' : 'text-green-700', $profitSub, '#block-profit', 'col-span-2'],
         ['Avg. order value', money($stats['aov']), 'text-ink-800', $per, $ordersUrl, ''],
-        ['COD success', $stats['cod_success'] === null ? '—' : $stats['cod_success'].'%', 'text-green-700', 'delivered / resolved · all time', route('admin.orders.index', ['status' => 'delivered']), ''],
+        ['COD success', $stats['cod_success'] === null ? '—' : $stats['cod_success'].'%', 'text-green-700', 'delivered / booked & settled · all time', route('admin.orders.index', ['status' => 'delivered']), ''],
         ['Customers', $stats['customers'], 'text-ink-800', $stats['repeat_rate'].'% repeat', route('admin.customers.index'), ''],
         ['New customers', $stats['new_customers_period'], 'text-ink-800', $per, route('admin.customers.index', ['sort' => 'recent']), ''],
         ['Low stock', $stats['low_stock'], 'text-red-600', '≤ '.($stats['low_stock_at'] ?? 3).' left · now', '#block-low_stock', ''],

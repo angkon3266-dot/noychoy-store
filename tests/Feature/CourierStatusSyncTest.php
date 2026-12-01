@@ -340,4 +340,32 @@ class CourierStatusSyncTest extends TestCase
         $this->assertSame('shipped', $order->fresh()->status);
         $this->assertSame($history, $order->fresh()->history()->count());
     }
+
+    public function test_the_sync_command_refreshes_consignments_on_closed_orders_without_moving_the_order(): void
+    {
+        // Closed here while the rider's report waited for approval; Steadfast
+        // has since settled it. Months old, past the 45-day sweep.
+        $approved = $this->orderWithShipment('partial_delivered_approval_pending');
+        $approved->update(['status' => 'cancelled']);
+        Shipment::where('order_id', $approved->id)->update(['created_at' => now()->subDays(70)]);
+
+        // Cancelled here, still in review at Steadfast: nothing changes.
+        $open = $this->orderWithShipment('in_review');
+        $open->update(['status' => 'cancelled']);
+
+        $history = [$approved->history()->count(), $open->history()->count()];
+
+        $this->fakeSteadfast([
+            $approved->shipment->consignment_id => 'partial_delivered',
+            $open->shipment->consignment_id => 'in_review',
+        ]);
+
+        $this->artisan('steadfast:sync')->assertSuccessful();
+
+        $this->assertSame('partial_delivered', $approved->fresh()->shipment->status);
+        $this->assertSame('cancelled', $approved->fresh()->status, 'a closed order is the owner\'s');
+        $this->assertSame('in_review', $open->fresh()->shipment->status);
+        $this->assertSame('cancelled', $open->fresh()->status);
+        $this->assertSame($history, [$approved->fresh()->history()->count(), $open->fresh()->history()->count()]);
+    }
 }

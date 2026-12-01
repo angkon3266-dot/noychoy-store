@@ -245,6 +245,83 @@ class DashboardInsightsTest extends TestCase
         $this->assertSame(['count' => 1, 'amount' => 1500.0], $cash['collected']);
     }
 
+    public function test_cash_at_courier_keeps_held_bookings_and_approved_outcomes_out(): void
+    {
+        $range = DateRange::preset('30d');
+
+        // Booked, never picked up, order moved back to Confirmed: in the shop.
+        $held = $this->order(['status' => 'confirmed', 'total' => 700]);
+        $this->shipment($held, ['status' => 'in_review', 'cod_amount' => 700], now()->subDays(40));
+
+        // On hold at the courier sends the order back to Processing, but the
+        // parcel is with the courier: still live.
+        $onHold = $this->order(['status' => 'processing', 'total' => 400]);
+        $this->shipment($onHold, ['status' => 'hold', 'cod_amount' => 400], now()->subDays(2));
+
+        // Closed here, rider's report awaiting approval: nothing to cancel.
+        $approving = $this->order(['status' => 'delivered', 'total' => 900]);
+        $this->shipment($approving, ['status' => 'delivered_approval_pending', 'cod_amount' => 900], now()->subDays(20));
+
+        // Cancelled here, still in review at Steadfast: cancel it there.
+        $stale = $this->order(['status' => 'cancelled', 'total' => 600]);
+        $this->shipment($stale, ['status' => 'in_review', 'cod_amount' => 600], now()->subDays(9));
+
+        $cash = $this->insights()->cashAtCourier($range);
+
+        $this->assertSame(1, $cash['live']['count']);
+        $this->assertSame(400.0, $cash['live']['amount']);
+        $this->assertSame(['count' => 0, 'amount' => 0.0], $cash['live']['stages']['booked_waiting']);
+        $this->assertSame(['count' => 1, 'amount' => 700.0], $cash['held']);
+        $this->assertSame(['count' => 1, 'amount' => 600.0], $cash['stale']);
+    }
+
+    public function test_delivery_outcomes_count_by_settling_day_with_partials_as_cancellations(): void
+    {
+        $range = DateRange::preset('30d');
+
+        // Placed before the window, delivered inside it: counted.
+        $a = $this->order(['status' => 'delivered'], [], now()->subDays(40));
+        $this->history($a, 'delivered', now()->subDays(2));
+
+        // Placed and delivered before the window: not counted.
+        $b = $this->order(['status' => 'delivered'], [], now()->subDays(50));
+        $this->history($b, 'delivered', now()->subDays(40));
+
+        // Cancelled after booking: a COD failure.
+        $c = $this->order(['status' => 'cancelled'], [], now()->subDays(6));
+        $this->shipment($c, ['status' => 'cancelled'], now()->subDays(5));
+        $this->history($c, 'cancelled', now()->subDays(3));
+
+        // Cancelled before it was ever booked: counted, kept out of the rate.
+        $d = $this->order(['status' => 'cancelled'], [], now()->subDays(2));
+        $this->history($d, 'cancelled', now()->subDay());
+
+        // A partial delivery is a cancellation.
+        $e = $this->order(['status' => 'partially_delivered'], [], now()->subDays(6));
+        $this->shipment($e, ['status' => 'partial_delivered'], now()->subDays(5));
+        $this->history($e, 'partially_delivered', now()->subDays(2));
+
+        // No history row: falls back to the placing date.
+        $f = $this->order(['status' => 'returned'], [], now()->subDays(10));
+        $this->shipment($f, ['status' => 'returned'], now()->subDays(9));
+
+        // Still travelling, and waiting to be booked (Confirmed counts as unfulfilled).
+        $this->order(['status' => 'shipped'], [], now()->subDays(3));
+        $this->order(['status' => 'confirmed'], [], now()->subDays(5));
+
+        $ops = app(DashboardAnalytics::class)->operations($range);
+
+        $this->assertSame(1, $ops['delivered']);
+        $this->assertSame(3, $ops['cancelled']);
+        $this->assertSame(1, $ops['partial']);
+        $this->assertSame(1, $ops['returned']);
+        $this->assertSame(1, $ops['cancelled_unbooked']);
+        $this->assertSame(25.0, $ops['cod_success'], '1 delivered of 4 booked and settled');
+        $this->assertSame(1, $ops['pending_aging']['over_3']);
+
+        $this->assertNull(app(DashboardAnalytics::class)->codOutcomes(DateRange::preset('today'))['cod_success']);
+    }
+
     public function test_cash_at_courier_reads_as_nothing_out_on_an_empty_store(): void
     {
         $cash = $this->insights()->cashAtCourier(DateRange::preset('all'));
