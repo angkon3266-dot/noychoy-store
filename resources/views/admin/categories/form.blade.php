@@ -77,5 +77,11 @@
             <a href="{{ route('admin.categories.index') }}" class="block text-center text-sm text-ink-700/60 hover:underline">Cancel</a>
         </div>
     </div>
+
+    @if($category->exists)
+        <div class="mt-6">
+            @include('admin.partials.shopper-filters', ['ownerWord' => 'category', 'pageUrl' => $filterPageUrl])
+        </div>
+    @endif
 </form>
 @endsection

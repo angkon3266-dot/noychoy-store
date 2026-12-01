@@ -17,10 +17,21 @@ const PARTIAL = {
     preserveScroll: true,
     only: ['products', 'filters', 'sort', 'title', 'pageTitle', 'seoTitle'],
 };
+// Every query parameter a filter can set (collection[] is the Collection
+// filter some category pages carry — App\Services\CollectionFilters).
+const FILTER_KEYS = ['attr', 'cf', 'tags', 'colors', 'price_range', 'price_min', 'price_max', 'in_stock', 'on_sale', 'category', 'collection'];
+
 export default function Catalog({ title, description = null, products, filters, sort, searchQuery, noResults = null }) {
     const { props, url } = usePage();
     const urls = props.chrome?.urls || {};
     const [showFilters, setShowFilters] = useState(false);
+
+    // Ticks show at once; the server's answer then replaces them. Without
+    // this the boxes were uncontrolled (defaultChecked) and a filter removed
+    // from the chips row above the grid stayed ticked in the sidebar.
+    const [optimistic, setOptimistic] = useState({});
+    useEffect(() => setOptimistic({}), [filters]);
+    const isChecked = (param, opt) => optimistic[`${param}\u0000${opt.value}`] ?? opt.checked;
 
     // Search event for Meta Pixel (matches the Blade @push('meta-events')).
     useEffect(() => {
@@ -34,14 +45,21 @@ export default function Catalog({ title, description = null, products, filters, 
 
     // `colors` belongs here too: without it, picking a colour and nothing else
     // left no way back — "Clear all" never appeared.
-    const hasActiveFilters = ['attr', 'cf', 'tags', 'colors', 'price_range', 'price_min', 'price_max', 'in_stock', 'on_sale', 'category']
+    const hasActiveFilters = FILTER_KEYS
         .some((k) => [...query.keys()].some((key) => key === k || key.startsWith(k + '[')));
 
     /** Rebuild the querystring from the checked boxes and navigate. */
     const applyFilters = (param, value, checked) => {
+        setOptimistic((o) => ({ ...o, [`${param}\u0000${value}`]: checked }));
         const params = new URLSearchParams(window.location.search);
-        const existing = params.getAll(param);
-        params.delete(param);
+        // Inertia writes arrays back as cf[Stone][0]=…&cf[Stone][1]=…, so
+        // "cf[Stone][]" alone never found them: unticking a box (or removing a
+        // chip) left the filter on, and a second tick only worked by accident.
+        const base = param.endsWith('[]') ? param.slice(0, -2) : null;
+        const indexed = base && new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\[\\d+\\]$`);
+        const keys = [...new Set([...params.keys()].filter((k) => k === param || (indexed && indexed.test(k))))];
+        const existing = keys.flatMap((k) => params.getAll(k));
+        keys.forEach((k) => params.delete(k));
         const next = checked ? [...existing, value] : existing.filter((v) => v !== value);
         next.forEach((v) => params.append(param, v));
         params.delete('page');
@@ -60,7 +78,7 @@ export default function Catalog({ title, description = null, products, filters, 
         : window.location.pathname;
 
     // How many filters are on, for the phone button's badge.
-    const activeCount = ['attr', 'cf', 'tags', 'colors', 'price_range', 'price_min', 'price_max', 'in_stock', 'on_sale', 'category']
+    const activeCount = FILTER_KEYS
         .reduce((n, k) => n + [...query.keys()].filter((key) => key === k || key.startsWith(k + '[')).length, 0);
 
     // The phone filter sheet locks the page behind it while open.
@@ -72,6 +90,9 @@ export default function Catalog({ title, description = null, products, filters, 
         window.addEventListener('keydown', esc);
         return () => { document.body.style.overflow = ''; window.removeEventListener('keydown', esc); };
     }, [showFilters]);
+
+    // Ticked options, in sidebar order, for the chips row.
+    const applied = filters.flatMap((group) => group.options.filter((opt) => opt.checked).map((opt) => ({ group, opt })));
 
     const sortSelect = (
         <label className="relative inline-flex items-center">
@@ -121,6 +142,26 @@ export default function Catalog({ title, description = null, products, filters, 
                 {sortSelect}
             </div>
 
+            {/* What is applied, each removable — mostly for phones, where the
+                sidebar is a closed sheet and nothing else says the grid is narrowed. */}
+            {applied.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pb-5 -mt-1">
+                    {applied.map(({ group, opt }) => (
+                        <button
+                            key={`${group.param}|${opt.value}`}
+                            type="button"
+                            onClick={() => applyFilters(group.param, opt.value, false)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-ink-900/15 bg-mist-50 pl-3.5 pr-2.5 h-9 text-[13px] text-ink-900 hover:border-ink-900 transition-colors"
+                            aria-label={`Remove filter ${group.type === 'toggle' ? opt.label : `${group.label}: ${opt.label}`}`}
+                        >
+                            {group.type === 'toggle' ? opt.label : <><span className="text-ink-700/60">{group.label}:</span> {opt.label}</>}
+                            <Icon name="close" className="w-3.5 h-3.5 text-ink-700/70" strokeWidth={2} />
+                        </button>
+                    ))}
+                    <Link href={clearUrl} className="text-[12px] text-ink-700/70 hover:text-ink-900 lux-link lux-link-on ml-1">Clear all</Link>
+                </div>
+            )}
+
             <div className="lg:grid lg:grid-cols-[250px_1fr] lg:gap-12 xl:gap-16">
                 {/* Filters: a sidebar on desktop, a bottom sheet on phones. */}
                 {showFilters && (
@@ -139,37 +180,26 @@ export default function Catalog({ title, description = null, products, filters, 
                             )}
                         </div>
 
-                        {filters.length ? filters.map((group) => (
-                            <details key={group.label} open className="group/f border-b border-ink-900/[0.08] py-4">
+                        {filters.length ? filters.map((group, gi) => (group.type === 'toggle' ? (
+                            /* One tick box ("In stock only", "On offer") needs no heading. */
+                            <div key={group.key || group.label} className="border-b border-ink-900/[0.08] py-3">
+                                {group.options.map((opt) => (
+                                    <FilterOption key={opt.value} group={group} opt={opt} checked={isChecked(group.param, opt)} onToggle={applyFilters} />
+                                ))}
+                            </div>
+                        ) : (
+                            <details key={group.key || group.label} open={gi < 4 || group.options.some((o) => o.checked)} className="group/f border-b border-ink-900/[0.08] py-4">
                                 <summary className="flex items-center justify-between cursor-pointer list-none text-[12px] font-medium uppercase tracking-[0.16em] text-ink-900">
                                     {group.label}
                                     <Icon name="chevronDown" className="w-3.5 h-3.5 text-ink-700/70 transition-transform duration-300 group-open/f:rotate-180" strokeWidth={2} />
                                 </summary>
                                 <div className="mt-3 space-y-0.5 max-h-64 overflow-y-auto pr-1">
                                     {group.options.map((opt) => (
-                                        <label key={opt.value} className="flex items-center gap-3 text-[14px] text-ink-800 py-1.5 cursor-pointer hover:text-ink-900">
-                                            <input
-                                                type="checkbox"
-                                                defaultChecked={opt.checked}
-                                                onChange={(e) => applyFilters(group.param, opt.value, e.target.checked)}
-                                                className="peer sr-only"
-                                            />
-                                            <span className="grid place-items-center w-[18px] h-[18px] shrink-0 rounded-[6px] border border-ink-900/25 text-transparent transition-colors peer-checked:bg-ink-900 peer-checked:border-ink-900 peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-ink-900/10" aria-hidden="true">
-                                                <Icon name="check" className="w-3 h-3" strokeWidth={2.5} />
-                                            </span>
-                                            {group.is_color && (
-                                                opt.hex === 'multi' ? (
-                                                    <span className="w-4 h-4 rounded-full ring-1 ring-ink-900/10" style={{ background: 'conic-gradient(red,orange,yellow,green,blue,violet,red)' }} />
-                                                ) : opt.hex ? (
-                                                    <span className="w-4 h-4 rounded-full ring-1 ring-ink-900/10" style={{ background: opt.hex }} />
-                                                ) : null
-                                            )}
-                                            <span>{opt.label}</span>
-                                        </label>
+                                        <FilterOption key={opt.value} group={group} opt={opt} checked={isChecked(group.param, opt)} onToggle={applyFilters} />
                                     ))}
                                 </div>
                             </details>
-                        )) : (
+                        ))) : (
                             <p className="text-sm text-ink-700/70 py-4">No filters configured.</p>
                         )}
 
@@ -250,6 +280,41 @@ export default function Catalog({ title, description = null, products, filters, 
                 </div>
             </div>
         </div>
+    );
+}
+
+/**
+ * One tick box in the sidebar. `count` (when the page sends it) is how many
+ * pieces it would show alongside the other filters already picked; an option
+ * that would show none is greyed out rather than hidden, so the list does not
+ * jump about as filters are ticked.
+ */
+function FilterOption({ group, opt, checked, onToggle }) {
+    const hasCount = typeof opt.count === 'number';
+    const empty = hasCount && opt.count === 0 && !checked;
+
+    return (
+        <label className={`flex items-center gap-3 text-[14px] py-1.5 ${empty ? 'text-ink-700/40 cursor-default' : 'text-ink-800 cursor-pointer hover:text-ink-900'}`}>
+            <input
+                type="checkbox"
+                checked={checked}
+                disabled={empty}
+                onChange={(e) => onToggle(group.param, opt.value, e.target.checked)}
+                className="peer sr-only"
+            />
+            <span className="grid place-items-center w-[18px] h-[18px] shrink-0 rounded-[6px] border border-ink-900/25 text-transparent transition-colors peer-checked:bg-ink-900 peer-checked:border-ink-900 peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-ink-900/10" aria-hidden="true">
+                <Icon name="check" className="w-3 h-3" strokeWidth={2.5} />
+            </span>
+            {group.is_color && (
+                opt.hex === 'multi' ? (
+                    <span className="w-4 h-4 rounded-full ring-1 ring-ink-900/10" style={{ background: 'conic-gradient(red,orange,yellow,green,blue,violet,red)' }} />
+                ) : opt.hex ? (
+                    <span className="w-4 h-4 rounded-full ring-1 ring-ink-900/10" style={{ background: opt.hex }} />
+                ) : null
+            )}
+            <span className="min-w-0">{opt.label}</span>
+            {hasCount && <span className="ml-auto pl-2 text-[12px] text-ink-700/50 tabular-nums">{opt.count}</span>}
+        </label>
     );
 }
 

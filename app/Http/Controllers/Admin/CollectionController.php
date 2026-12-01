@@ -7,6 +7,7 @@ use App\Jobs\Meta\SyncCollectionToMeta;
 use App\Models\Category;
 use App\Models\Collection;
 use App\Models\Product;
+use App\Services\CollectionFilters;
 use App\Services\CollectionService;
 use App\Support\CollectionRules;
 use Illuminate\Http\Request;
@@ -52,7 +53,18 @@ class CollectionController extends Controller
 
     protected function form(Collection $collection)
     {
+        // Its own shopper filters: what the owner saved, merged with what the
+        // pieces carry today (CollectionFilters::settings). A collection not
+        // saved yet has no pieces to read, so the card asks for a save first.
+        $filterEngine = app(CollectionFilters::class);
+        $filterFacets = $collection->exists
+            ? $filterEngine->settings($collection, $filterEngine->index($this->collections->query($collection)))
+            : [];
+
         return view('admin.collections.form', [
+            'filterFacets' => $filterFacets,
+            'filtersEnabled' => $filterEngine->active($collection),
+            'filterPageUrl' => $collection->exists ? $collection->url() : null,
             'collection' => $collection,
             'fields' => CollectionRules::fields(),
             'operatorLabels' => CollectionRules::operatorLabels(),
@@ -76,6 +88,9 @@ class CollectionController extends Controller
     {
         $collection->update($this->validateData($request, $collection));
         $this->syncPinned($collection, $request);
+        // Picking products changes no column, but other pages' "Collection"
+        // filters cache this collection's members by its last change.
+        $collection->touch();
         SyncCollectionToMeta::dispatchAfterResponse($collection->id);
 
         return redirect()->route('admin.collections.index')->with('success', 'Collection updated.');
@@ -154,7 +169,16 @@ class CollectionController extends Controller
             'image' => ['nullable', 'file', 'image', 'max:4096'],
             'product_ids' => ['nullable', 'array'],
             'product_ids.*' => ['integer'],
+            'filters_json' => ['nullable', 'string', 'max:30000'],
         ]);
+
+        // The "Shopper filters" card posts its whole state as JSON. Only read
+        // when it arrived intact, so a page whose script failed cannot wipe it.
+        $filters = json_decode((string) $request->input('filters_json', ''), true);
+        if (is_array($filters)) {
+            $data['filters'] = app(CollectionFilters::class)->sanitise($filters);
+        }
+        unset($data['filters_json']);
 
         $data['is_active'] = $request->boolean('is_active');
         $data['show_in_menu'] = $request->boolean('show_in_menu');

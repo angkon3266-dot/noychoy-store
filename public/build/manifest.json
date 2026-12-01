@@ -629,7 +629,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-Cy4Mw0hl.css",
+    "file": "assets/app-CAkdhkFi.css",
     "name": "app",
     "names": [
       "app.css"
@@ -811,7 +811,7 @@
     ]
   },
   "resources/js/Pages/Catalog.jsx": {
-    "file": "assets/Catalog-Dq7g81dZ.js",
+    "file": "assets/Catalog-tCz4TN1J.js",
     "name": "Catalog",
     "src": "resources/js/Pages/Catalog.jsx",
     "isDynamicEntry": true,
@@ -962,13 +962,13 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-WNAMW1Sw.js",
+    "file": "assets/app-DTp6EQZD.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
   },
   "resources/js/inertia.jsx": {
-    "file": "assets/inertia-CUg1MldD.js",
+    "file": "assets/inertia-DnU4vIhf.js",
     "name": "inertia",
     "src": "resources/js/inertia.jsx",
     "isEntry": true,

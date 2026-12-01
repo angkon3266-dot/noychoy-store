@@ -46,9 +46,15 @@ class CategoryController extends Controller
         // Possible parents: every other category that isn't this one or a descendant.
         $invalid = $this->descendantIds($category)->push($category->id);
 
+        // Its own shopper filters (CollectionFilters), as on a collection.
+        $filters = app(\App\Services\CollectionFilters::class);
+
         return view('admin.categories.form', [
             'category' => $category,
             'parents' => Category::whereNotIn('id', $invalid)->orderBy('name')->get(),
+            'filterFacets' => $filters->settings($category, $filters->index($category->shopQuery())),
+            'filtersEnabled' => $filters->active($category),
+            'filterPageUrl' => route('category.show', $category->slug),
         ]);
     }
 
@@ -145,7 +151,16 @@ class CategoryController extends Controller
             'meta_title' => ['nullable', 'string', 'max:200'],
             'meta_description' => ['nullable', 'string', 'max:300'],
             ...PdpPoints::rules(),
+            'filters_json' => ['nullable', 'string', 'max:30000'],
         ]);
+
+        // The "Shopper filters" card (edit page only). Read only when it
+        // arrived intact, so the quick-add form or a failed script cannot wipe it.
+        $filters = json_decode((string) $request->input('filters_json', ''), true);
+        unset($data['filters_json']);
+        if (is_array($filters)) {
+            $data['filters'] = app(\App\Services\CollectionFilters::class)->sanitise($filters);
+        }
         $data['is_active'] = $request->boolean('is_active');
         $data['is_preorder'] = $request->boolean('is_preorder');
         $data['position'] = $data['position'] ?? 0;

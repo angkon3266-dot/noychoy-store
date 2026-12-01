@@ -12,6 +12,8 @@ class Category extends Model
     protected $fillable = [
         'name', 'slug', 'parent_id', 'description', 'image', 'product_template', 'google_category',
         'position', 'is_active', 'is_preorder', 'meta_title', 'meta_description', 'pdp_points',
+        // Its own shopper filter sidebar (App\Services\CollectionFilters); null = the store-wide one.
+        'filters',
     ];
 
     /**
@@ -40,7 +42,21 @@ class Category extends Model
         'is_preorder' => 'boolean',
         'position' => 'integer',
         'pdp_points' => 'array',
+        'filters' => 'array',
     ];
+
+    /**
+     * The published pieces this category's page lists: filed under it or one
+     * of its direct sub-categories, as the main category or an extra one.
+     */
+    public function shopQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        $ids = $this->children()->pluck('id')->push($this->id);
+
+        return Product::published()
+            ->where(fn ($q) => $q->whereIn('category_id', $ids)
+                ->orWhereHas('categories', fn ($c) => $c->whereIn('categories.id', $ids)));
+    }
 
     protected static function booted(): void
     {

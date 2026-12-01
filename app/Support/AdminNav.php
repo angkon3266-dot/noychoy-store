@@ -202,6 +202,29 @@ class AdminNav
             $add($route, $label, $where, $keywords, 'setting', $anchor, $tab);
         }
 
+        // Each collection's and category's own shopper filters live on its
+        // edit page, so the search lists one entry per page ("filters premium"
+        // lands on Premium Collections' card).
+        $own = [
+            ['collections.edit', \App\Models\Collection::class, 'Collections'],
+            ['categories.edit', \App\Models\Category::class, 'Categories'],
+        ];
+        foreach ($own as [$route, $model, $where]) {
+            if (! static::allowed($user, $route) || ! \Illuminate\Support\Facades\Route::has('admin.'.$route)) {
+                continue;
+            }
+            foreach ($model::orderBy('name')->get() as $row) {
+                $out[] = [
+                    'label' => 'Shopper filters · '.$row->name,
+                    'where' => $where,
+                    'url' => route('admin.'.$route, $row).'#find='.rawurlencode('Shopper filters'),
+                    'keywords' => 'filter filters sidebar facets refine '.Str::lower($row->name),
+                    'kind' => 'setting',
+                    'tab' => null,
+                ];
+            }
+        }
+
         return $out;
     }
 }

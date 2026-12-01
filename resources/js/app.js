@@ -1743,6 +1743,47 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // ── Admin: a collection's / category's own shopper filters ───────────────
+    // One row per filter the pieces can offer (App\Services\CollectionFilters):
+    // switch, order, rename, and for Collection / Category / Price which
+    // choices it offers. The whole state posts as one JSON field.
+    window.Alpine.data('shopperFilters', (cfg) => ({
+        enabled: !!cfg.enabled,
+        facets: (cfg.facets || []).map((f) => ({
+            ...f,
+            categories: [...(f.categories || [])],
+            collections: [...(f.collections || [])],
+            rangesText: (f.ranges || []).map((r) => (r[1] === null ? `${r[0]}+` : `${r[0]}-${r[1]}`)).join('\n'),
+        })),
+
+        move(i, delta) {
+            const j = i + delta;
+            if (j < 0 || j >= this.facets.length) return;
+            const list = [...this.facets];
+            [list[i], list[j]] = [list[j], list[i]];
+            this.facets = list;
+        },
+
+        toggle(f, field, id) {
+            f[field] = f[field].includes(id) ? f[field].filter((x) => x !== id) : [...f[field], id];
+        },
+
+        onCount() { return this.facets.filter((f) => f.on && f.available).length; },
+
+        json() {
+            return JSON.stringify({
+                enabled: this.enabled,
+                facets: this.facets.map((f) => {
+                    const row = { key: f.key, label: f.label, on: f.on };
+                    if (f.key === 'category') row.categories = f.categories;
+                    if (f.key === 'collections') row.collections = f.collections;
+                    if (f.key === 'price') row.ranges = f.rangesText;
+                    return row;
+                }),
+            });
+        },
+    }));
+
     // ── Admin: mega-menu builder ─────────────────────────────────────────────
     window.Alpine.data('menuBuilder', (initial, collections) => ({
         items: initial || [],

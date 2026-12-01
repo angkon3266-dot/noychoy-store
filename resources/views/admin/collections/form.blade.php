@@ -134,6 +134,8 @@
                 </details>
             </div>
         </div>
+
+        @include('admin.partials.shopper-filters', ['ownerWord' => 'collection', 'pageUrl' => $filterPageUrl])
     </div>
 
     <div class="space-y-6">

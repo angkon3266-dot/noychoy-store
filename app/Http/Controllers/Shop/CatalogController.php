@@ -61,10 +61,11 @@ class CatalogController extends Controller
         ?Category $category = null,
         ?string $description = null,
         ?string $seoTitle = null,
+        ?array $ownFilters = null,
     ) {
         $description ??= $category?->description;
 
-        $products = $this->paginate($base, $request);
+        $products = $this->paginate($base, $request, $ownFilters);
         $cards = \App\Support\Storefront\ProductCardData::collection($products->items());
 
         // The search-facing title, shared with the React layout so an SPA
@@ -82,7 +83,7 @@ class CatalogController extends Controller
                 'total' => $products->total(),
                 'current_page' => $products->currentPage(),
             ],
-            'filters' => $this->filters->groups($request, clone $base, $filterKey),
+            'filters' => $ownFilters['groups'] ?? $this->filters->groups($request, clone $base, $filterKey),
             'sort' => $request->query('sort') ?: theme('default_sort', 'new'),
             'searchQuery' => $request->query('q') ?: null,
             // A search that found nothing used to be the end of the visit: one
@@ -117,11 +118,21 @@ class CatalogController extends Controller
         ]);
     }
 
-    /** Apply filters + sort to a base query and paginate. */
-    protected function paginate(Builder $base, Request $request)
+    /**
+     * Apply filters + sort to a base query and paginate. A collection with its
+     * own sidebar has already worked out which pieces match (CollectionFilters);
+     * everything else runs the store-wide filters.
+     */
+    protected function paginate(Builder $base, Request $request, ?array $ownFilters = null)
     {
         $query = (clone $base)->with('images', 'approvedReviews', 'category');
-        $this->filters->apply($query, $request);
+        if ($ownFilters !== null) {
+            if ($ownFilters['ids'] !== null) {
+                $query->whereIn('products.id', $ownFilters['ids'] ?: [0]);
+            }
+        } else {
+            $this->filters->apply($query, $request);
+        }
         $this->applySort($query, $request);
 
         // Fixed by the admin (Appearance → Catalog). No visitor override.
@@ -252,14 +263,16 @@ class CatalogController extends Controller
     {
         abort_unless($category->is_active, 404);
 
-        $ids = $category->children()->pluck('id')->push($category->id);
+        $base = $category->shopQuery()->search($request->query('q'));
 
-        $base = Product::published()
-            ->where(fn ($q) => $q->whereIn('category_id', $ids)
-                ->orWhereHas('categories', fn ($c) => $c->whereIn('categories.id', $ids)))
-            ->search($request->query('q'));
+        // Its own sidebar when the owner has given it one (Categories → edit →
+        // Shopper filters) — Earrings filters by its collections that way.
+        $own = app(\App\Services\CollectionFilters::class);
 
-        return $this->renderCatalog($request, $base, 'category:'.$category->id, $category->name, $category);
+        return $this->renderCatalog(
+            $request, $base, 'category:'.$category->id, $category->name, $category,
+            ownFilters: $own->active($category) ? $own->resolve($category, $base, $request) : null,
+        );
     }
 
     /**
@@ -272,6 +285,10 @@ class CatalogController extends Controller
 
         $base = $collections->query($collection)->search($request->query('q'));
 
+        // Its own sidebar, when the owner has given it one (Collections → edit
+        // → Shopper filters); otherwise the store-wide filters, as before.
+        $own = app(\App\Services\CollectionFilters::class);
+
         return $this->renderCatalog(
             $request,
             $base,
@@ -279,6 +296,7 @@ class CatalogController extends Controller
             $collection->name,
             null,
             $collection->description,
+            ownFilters: $own->active($collection) ? $own->resolve($collection, $base, $request) : null,
         );
     }
 
