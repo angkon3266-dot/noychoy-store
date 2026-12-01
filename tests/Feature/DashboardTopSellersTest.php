@@ -107,6 +107,25 @@ class DashboardTopSellersTest extends TestCase
         $this->assertStringContainsString('3 sold', $low);
     }
 
+    public function test_the_profit_card_leaves_out_cancelled_orders_and_says_what_is_delivered(): void
+    {
+        // Owner, 2026-12-01: "the parcel that gets cancelled — can you check
+        // the profits are calculated excluding those?"
+        $p = $this->product('Ring');
+        $this->sell($p, 1, 1, 'delivered');           // 600 profit, in hand
+        $this->sell($p, 2, 1, 'shipped');             // 1,200 profit, on its way
+        $this->sell($p, 3, 1, 'cancelled');           // never counts
+        $this->sell($p, 1, 1, 'returned');            // never counts
+        $this->sell($p, 1, 1, 'partially_delivered'); // a cancellation for this shop
+
+        $html = $this->actingAs($this->admin())->get(route('admin.dashboard', ['period' => '7d']))->assertOk()->getContent();
+        $kpi = substr($html, strpos($html, 'id="block-kpi_tiles"'));
+        $kpi = substr($kpi, 0, strpos($kpi, '</section>'));
+
+        $this->assertStringContainsString(money(1800), $kpi);
+        $this->assertStringContainsString(money(600).' delivered', $kpi);
+    }
+
     public function test_the_orders_list_takes_a_dashboard_window(): void
     {
         $p = $this->product('Ring');

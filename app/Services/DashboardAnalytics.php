@@ -103,12 +103,15 @@ class DashboardAnalytics
      *
      * @return array{revenue:float,cost:float,profit:float,margin:?float,items:int,orders:int}
      */
-    public function profit(DateRange $range): array
+    public function profit(DateRange $range, bool $deliveredOnly = false): array
     {
+        // $deliveredOnly: only parcels the courier has delivered — money in
+        // hand, not orders that may yet be cancelled at the door.
         $query = OrderItem::query()
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->whereNull('orders.deleted_at')
-            ->whereNotIn('orders.status', Order::NOT_SALES);
+            ->whereNotIn('orders.status', Order::NOT_SALES)
+            ->when($deliveredOnly, fn ($q) => $q->where('orders.status', 'delivered'));
 
         $row = $range->constrain($query, 'orders.created_at')
             ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as revenue')

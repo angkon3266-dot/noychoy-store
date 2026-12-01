@@ -13,8 +13,10 @@
     $ordersUrl = route('admin.orders.index', ['status' => $soldStatuses] + $window);
     $p = $stats['profit']['current'] ?? null;
     $profitValue = $p ? money($p['profit']) : '—';
+    // Cancelled, returned and partly delivered orders are never in it; the
+    // second figure is the part already delivered, as the Sales card shows.
     $profitSub = $p
-        ? ($p['margin'] !== null ? $p['margin'].'% margin · ' : '').'on '.money($p['revenue']).' of products'
+        ? ($stats['profit_delivered'] !== null ? money($stats['profit_delivered']).' delivered · ' : '').($p['margin'] !== null ? $p['margin'].'% margin' : '')
         : 'could not be worked out';
     $cards = [
         ['Visitors', number_format($stats['visitors_period']), 'text-ink-800', number_format($stats['visitors_today']).' today', '#block-traffic_over_time', ''],

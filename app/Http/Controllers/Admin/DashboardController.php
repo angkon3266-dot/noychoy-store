@@ -320,6 +320,11 @@ class DashboardController extends Controller
         // Profit for the key-figure card: the same figure as the "Revenue &
         // profit" panel (products' revenue less their cost), so the two agree.
         $stats['profit'] = $safe(fn () => $deep['profit'] ?: $analytics->periodComparison($range), null);
+        // The part already delivered (owner, 2026-12-01: "the parcel that
+        // gets cancelled — are profits calculated excluding those?"). They
+        // are; but orders still on their way may yet be cancelled, so the
+        // card says how much of the profit is in hand, as Sales does.
+        $stats['profit_delivered'] = $safe(fn () => $analytics->profit($range, deliveredOnly: true)['profit'], null);
 
         // A picture beside every product the lists name (owner, 2026-09-19:
         // "add product image for easy ref"), for all of them in one query.
