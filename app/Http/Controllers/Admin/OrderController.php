@@ -68,7 +68,12 @@ class OrderController extends Controller
         // need packing rather than on everything ever sold. "all" is the
         // explicit escape hatch — an empty value falls back to the default,
         // and a search has to look everywhere or it finds nothing.
-        if ($selected->isEmpty() && ! $wantsAll && ! $trashed && $term === '') {
+        // A date window, when one is asked for — the dashboard's cards link
+        // here with theirs (owner, 2026-12-01: "the cards in the dashboard
+        // should be clickable"). Without ?period the list is unchanged.
+        $window = $request->filled('period') ? \App\Support\DateRange::fromRequest($request) : null;
+
+        if ($selected->isEmpty() && ! $wantsAll && ! $trashed && $term === '' && ! $window) {
             $selected = collect(['processing']);
         }
 
@@ -83,6 +88,7 @@ class OrderController extends Controller
             ->when($trashed, fn ($q) => $q->onlyTrashed())
             ->when($selected->isNotEmpty(), fn ($q) => $q->whereIn('status', $selected->all()))
             ->when($term !== '', $search)
+            ->when($window, fn ($q) => $window->constrain($q))
             ->withCount('items')
             // The Products column's thumbnails: the ordered size/colour's own
             // photo when it has one, the product's otherwise.
@@ -143,6 +149,7 @@ class OrderController extends Controller
         $statusCounts = Order::query()
             ->when($trashed, fn ($q) => $q->onlyTrashed())
             ->when($term !== '', $search)
+            ->when($window, fn ($q) => $window->constrain($q))
             // Aliased "tally", not "total": pluck() on an Eloquent builder runs
             // the model's casts over the column it reads, and Order casts its
             // own `total` to decimal:2 — which turned a count of 2 into "2.00"
@@ -193,6 +200,7 @@ class OrderController extends Controller
             // The sanitised term, so the search box and the pill links never
             // have to touch the raw (possibly array) query value.
             'search' => $term,
+            'window' => $window,
             'quickFilters' => $quickFilters->all(),
             'maxQuickFilters' => self::MAX_QUICK_FILTERS,
             'orderCounts' => $orderCounts,

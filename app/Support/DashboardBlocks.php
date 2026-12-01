@@ -79,11 +79,13 @@ final class DashboardBlocks
         'cash_at_courier' => ['title' => 'Cash with the courier', 'span' => 'third', 'needs' => 'cashAtCourier'],
         'delivery_speed' => ['title' => 'Delivery speed', 'span' => 'third', 'needs' => 'deliverySpeed'],
         'stock_health' => ['title' => 'Cash in stock', 'span' => 'third', 'needs' => 'stockHealth'],
+        // What is selling this week against last (owner, 2026-12-01).
+        'top_sellers' => ['title' => 'Top sellers · last 7 days', 'span' => 'full', 'needs' => 'topSellers'],
         // Was "Top products" (units sold by name) until 2026-09-18; the key
         // is kept so every saved layout keeps its place for the card.
         'top_products' => ['title' => 'Top earners', 'span' => 'half', 'needs' => 'topEarners,earnersByCategory'],
         'top_categories' => ['title' => 'Best-selling categories', 'span' => 'half'],
-        'low_stock' => ['title' => 'Low stock alerts', 'span' => 'half'],
+        'low_stock' => ['title' => 'Low stock alerts', 'span' => 'half', 'needs' => 'topSellers'],
         'top_customers' => ['title' => 'Top customers', 'span' => 'half'],
         'most_loved' => ['title' => 'Most loved products', 'span' => 'full'],
         'messages' => ['title' => 'New messages', 'span' => 'full'],

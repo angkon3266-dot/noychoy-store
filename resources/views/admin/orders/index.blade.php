@@ -61,7 +61,7 @@
         $base = array_filter([
             'q' => $search,
             'trashed' => $trashed ? 1 : null,
-        ], fn ($v) => filled($v));
+        ], fn ($v) => filled($v)) + (($window ?? null) ? $window->queryParams() : []);
 
         // Anything currently filtered on gets a pill whether it is pinned or
         // not. Without this, landing on the default Processing queue with
@@ -94,6 +94,13 @@
         $pillOff = 'border-ink-200 bg-white text-ink-700 hover:border-gold-300 hover:bg-gold-50';
         $multiSelected = count($selectedStatuses) > 1;
     @endphp
+    @if($window ?? null)
+        {{-- Opened from a dashboard card: only orders placed in its window. --}}
+        <div class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-gold-200 bg-gold-50 px-3 py-2 text-sm">
+            <span>Orders placed <strong>{{ \Illuminate\Support\Str::lower($window->label) }}</strong></span>
+            <a href="{{ route('admin.orders.index', array_filter(['q' => $search, 'trashed' => $trashed ? 1 : null, 'status' => request('status')])) }}" class="ml-auto text-gold-700 hover:underline">Show all dates</a>
+        </div>
+    @endif
     <div class="mb-3 flex flex-wrap items-center gap-2"
          {{-- Read in init(), inside a try: localStorage THROWS outright when site
               data is blocked, and an x-data that throws leaves the component

@@ -134,6 +134,7 @@
         <section data-block="{{ $key }}" data-span="{{ $block['span'] }}"
                  @if($isHidden) data-hidden @elseif($placeholder) data-empty @endif
                  class="min-w-0 {{ \App\Support\DashboardBlocks::spanClass($block['span']) }}{{ $placeholder ? ' hidden' : '' }}"
+                 id="block-{{ $key }}" style="scroll-margin-top: 5rem"
                  :class="{ hidden: {{ $placeholder ? 'true' : 'false' }} && !arranging, 'opacity-60': arranging && isHidden('{{ $key }}') }"
                  @dragover.prevent="over($event, '{{ $key }}')" @drop.prevent="dropped()">
             {{-- The handle: the block's name, the move buttons, hide or show.

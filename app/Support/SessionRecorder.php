@@ -35,6 +35,12 @@ class SessionRecorder
 
     public const DEFAULT_DAYS = 14;
 
+    /** Shorter than this is a bounce, not a visit worth watching (owner, 2026-12-01). */
+    public const MIN_SECONDS = 5;
+
+    /** A watched recording is deleted this long after it was opened, unless starred (owner, 2026-12-01). */
+    public const WATCHED_KEEP_HOURS = 48;
+
     public const DEFAULT_CAP_MB = 2000;
 
     // Outcomes the endpoint reports, so the browser knows whether to keep going.
@@ -133,7 +139,11 @@ class SessionRecorder
                 // Her clock says how long ago the first event was; the server's
                 // says when "now" is. Neither alone is trustworthy for both.
                 'started_at' => now()->subMilliseconds(max(0, min(self::MAX_SECONDS * 1000, $stats['last'] - $stats['first']))),
-                'first_event_ms' => $stats['first'],
+                // As a string: this host's MySQL driver binds a PHP int as 32
+                // bits, so 1796138709775 was stored as 842380047 and every
+                // recording then read as two hours long and was stopped after
+                // its second upload (found 2026-12-01). A string goes through whole.
+                'first_event_ms' => (string) $stats['first'],
                 'source' => Visit::attributionFor($token)['source_channel'] ?? null,
                 'paths' => [],
             ] + DeviceDetector::parse(request()->userAgent()));
@@ -153,7 +163,7 @@ class SessionRecorder
         $first = (int) ($recording->first_event_ms ?: $stats['first']);
         if ($stats['first'] < $first) {
             $first = $stats['first'];
-            $recording->first_event_ms = $first;
+            $recording->first_event_ms = (string) $first;
         }
 
         $paths = $recording->paths ?? [];
@@ -283,11 +293,51 @@ class SessionRecorder
         return $bursts;
     }
 
+    /**
+     * The order was placed from this browser: mark its latest recording as
+     * bought, even if the thank-you page's own upload never lands (the tab
+     * closed first). Never allowed to get in the way of the order.
+     */
+    public static function markOrdered(?string $token, string $orderNumber): void
+    {
+        if (blank($token)) {
+            return;
+        }
+
+        try {
+            SessionRecording::where('visitor_token', substr($token, 0, 40))
+                ->where('last_event_at', '>=', now()->subHours(3))
+                ->latest('last_event_at')->first()
+                ?->forceFill(['ordered' => true, 'reached_checkout' => true, 'order_number' => substr($orderNumber, 0, 40)])
+                ->save();
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     /** Delete recordings past the retention window. Returns how many went. */
     public function prune(?int $days = null): int
     {
         $cutoff = now()->subDays($days ?? self::days());
         $gone = 0;
+
+        // Under five seconds once the tab has gone quiet, and nothing bought:
+        // a bounce, not a visit (owner, 2026-12-01: "do not record anything
+        // that's less than 5 seconds"). The list never shows them meanwhile.
+        // Watched and not starred: gone 48 hours after it was first opened.
+        SessionRecording::where('starred', false)
+            ->where(fn ($q) => $q
+                ->where(fn ($s) => $s->where('duration_seconds', '<', self::MIN_SECONDS)->where('ordered', false)
+                    ->where(fn ($t) => $t->where('last_event_at', '<', now()->subMinutes(30))->orWhereNull('last_event_at')))
+                ->orWhere('watched_at', '<', now()->subHours(self::WATCHED_KEEP_HOURS)))
+            ->orderBy('id')
+            ->chunkById(200, function ($rows) use (&$gone) {
+                foreach ($rows as $row) {
+                    $row->deleteFiles();
+                    $row->delete();
+                    $gone++;
+                }
+            });
 
         SessionRecording::where('starred', false)
             ->where(fn ($q) => $q->where('started_at', '<', $cutoff)->orWhereNull('started_at'))

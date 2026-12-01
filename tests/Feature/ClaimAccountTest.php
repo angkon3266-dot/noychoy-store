@@ -56,17 +56,15 @@ class ClaimAccountTest extends TestCase
         return $order;
     }
 
-    public function test_a_guest_is_offered_an_account_on_the_confirmation_page(): void
+    public function test_the_thank_you_page_no_longer_offers_an_account(): void
     {
+        // Owner, 2026-12-01: "remove create account link from thank you page".
         $order = $this->guestOrder();
 
         $this->withSession(['placed_orders' => [$order->order_number]])
             ->get(route('order.confirmation', $order->order_number))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('claimAccount.url')
-                ->where('claimAccount.phone', '01860988859')
-            );
+            ->assertInertia(fn (Assert $page) => $page->missing('claimAccount'));
     }
 
     public function test_the_guest_can_set_a_password_and_is_signed_in(): void
@@ -137,7 +135,7 @@ class ClaimAccountTest extends TestCase
 
         $this->withSession(['placed_orders' => [$order->order_number]])
             ->get(route('order.confirmation', $order->order_number))
-            ->assertInertia(fn (Assert $page) => $page->where('claimAccount', null));
+            ->assertInertia(fn (Assert $page) => $page->missing('claimAccount'));
     }
 
     public function test_a_mismatched_confirmation_is_rejected(): void

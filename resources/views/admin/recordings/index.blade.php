@@ -15,7 +15,7 @@
         ['all', 'Recorded visits', $summary['total'], ''],
         ['checkout', 'Left at checkout', $summary['checkout'], 'text-rose-700'],
         ['cart', 'Left at cart', $summary['cart'], 'text-amber-700'],
-        ['ordered', 'Ordered', $summary['ordered'], 'text-emerald-700'],
+        ['ordered', 'Bought', $summary['ordered'], 'text-emerald-700'],
         ['rage', 'Rage clicks', $summary['rage'], 'text-ink-800'],
         ['unwatched', 'Not watched yet', $summary['unwatched'], 'text-gold-700'],
     ] as [$key, $label, $count, $tone])
@@ -112,7 +112,7 @@
                         <td class="px-4 py-2.5 max-w-[16rem] truncate" title="{{ $rec->last_path }}">{{ $rec->last_path }}</td>
                         <td class="px-4 py-2.5 whitespace-nowrap">{{ ucfirst($rec->device ?? '—') }}<span class="text-ink-700/50"> · {{ $rec->browser ?? '—' }}</span></td>
                         <td class="px-4 py-2.5 whitespace-nowrap">{{ $rec->source ? \Illuminate\Support\Str::headline($rec->source) : '—' }}</td>
-                        <td class="px-4 py-2.5 text-right"><a href="{{ route('admin.recordings.show', $rec) }}" class="btn-outline py-1.5 text-xs whitespace-nowrap">{{ $rec->watched_at ? '↻ Watch again' : '▶ Watch' }}</a></td>
+                        <td class="px-4 py-2.5 text-right"><a href="{{ route('admin.recordings.show', [$rec] + $carry) }}" class="btn-outline py-1.5 text-xs whitespace-nowrap">{{ $rec->watched_at ? '↻ Watch again' : '▶ Watch' }}</a></td>
                     </tr>
                 @empty
                     <tr><td colspan="8" class="px-4 py-10 text-center text-ink-700/60">
@@ -130,7 +130,7 @@
     <h2 class="font-semibold mb-1">Recording settings</h2>
     <p class="text-xs text-ink-700/60 mb-4">
         Storage used: <strong>{{ $settings['used_mb'] }} MB</strong> of {{ number_format($settings['cap_mb']) }} MB.
-        When the limit is reached, new recordings stop until old ones are deleted. Starred recordings are kept for 90 days.
+        When the limit is reached, new recordings stop until old ones are deleted. A recording you have watched is deleted 48 hours later unless you star it; starred ones are kept for 90 days. Visits shorter than 5 seconds are not kept.
     </p>
     <form method="POST" action="{{ route('admin.recordings.settings') }}" class="grid sm:grid-cols-2 gap-4">
         @csrf

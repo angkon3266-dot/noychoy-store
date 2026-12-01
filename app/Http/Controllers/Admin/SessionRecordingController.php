@@ -23,7 +23,7 @@ class SessionRecordingController extends Controller
         'all' => 'All',
         'checkout' => 'Left at checkout',
         'cart' => 'Left at cart',
-        'ordered' => 'Ordered',
+        'ordered' => 'Bought',
         'browsed' => 'Browsed products',
         'bounced' => 'Bounced',
         'rage' => 'Rage clicks',
@@ -32,17 +32,69 @@ class SessionRecordingController extends Controller
         'watched' => 'Watched',
     ];
 
-    public function index(Request $request)
+    /**
+     * The list's filters, read from the query string. The watch page reads
+     * the same ones, so "next" and "previous" walk the list she came from.
+     */
+    protected function filters(Request $request): array
     {
         // Nothing is filtered until the owner asks (owner, 2026-12-01): every
         // recording kept, any length, any outcome. 0 days = all of them.
         $days = (int) $request->integer('days', 0);
-        $days = in_array($days, [0, 1, 3, 7, 14, 30, 90], true) ? $days : 0;
-        $outcome = array_key_exists($request->query('outcome'), self::OUTCOMES) ? $request->query('outcome') : 'all';
-        $device = in_array($request->query('device'), ['mobile', 'desktop', 'tablet'], true) ? $request->query('device') : null;
-        $minSeconds = max(0, min(3600, (int) $request->integer('min', 0)));
 
-        $base = SessionRecording::query()->when($days > 0, fn ($q) => $q->where('started_at', '>=', now()->subDays($days)));
+        return [
+            'days' => in_array($days, [0, 1, 3, 7, 14, 30, 90], true) ? $days : 0,
+            'outcome' => array_key_exists((string) $request->query('outcome'), self::OUTCOMES) ? (string) $request->query('outcome') : 'all',
+            'device' => in_array($request->query('device'), ['mobile', 'desktop', 'tablet'], true) ? $request->query('device') : null,
+            'min' => max(0, min(3600, (int) $request->integer('min', 0))),
+            'source' => $request->filled('source') ? (string) $request->query('source') : null,
+        ];
+    }
+
+    /** Every recording worth a look: five seconds or more, or one that bought. */
+    protected function base(array $f)
+    {
+        return SessionRecording::query()
+            ->where(fn ($q) => $q->where('duration_seconds', '>=', SessionRecorder::MIN_SECONDS)->orWhere('ordered', true))
+            ->when($f['days'] > 0, fn ($q) => $q->where('started_at', '>=', now()->subDays($f['days'])));
+    }
+
+    /** The list, as filtered. */
+    protected function listed(array $f)
+    {
+        $outcome = $f['outcome'];
+
+        return $this->base($f)
+            ->when($f['device'], fn ($q) => $q->where('device', $f['device']))
+            ->when($f['min'] > 0, fn ($q) => $q->where(fn ($w) => $w->where('duration_seconds', '>=', $f['min'])->orWhere('ordered', true)))
+            ->when($f['source'], fn ($q) => $q->where('source', $f['source']))
+            ->when($outcome === 'checkout', fn ($q) => $q->checkoutNoOrder())
+            ->when($outcome === 'cart', fn ($q) => $q->where('reached_cart', true)->where('reached_checkout', false))
+            ->when($outcome === 'ordered', fn ($q) => $q->where('ordered', true))
+            ->when($outcome === 'browsed', fn ($q) => $q->where('reached_product', true)->where('reached_cart', false)->where('reached_checkout', false))
+            ->when($outcome === 'bounced', fn ($q) => $q->where('pages', '<=', 1)->where('reached_product', false))
+            ->when($outcome === 'rage', fn ($q) => $q->where('rage_clicks', '>', 0))
+            ->when($outcome === 'starred', fn ($q) => $q->where('starred', true))
+            ->when($outcome === 'unwatched', fn ($q) => $q->whereNull('watched_at'))
+            ->when($outcome === 'watched', fn ($q) => $q->whereNotNull('watched_at'));
+    }
+
+    /** The filters as a query string, carried onto the watch page and back. */
+    protected function carry(array $f): array
+    {
+        return array_filter([
+            'days' => $f['days'] ?: null,
+            'outcome' => $f['outcome'] === 'all' ? null : $f['outcome'],
+            'device' => $f['device'],
+            'min' => $f['min'] ?: null,
+            'source' => $f['source'],
+        ]);
+    }
+
+    public function index(Request $request)
+    {
+        $f = $this->filters($request);
+        $base = $this->base($f);
 
         $summary = [
             'total' => (clone $base)->count(),
@@ -53,20 +105,8 @@ class SessionRecordingController extends Controller
             'unwatched' => (clone $base)->whereNull('watched_at')->count(),
         ];
 
-        $list = (clone $base)
-            ->when($device, fn ($q) => $q->where('device', $device))
-            ->when($minSeconds > 0, fn ($q) => $q->where(fn ($w) => $w->where('duration_seconds', '>=', $minSeconds)->orWhere('ordered', true)))
-            ->when($request->filled('source'), fn ($q) => $q->where('source', $request->query('source')))
-            ->when($outcome === 'checkout', fn ($q) => $q->checkoutNoOrder())
-            ->when($outcome === 'cart', fn ($q) => $q->where('reached_cart', true)->where('reached_checkout', false))
-            ->when($outcome === 'ordered', fn ($q) => $q->where('ordered', true))
-            ->when($outcome === 'browsed', fn ($q) => $q->where('reached_product', true)->where('reached_cart', false)->where('reached_checkout', false))
-            ->when($outcome === 'bounced', fn ($q) => $q->where('pages', '<=', 1)->where('reached_product', false))
-            ->when($outcome === 'rage', fn ($q) => $q->where('rage_clicks', '>', 0))
-            ->when($outcome === 'starred', fn ($q) => $q->where('starred', true))
-            ->when($outcome === 'unwatched', fn ($q) => $q->whereNull('watched_at'))
-            ->when($outcome === 'watched', fn ($q) => $q->whereNotNull('watched_at'))
-            ->orderByDesc('started_at')
+        $list = $this->listed($f)
+            ->orderByDesc('started_at')->orderByDesc('id')
             ->paginate(40)
             ->withQueryString();
 
@@ -76,11 +116,12 @@ class SessionRecordingController extends Controller
         return view('admin.recordings.index', [
             'recordings' => $list,
             'summary' => $summary,
-            'days' => $days,
-            'outcome' => $outcome,
-            'device' => $device,
-            'minSeconds' => $minSeconds,
+            'days' => $f['days'],
+            'outcome' => $f['outcome'],
+            'device' => $f['device'],
+            'minSeconds' => $f['min'],
             'sources' => $sources,
+            'carry' => $this->carry($f),
             'settings' => [
                 'enabled' => SessionRecorder::enabled(),
                 'sample' => SessionRecorder::sample(),
@@ -91,7 +132,7 @@ class SessionRecordingController extends Controller
         ]);
     }
 
-    public function show(SessionRecording $recording)
+    public function show(Request $request, SessionRecording $recording)
     {
         // Opening it is watching it (owner, 2026-12-01: "whatever I have seen,
         // mark them so I know"). Stamped once; "Mark as not watched" clears it.
@@ -111,7 +152,28 @@ class SessionRecordingController extends Controller
                 ->whereKeyNot($recording->id)->orderByDesc('started_at')->limit(10)->get()
             : collect();
 
-        return view('admin.recordings.show', compact('recording', 'lead', 'order', 'others'));
+        // Next = the one below it in the list (older), previous = the one
+        // above it (newer), within the same filters (owner, 2026-12-01:
+        // "swipe left right after watching one to see the next or previous").
+        $f = $this->filters($request);
+        $carry = $this->carry($f);
+        $at = $recording->started_at ?? $recording->created_at;
+        $next = $this->listed($f)->whereKeyNot($recording->id)
+            ->where(fn ($q) => $q->where('started_at', '<', $at)
+                ->orWhere(fn ($w) => $w->where('started_at', $at)->where('id', '<', $recording->id)))
+            ->orderByDesc('started_at')->orderByDesc('id')->first();
+        $previous = $this->listed($f)->whereKeyNot($recording->id)
+            ->where(fn ($q) => $q->where('started_at', '>', $at)
+                ->orWhere(fn ($w) => $w->where('started_at', $at)->where('id', '>', $recording->id)))
+            ->orderBy('started_at')->orderBy('id')->first();
+
+        $nextUrl = $next ? route('admin.recordings.show', [$next] + $carry) : null;
+        $previousUrl = $previous ? route('admin.recordings.show', [$previous] + $carry) : null;
+        $listUrl = route('admin.recordings.index', $carry);
+        // When it goes: 48 hours after it was first opened, unless starred.
+        $deletesAt = $recording->starred ? null : $recording->watched_at?->copy()->addHours(SessionRecorder::WATCHED_KEEP_HOURS);
+
+        return view('admin.recordings.show', compact('recording', 'lead', 'order', 'others', 'nextUrl', 'previousUrl', 'listUrl', 'carry', 'deletesAt'));
     }
 
     /** The whole recording's events, for the player. */

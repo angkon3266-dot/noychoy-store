@@ -107,7 +107,7 @@ export default function MobileDrawer() {
                 aria-modal="true"
                 aria-label="Menu"
                 onKeyDown={(e) => trapTab(e, panelRef.current)}
-                className={`absolute top-0 left-0 h-[100dvh] w-[88%] max-w-[380px] bg-white rounded-r-[28px] flex flex-col shadow-[30px_0_80px_-30px_rgb(0_0_0/0.45)] outline-none will-change-transform ${open ? 'translate-x-0' : '-translate-x-full'}`}
+                className={`absolute top-0 left-0 h-[100dvh] w-[88%] max-w-[380px] bg-white rounded-r-[28px] flex flex-col outline-none will-change-transform ${open ? 'translate-x-0 shadow-[30px_0_80px_-30px_rgb(0_0_0/0.45)]' : '-translate-x-full shadow-none'}`}
                 style={{ transition: 'transform .5s cubic-bezier(.22,.61,.36,1)' }}
                 onTouchStart={(e) => { touchX.current = e.changedTouches[0].clientX; }}
                 onTouchMove={(e) => {

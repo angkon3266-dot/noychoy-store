@@ -5,8 +5,25 @@
 @section('content')
 @php [$label, $badge] = $recording->outcome(); $tz = config('store.timezone', 'Asia/Dhaka'); @endphp
 
+{{-- Next / previous walk the list she came from, filters and all. Swipe
+     left or right anywhere outside the player, or use the arrow keys. --}}
+<div class="flex items-center gap-2 mb-3">
+    <a href="{{ $listUrl }}" class="btn-outline py-2 text-sm">← All recordings</a>
+    <div class="ml-auto flex gap-2">
+        @if($previousUrl)
+            <a href="{{ $previousUrl }}" data-rec-prev class="btn-outline py-2 text-sm" title="Newer recording (← key or swipe right)">‹ Previous</a>
+        @else
+            <span class="btn-outline py-2 text-sm opacity-40 pointer-events-none">‹ Previous</span>
+        @endif
+        @if($nextUrl)
+            <a href="{{ $nextUrl }}" data-rec-next class="btn-primary py-2 text-sm" title="Older recording (→ key or swipe left)">Next ›</a>
+        @else
+            <span class="btn-outline py-2 text-sm opacity-40 pointer-events-none">Next ›</span>
+        @endif
+    </div>
+</div>
+
 <div class="flex flex-wrap items-center gap-2 mb-4">
-    <a href="{{ url()->previous() !== url()->current() && str_contains(url()->previous(), '/admin/recordings') ? url()->previous() : route('admin.recordings.index') }}" class="btn-outline py-2 text-sm">← All recordings</a>
     <span class="inline-flex rounded-full px-2.5 py-1 text-xs ring-1 {{ $badge }}">{{ $label }}</span>
     <span class="text-sm text-ink-700/70">
         {{ $recording->started_at?->timezone($tz)->format('j M Y, g:i a') }} ·
@@ -18,7 +35,7 @@
     <div class="ml-auto flex gap-2">
         <form method="POST" action="{{ route('admin.recordings.star', $recording) }}">
             @csrf
-            <button class="btn-outline py-2 text-sm">{{ $recording->starred ? '★ Starred' : '☆ Star (keep 90 days)' }}</button>
+            <button class="btn-outline py-2 text-sm">{{ $recording->starred ? '★ Starred — kept' : '☆ Star to keep it' }}</button>
         </form>
         <form method="POST" action="{{ route('admin.recordings.unwatch', $recording) }}">
             @csrf
@@ -37,6 +54,9 @@
         <div id="replay" class="w-full" data-events="{{ route('admin.recordings.events', $recording) }}" data-first-ms="{{ $recording->first_event_ms }}"></div>
         <p class="text-[11px] text-ink-700/50 px-2 pt-2">
             Typed text shows as ****. Long idle gaps are skipped automatically; the red trail is the finger or mouse.
+            @if($deletesAt)
+                <span class="text-rose-700">Watched — it will be deleted {{ $deletesAt->isFuture() ? 'on '.$deletesAt->copy()->timezone($tz)->format('j M \a\t g:i a') : 'within the hour' }} unless you star it.</span>
+            @endif
         </p>
     </div>
 
@@ -91,4 +111,28 @@
 
 @push('scripts')
     @vite(['resources/js/admin-replay.js'])
+    <script>
+        // Swipe left = next, swipe right = previous (owner, 2026-12-01), and
+        // the arrow keys on a computer. Not on the player itself: dragging its
+        // timeline must not leave the page.
+        (() => {
+            const go = (sel) => { const a = document.querySelector(sel); if (a) location.href = a.href; };
+            let x = null, y = null;
+            document.addEventListener('touchstart', (e) => {
+                if (e.target.closest('#replay, input, select, textarea')) { x = null; return; }
+                x = e.changedTouches[0].clientX; y = e.changedTouches[0].clientY;
+            }, { passive: true });
+            document.addEventListener('touchend', (e) => {
+                if (x === null) return;
+                const dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+                x = null;
+                if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? '[data-rec-next]' : '[data-rec-prev]');
+            }, { passive: true });
+            document.addEventListener('keydown', (e) => {
+                if (e.target.closest('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+                if (e.key === 'ArrowRight') go('[data-rec-next]');
+                if (e.key === 'ArrowLeft') go('[data-rec-prev]');
+            });
+        })();
+    </script>
 @endpush

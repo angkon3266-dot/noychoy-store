@@ -266,6 +266,10 @@ class CheckoutController extends Controller
         )), -5);
         session()->put('placed_orders', $placed);
 
+        // Her session recording counts as "bought" from this moment, whether
+        // or not the thank-you page's own upload makes it.
+        \App\Support\SessionRecorder::markOrdered($request->cookie('visitor_token'), $order->order_number);
+
         return redirect()->route('order.confirmation', $order->order_number)
             ->with('prompt_push', 'order');   // ask about notifications now they have bought
     }
@@ -363,11 +367,9 @@ class CheckoutController extends Controller
             'fixUrl' => ($wa = preg_replace('/\D/', '', (string) theme('whatsapp_number'))) !== ''
                 ? 'https://wa.me/'.$wa.'?text='.rawurlencode("Hi! I need to correct the delivery details on order {$order->order_number}.")
                 : null,
-            // Right after buying is the best moment this shop ever gets to ask
-            // for an account — and it was the one moment it did not. PlaceOrder
-            // already made a customer row for them; this offers to turn it into
-            // a real login. Null for anyone already signed in or registered.
-            'claimAccount' => $this->claimOffer($order),
+            // No "create an account" offer here (owner, 2026-12-01: "remove
+            // create account link from thank you page"). The claim route stays
+            // for links already sent out.
         ])->withViewData(['pageTitle' => 'Order Confirmed']);
     }
 
@@ -401,32 +403,6 @@ class CheckoutController extends Controller
         return $this->isTheirs($order)
             ? redirect()->route('order.confirmation', $order->order_number)->with('success', $message)
             : redirect()->route('cart')->with('success', $message);
-    }
-
-    /**
-     * The "set a password" offer, or null when it does not apply.
-     */
-    protected function claimOffer(Order $order): ?array
-    {
-        if (auth('customer')->check()) {
-            return null;
-        }
-
-        $customer = $order->customer;
-
-        // Only a guest row — one PlaceOrder created by phone, with no password.
-        if (! $customer || filled($customer->password)) {
-            return null;
-        }
-
-        $pct = (float) Setting::get('register_offer_percent', config('loyalty.register_discount_percent', 3));
-
-        return [
-            'url' => route('order.claim', $order->order_number),
-            'name' => $customer->name,
-            'phone' => $customer->phone,
-            'pct' => $pct > 0 ? rtrim(rtrim(number_format($pct, 2), '0'), '.') : null,
-        ];
     }
 
     /**

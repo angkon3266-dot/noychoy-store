@@ -101,7 +101,7 @@ class SessionRecording extends Model
     public function outcome(): array
     {
         return match (true) {
-            $this->ordered => ['Ordered', 'bg-emerald-50 text-emerald-700 ring-emerald-200'],
+            $this->ordered => ['Bought', 'bg-emerald-50 text-emerald-700 ring-emerald-200'],
             $this->reached_checkout => ['Left at checkout', 'bg-rose-50 text-rose-700 ring-rose-200'],
             $this->reached_cart => ['Left at cart', 'bg-amber-50 text-amber-800 ring-amber-200'],
             $this->reached_product => ['Browsed products', 'bg-slate-50 text-slate-700 ring-slate-200'],
@@ -111,10 +111,17 @@ class SessionRecording extends Model
 
     public function durationLabel(): string
     {
+        // In words (owner, 2026-12-01: "I don't understand these length
+        // numbers") — "0:07" read like a clock time, "7 sec" does not.
         $s = (int) $this->duration_seconds;
+        $h = intdiv($s, 3600);
+        $m = intdiv($s % 3600, 60);
+        $sec = $s % 60;
 
-        return $s >= 3600
-            ? sprintf('%d:%02d:%02d', intdiv($s, 3600), intdiv($s % 3600, 60), $s % 60)
-            : sprintf('%d:%02d', intdiv($s, 60), $s % 60);
+        return match (true) {
+            $h > 0 => $h.' hr'.($m ? ' '.$m.' min' : ''),
+            $m > 0 => $m.' min'.($sec ? ' '.$sec.' sec' : ''),
+            default => $sec.' sec',
+        };
     }
 }

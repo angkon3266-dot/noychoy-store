@@ -40,6 +40,15 @@ if (mount) {
                     speedOption: [1, 2, 4, 8],
                     tags: { nav: '#b6863a' },
                     mouseTail: { strokeStyle: 'rgba(225, 29, 72, .55)', lineWidth: 3 },
+                    // The storefront fades sections in as they scroll into view
+                    // (.reveal-init starts at opacity 0, .reveal-in animates it
+                    // up). The replay never runs that animation, so whole pages
+                    // played back blank under the header (owner, 2026-12-01).
+                    // Show them as the shopper saw them once revealed.
+                    insertStyleRules: [
+                        '.reveal-init { opacity: 1 !important; }',
+                        '.reveal-in, .rise-in, .pop-in { animation: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }',
+                    ],
                 },
             });
             say('');

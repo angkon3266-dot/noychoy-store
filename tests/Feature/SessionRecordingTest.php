@@ -157,9 +157,9 @@ class SessionRecordingTest extends TestCase
 
     public function test_the_list_filters_nothing_until_asked(): void
     {
-        // Owner, 2026-12-01: "don't filter anything by default". A two-second
+        // Owner, 2026-12-01: "don't filter anything by default". A six-second
         // visit from three weeks ago (starred, so still kept) is on the list.
-        $old = SessionRecording::create(['uuid' => '11111111-2222-4333-8444-555555555555', 'started_at' => now()->subDays(21), 'duration_seconds' => 2, 'starred' => true]);
+        $old = SessionRecording::create(['uuid' => '11111111-2222-4333-8444-555555555555', 'started_at' => now()->subDays(21), 'duration_seconds' => 6, 'starred' => true]);
         $admin = User::create(['name' => 'Owner', 'email' => 'owner@test.local', 'password' => bcrypt('x'), 'role' => 'admin']);
 
         $this->actingAs($admin)->get(route('admin.recordings.index'))->assertOk()
@@ -212,7 +212,7 @@ class SessionRecordingTest extends TestCase
         $old = SessionRecording::sole();
         $old->forceFill(['started_at' => now()->subDays(20)])->save();
         $starred = SessionRecording::create(['uuid' => '11111111-2222-4333-8444-555555555555', 'started_at' => now()->subDays(20), 'starred' => true]);
-        $fresh = SessionRecording::create(['uuid' => '66666666-7777-4888-8999-aaaaaaaaaaaa', 'started_at' => now()->subDay()]);
+        $fresh = SessionRecording::create(['uuid' => '66666666-7777-4888-8999-aaaaaaaaaaaa', 'started_at' => now()->subDay(), 'duration_seconds' => 40, 'last_event_at' => now()->subDay()]);
 
         $this->artisan('recordings:prune')->assertSuccessful();
 
@@ -220,6 +220,126 @@ class SessionRecordingTest extends TestCase
         Storage::disk('local')->assertMissing('recordings/'.self::UUID.'/00000.json.gz');
         $this->assertNotNull($starred->fresh());
         $this->assertNotNull($fresh->fresh());
+    }
+
+    // ── 2026-12-01: lengths, blank replays, 5 s minimum, 48 h after watching ──
+
+    public function test_the_start_time_travels_as_a_string_so_a_32_bit_driver_cannot_wrap_it(): void
+    {
+        // Production's MySQL driver stored 1796138709775 as 842380047; every
+        // recording then read as 2:00:00 and was stopped after two uploads.
+        $bound = [];
+        \Illuminate\Support\Facades\DB::listen(function ($q) use (&$bound) {
+            if (str_starts_with($q->sql, 'insert into "session_recordings"')) {
+                $bound = $q->bindings;
+            }
+        });
+        $t0 = 1_796_138_709_775;
+        $this->upload(0, $this->events($t0))->assertNoContent();
+        $this->assertContains('1796138709775', $bound, 'first_event_ms must be bound as a string');
+
+        $this->upload(1, [['type' => 5, 'timestamp' => $t0 + 12_000, 'data' => ['tag' => 'nav', 'payload' => ['path' => '/cart']]]])->assertNoContent();
+        $this->upload(2, [['type' => 3, 'timestamp' => $t0 + 20_000, 'data' => ['source' => 1]]])->assertNoContent();
+
+        $rec = SessionRecording::sole();
+        $this->assertSame(3, $rec->chunks);
+        $this->assertSame(20, $rec->duration_seconds);
+        $this->assertSame('20 sec', $rec->durationLabel());
+        $this->assertSame([0, 12], array_slice(array_column($rec->paths, 't'), 0, 2));
+    }
+
+    public function test_the_repair_puts_back_wrapped_start_times(): void
+    {
+        $t0 = 1_796_138_709_775;
+        $this->upload(0, $this->events($t0, [['type' => 3, 'timestamp' => $t0 + 14_000, 'data' => ['source' => 1]]]))->assertNoContent();
+        $wrapped = $t0 % 4294967296;    // what production stored
+        $rec = SessionRecording::sole();
+        $rec->forceFill(['first_event_ms' => $wrapped, 'duration_seconds' => 7200, 'paths' => [['p' => '/', 't' => intdiv($t0 - $wrapped, 1000)]]])->save();
+
+        (require database_path('migrations/2026_12_01_130000_repair_session_recording_timings.php'))->up();
+
+        $rec->refresh();
+        $this->assertSame($t0, (int) $rec->first_event_ms);
+        $this->assertSame(14, $rec->duration_seconds);
+        $this->assertSame([['p' => '/', 't' => 0]], $rec->paths);
+    }
+
+    public function test_visits_under_five_seconds_are_not_listed_and_are_pruned(): void
+    {
+        $admin = User::create(['name' => 'Owner', 'email' => 'owner@test.local', 'password' => bcrypt('x'), 'role' => 'admin']);
+        $short = SessionRecording::create(['uuid' => '11111111-2222-4333-8444-555555555555', 'started_at' => now()->subHour(), 'last_event_at' => now()->subHour(), 'duration_seconds' => 3]);
+        $live = SessionRecording::create(['uuid' => '22222222-2222-4333-8444-555555555555', 'started_at' => now(), 'last_event_at' => now(), 'duration_seconds' => 2]);
+        $bought = SessionRecording::create(['uuid' => '33333333-2222-4333-8444-555555555555', 'started_at' => now()->subHour(), 'last_event_at' => now()->subHour(), 'duration_seconds' => 3, 'ordered' => true]);
+        $kept = SessionRecording::create(['uuid' => '44444444-2222-4333-8444-555555555555', 'started_at' => now()->subHour(), 'last_event_at' => now()->subHour(), 'duration_seconds' => 5]);
+
+        $this->actingAs($admin)->get(route('admin.recordings.index'))->assertOk()
+            ->assertDontSee(route('admin.recordings.show', $short))
+            ->assertSee(route('admin.recordings.show', $bought))
+            ->assertSee(route('admin.recordings.show', $kept));
+
+        $this->artisan('recordings:prune')->assertSuccessful();
+
+        $this->assertNull($short->fresh());
+        $this->assertNotNull($live->fresh(), 'a tab still recording may yet pass five seconds');
+        $this->assertNotNull($bought->fresh());
+        $this->assertNotNull($kept->fresh());
+    }
+
+    public function test_a_watched_recording_goes_48_hours_later_unless_starred(): void
+    {
+        $base = ['started_at' => now()->subDays(3), 'last_event_at' => now()->subDays(3), 'duration_seconds' => 60];
+        $old = SessionRecording::create(['uuid' => '11111111-2222-4333-8444-555555555555', 'watched_at' => now()->subHours(49)] + $base);
+        $recent = SessionRecording::create(['uuid' => '22222222-2222-4333-8444-555555555555', 'watched_at' => now()->subHours(47)] + $base);
+        $starred = SessionRecording::create(['uuid' => '33333333-2222-4333-8444-555555555555', 'watched_at' => now()->subHours(49), 'starred' => true] + $base);
+        $unseen = SessionRecording::create(['uuid' => '44444444-2222-4333-8444-555555555555'] + $base);
+
+        $admin = User::create(['name' => 'Owner', 'email' => 'owner@test.local', 'password' => bcrypt('x'), 'role' => 'admin']);
+        $this->actingAs($admin)->get(route('admin.recordings.show', $recent))->assertOk()->assertSee('unless you star it');
+
+        $this->artisan('recordings:prune')->assertSuccessful();
+
+        $this->assertNull($old->fresh());
+        $this->assertNotNull($recent->fresh());
+        $this->assertNotNull($starred->fresh());
+        $this->assertNotNull($unseen->fresh());
+    }
+
+    public function test_next_and_previous_walk_the_filtered_list(): void
+    {
+        $admin = User::create(['name' => 'Owner', 'email' => 'owner@test.local', 'password' => bcrypt('x'), 'role' => 'admin']);
+        $make = fn ($uuid, $mins, $extra = []) => SessionRecording::create(['uuid' => $uuid, 'started_at' => now()->subMinutes($mins), 'last_event_at' => now(), 'duration_seconds' => 30] + $extra);
+        $newest = $make('11111111-2222-4333-8444-555555555555', 10, ['ordered' => true]);
+        $middle = $make('22222222-2222-4333-8444-555555555555', 20);
+        $oldest = $make('33333333-2222-4333-8444-555555555555', 30, ['ordered' => true]);
+
+        // Unfiltered: newest ← middle → oldest.
+        $this->actingAs($admin)->get(route('admin.recordings.show', $middle))->assertOk()
+            ->assertSee(route('admin.recordings.show', $oldest), false)
+            ->assertSee(route('admin.recordings.show', $newest), false)
+            ->assertSee('data-rec-next class', false)->assertSee('data-rec-prev class', false);
+
+        // Within "Bought", the middle one is skipped and the filter is carried.
+        $this->actingAs($admin)->get(route('admin.recordings.show', [$newest, 'outcome' => 'ordered']))->assertOk()
+            ->assertSee(e(route('admin.recordings.show', [$oldest, 'outcome' => 'ordered'])), false)
+            ->assertDontSee(route('admin.recordings.show', $middle), false)
+            ->assertDontSee('data-rec-prev class', false);
+    }
+
+    public function test_placing_an_order_marks_the_shoppers_recording_bought(): void
+    {
+        $this->upload(0, $this->events(1_796_138_709_775))->assertNoContent();
+        $rec = SessionRecording::sole();
+        $this->assertFalse($rec->ordered);
+
+        $product = Product::create(['name' => 'Ring', 'slug' => 'ring', 'status' => 'published', 'price' => 900, 'manage_stock' => false, 'in_stock' => true]);
+        $this->post('/cart/add/ring', ['qty' => 1]);
+        $this->post('/checkout', ['name' => 'B', 'phone' => '01712345678', 'address' => 'Road 1, Dhaka', 'is_inside_dhaka' => 1])->assertRedirect();
+
+        $order = \App\Models\Order::sole();
+        $rec->refresh();
+        $this->assertTrue($rec->ordered);
+        $this->assertSame($order->order_number, $rec->order_number);
+        $this->assertSame('Bought', $rec->outcome()[0]);
     }
 
     private function inertiaHeaders(): array

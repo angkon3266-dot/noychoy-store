@@ -964,6 +964,64 @@ class DashboardInsights
      *   overall: array{margin:?float, cost_missing_items:int, products:int}
      * }
      */
+    /**
+     * Top sellers over the last 7 days, with the 7 days before for the trend
+     * (owner, 2026-12-01: "show a top performing product list based on last 7
+     * days sales trend"). Fixed window on purpose — it answers "what is
+     * selling right now", whatever period the dashboard is set to.
+     *
+     * Also returns `units7` for every product sold in the week, which the
+     * low-stock card reads so a fast seller running out comes first.
+     *
+     * @return array{rows: array<int, array>, units7: array<int,int>, total_units: int}
+     */
+    public function topSellers(int $limit = 8): array
+    {
+        return $this->remember('sellers7.'.$limit, function () use ($limit) {
+            $week = DateRange::preset('7d');
+            $before = $week->previous();
+
+            $tally = fn (?DateRange $r) => $r ? $this->soldItems($r)
+                ->whereNotNull('order_items.product_id')
+                ->selectRaw('order_items.product_id as product_id, SUM(order_items.quantity) as units, COALESCE(SUM(order_items.subtotal), 0) as revenue, COUNT(DISTINCT orders.id) as orders')
+                ->groupBy('order_items.product_id')->get()
+                ->mapWithKeys(fn ($r) => [(int) $r->product_id => ['units' => (int) $r->units, 'revenue' => round((float) $r->revenue, 2), 'orders' => (int) $r->orders]])
+                ->all() : [];
+
+            $now = $tally($week);
+            $then = $tally($before);
+
+            $top = collect($now)->sortByDesc(fn ($r) => [$r['units'], $r['revenue']])->take($limit);
+            $products = Product::withTrashed()->whereIn('id', $top->keys()->all())
+                ->get(['id', 'slug', 'name', 'manage_stock', 'stock_quantity', 'deleted_at'])->keyBy('id');
+
+            $rows = $top->map(function ($r, $id) use ($then, $products) {
+                $p = $products->get($id);
+                $prev = $then[$id]['units'] ?? 0;
+
+                return [
+                    'id' => (int) $id,
+                    'name' => $p?->name ?? 'Deleted product',
+                    'slug' => $p && ! $p->deleted_at ? $p->slug : null,
+                    'units' => $r['units'],
+                    'orders' => $r['orders'],
+                    'revenue' => $r['revenue'],
+                    'prev_units' => $prev,
+                    // Percent change on units; null when last week sold none ("new").
+                    'change' => $prev > 0 ? (int) round(($r['units'] - $prev) / $prev * 100) : null,
+                    'stock_left' => $p && $p->manage_stock ? (int) $p->stock_quantity : null,
+                ];
+            })->values()->all();
+
+            return [
+                'rows' => $rows,
+                'units7' => collect($now)->map(fn ($r) => $r['units'])->all(),
+                'total_units' => (int) collect($now)->sum('units'),
+                'prev_total_units' => (int) collect($then)->sum('units'),
+            ];
+        }, 300);
+    }
+
     public function topEarners(DateRange $range, int $limit = 12): array
     {
         return $this->remember('earn.'.$range->cacheKey().'.'.$limit, function () use ($range, $limit) {

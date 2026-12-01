@@ -216,8 +216,10 @@ class DashboardController extends Controller
         $pointsOutstanding = (int) Customer::sum('points');
         $pointsLiability = app(LoyaltyService::class)->pointsValue($pointsOutstanding);
 
+        // Every low one; ordered below by what sold this week, so a piece that
+        // is selling and nearly gone comes before one nobody is buying.
         $lowStockProducts = Product::where('manage_stock', true)->where('stock_quantity', '<=', $lowStockAt)
-            ->orderBy('stock_quantity')->take(5)->get(['id', 'name', 'slug', 'stock_quantity']);
+            ->orderBy('stock_quantity')->take(60)->get(['id', 'name', 'slug', 'stock_quantity']);
 
         // Most-loved products (by love reactions received).
         $mostLoved = Product::where('loves_count', '>', 0)
@@ -302,7 +304,22 @@ class DashboardController extends Controller
             'leadRecovery' => $want('leadRecovery') ? $safe(fn () => $insights->leadRecovery($range)) : null,
             'assistantAndSms' => $want('assistantAndSms') ? $safe(fn () => $insights->assistantAndSms($range)) : null,
             'orderClock' => $want('orderClock') ? $safe(fn () => $insights->orderClock($range)) : null,
+            // Last 7 days vs the 7 before (owner, 2026-12-01). The low-stock
+            // card reads its per-product units too.
+            'topSellers' => $want('topSellers') ? $safe(fn () => $insights->topSellers()) : null,
         ];
+
+        // Low stock, the fast sellers first (owner, 2026-12-01): units sold in
+        // the last 7 days, then fewest left. Eight rows.
+        $units7 = is_array($deep['topSellers']) ? ($deep['topSellers']['units7'] ?? []) : [];
+        $lowStockProducts = $lowStockProducts
+            ->each(fn ($p) => $p->setAttribute('sold7', (int) ($units7[$p->id] ?? 0)))
+            ->sortBy([['sold7', 'desc'], ['stock_quantity', 'asc']])
+            ->take(8)->values();
+
+        // Profit for the key-figure card: the same figure as the "Revenue &
+        // profit" panel (products' revenue less their cost), so the two agree.
+        $stats['profit'] = $safe(fn () => $deep['profit'] ?: $analytics->periodComparison($range), null);
 
         // A picture beside every product the lists name (owner, 2026-09-19:
         // "add product image for easy ref"), for all of them in one query.
@@ -316,6 +333,7 @@ class DashboardController extends Controller
             ...$rowIds(is_array($deep['operations']) ? ($deep['operations']['dead_stock'] ?? []) : []),
             ...$rowIds($deep['viewedNotSold']),
             ...$rowIds(is_array($deep['topEarners']) ? ($deep['topEarners']['rows'] ?? []) : []),
+            ...$rowIds(is_array($deep['topSellers']) ? ($deep['topSellers']['rows'] ?? []) : []),
         ]), []);
 
         // Unique visitors: all-time as the headline, plus the chosen window.
