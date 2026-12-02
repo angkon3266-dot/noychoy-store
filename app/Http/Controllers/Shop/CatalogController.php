@@ -62,10 +62,11 @@ class CatalogController extends Controller
         ?string $description = null,
         ?string $seoTitle = null,
         ?array $ownFilters = null,
+        ?string $defaultSort = null,
     ) {
         $description ??= $category?->description;
 
-        $products = $this->paginate($base, $request, $ownFilters);
+        $products = $this->paginate($base, $request, $ownFilters, $defaultSort);
         $cards = \App\Support\Storefront\ProductCardData::collection($products->items());
 
         // The search-facing title, shared with the React layout so an SPA
@@ -84,7 +85,7 @@ class CatalogController extends Controller
                 'current_page' => $products->currentPage(),
             ],
             'filters' => $ownFilters['groups'] ?? $this->filters->groups($request, clone $base, $filterKey),
-            'sort' => $request->query('sort') ?: theme('default_sort', 'new'),
+            'sort' => $request->query('sort') ?: $this->defaultSort($defaultSort),
             'searchQuery' => $request->query('q') ?: null,
             // A search that found nothing used to be the end of the visit: one
             // generic line and a "browse all" button. Give it somewhere to go.
@@ -123,7 +124,7 @@ class CatalogController extends Controller
      * own sidebar has already worked out which pieces match (CollectionFilters);
      * everything else runs the store-wide filters.
      */
-    protected function paginate(Builder $base, Request $request, ?array $ownFilters = null)
+    protected function paginate(Builder $base, Request $request, ?array $ownFilters = null, ?string $defaultSort = null)
     {
         $query = (clone $base)->with('images', 'approvedReviews', 'category');
         if ($ownFilters !== null) {
@@ -133,7 +134,7 @@ class CatalogController extends Controller
         } else {
             $this->filters->apply($query, $request);
         }
-        $this->applySort($query, $request);
+        $this->applySort($query, $request, $defaultSort);
 
         // Fixed by the admin (Appearance → Catalog). No visitor override.
         $perPage = (int) theme('products_per_page', 20);
@@ -144,10 +145,20 @@ class CatalogController extends Controller
         return $query->paginate($perPage)->withQueryString();
     }
 
-    protected function applySort($query, Request $request): void
+    /**
+     * The order a grid opens in when the visitor hasn't picked one: the page's
+     * own (a collection's "Default sort"), else the store-wide default
+     * (Appearance → Catalog).
+     */
+    protected function defaultSort(?string $own = null): string
     {
-        // Visitor's choice wins; otherwise the admin default (Appearance → Catalog).
-        $sort = $request->query('sort') ?: theme('default_sort', 'new');
+        return $own ?: theme('default_sort', 'new');
+    }
+
+    protected function applySort($query, Request $request, ?string $defaultSort = null): void
+    {
+        // Visitor's choice wins; otherwise the page's own default, then the store's.
+        $sort = $request->query('sort') ?: $this->defaultSort($defaultSort);
 
         // While searching, "best match" is the only sensible default — results
         // used to fall through to "newest", so someone searching "ring" got
@@ -297,6 +308,8 @@ class CatalogController extends Controller
             null,
             $collection->description,
             ownFilters: $own->active($collection) ? $own->resolve($collection, $base, $request) : null,
+            // Collections → edit → Default sort (Premium opens best-selling first).
+            defaultSort: $collection->sort,
         );
     }
 

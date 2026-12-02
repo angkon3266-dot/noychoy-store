@@ -286,4 +286,29 @@ class CollectionFiltersTest extends TestCase
         $this->assertSame(route('admin.categories.edit', $cat).'#find=Shopper%20filters', $index->firstWhere('label', 'Shopper filters · Earrings')['url']);
         $this->actingAs($this->admin())->get(route('admin.categories.edit', $cat))->assertOk();
     }
+
+    public function test_a_collection_opens_in_its_own_default_sort_until_the_shopper_picks_one(): void
+    {
+        // Newest first would be Cheap → Dear → Mid; the collection says price low to high.
+        $this->product('Dear', ['price' => 3000])->forceFill(['created_at' => now()->subDays(2)])->save();
+        $this->product('Mid', ['price' => 2000])->forceFill(['created_at' => now()->subDays(3)])->save();
+        $this->product('Cheap', ['price' => 500])->forceFill(['created_at' => now()->subDay()])->save();
+        $this->premium()->update(['sort' => 'price_asc']);
+
+        $names = function (string $url, ?string $sort) {
+            $out = [];
+            $this->get($url)->assertOk()->assertInertia(function (AssertableInertia $p) use (&$out, $sort) {
+                $p->where('sort', $sort);
+                $out = collect($p->toArray()['props']['products']['data'])->pluck('name')->all();
+            });
+
+            return $out;
+        };
+
+        $this->assertSame(['Cheap', 'Mid', 'Dear'], $names('/collection/premium-collections', 'price_asc'));
+        // The shopper's own pick still wins.
+        $this->assertSame(['Cheap', 'Dear', 'Mid'], $names('/collection/premium-collections?sort=new', 'new'));
+        // And with filters picked, the page's default order holds.
+        $this->assertSame(['Cheap', 'Mid', 'Dear'], $names('/collection/premium-collections?in_stock=1', 'price_asc'));
+    }
 }
