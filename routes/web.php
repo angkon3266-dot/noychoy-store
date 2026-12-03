@@ -198,11 +198,17 @@ Route::get('/cart/ladder-quote', LadderQuoteController::class)
 //    lead finishing after the order put the cart back and dropped the "placed
 //    here" mark, so the confirmation page refused her and the full cart invited
 //    her to order again.
+//
+// Each throttle here counts only its own route (ThrottlePerRoute). Until
+// 4 Dec 2026 they shared one counter per visitor with every other throttled
+// route, so a minute of session-recording uploads used up Place order's ten.
+// The limits are anti-spam for one address, and carrier NAT puts many
+// shoppers behind one: the lock above already stops a double order.
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')
-    ->middleware('throttle:10,1')->block(15, 20);
+    ->middleware('throttle:20,1')->block(15, 20);
 Route::post('/checkout/lead', [LeadController::class, 'capture'])->name('checkout.lead')
-    ->middleware('throttle:15,1')->block(15, 20);
+    ->middleware('throttle:30,1')->block(15, 20);
 // The spin wheel holds the session like the two above: a double tap must
 // not spin twice and mint two prizes.
 Route::post('/checkout/spin', SpinWheelController::class)->name('checkout.spin')

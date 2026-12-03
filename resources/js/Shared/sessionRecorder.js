@@ -3,9 +3,11 @@
 // uploads them a few seconds at a time to POST /rec/{id}/{seq}
 // (SessionRecordingController).
 //
-// Privacy: every input is masked in the browser (maskAllInputs), so what a
-// shopper types — phone, name, address — never leaves her phone in a
-// recording; the replay shows asterisks. Anything marked data-private is
+// Privacy: every input is masked in the browser (maskAllInputs) and the
+// replay shows asterisks — except the checkout's name, phone and address,
+// which sit inside [data-rec-show] (owner, 4 Dec 2026: the same details the
+// lead capture already stores, and the replay is admin-only and pruned).
+// A password field is masked even there. Anything marked data-private is
 // masked as text too, and nothing is recorded on /account pages.
 //
 // Loaded lazily from inertia.jsx after the page has finished loading, so it
@@ -143,6 +145,11 @@ function start() {
             if (buffer.length >= EARLY_FLUSH_EVENTS) send();
         },
         maskAllInputs: true,
+        maskInputFn: (text, el) => (
+            el?.closest?.('[data-rec-show]') && el.type !== 'password'
+                ? text
+                : '*'.repeat(text.length)
+        ),
         maskTextSelector: '[data-private]',
         blockSelector: '[data-rec-block]',
         slimDOMOptions: 'all',

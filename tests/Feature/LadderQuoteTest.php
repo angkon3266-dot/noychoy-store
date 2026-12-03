@@ -14,7 +14,7 @@ use App\Support\GiftLadder;
 use App\Support\Storefront\LadderQuoteData;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Routing\Middleware\ThrottleRequests;
+use App\Http\Middleware\ThrottlePerRoute;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -591,7 +591,7 @@ class LadderQuoteTest extends TestCase
 
         $session = array_search(StartSession::class, $stack, true);
         $readOnly = array_search(ReadOnlySession::class, $stack, true);
-        $throttle = array_search(ThrottleRequests::class, $stack, true);
+        $throttle = array_search(ThrottlePerRoute::class, $stack, true);
 
         $this->assertNotFalse($session);
         $this->assertNotFalse($readOnly);

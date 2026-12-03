@@ -267,7 +267,11 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
 
             {Object.keys(errors).length > 0 && (
                 <div id="checkout-errors" role="alert" tabIndex={-1} className="rounded-md bg-danger-50 border border-danger-200 text-danger-800 px-4 py-3 text-sm mb-6">
-                    <p className="font-medium">Please check the highlighted {Object.keys(errors).length === 1 ? 'field' : 'fields'} below.</p>
+                    {/* Only when a field is at fault: a lone "please wait" (a rate
+                        limit) or another form-wide message stands on its own. */}
+                    {unmapped.length < Object.keys(errors).length && (
+                        <p className="font-medium">Please check the highlighted {Object.keys(errors).length - unmapped.length === 1 ? 'field' : 'fields'} below.</p>
+                    )}
                     {/* Anything with no input on this page still has to be shown. */}
                     {unmapped.length > 0 && (
                         <ul className="list-disc list-inside mt-1">
@@ -298,13 +302,16 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                 <div className="card p-6 space-y-4">
                     <h2 className="font-display text-2xl tracking-[-0.01em] text-ink-900">Delivery details</h2>
 
+                    {/* data-rec-show: the owner sees what is typed in these three
+                        in a session replay (sessionRecorder.js); every other
+                        field is recorded as asterisks. */}
                     <div className="grid sm:grid-cols-2 gap-4">
-                        <div data-field="name">
+                        <div data-field="name" data-rec-show>
                             <label className="label" htmlFor="co-name">Full name *</label>
                             <input {...a11y('name')} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} onBlur={captureLead} className="input" required autoComplete="name" />
                             {err('name') && <p id="co-name-error" className="text-xs text-danger-600 mt-1">{err('name')}</p>}
                         </div>
-                        <div data-field="phone">
+                        <div data-field="phone" data-rec-show>
                             {/* The phone gets the numeric keypad — this form is filled
                                 one-thumbed on a phone, and a COD order lives or dies
                                 on this field. */}
@@ -332,7 +339,7 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                             onChange={(on) => form.setData('use_wallet', on)}
                         />
                     )}
-                    <div data-field="address">
+                    <div data-field="address" data-rec-show>
                         <label className="label" htmlFor="co-address">Full address *</label>
                         <AutoTextarea {...a11y('address')} value={form.data.address} onChange={(e) => form.setData('address', e.target.value)} onBlur={captureLead} rows={2} className="input" required autoComplete="street-address" />
                         {err('address') && <p id="co-address-error" className="text-xs text-danger-600 mt-1">{err('address')}</p>}

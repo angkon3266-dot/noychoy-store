@@ -53,7 +53,7 @@
         <p id="replay-status" class="text-sm text-ink-700/60 p-3">Loading the recording…</p>
         <div id="replay" class="w-full" data-events="{{ route('admin.recordings.events', $recording) }}" data-first-ms="{{ $recording->first_event_ms }}"></div>
         <p class="text-[11px] text-ink-700/50 px-2 pt-2">
-            Typed text shows as ****. Long idle gaps are skipped automatically; the red trail is the finger or mouse.
+            Name, phone and address on the checkout are shown as typed; anything else typed shows as ****. Long idle gaps are skipped automatically; the red trail is the finger or mouse.
             @if($deletesAt)
                 <span class="text-rose-700">Watched — it will be deleted {{ $deletesAt->isFuture() ? 'on '.$deletesAt->copy()->timezone($tz)->format('j M \a\t g:i a') : 'within the hour' }} unless you star it.</span>
             @endif

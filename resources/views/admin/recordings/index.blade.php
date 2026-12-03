@@ -6,8 +6,8 @@
 <p class="text-sm text-ink-700/70 mb-4 max-w-3xl">
     Replays of what shoppers actually did on the site — where they tapped, how far they scrolled, where they
     stopped. Start with <strong>Left at checkout</strong>: those are people who saw the total and walked away.
-    Anything a shopper types (phone, name, address) is hidden as <span class="font-mono">****</span> before it
-    leaves their phone, and nothing is recorded on account pages.
+    The name, phone and address typed on the checkout show as typed; anything else a shopper types is hidden as
+    <span class="font-mono">****</span> before it leaves their phone, and nothing is recorded on account pages.
 </p>
 
 <div class="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-5">

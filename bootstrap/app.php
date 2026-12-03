@@ -8,11 +8,13 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\MetaSecurityGate;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SendMetaPageView;
+use App\Http\Middleware\ThrottlePerRoute;
 use App\Http\Middleware\TrackVisit;
 use App\Support\MetaIdentity;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -42,6 +44,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => EnsureUserIsAdmin::class,
             'meta.gate' => MetaSecurityGate::class,
             'api.token' => AuthenticateApiToken::class,
+            // One rate-limit counter per route, not one per visitor shared by
+            // every throttled route (ThrottlePerRoute says why).
+            'throttle' => ThrottlePerRoute::class,
         ]);
 
         // _fbp and _fbc are written by Meta's pixel.js in the browser, in plain
@@ -122,4 +127,19 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // A storefront form refused by its rate limit goes back to the page
+        // it came from with a message, rather than Inertia's modal around a
+        // bare "429 Too Many Requests" page that tells a shopper nothing and
+        // has no way back to her filled-in checkout (3 Dec 2026).
+        $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
+            if (! $request->header('X-Inertia') || $request->isMethod('GET')) {
+                return null;
+            }
+            $wait = max(1, (int) ($e->getHeaders()['Retry-After'] ?? 5));
+
+            return back()->withErrors([
+                'throttle' => "Too many tries in a short time. Please wait {$wait} seconds and try again.",
+            ]);
+        });
     })->create();
