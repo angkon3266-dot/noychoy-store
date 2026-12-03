@@ -47,9 +47,9 @@ export default function Product(props) {
     // it; "Be the first to review" also unfolds the write-a-review form,
     // since writing is what that link offers.
     const [reviewsOpen, setReviewsOpen] = useState(false);
-    // "Know your piece" reads in Bangla first (owner, 2026-12-01); the
-    // switch inside the section flips it to English.
-    const [guideLang, setGuideLang] = useState('bn');
+    // "Know your piece" opens in English (owner, 2026-12-04, reversing the
+    // Bangla-first default of 12-01); the switch inside flips it to Bangla.
+    const [guideLang, setGuideLang] = useState('en');
     const [writeOpen, setWriteOpen] = useState(false);
     const openReviews = useCallback((write = false) => {
         setReviewsOpen(true);

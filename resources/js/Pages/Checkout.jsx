@@ -13,7 +13,14 @@ import AutoTextarea from '../Shared/AutoTextarea';
 // Mirrors app/helpers.php bd_phone() so the client and the server agree on
 // what "the same number" is — and so "017 1234 5678" is not silently dropped.
 const bdPhone = (v) => {
-    let d = String(v || '').replace(/\D/g, '');
+    // A Bangla keyboard types ০১৭…; read those (and Arabic-Indic ٠–٩ / ۰–۹)
+    // as 0–9 first, or \D strips them all and a real number is "invalid"
+    // (4 Dec 2026). The server does the same (NormalizeDigits, ascii_digits()).
+    let d = String(v || '')
+        .replace(/[০-৯]/g, (c) => c.charCodeAt(0) - 0x09E6)
+        .replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 0x0660)
+        .replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 0x06F0)
+        .replace(/\D/g, '');
     if (d.startsWith('880')) d = d.slice(3);
     if (d.length === 10 && d.startsWith('1')) d = '0' + d;
     return d;

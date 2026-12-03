@@ -76,6 +76,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Bangla digits typed into phone / order-number / code fields become
+        // 0–9 before any validation sees them (NormalizeDigits, 4 Dec 2026).
+        $this->app['router']->pushMiddlewareToGroup('web', \App\Http\Middleware\NormalizeDigits::class);
+
         // Generate every link, asset and form action as https:// once HTTPS is
         // enforced. Without this a cached http:// APP_URL would have the site
         // link to itself over plain HTTP — one redirect per click, and mixed

@@ -67,7 +67,8 @@ function ago(lang, at) {
 export default function PurchasePop() {
     const { props, component } = usePage();
     const url = props.chrome?.purchasePop?.url;
-    const lang = props.chrome?.lang;
+    // Always English, whatever the site language (owner, 2026-12-04).
+    const lang = 'en';
     const [item, setItem] = useState(null);
     const [visible, setVisible] = useState(false);
     const pageRef = useRef(component);

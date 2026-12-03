@@ -16,7 +16,7 @@ class BdPhone implements ValidationRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! is_string($value) || ! preg_match(self::PATTERN, preg_replace('/[\s-]+/', '', $value))) {
+        if (! is_string($value) || ! preg_match(self::PATTERN, preg_replace('/[\s-]+/', '', ascii_digits($value)))) {
             $fail('Please enter a valid Bangladeshi mobile number (01XXXXXXXXX).');
         }
     }

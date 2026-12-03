@@ -15,8 +15,9 @@ import { trapTab } from './focusTrap';
  *     it opens a short explainer — what it is, why jewellers use it, how hard
  *     the stone is beside diamond and glass, how to look after it.
  *
- * The tiles and explainers are in Bangla first (owner, same day: "make the
- * explainer in bangla for easy understanding"), with English one tap away.
+ * The tiles and explainers come in Bangla too (owner, same day: "make the
+ * explainer in bangla for easy understanding"), one tap away. English is the
+ * default since 2026-12-04 (owner: "make the default to english").
  * The design line itself is always English, at the owner's word.
  *
  * Payload from App\Support\Storefront\PieceGuide. The long description stays
@@ -55,7 +56,7 @@ const digits = (n, lang) => (lang === 'bn' ? String(n).replace(/\d/g, (d) => BN_
 /** Bangla where there is some, English where there is not. */
 export const pick = (lang, bn, en) => (lang === 'bn' && bn ? bn : en);
 
-export default function PieceGuide({ guide, lang = 'bn', setLang }) {
+export default function PieceGuide({ guide, lang = 'en', setLang }) {
     const [open, setOpen] = useState(null);   // the spec whose notes are showing
     const close = useCallback(() => setOpen(null), []);
 
