@@ -10,6 +10,7 @@ import Footer from './Footer';
 import FloatingStack from './FloatingStack';
 import BottomNav from './BottomNav';
 import PushPrompt from './PushPrompt';
+import PurchasePop from './PurchasePop';
 import { SpinHost } from '../SpinWheel';
 import { QuickPickHost } from '../QuickPick';
 import { initReveal } from '../reveal';
@@ -102,6 +103,7 @@ function Chrome({ children, minimalFooter }) {
 
             <Footer minimal={minimalFooter} />
             <FloatingStack />
+            <PurchasePop />
             <BottomNav />
             <SpinHost />
             <QuickPickHost />

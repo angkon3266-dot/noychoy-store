@@ -4,6 +4,22 @@
 // should follow. Reward labels arrive from the server in English and are
 // translated by pattern (rewardLabel below) so a new rung needs no new key.
 const en = {
+    // The "just purchased" pop-up (PurchasePop). {name} is a first name or
+    // the 'pop.someone' word; {where} is 'pop.dhaka' or 'pop.outside'.
+    'pop.bought': '{name} in {where} purchased',
+    'pop.bought.outside': '{name} from {where} purchased',
+    'pop.someone': 'Someone',
+    'pop.dhaka': 'Dhaka',
+    'pop.outside': 'outside Dhaka',
+    'pop.verified': 'Verified order',
+    'pop.now': 'Just now',
+    'pop.min': '{n} min ago',
+    'pop.mins': '{n} minutes ago',
+    'pop.hour': '1 hour ago',
+    'pop.hours': '{n} hours ago',
+    'pop.yesterday': 'Yesterday',
+    'pop.days': '{n} days ago',
+    'pop.close': 'Hide purchase notifications',
     'header.join': 'Join · {pct}% off',
     'minicart.save': 'Members save {pct}% on this cart',
     'minicart.points': ' and earn {points} points per ৳1,000',
@@ -44,6 +60,20 @@ const en = {
 };
 
 const bn = {
+    'pop.bought': '{where} থেকে {name} কিনেছেন',
+    'pop.bought.outside': '{where} থেকে {name} কিনেছেন',
+    'pop.someone': 'একজন',
+    'pop.dhaka': 'ঢাকা',
+    'pop.outside': 'ঢাকার বাইরে',
+    'pop.verified': 'যাচাই করা অর্ডার',
+    'pop.now': 'এইমাত্র',
+    'pop.min': '{n} মিনিট আগে',
+    'pop.mins': '{n} মিনিট আগে',
+    'pop.hour': '১ ঘণ্টা আগে',
+    'pop.hours': '{n} ঘণ্টা আগে',
+    'pop.yesterday': 'গতকাল',
+    'pop.days': '{n} দিন আগে',
+    'pop.close': 'কেনাকাটার নোটিফিকেশন লুকান',
     'header.join': 'জয়েন · {pct}% ছাড়',
     'minicart.save': 'মেম্বাররা এই কার্টে {pct}% ছাড় পান',
     'minicart.points': ' আর প্রতি ৳1,000 এ {points} পয়েন্ট',

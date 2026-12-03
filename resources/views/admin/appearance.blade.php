@@ -312,6 +312,12 @@
             <label class="flex items-center gap-2"><input type="checkbox" name="show_share_button" value="1" @checked($theme['show_share_button'] ?? true)> Share this page</label>
         </div>
         <div><label class="label">Messenger link (m.me/yourpage)</label><input name="messenger_url" value="{{ $theme['messenger_url'] ?? '' }}" class="input" placeholder="https://m.me/yourpage"></div>
+
+        <div class="mt-6 pt-5 border-t border-ink-100">
+            <h3 class="font-semibold mb-1">Recent purchase pop-ups</h3>
+            <p class="text-xs text-ink-700/60 mb-3">A small card, bottom-left: "Farhana in Dhaka purchased …", linking to the piece. Built only from real orders placed in the past 7 days (cancelled, returned and partial orders never show). Shoppers see the buyer's first name and inside / outside Dhaka — never a surname, phone or address. The first card appears 12 seconds into a visit, then one every 35–50 seconds, at most 4 per visit, and never on the cart or checkout.</p>
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="show_purchase_pop" value="1" @checked($theme['show_purchase_pop'] ?? true)> Show recent purchase pop-ups</label>
+        </div>
     </div>
 
     <!-- Storefront filters -->

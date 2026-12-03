@@ -150,6 +150,11 @@ class HandleInertiaRequests extends Middleware
             // entry, the floating button, the homepage band and the cart card
             // all read this one state.
             'spin' => app(\App\Support\SpinWheel::class)->forCheckout(app(\App\Services\CartService::class)),
+            // The "just purchased" pop-up: on when the owner leaves it on;
+            // its orders arrive from this URL after the page has loaded.
+            'purchasePop' => \App\Support\Storefront\RecentPurchases::enabled()
+                ? ['url' => route('recent-purchases')] : null,
+            'menuVisualsUrl' => route('menu.visuals'),
             'floats' => [
                 'share' => (bool) theme('show_share_button', true),
                 // No call button on the storefront (owner, 2026-10-24: contact is

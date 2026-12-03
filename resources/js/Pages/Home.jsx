@@ -22,10 +22,10 @@ import { setSoundWanted, useSoundPref } from '../Shared/videoSound';
 // App\Support\HomeLayout): built-in sections by key, the owner's custom
 // sections as "block:<id>". Every section has an on/off switch and its words,
 // links and products are editable there; copy falls back to sensible defaults.
-const DEFAULT_ORDER = ['ribbon', 'spotlight', 'categories', 'picked', 'occasions', 'deals', 'spin_wheel', 'membership', 'best', 'recent', 'gift_finder', 'featured', 'gifting_steps', 'reviews', 'promise', 'new'];
+const DEFAULT_ORDER = ['ribbon', 'spotlight', 'categories', 'collection_edit', 'picked', 'occasions', 'deals', 'spin_wheel', 'membership', 'best', 'recent', 'gift_finder', 'featured', 'gifting_steps', 'reviews', 'promise', 'new'];
 
 export default function Home(props) {
-    const { hero, featureStrip, occasions, deals, bestSellers, giftFinder, categoriesSection, featured, reviews, promise, newArrivals, blocks = [], heroTrust, pickedForYou, recentlyViewed, order, membershipBand, spinBand, reviewsSection, template, spotlight } = props;
+    const { hero, featureStrip, occasions, deals, bestSellers, giftFinder, categoriesSection, featured, reviews, promise, newArrivals, blocks = [], heroTrust, pickedForYou, recentlyViewed, order, membershipBand, spinBand, reviewsSection, template, spotlight, collectionEdit } = props;
     // Editorial (2026-10-28) restyles these sections; the rest are shared.
     const ed = template === 'editorial';
 
@@ -35,6 +35,7 @@ export default function Home(props) {
         ribbon: () => (ed ? <EdRibbon strip={featureStrip} /> : <Ribbon strip={featureStrip} trust={heroTrust} />),
         spotlight: () => <Spotlight spot={spotlight} />,
         categories: () => (ed ? <EdCategories section={categoriesSection} /> : <Categories section={categoriesSection} />),
+        collection_edit: () => <CollectionEdit section={collectionEdit} />,
         picked: () => <CardSection section={pickedForYou} rail />,
         occasions: () => (ed ? <EdOccasions section={occasions} /> : <Occasions section={occasions} />),
         deals: () => <Deals deals={deals} />,
@@ -602,6 +603,77 @@ function Categories({ section }) {
                     </SmartLink>
                 ))}
                 <span className={`shrink-0 w-1 ${cols ? 'lg:hidden' : ''}`} aria-hidden="true" />
+            </div>
+        </section>
+    );
+}
+
+/* ── Collection edit: "The Earring Edit" (2026-12-04) ──────────────────────── */
+// A bento of picture tiles, one per chosen collection: the first is the large
+// one. Each carries the collection's own description and how many pieces it
+// holds. Phones get a swipeable row. Shared by both homepage designs.
+const EDIT_SPANS = {
+    2: ['lg:col-span-2 lg:row-span-2', 'lg:col-span-2 lg:row-span-2'],
+    3: ['lg:col-span-2 lg:row-span-2', 'lg:col-span-2', 'lg:col-span-2'],
+    4: ['lg:col-span-2 lg:row-span-2', 'lg:col-span-1', 'lg:col-span-1', 'lg:col-span-2'],
+    5: ['lg:col-span-2 lg:row-span-2', 'lg:col-span-1', 'lg:col-span-1', 'lg:col-span-1', 'lg:col-span-1'],
+    6: ['lg:col-span-2 lg:row-span-2', 'lg:col-span-1', 'lg:col-span-1', 'lg:col-span-1', 'lg:col-span-1', 'lg:col-span-4'],
+};
+
+function CollectionEdit({ section }) {
+    if (!section?.show || !(section.tiles?.length >= 2)) return null;
+    const tiles = section.tiles.slice(0, 6);
+    const spans = EDIT_SPANS[tiles.length];
+
+    return (
+        <section className="py-16 lg:py-24">
+            <div className={shell}>
+                <Heading
+                    eyebrow={section.eyebrow}
+                    title={section.title}
+                    subtitle={section.subtitle}
+                    action={<ViewAll href={section.link}>{section.linkLabel}</ViewAll>}
+                />
+            </div>
+            <div className={`${shell} flex lg:grid lg:grid-cols-4 lg:auto-rows-[280px] xl:auto-rows-[320px] gap-3 sm:gap-4 lg:gap-5 overflow-x-auto lg:overflow-visible snap-x snap-mandatory scroll-pl-4 sm:scroll-pl-6 no-scrollbar -mb-2 pb-2`}>
+                {tiles.map((tile, k) => {
+                    const lead = k === 0;
+                    return (
+                        <SmartLink
+                            key={tile.url}
+                            href={tile.url}
+                            className={`group relative block shrink-0 w-[78%] sm:w-[44%] lg:w-auto aspect-[4/5] lg:aspect-auto snap-start overflow-hidden rounded-[22px] bg-mist-100 isolate ${spans[k]}`}
+                        >
+                            {tile.image && (
+                                <img
+                                    src={tile.image}
+                                    {...(tile.srcset ? { srcSet: tile.srcset, sizes: lead ? '(min-width: 1024px) 48vw, 78vw' : '(min-width: 1024px) 24vw, 78vw' } : {})}
+                                    alt={tile.name} loading="lazy" decoding="async"
+                                    className="absolute inset-0 w-full h-full object-cover transition duration-[1200ms] ease-[var(--ease-lux)] group-hover:scale-[1.05]"
+                                />
+                            )}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/0" />
+                            <div className="absolute top-4 left-4 right-4 flex items-center justify-between text-white">
+                                <span className="text-[11px] tracking-[0.2em] text-white/80 tabular-nums">{String(k + 1).padStart(2, '0')}</span>
+                                {tile.count > 0 && (
+                                    <span className="rounded-full glass-dark px-2.5 py-1 text-[10.5px] tracking-[0.12em] uppercase">{tile.count} {tile.count === 1 ? 'piece' : 'pieces'}</span>
+                                )}
+                            </div>
+                            <div className={`absolute inset-x-0 bottom-0 ${lead ? 'p-6 lg:p-9' : 'p-5 lg:p-6'} flex items-end justify-between gap-4`}>
+                                <div className="min-w-0">
+                                    <h3 className={`display !text-white ${lead ? 'text-[2rem] lg:text-[3.2rem]' : 'text-2xl lg:text-[1.75rem]'}`}>{tile.name}</h3>
+                                    {tile.text && (
+                                        <p className={`mt-2 text-white/80 leading-relaxed line-clamp-2 ${lead ? 'text-[14px] lg:text-[15px] max-w-md' : 'text-[13px]'}`}>{tile.text}</p>
+                                    )}
+                                </div>
+                                <span className="grid place-items-center w-10 h-10 shrink-0 rounded-full glass-dark text-white transition duration-500 group-hover:bg-white group-hover:text-ink-900 group-hover:-rotate-45">
+                                    <Arrow className="w-4 h-4" />
+                                </span>
+                            </div>
+                        </SmartLink>
+                    );
+                })}
+                <span className="shrink-0 w-1 lg:hidden" aria-hidden="true" />
             </div>
         </section>
     );

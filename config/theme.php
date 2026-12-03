@@ -96,6 +96,9 @@ return [
         'show_whatsapp_button' => true,
         'show_share_button' => true,
         'show_messenger_button' => false,
+        // "Farhana in Dhaka purchased …" — real orders from the past week only
+        // (App\Support\Storefront\RecentPurchases). Owner asked for it 2026-12-04.
+        'show_purchase_pop' => true,
         'free_shipping_bar' => true,
         'show_recently_viewed' => true,
         'show_reviews' => true,

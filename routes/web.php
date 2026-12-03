@@ -318,6 +318,13 @@ Route::post('/contact', [PageController::class, 'submitContact'])->name('page.co
 Route::post('/assistant/chat', [AssistantController::class, 'chat'])
     ->middleware('throttle:assistant')->name('assistant.chat');
 
+// Feeds the storefront chrome fetches after load: the mega-menu's pictures
+// and the "just purchased" pop-up (ChromeFeedController).
+Route::get('/menu/visuals', [\App\Http\Controllers\Shop\ChromeFeedController::class, 'menuVisuals'])
+    ->middleware('throttle:60,1')->name('menu.visuals');
+Route::get('/recent-purchases', [\App\Http\Controllers\Shop\ChromeFeedController::class, 'recentPurchases'])
+    ->middleware('throttle:60,1')->name('recent-purchases');
+
 // Catalog (slug routes last so they don't shadow the above)
 Route::get('/collection/{collection:slug}', [CatalogController::class, 'collection'])->name('collection.show');
 Route::get('/category/{category:slug}', [CatalogController::class, 'category'])->name('category.show');

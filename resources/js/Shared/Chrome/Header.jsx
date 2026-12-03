@@ -53,6 +53,7 @@ export default function Header() {
     const iconBtn = 'relative place-items-center items-center justify-center w-10 h-10 rounded-full text-ink-900 hover:bg-ink-900/[0.06] transition-colors duration-300';
     const items = menu.items || [];
     const active = openMenu !== null ? items[openMenu] : null;
+    const visuals = useMenuVisuals(chrome.menuVisualsUrl, openMenu !== null);
 
     return (
         <header className="sticky top-0 z-40" onMouseLeave={() => menu.trigger === 'hover' && setOpenMenu(null)}>
@@ -115,7 +116,7 @@ export default function Header() {
                         )}
 
                         {/* Desktop nav */}
-                        <nav className="hidden lg:flex flex-1 items-center justify-center gap-2 text-[13px] font-medium tracking-[0.04em]" aria-label="Main">
+                        <nav className="hidden lg:flex flex-1 items-center justify-center gap-0.5 xl:gap-1.5" aria-label="Main">
                             {items.map((item, i) => (
                                 <DesktopItem
                                     key={i}
@@ -171,7 +172,7 @@ export default function Header() {
                 </div>
 
                 {/* Desktop mega panel for the open menu item */}
-                {active && <MegaPanel item={active} onClose={() => setOpenMenu(null)} />}
+                {active && <MegaPanel item={active} index={openMenu} visuals={visuals} onClose={() => setOpenMenu(null)} />}
 
                 {/* Search overlay */}
                 {menu.showSearch && searchOpen && (
@@ -249,11 +250,74 @@ function isCurrent(href, url) {
     }
 }
 
+// ── Desktop menu (elevated 2026-12-04) ──────────────────────────────────────
+//
+// Letter-spaced small caps with a hairline gold underline that draws in from
+// the centre, instead of the grey pill. Items with sub-links open an image
+// mega-panel: a picture tile per sub-collection and the most-loved piece
+// beside them. The pictures come from /menu/visuals (MenuVisuals), fetched
+// once when the browser is idle on a desktop-width screen, or on the first
+// hover if that comes sooner — the panel opens at once with its words and
+// the pictures fade in.
+
+let visualsCache = null;
+let visualsPromise = null;
+
+function loadMenuVisuals(url) {
+    if (!url) return Promise.resolve(null);
+    if (!visualsPromise) {
+        visualsPromise = fetch(url, {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+        })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+                visualsCache = data;
+                // Warm the pictures so a panel never opens onto empty frames.
+                const srcs = [
+                    ...Object.values(data?.tiles || {}).map((t) => t.image),
+                    ...Object.values(data?.featured || {}).map((c) => c.thumb450 || c.thumb),
+                ];
+                srcs.filter(Boolean).forEach((src) => { const img = new Image(); img.decoding = 'async'; img.src = src; });
+                return data;
+            })
+            .catch(() => { visualsPromise = null; return null; });
+    }
+    return visualsPromise;
+}
+
+function useMenuVisuals(url, wanted) {
+    const [data, setData] = useState(visualsCache);
+
+    // Idle prefetch, desktop only: phones never open these panels.
+    useEffect(() => {
+        if (!url || visualsCache || !window.matchMedia('(min-width: 1024px)').matches) return undefined;
+        const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 2500));
+        const cancel = window.cancelIdleCallback || clearTimeout;
+        const id = idle(() => loadMenuVisuals(url).then(setData), { timeout: 4000 });
+        return () => cancel(id);
+    }, [url]);
+
+    // A hover that beats the idle callback.
+    useEffect(() => {
+        if (wanted && url && !data) loadMenuVisuals(url).then(setData);
+    }, [wanted, url, data]);
+
+    return data;
+}
+
+const itemType = (item) => item.type || (item.columns?.length ? 'mega' : (item.children?.length ? 'dropdown' : 'link'));
+
 function DesktopItem({ item, open, current, onOpen, onCloseAll, onToggle, hover }) {
-    const type = item.type || (item.columns?.length ? 'mega' : (item.children?.length ? 'dropdown' : 'link'));
-    const badge = item.badge ? <span className="ml-1 rounded-full bg-gold-500 text-white text-[9px] px-1.5 py-px tracking-normal">{item.badge}</span> : null;
+    const type = itemType(item);
+    const badge = item.badge ? <span className="ml-1.5 rounded-full bg-gold-500 text-white text-[9px] leading-none px-1.5 py-[3px] tracking-[0.06em] normal-case">{item.badge}</span> : null;
     const linkProps = item.new_tab ? { target: '_blank', rel: 'noopener' } : {};
-    const base = `relative inline-flex items-center gap-1 h-10 px-3 rounded-full transition-colors duration-300 ${open || current ? 'text-ink-900 bg-ink-900/[0.05]' : 'text-ink-800 hover:text-ink-900 hover:bg-ink-900/[0.04]'}`;
+    const on = open || current;
+    // The underline draws from the centre; it stays drawn on the open item
+    // and on the page you are on.
+    const base = `relative inline-flex items-center h-11 px-3.5 uppercase text-[11.5px] font-medium tracking-[0.16em] transition-colors duration-300
+        after:content-[''] after:absolute after:left-3.5 after:right-3.5 after:bottom-2 after:h-px after:bg-gold-600 after:origin-center after:transition-transform after:duration-500 after:ease-[var(--ease-lux)]
+        ${on ? 'text-ink-900 after:scale-x-100' : 'text-ink-700 hover:text-ink-900 after:scale-x-0 hover:after:scale-x-100'}`;
 
     if (type === 'link') {
         return (
@@ -266,50 +330,52 @@ function DesktopItem({ item, open, current, onOpen, onCloseAll, onToggle, hover 
     return (
         <div className="flex items-center" {...(hover ? { onMouseEnter: onOpen } : {})}>
             {item.url ? (
-                <a href={item.url} {...linkProps} className={`${base} pr-1.5`}>{item.label}{badge}</a>
+                <SmartLink href={item.url} {...linkProps} className={`${base} pr-1`}>{item.label}{badge}</SmartLink>
             ) : (
-                <span className={`${base} pr-1.5`}>{item.label}{badge}</span>
+                <span className={`${base} pr-1`}>{item.label}{badge}</span>
             )}
-            <button type="button" onClick={onToggle} aria-label={`Toggle ${item.label} menu`} aria-expanded={open} className="-ml-1 grid place-items-center w-6 h-6 rounded-full text-ink-700 hover:text-ink-900">
-                <Icon name="chevronDown" className={`w-3 h-3 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} strokeWidth={2} />
+            <button type="button" onClick={onToggle} aria-label={`Toggle ${item.label} menu`} aria-expanded={open} className="-ml-0.5 grid place-items-center w-5 h-5 rounded-full text-ink-500 hover:text-ink-900">
+                <Icon name="chevronDown" className={`w-2.5 h-2.5 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} strokeWidth={2.2} />
             </button>
         </div>
     );
 }
 
-// Full-width panel under the bar. Dropdown items list their children as large
-// links; mega items keep their columns.
-function MegaPanel({ item, onClose }) {
-    const type = item.type || (item.columns?.length ? 'mega' : (item.children?.length ? 'dropdown' : 'link'));
-    const linkCls = 'group/l flex items-center justify-between gap-4 py-2.5 border-b border-ink-900/[0.06] text-[15px] text-ink-800 hover:text-ink-900';
-    const arrow = <Icon name="chevronRight" className="w-3.5 h-3.5 opacity-0 -translate-x-2 transition duration-300 group-hover/l:opacity-100 group-hover/l:translate-x-0" strokeWidth={2} />;
+function PieceCount({ n }) {
+    if (!n) return null;
+    return <>{n} {n === 1 ? 'piece' : 'pieces'}</>;
+}
+
+// Full-width panel under the bar: the name and its links on the left, a
+// picture tile per sub-link in the middle, the most-loved piece on the right.
+function MegaPanel({ item, index, visuals, onClose }) {
+    const type = itemType(item);
+    const links = type === 'mega'
+        ? (item.columns || []).flatMap((c) => c.links || [])
+        : (item.children || []);
+    // The "All earrings" link is the "Shop all" line already.
+    const tileLinks = links.filter((l) => l.url && l.url !== '#' && l.url !== item.url).slice(0, 4);
+    const featured = visuals?.featured?.[index] || null;
+    const tile = (url) => visuals?.tiles?.[url] || null;
+    const linkProps = (l) => (l.new_tab ? { target: '_blank', rel: 'noopener' } : {});
 
     return (
         <div className="hidden lg:block absolute inset-x-0 top-full pop-in">
             <div className="bg-gold-50 border-t border-ink-900/5 shadow-[0_40px_80px_-40px_rgb(0_0_0/0.35)]">
-                <div className="mx-auto max-w-[1440px] px-10 py-10 grid grid-cols-12 gap-10">
-                    <div className="col-span-4 lg:col-span-3">
+                <div className="mx-auto max-w-[1440px] px-10 py-9 grid grid-cols-12 gap-8 xl:gap-10">
+                    {/* Name, its links, shop all */}
+                    <div className="col-span-3 flex flex-col">
                         <p className="eyebrow">Explore</p>
-                        <p className="display text-4xl mt-3">{item.label}</p>
-                        {item.url && (
-                            <a href={item.url} onClick={onClose} className="lux-arrow mt-6 inline-flex items-center gap-2 text-[13px] font-medium tracking-[0.06em] uppercase text-ink-900">
-                                <span className="lux-link lux-link-on">Shop all {item.label}</span>
-                                <Icon name="chevronRight" className="w-3.5 h-3.5" strokeWidth={2} />
-                            </a>
-                        )}
-                    </div>
-                    <div className="col-span-8 lg:col-span-9">
+                        <p className="display text-[2.6rem] leading-[1.02] mt-3">{item.label}</p>
                         {type === 'mega' ? (
-                            <div className="grid gap-8" style={{ gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, item.columns?.length || 1))}, minmax(0,1fr))` }}>
+                            <div className="mt-6 space-y-5">
                                 {(item.columns || []).map((col, i) => (
                                     <div key={i}>
-                                        {col.heading && <p className="eyebrow mb-3">{col.heading}</p>}
-                                        <ul>
+                                        {col.heading && <p className="eyebrow mb-2">{col.heading}</p>}
+                                        <ul className="space-y-1.5">
                                             {col.links.map((l, j) => (
                                                 <li key={j}>
-                                                    <SmartLink href={l.url} onClick={onClose} {...(l.new_tab ? { target: '_blank', rel: 'noopener' } : {})} className={linkCls}>
-                                                        {l.label}{arrow}
-                                                    </SmartLink>
+                                                    <SmartLink href={l.url} onClick={onClose} {...linkProps(l)} className="text-[14px] text-ink-700 hover:text-ink-900 transition-colors">{l.label}</SmartLink>
                                                 </li>
                                             ))}
                                         </ul>
@@ -317,17 +383,73 @@ function MegaPanel({ item, onClose }) {
                                 ))}
                             </div>
                         ) : (
-                            <ul className="grid grid-cols-2 lg:grid-cols-3 gap-x-10">
-                                {(item.children || []).map((child, i) => (
+                            <ul className="mt-6 space-y-1.5">
+                                {links.map((l, i) => (
                                     <li key={i}>
-                                        <SmartLink href={child.url} onClick={onClose} {...(child.new_tab ? { target: '_blank', rel: 'noopener' } : {})} className={linkCls}>
-                                            {child.label}{arrow}
+                                        <SmartLink href={l.url} onClick={onClose} {...linkProps(l)} className="group/l inline-flex items-baseline gap-2 text-[14px] text-ink-700 hover:text-ink-900 transition-colors">
+                                            <span>{l.label}</span>
+                                            {tile(l.url)?.count > 0 && <span className="text-[11px] text-ink-400 tabular-nums">{tile(l.url).count}</span>}
                                         </SmartLink>
                                     </li>
                                 ))}
                             </ul>
                         )}
+                        {item.url && (
+                            <SmartLink href={item.url} onClick={onClose} className="lux-arrow mt-auto pt-7 inline-flex items-center gap-2 text-[12px] font-medium tracking-[0.12em] uppercase text-ink-900">
+                                <span className="lux-link lux-link-on">Shop all {item.label}</span>
+                                <Icon name="chevronRight" className="w-3.5 h-3.5" strokeWidth={2} />
+                            </SmartLink>
+                        )}
                     </div>
+
+                    {/* A picture per sub-collection */}
+                    <div className={`${featured ? 'col-span-6' : 'col-span-9'} flex`}>
+                        {tileLinks.length > 0 && (
+                            <div className="flex-1 grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.max(2, tileLinks.length)}, minmax(0,1fr))` }}>
+                                {tileLinks.map((l, i) => {
+                                    const v = tile(l.url);
+                                    return (
+                                        <SmartLink key={i} href={l.url} onClick={onClose} {...linkProps(l)} className="group/t relative block h-full min-h-[280px] rounded-2xl overflow-hidden bg-mist-100 isolate">
+                                            {v?.image && (
+                                                <img src={v.image} alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover transition-transform duration-[900ms] ease-[var(--ease-lux)] group-hover/t:scale-[1.06]" />
+                                            )}
+                                            <span aria-hidden="true" className={`absolute inset-0 ${v?.image ? 'bg-gradient-to-t from-black/60 via-black/5 to-transparent' : ''}`} />
+                                            <span className={`absolute inset-x-0 bottom-0 p-4 ${v?.image ? 'text-white' : 'text-ink-900'}`}>
+                                                <span className="block font-display text-[1.35rem] leading-tight">{l.label}</span>
+                                                <span className="mt-1 flex items-center justify-between text-[11px] tracking-[0.12em] uppercase opacity-80">
+                                                    <span><PieceCount n={v?.count} /></span>
+                                                    <Icon name="chevronRight" className="w-3.5 h-3.5 -translate-x-1 opacity-0 transition duration-300 group-hover/t:translate-x-0 group-hover/t:opacity-100" strokeWidth={2} />
+                                                </span>
+                                            </span>
+                                        </SmartLink>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* The most-loved piece */}
+                    {featured && (
+                        <div className="col-span-3">
+                            <SmartLink href={featured.url} onClick={onClose} className="group/f block">
+                                <p className="eyebrow">Most loved</p>
+                                <span className="mt-3 block relative aspect-square rounded-2xl overflow-hidden bg-mist-100">
+                                    {(featured.thumb450 || featured.thumb) && (
+                                        <img src={featured.thumb450 || featured.thumb} alt="" loading="lazy" decoding="async" className="absolute inset-0 w-full h-full object-cover transition-transform duration-[900ms] ease-[var(--ease-lux)] group-hover/f:scale-[1.05]" />
+                                    )}
+                                    {featured.discount_percent ? (
+                                        <span className="absolute top-3 left-3 rounded-full bg-white/90 px-2 py-0.5 text-[10.5px] font-semibold text-promo-700">−{featured.discount_percent}%</span>
+                                    ) : null}
+                                </span>
+                                <span className="mt-3 block text-[14px] leading-snug text-ink-900 line-clamp-2 group-hover/f:underline underline-offset-2 decoration-ink-900/30">{featured.name}</span>
+                                <span className="mt-1 flex items-baseline gap-2 text-[14px]">
+                                    <span className={`font-semibold ${featured.on_sale ? 'text-promo-700' : 'text-ink-900'}`}>{featured.price_text}</span>
+                                    {featured.compare_text && <span className="text-[12px] text-ink-400 line-through">{featured.compare_text}</span>}
+                                    {featured.rating ? <span className="ml-auto text-[12px] text-ink-500">★ {featured.rating}</span> : null}
+                                </span>
+                            </SmartLink>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>

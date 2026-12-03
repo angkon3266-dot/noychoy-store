@@ -31,6 +31,25 @@
             ])
             @break
 
+        @case('collection_edit')
+            @include('admin.appearance.home._texts', ['fields' => [
+                'collection_edit_eyebrow' => 'Small label', 'collection_edit_title' => 'Heading',
+                'collection_edit_subtitle' => 'Line under the heading',
+                'collection_edit_link_label' => '“View all” link text', 'collection_edit_link' => '“View all” goes to',
+            ]])
+            <p class="text-xs text-ink-700/60 mt-4 mb-2">Which collections, in order. The first is the large tile. Leave every box empty to show Pearl Edit, Bridal &amp; Festive, Everyday Earrings and Party Drops. Each tile uses the collection’s own picture, or its best seller’s photo when it has none; the line under the name is the collection’s description.</p>
+            <div class="grid sm:grid-cols-3 gap-2">
+                @foreach(range(1, 6) as $n)
+                    <select name="home[collection_edit_{{ $n }}]" class="input text-sm">
+                        <option value="">Tile {{ $n }} — none</option>
+                        @foreach($homeCollections as $hc)
+                            <option value="{{ $hc->id }}" @selected((string) ($home['collection_edit_'.$n] ?? '') === (string) $hc->id)>Tile {{ $n }} — {{ $hc->name }}</option>
+                        @endforeach
+                    </select>
+                @endforeach
+            </div>
+            @break
+
         @case('picked')
             <p class="text-xs text-ink-700/60">Each visitor gets their own picks from what they told the gift finder, loved, or what others bought alongside. The row hides itself until there are four.</p>
             @include('admin.appearance.home._texts', ['fields' => ['picked_for_you_eyebrow' => 'Small label', 'picked_for_you_title' => 'Heading']])

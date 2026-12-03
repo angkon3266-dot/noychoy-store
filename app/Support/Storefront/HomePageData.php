@@ -71,6 +71,7 @@ class HomePageData
                     ];
                 })->values(),
             ],
+            'collectionEdit' => self::collectionEdit(),
             'featured' => self::featured($featured, $featuredLead),
             'promise' => [
                 'show' => (bool) home_content('show_promise'),
@@ -572,5 +573,35 @@ class HomePageData
         }
 
         return null;
+    }
+
+    /**
+     * "The Earring Edit" (owner, 2026-12-04): picture tiles for the chosen
+     * collections, or the four earring collections when none are chosen.
+     */
+    protected static function collectionEdit(): array
+    {
+        $show = (bool) home_content('show_collection_edit');
+        $ids = collect(range(1, 6))->map(fn ($n) => (int) home_content('collection_edit_'.$n))->filter()->unique()->values();
+
+        $collections = collect();
+        if ($show) {
+            $collections = $ids->isNotEmpty()
+                ? \App\Models\Collection::active()->whereIn('id', $ids)->get()->sortBy(fn ($c) => $ids->search($c->id))->values()
+                : \App\Models\Collection::active()->whereIn('slug', $slugs = ['pearl-edit', 'bridal-festive', 'everyday-earrings', 'party-drops'])->get()
+                    ->sortBy(fn ($c) => array_search($c->slug, $slugs, true))->values();
+        }
+
+        $earrings = \App\Models\Category::active()->where('slug', 'earrings')->first();
+
+        return [
+            'show' => $show && $collections->count() >= 2,
+            'eyebrow' => home_content('collection_edit_eyebrow'),
+            'title' => home_content('collection_edit_title') ?: 'The Earring Edit',
+            'subtitle' => home_content('collection_edit_subtitle'),
+            'linkLabel' => home_content('collection_edit_link_label') ?: 'View all',
+            'link' => home_content('collection_edit_link') ?: ($earrings ? route('category.show', $earrings) : route('shop')),
+            'tiles' => $show && $collections->count() >= 2 ? MenuVisuals::collectionTiles($collections) : [],
+        ];
     }
 }

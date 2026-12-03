@@ -36,6 +36,24 @@ return [
         // Storefront section toggles (Manfare-style template)
         'show_feature_strip' => true,
         'show_categories' => true,
+
+        // Collection edit (2026-12-04): a bento of picture tiles, one per
+        // chosen collection, set up as "The Earring Edit" for the four earring
+        // collections. Tiles 1–6 hold collection ids; all empty = those four
+        // earring collections, found by their slugs. The line under each name
+        // is the collection's own description.
+        'show_collection_edit' => true,
+        'collection_edit_eyebrow' => 'Earrings, by mood',
+        'collection_edit_title' => 'The Earring Edit',
+        'collection_edit_subtitle' => 'Pearl to party, desk to dawat — four ways to wear it.',
+        'collection_edit_link_label' => 'All earrings',
+        'collection_edit_link' => null,         // defaults to the Earrings category, else the shop
+        'collection_edit_1' => null,
+        'collection_edit_2' => null,
+        'collection_edit_3' => null,
+        'collection_edit_4' => null,
+        'collection_edit_5' => null,
+        'collection_edit_6' => null,
         'show_best_selling' => true,
         'show_new_arrivals' => true,
         'show_highlights' => true,
@@ -270,6 +288,7 @@ return [
         'ribbon' => ['label' => 'Reassurance ticker', 'toggle' => 'show_feature_strip', 'hint' => 'The slow-moving strip of trust points under the hero.'],
         'spotlight' => ['label' => 'Collection spotlight', 'toggle' => 'show_spotlight', 'hint' => 'A dark, cinematic band: a looping video, a big headline, spec figures and a button, with the collection’s products under it.'],
         'categories' => ['label' => 'Categories', 'toggle' => 'show_categories', 'hint' => 'Tall picture tiles, one per category.'],
+        'collection_edit' => ['label' => 'Collection edit (The Earring Edit)', 'toggle' => 'show_collection_edit', 'hint' => 'A bento of picture tiles, one per chosen collection, each with its description and piece count.'],
         'picked' => ['label' => 'Picked for you', 'toggle' => 'show_picked_for_you', 'hint' => 'Each visitor sees their own picks. Hides itself until there is enough to show.'],
         'occasions' => ['label' => 'Shop by occasion', 'toggle' => 'show_occasions', 'hint' => 'A list of occasions; on a computer, hovering one shows its photo.'],
         'deals' => ['label' => 'Deals of the Day', 'toggle' => 'show_deals', 'hint' => 'One card per running offer under Offers. Hides itself when none are running.'],
