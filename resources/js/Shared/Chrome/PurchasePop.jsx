@@ -12,14 +12,21 @@ import { t } from '../i18n';
 // the list runs out the pop-up stops; it never loops the same orders round
 // to look busier than the store is.
 //
-// Gentle by design: the first card 12 s into a visit, then one every 35–50 s,
-// at most four per visit (a visit = this browser tab's session), never on the
-// money pages, never over an open dialog, never while the tab is hidden. The
-// close button turns it off for the rest of the visit.
+// Timing (owner, 2026-12-04, after paakhihome.com): the first card 10 s into
+// a visit, then a new one every 15 s, at most five per visit (a visit = this
+// browser tab's session). Each card stays 6.5 s, and a thin bar along its foot
+// drains over that time, so the shopper can see it is about to go; hovering
+// or focusing the card pauses the bar and the card with it. Never on the money
+// pages, never over an open dialog, never while the tab is hidden. The close
+// button turns it off for the rest of the visit.
 
-const FIRST_MS = 12000;
+const FIRST_MS = 10000;
+const EVERY_MS = 15000;
 const SHOW_MS = 6500;
-const MAX_PER_VISIT = 4;
+// Least time between one card leaving and the next arriving (matters only
+// after a hover held a card past its turn).
+const GAP_MS = 2500;
+const MAX_PER_VISIT = 5;
 const KEY = 'nc_pp';
 
 // Pages where a stranger's purchase is a distraction or a worry.
@@ -50,20 +57,6 @@ function overlayOpen() {
         .some((el) => !el.closest('[inert], [aria-hidden="true"]') && el.getClientRects().length > 0);
 }
 
-const between = (a, b) => a + Math.round(Math.random() * (b - a));
-
-function ago(lang, at) {
-    const mins = Math.max(0, Math.floor((Date.now() / 1000 - at) / 60));
-    if (mins < 2) return t(lang, 'pop.now');
-    if (mins < 60) return t(lang, 'pop.mins', { n: mins });
-    const hours = Math.floor(mins / 60);
-    if (hours === 1) return t(lang, 'pop.hour');
-    if (hours < 24) return t(lang, 'pop.hours', { n: hours });
-    const days = Math.floor(hours / 24);
-
-    return days === 1 ? t(lang, 'pop.yesterday') : t(lang, 'pop.days', { n: days });
-}
-
 export default function PurchasePop() {
     const { props, component } = usePage();
     const url = props.chrome?.purchasePop?.url;
@@ -71,9 +64,15 @@ export default function PurchasePop() {
     const lang = 'en';
     const [item, setItem] = useState(null);
     const [visible, setVisible] = useState(false);
+    // Bumped per card so the countdown bar starts over from full.
+    const [seq, setSeq] = useState(0);
+    // Hovered or focused: the countdown (and so the card) waits.
+    const [held, setHeld] = useState(false);
     const pageRef = useRef(component);
-    const hoverRef = useRef(false);
+    const visibleRef = useRef(false);
+    const hiddenAt = useRef(0);
     pageRef.current = component;
+    visibleRef.current = visible;
 
     // Leaving for a quiet page takes the card with it.
     useEffect(() => {
@@ -85,16 +84,18 @@ export default function PurchasePop() {
         const start = readState();
         if (start.off || start.shown >= MAX_PER_VISIT) return undefined;
 
+        // Fetched now, not when the first card is due, so that card lands at
+        // FIRST_MS rather than FIRST_MS plus a round trip.
+        const loading = fetch(url, {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+        })
+            .then(async (res) => (res.ok ? ((await res.json()).items || []) : []))
+            .catch(() => []);
         let items = null;
         let stopped = false;
         const timers = [];
         const later = (fn, ms) => timers.push(setTimeout(fn, ms));
-
-        const hide = () => {
-            // Still being read: give it a moment longer.
-            if (hoverRef.current) return later(hide, 2000);
-            setVisible(false);
-        };
 
         const tick = async () => {
             if (stopped) return;
@@ -104,29 +105,28 @@ export default function PurchasePop() {
                 later(tick, 8000);
                 return;
             }
-
-            if (items === null) {
-                try {
-                    const res = await fetch(url, {
-                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                        credentials: 'same-origin',
-                    });
-                    items = res.ok ? ((await res.json()).items || []) : [];
-                } catch {
-                    items = [];
-                }
+            // The last card is still being read (its countdown is held), or
+            // has only just gone: let it finish leaving before the next.
+            if (visibleRef.current || Date.now() - hiddenAt.current < GAP_MS) {
+                later(tick, 1500);
+                return;
             }
+
+            if (items === null) items = await loading;
             // Out of real orders: stop rather than repeat them.
             if (stopped || s.idx >= items.length) return;
 
             writeState({ ...s, shown: s.shown + 1, idx: s.idx + 1 });
             setItem(items[s.idx]);
+            setSeq((n) => n + 1);
+            setHeld(false);
             setVisible(true);
-            later(hide, SHOW_MS);
-            later(tick, SHOW_MS + between(35000, 50000));
+            // Hiding is the countdown bar's job (onAnimationEnd below), so a
+            // held card and its bar can never disagree.
+            later(tick, EVERY_MS);
         };
 
-        later(tick, start.shown === 0 ? FIRST_MS : between(20000, 30000));
+        later(tick, start.shown === 0 ? FIRST_MS : EVERY_MS);
 
         return () => {
             stopped = true;
@@ -152,14 +152,16 @@ export default function PurchasePop() {
     return (
         <div
             className={`fixed z-[45] left-2.5 right-[5rem] sm:right-auto sm:w-[370px] md:left-5 md:bottom-5 ${lift} transition-[opacity,transform] duration-500 ease-[var(--ease-lux)] motion-reduce:transition-opacity ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}
-            onMouseEnter={() => { hoverRef.current = true; }}
-            onMouseLeave={() => { hoverRef.current = false; }}
+            onMouseEnter={() => setHeld(true)}
+            onMouseLeave={() => setHeld(false)}
+            onFocus={() => setHeld(true)}
+            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHeld(false); }}
             inert={!visible}
             role="complementary"
             aria-label="Recent purchase"
             lang={lang}
         >
-            <div className="relative rounded-2xl bg-white/95 backdrop-blur border border-ink-900/[0.07] shadow-[0_24px_60px_-28px_rgb(0_0_0/0.45)]">
+            <div className={`relative overflow-hidden rounded-2xl bg-white/95 backdrop-blur border border-ink-900/[0.07] shadow-[0_24px_60px_-28px_rgb(0_0_0/0.45)] ${held ? 'pp-held' : ''}`}>
                 <SmartLink
                     href={item.url}
                     onClick={() => setVisible(false)}
@@ -174,8 +176,7 @@ export default function PurchasePop() {
                         <span className="block text-[11.5px] sm:text-[12px] leading-tight text-ink-500 truncate">{who}</span>
                         <span className="mt-1 block text-[13.5px] sm:text-[14px] leading-snug font-medium text-ink-900 truncate group-hover:underline underline-offset-2 decoration-ink-900/30">{item.product}</span>
                         <span className="mt-1.5 flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-[11.5px] text-ink-500 whitespace-nowrap">
-                            <span>{ago(lang, item.at)}</span>
-                            <span aria-hidden="true" className="hidden sm:block w-[3px] h-[3px] rounded-full bg-ink-300" />
+                            {/* No "3 hours ago" (owner, 2026-12-04): just that it is real. */}
                             <span className="inline-flex items-center gap-1 text-success-700 font-medium">
                                 <span aria-hidden="true" className="grid place-items-center w-3.5 h-3.5 rounded-full bg-success-600 text-white">
                                     <Icon name="check" className="w-2.5 h-2.5" strokeWidth={3} />
@@ -194,6 +195,17 @@ export default function PurchasePop() {
                 >
                     <Icon name="close" className="w-3.5 h-3.5" strokeWidth={2} />
                 </button>
+                {/* How long this card has left: drains from full to empty over
+                    SHOW_MS, and its end is what hides the card. */}
+                {visible && (
+                    <span
+                        key={seq}
+                        aria-hidden="true"
+                        className="pp-drain absolute inset-x-0 bottom-0 h-[3px] bg-gold-500/80"
+                        style={{ '--pp-dur': `${SHOW_MS}ms` }}
+                        onAnimationEnd={() => { hiddenAt.current = Date.now(); setVisible(false); }}
+                    />
+                )}
             </div>
         </div>
     );

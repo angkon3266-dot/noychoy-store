@@ -76,25 +76,29 @@ export default function Home(props) {
 
 Home.layout = (page) => <Layout>{page}</Layout>;
 
-/* ── Hero: editorial split, story-style slideshow ───────────────────────── */
-function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
-    const slides = hero.slides || [];
-    const [i, setI] = useState(0);
-    const [paused, setPaused] = useState(false);
-    const [touchX, setTouchX] = useState(null);
-    // Arms the slow zoom one frame after mount, so the first slide drifts in
-    // like the rest instead of starting already zoomed.
-    const [ready, setReady] = useState(false);
-    useEffect(() => {
-        const raf = requestAnimationFrame(() => setReady(true));
-        return () => cancelAnimationFrame(raf);
-    }, []);
+/* ── Hero: a full-width "screensaver" band, then the words ─────────────────── */
+// Owner, 2026-12-04: "rather than story type image/video, keep it flowing like
+// a screensaver - take the full landscape. customer will be able to click any
+// image still and go to that page." So the hero slides (Admin → Appearance →
+// Homepage → Hero) drift right-to-left edge to edge, endlessly, each one a
+// link to its slide's page. Hover (or keyboard focus) holds the flow still;
+// reduced-motion visitors get a still row they can scroll sideways instead.
+//
+// The set is repeated until it is wide enough to cover a large screen, then
+// doubled, and the track slides by exactly half its width (.marquee-track), so
+// the seam never shows. The copies are hidden from screen readers and tabbing.
+const HERO_MIN_TILES = 8;      // fewer slides are repeated up to this
+const HERO_TILE_SECONDS = 7;   // drift time per tile: slow, like a screensaver
 
-    // When an uploaded hero clip may be fetched, on a slide that has a poster
-    // to show meanwhile. Desktop: at once (there is room on the line and the
-    // poster paints first anyway). Phone: after the page has loaded and a
-    // moment of quiet, and only on a connection that is not asking to save
-    // data or crawling on 2G/3G — otherwise the poster is the slide.
+function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
+    const slides = (hero.slides || []).filter((s) => s.image || (s.type === 'video' && s.video?.type === 'file'));
+    const showFinder = giftFinder?.show && giftFinder.budgets?.length;
+
+    // An uploaded clip plays (muted) in its tile. Desktop: at once. Phone:
+    // after the page has loaded and a moment of quiet, and only on a
+    // connection that is not saving data or crawling on 2G/3G — otherwise the
+    // poster is the tile (31 Oct 2026 audit: the bare <video> was the mobile
+    // LCP at 5.7 s).
     const [clipReady, setClipReady] = useState(false);
     useEffect(() => {
         if (typeof window === 'undefined') return;
@@ -108,258 +112,103 @@ function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
         return () => { clearTimeout(timer); window.removeEventListener('load', arm); };
     }, []);
 
-    // Only the current slide (and the one queued behind it) is put in the
-    // DOM. They are all absolutely positioned inside the viewport, so
-    // loading="lazy" does nothing — eight hero images would all be fetched at
-    // first paint, competing with the LCP image and the JS bundle.
-    //
-    // The slide queued behind waits for the window's load event: mounting it
-    // at once fetched a 5.4 MB slide-2 image at high priority during the
-    // first paint (Lighthouse, 2026-11-30).
-    const [warm, setWarm] = useState(false);
-    useEffect(() => {
-        const on = () => setWarm(true);
-        if (document.readyState === 'complete') on(); else window.addEventListener('load', on, { once: true });
-        return () => window.removeEventListener('load', on);
-    }, []);
-    const [mounted, setMounted] = useState(() => new Set([0]));
-    useEffect(() => {
-        setMounted((prev) => {
-            const next = new Set(prev).add(i);
-            if (warm || i > 0) next.add((i + 1) % slides.length);
-            return next.size === prev.size ? prev : next;
-        });
-    }, [i, slides.length, warm]);
+    const set = [];
+    if (slides.length) while (set.length < Math.max(HERO_MIN_TILES, slides.length)) set.push(...slides);
+    const moving = slides.length > 1;
+    const tiles = moving ? [...set, ...set] : slides;
 
-    const go = (k) => setI(((k % slides.length) + slides.length) % slides.length);
-    const many = slides.length > 1;
-    const current = slides[i] || {};
-    const showFinder = giftFinder?.show && giftFinder.budgets?.length;
+    const tile = (s, k) => {
+        const copy = k >= slides.length;  // a repeat: not announced, not tabbable
+        const first = k === 0;
+        const eager = k < 4;
+        const picture = s.image && (
+            <img
+                src={s.image900 || s.image}
+                alt={copy ? '' : s.alt}
+                decoding="async"
+                {...(first ? { fetchPriority: 'high' } : eager ? {} : { loading: 'lazy' })}
+                {...(s.image900 ? { srcSet: `${s.image450 ? `${s.image450} 450w, ` : ''}${s.image900} 900w, ${s.image} 1600w`, sizes: '(min-width: 1536px) 470px, (min-width: 1024px) 400px, (min-width: 640px) 340px, 270px' } : {})}
+                className="absolute inset-0 w-full h-full object-cover object-[50%_30%] transition-transform duration-[1200ms] ease-[var(--ease-lux)] group-hover/tile:scale-[1.04]"
+            />
+        );
+        const inner = (
+            <>
+                {picture}
+                {s.type === 'video' && s.video?.type === 'file' && (!s.image || clipReady) && (
+                    <AutoVideo sound={false} managesSound={false} src={s.video.src} poster={s.image || undefined} muted loop playsInline preload={s.image ? 'metadata' : 'auto'} className="absolute inset-0 w-full h-full object-cover" />
+                )}
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/45 to-transparent pointer-events-none" />
+                {/* No caption: most slides have no description, and one
+                    captioned tile in eight reads as a mistake. The arrow says
+                    "this goes somewhere" on hover. */}
+                {s.link && (
+                    <span aria-hidden="true" className="absolute right-3.5 bottom-3.5 sm:right-5 sm:bottom-5 inline-flex items-center gap-2 rounded-full bg-white/95 pl-3.5 pr-1.5 py-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-900 opacity-0 translate-y-1 transition duration-300 group-hover/tile:opacity-100 group-hover/tile:translate-y-0">
+                        Shop
+                        <span className="grid place-items-center w-6 h-6 rounded-full bg-ink-900 text-white"><Arrow className="w-3 h-3" /></span>
+                    </span>
+                )}
+            </>
+        );
+        const cls = `group/tile relative shrink-0 block h-[330px] sm:h-[420px] lg:h-[460px] xl:h-[500px] 2xl:h-[580px] aspect-[4/5] overflow-hidden rounded-[22px] lg:rounded-[28px] bg-mist-100 ${copy ? 'motion-reduce:hidden' : ''}`;
 
-    // Sound. An uploaded clip follows the site-wide rules (videoSound.js): on
-    // by default, audible from the visitor's first tap (or straight away
-    // where the browser allows), paused when scrolled away. A YouTube/Vimeo
-    // slide keeps its own switch: it starts muted, the speaker button turns
-    // it up, and moving to another slide mutes it again.
-    const pref = useSoundPref();
-    const [soundOn, setSoundOn] = useState(false);
-    const frames = useRef({});
-    useEffect(() => { setSoundOn(false); }, [i]);
-    useEffect(() => {
-        Object.entries(frames.current).forEach(([k, frame]) => {
-            if (!frame?.contentWindow) return;
-            const on = soundOn && Number(k) === i;
-            const kind = slides[k]?.video?.type;
-            const msg = kind === 'youtube'
-                ? [{ event: 'command', func: on ? 'unMute' : 'mute', args: [] }, ...(on ? [{ event: 'command', func: 'setVolume', args: [100] }] : [])]
-                : [{ method: 'setVolume', value: on ? 1 : 0 }];
-            msg.forEach((m) => frame.contentWindow.postMessage(JSON.stringify(m), '*'));
-        });
-    }, [soundOn, i]);
-
-    // The slide timer is the progress bar's own CSS animation: when it ends,
-    // the next slide starts. Pausing the animation pauses the slideshow, and
-    // reduced-motion visitors (no animation) simply get no auto-advance.
-    const progress = (
-        <div className={`flex gap-1.5 ${paused ? 'story-paused' : ''}`} aria-hidden="true">
-            {slides.map((_, k) => (
-                <span key={k} className="relative h-[3px] flex-1 overflow-hidden rounded-full bg-white/35">
-                    {k < i && <span className="absolute inset-0 bg-white" />}
-                    {k === i && <span key={`p${i}`} className="story-fill absolute inset-0 bg-white" style={{ '--story-dur': `${slides[i]?.seconds || 6.5}s` }} onAnimationEnd={() => go(i + 1)} />}
-                </span>
-            ))}
-        </div>
-    );
+        return s.link ? (
+            <SmartLink key={k} href={s.link} className={cls} aria-label={copy ? undefined : (s.alt || 'View this piece')} aria-hidden={copy || undefined} tabIndex={copy ? -1 : undefined}>{inner}</SmartLink>
+        ) : (
+            <div key={k} className={cls} aria-hidden={copy || undefined}>{inner}</div>
+        );
+    };
 
     return (
-        <section className="relative pt-3 sm:pt-5 lg:pt-6" aria-label="Featured">
-            <div className={`${shell} grid lg:grid-cols-12 gap-7 lg:gap-12 items-stretch`}>
-                {/* Copy */}
-                <div className="order-2 lg:order-1 lg:col-span-5 flex flex-col justify-between lg:py-6 xl:py-10">
-                    <div>
-                        <p className="eyebrow flex items-center gap-3 rise-in" style={{ '--d': '.05s' }}>
-                            <span className="h-px w-8 bg-ink-900/25" aria-hidden="true" />
-                            {hero.eyebrow}
-                        </p>
-                        <h1 className="display mt-5 lg:mt-7 text-[2.75rem] sm:text-6xl lg:text-[4.6rem] xl:text-[5.4rem] rise-in [&_span]:italic [&_span]:text-gold-600" style={{ '--d': '.12s' }} dangerouslySetInnerHTML={{ __html: hero.headingHtml }} />
-                        <p className="mt-5 lg:mt-7 max-w-md text-[15px] sm:text-base lg:text-[17px] leading-relaxed text-ink-700/75 rise-in" style={{ '--d': '.2s' }}>{hero.subtitle}</p>
-
-                        <div className="mt-7 lg:mt-9 flex flex-wrap gap-3 rise-in" style={{ '--d': '.28s' }}>
-                            <SmartLink href={hero.ctaLink} className="lux-btn">
-                                {hero.ctaText}
-                                <Arrow />
-                            </SmartLink>
-                            {/* Gift entry point: scrolls to the finder below. */}
-                            {showFinder ? (
-                                <a href="#gift-finder" className="lux-btn-ghost">
-                                    <Icon name="gift" className="w-4 h-4" strokeWidth={1.6} /> {hero.finderLabel || 'Shopping for someone?'}
-                                </a>
-                            ) : hero.secondaryText ? (
-                                <a href={hero.secondaryLink} className="lux-btn-ghost">{hero.secondaryText}</a>
-                            ) : null}
-                        </div>
-                        {showFinder && hero.secondaryText && (
-                            <a href={hero.secondaryLink} className="inline-block mt-5 text-[13px] text-ink-700/80 lux-link lux-link-on rise-in" style={{ '--d': '.34s' }}>{hero.secondaryText}</a>
-                        )}
-                    </div>
-
-                    <div className="mt-9 lg:mt-12 rise-in" style={{ '--d': '.4s' }}>
-                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-ink-700/75 border-t border-ink-900/10 pt-5">
-                            {hasReviews
-                                ? <span className="inline-flex items-center gap-1.5"><span className="flex text-gold-500">{[1, 2, 3, 4, 5].map((s) => <Star key={s} className="w-3.5 h-3.5" />)}</span> Loved by customers</span>
-                                : <span className="inline-flex items-center gap-1.5"><Icon name="shieldCheck" className="w-4 h-4 text-ink-900" strokeWidth={1.5} /> Hand-checked before it ships</span>}
-                            {trust.map((line, k) => (
-                                <span key={k} className="inline-flex items-center gap-1.5">
-                                    <Icon name="check" className="w-3.5 h-3.5 text-ink-900" strokeWidth={2} />
-                                    {line}
-                                </span>
-                            ))}
-                        </div>
-
-                        {/* Desktop filmstrip: every slide, the current one lit. */}
-                        {many && (
-                            <div className="hidden lg:flex mt-7 gap-2.5" role="group" aria-label="Choose a slide">
-                                {slides.slice(0, 6).map((s, k) => (
-                                    <button
-                                        key={k}
-                                        type="button"
-                                        onClick={() => go(k)}
-                                        aria-label={`Show slide ${k + 1}`}
-                                        aria-current={i === k}
-                                        className={`relative w-14 h-14 rounded-xl overflow-hidden transition duration-500 ${i === k ? 'ring-2 ring-ink-900 ring-offset-2 ring-offset-gold-50' : 'opacity-55 hover:opacity-100'}`}
-                                    >
-                                        {s.image && <img src={s.image900 || s.image} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
+        <section className="relative pt-3 sm:pt-5" aria-label="Featured">
+            {slides.length > 0 && (
+                <div className={`marquee overflow-hidden motion-reduce:overflow-x-auto motion-reduce:[scrollbar-width:none] ${moving ? '' : 'flex justify-center'}`}>
+                    <div
+                        className={moving ? 'marquee-track gap-3 sm:gap-4 pr-3 sm:pr-4' : 'flex gap-4'}
+                        style={moving ? { '--marquee-dur': `${set.length * HERO_TILE_SECONDS}s` } : undefined}
+                    >
+                        {tiles.map(tile)}
                     </div>
                 </div>
+            )}
 
-                {/* Canvas */}
-                <div className="order-1 lg:order-2 lg:col-span-7">
-                    <div
-                        className="relative aspect-[4/5] sm:aspect-[5/4] lg:aspect-auto lg:h-full lg:min-h-[600px] xl:min-h-[680px] max-h-[860px] overflow-hidden rounded-[26px] lg:rounded-[32px] bg-mist-100 group"
-                        onMouseEnter={() => setPaused(true)}
-                        onMouseLeave={() => setPaused(false)}
-                        onTouchStart={(e) => { setTouchX(e.changedTouches[0].clientX); setPaused(true); }}
-                        onTouchEnd={(e) => {
-                            if (touchX !== null) {
-                                const dx = e.changedTouches[0].clientX - touchX;
-                                if (Math.abs(dx) > 40) go(dx < 0 ? i + 1 : i - 1);
-                                setTouchX(null);
-                            }
-                            setPaused(false);
-                        }}
-                    >
-                        {slides.map((s, k) => {
-                            const active = slides.length <= 1 || i === k;
-                            const cls = `absolute inset-0 block transition-opacity duration-[1200ms] ease-[var(--ease-lux)] ${active ? 'opacity-100' : 'opacity-0 pointer-events-none'}`;
-                            if (!mounted.has(k)) return <div key={k} className={cls} aria-hidden="true" />;
-                            const inner = s.type === 'video' && s.video?.type === 'file' ? (
-                                // The poster is the frame on screen until the
-                                // clip arrives — and, on a phone, the slide
-                                // itself until the page has loaded and the
-                                // connection looks able to take a 4 MB file
-                                // (clipReady). The 31 Oct 2026 audit had the
-                                // bare <video> as the mobile LCP at 5.7 s.
-                                // With no poster the clip loads as before:
-                                // an empty frame for seconds would be worse.
-                                <>
-                                    {s.image && (
-                                        <img
-                                            src={s.image}
-                                            alt={s.alt}
-                                            decoding="async"
-                                            {...(k > 0 ? { loading: 'lazy' } : { fetchPriority: 'high' })}
-                                            {...(s.image900 ? { srcSet: `${s.image450 ? `${s.image450} 450w, ` : ''}${s.image900} 900w, ${s.image} 1600w`, sizes: '(min-width: 1024px) 58vw, 100vw' } : {})}
-                                            className="absolute inset-0 w-full h-full object-cover object-[50%_30%]"
-                                        />
-                                    )}
-                                    {(!s.image || clipReady) && (
-                                        <AutoVideo enabled={active} sound={!!s.sound} src={s.video.src} poster={s.image || undefined} loop playsInline preload={s.image ? 'metadata' : 'auto'} className="relative w-full h-full object-cover" />
-                                    )}
-                                </>
-                            ) : s.type === 'video' ? (
-                                // Sized to cover the frame like the photos do: a 16:9
-                                // player in a portrait frame would otherwise sit in
-                                // black bars. The container's own size drives it.
-                                <div className="absolute inset-0 overflow-hidden [container-type:size] bg-ink-900">
-                                    <iframe
-                                        ref={(el) => { frames.current[k] = el; }}
-                                        src={s.video.embedUrl}
-                                        title={s.alt || 'Video'}
-                                        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[max(100cqw,177.78cqh)] h-[max(100cqh,56.25cqw)] pointer-events-none"
-                                        {...(k > 0 ? { loading: 'lazy' } : {})}
-                                        allow="autoplay; encrypted-media; picture-in-picture"
-                                        tabIndex={-1}
-                                    />
-                                </div>
-                            ) : (
-                                <img
-                                    src={s.image}
-                                    alt={s.alt}
-                                    decoding="async"
-                                    {...(k > 0 ? { loading: 'lazy' } : { fetchPriority: 'high' })}
-                                    {...(s.image900 ? { srcSet: `${s.image900} 900w, ${s.image} 1600w`, sizes: '(min-width: 1024px) 58vw, 100vw' } : {})}
-                                    className={`w-full h-full object-cover object-[50%_30%] transition-transform duration-[8000ms] ease-out motion-reduce:transition-none ${active && ready ? 'scale-[1.08] motion-reduce:scale-100' : 'scale-100'}`}
-                                />
-                            );
-                            return s.link ? (
-                                <SmartLink key={k} href={s.link} aria-label={s.alt || 'View the collection'} aria-hidden={!active} tabIndex={active ? 0 : -1} className={cls}>{inner}</SmartLink>
-                            ) : (
-                                <div key={k} aria-hidden={!active} className={cls}>{inner}</div>
-                            );
-                        })}
+            <div className={`${shell} mt-8 sm:mt-10 lg:mt-12 grid lg:grid-cols-12 gap-6 lg:gap-12 items-start`}>
+                <div className="lg:col-span-7">
+                    <p className="eyebrow flex items-center gap-3 rise-in" style={{ '--d': '.05s' }}>
+                        <span className="h-px w-8 bg-ink-900/25" aria-hidden="true" />
+                        {hero.eyebrow}
+                    </p>
+                    <h1 className="display mt-4 lg:mt-6 text-[2.6rem] sm:text-6xl lg:text-[4.4rem] xl:text-[5rem] rise-in [&_span]:italic [&_span]:text-gold-600" style={{ '--d': '.12s' }} dangerouslySetInnerHTML={{ __html: hero.headingHtml }} />
+                </div>
 
-                        <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-transparent to-black/35 pointer-events-none" />
-
-                        {many && <div className="absolute top-4 inset-x-4 lg:top-6 lg:inset-x-6">{progress}</div>}
-
-                        {/* Tap zones on phones, Instagram-story style. */}
-                        {many && (
-                            <>
-                                <button type="button" onClick={() => go(i - 1)} aria-label="Previous slide" className="lg:hidden absolute left-0 top-12 bottom-20 w-1/4" />
-                                <button type="button" onClick={() => go(i + 1)} aria-label="Next slide" className="lg:hidden absolute right-0 top-12 bottom-20 w-1/4" />
-                            </>
-                        )}
-
-                        <div className="absolute inset-x-4 bottom-4 lg:inset-x-6 lg:bottom-6 flex items-end justify-between gap-3 pointer-events-none">
-                            {current.link ? (
-                                <SmartLink href={current.link} tabIndex={-1} aria-hidden="true" className="pointer-events-auto glass-dark inline-flex items-center gap-3 rounded-full pl-4 pr-2 py-2 text-white text-[12px] font-medium tracking-[0.08em] uppercase hover:bg-black/50 transition-colors">
-                                    Shop the look
-                                    <span className="grid place-items-center w-8 h-8 rounded-full bg-white text-ink-900"><Arrow className="w-3.5 h-3.5" /></span>
-                                </SmartLink>
-                            ) : <span />}
-                            <div className="pointer-events-auto flex items-center gap-2">
-                                {current.type === 'video' && current.sound && (() => {
-                                    const file = current.video?.type === 'file';
-                                    const audible = file ? pref.wanted && pref.unlocked : soundOn;
-                                    return (
-                                        <button
-                                            type="button"
-                                            onClick={() => (file ? setSoundWanted(!audible) : setSoundOn(!soundOn))}
-                                            aria-pressed={audible}
-                                            aria-label={audible ? 'Turn sound off' : 'Turn sound on'}
-                                            className="grid place-items-center w-11 h-11 rounded-full glass-dark text-white hover:bg-white hover:text-ink-900 transition-colors"
-                                        >
-                                            <SpeakerGlyph on={audible} />
-                                        </button>
-                                    );
-                                })()}
-                            {many && (
-                                <>
-                                    <span className="hidden sm:inline text-white/90 text-[12px] tabular-nums tracking-[0.12em] mr-1">{String(i + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}</span>
-                                    <button type="button" onClick={() => go(i - 1)} aria-label="Previous" className="hidden lg:grid place-items-center w-11 h-11 rounded-full glass-dark text-white hover:bg-white hover:text-ink-900 transition-colors">
-                                        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
-                                    </button>
-                                    <button type="button" onClick={() => go(i + 1)} aria-label="Next" className="hidden lg:grid place-items-center w-11 h-11 rounded-full glass-dark text-white hover:bg-white hover:text-ink-900 transition-colors">
-                                        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
-                                    </button>
-                                </>
-                            )}
-                            </div>
-                        </div>
+                <div className="lg:col-span-5 lg:pt-10">
+                    <p className="max-w-md text-[15px] sm:text-base lg:text-[17px] leading-relaxed text-ink-700/75 rise-in" style={{ '--d': '.2s' }}>{hero.subtitle}</p>
+                    <div className="mt-6 flex flex-wrap gap-3 rise-in" style={{ '--d': '.28s' }}>
+                        <SmartLink href={hero.ctaLink} className="lux-btn">
+                            {hero.ctaText}
+                            <Arrow />
+                        </SmartLink>
+                        {/* Gift entry point: scrolls to the finder below. */}
+                        {showFinder ? (
+                            <a href="#gift-finder" className="lux-btn-ghost">
+                                <Icon name="gift" className="w-4 h-4" strokeWidth={1.6} /> {hero.finderLabel || 'Shopping for someone?'}
+                            </a>
+                        ) : hero.secondaryText ? (
+                            <a href={hero.secondaryLink} className="lux-btn-ghost">{hero.secondaryText}</a>
+                        ) : null}
+                    </div>
+                    {showFinder && hero.secondaryText && (
+                        <a href={hero.secondaryLink} className="inline-block mt-4 text-[13px] text-ink-700/80 lux-link lux-link-on rise-in" style={{ '--d': '.34s' }}>{hero.secondaryText}</a>
+                    )}
+                    <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12px] text-ink-700/75 border-t border-ink-900/10 pt-4 rise-in" style={{ '--d': '.4s' }}>
+                        {hasReviews
+                            ? <span className="inline-flex items-center gap-1.5"><span className="flex text-gold-500">{[1, 2, 3, 4, 5].map((n) => <Star key={n} className="w-3.5 h-3.5" />)}</span> Loved by customers</span>
+                            : <span className="inline-flex items-center gap-1.5"><Icon name="shieldCheck" className="w-4 h-4 text-ink-900" strokeWidth={1.5} /> Hand-checked before it ships</span>}
+                        {trust.map((line, k) => (
+                            <span key={k} className="inline-flex items-center gap-1.5">
+                                <Icon name="check" className="w-3.5 h-3.5 text-ink-900" strokeWidth={2} />
+                                {line}
+                            </span>
+                        ))}
                     </div>
                 </div>
             </div>

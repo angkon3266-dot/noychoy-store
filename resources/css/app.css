@@ -350,9 +350,17 @@ html {
 .story-fill { transform-origin: left; animation: story-fill var(--story-dur, 6s) linear both; }
 .story-paused .story-fill { animation-play-state: paused; }
 
+/* "Just purchased" card countdown (Chrome/PurchasePop.jsx): drains left to
+   right-empty over --pp-dur; its animationend hides the card. Hover/focus
+   (.pp-held) pauses it. Kept under reduced motion: it is a timer, not a
+   flourish, and the card relies on it to close. */
+@keyframes pp-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.pp-drain { transform-origin: left; animation: pp-drain var(--pp-dur, 6.5s) linear forwards; }
+.pp-held .pp-drain { animation-play-state: paused; }
+
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .marquee-track { display: flex; width: max-content; animation: marquee var(--marquee-dur, 38s) linear infinite; }
-.marquee:hover .marquee-track { animation-play-state: paused; }
+.marquee:hover .marquee-track, .marquee:focus-within .marquee-track { animation-play-state: paused; }
 
 @keyframes rise-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 .rise-in { animation: rise-in .9s var(--ease-lux) both; animation-delay: var(--d, 0s); }

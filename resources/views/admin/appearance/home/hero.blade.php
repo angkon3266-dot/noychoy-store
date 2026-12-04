@@ -108,6 +108,7 @@
             <p class="text-xs text-ink-700/50 mb-3">No slides yet — the hero shows your fallback picture and featured products until you add some.</p>
         @endif
 
+        <p class="text-xs text-ink-700/50 mb-3">On the standard homepage the slides drift slowly across the full width of the screen, one after another, and each picture opens its link. The seconds and sound settings below only apply to the Editorial homepage layout.</p>
         <div class="grid sm:grid-cols-2 gap-3 mb-4">
             <div>
                 <label class="label">Seconds each picture stays on screen</label>
