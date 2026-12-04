@@ -202,13 +202,15 @@ Route::get('/cart/ladder-quote', LadderQuoteController::class)
 // Each throttle here counts only its own route (ThrottlePerRoute). Until
 // 4 Dec 2026 they shared one counter per visitor with every other throttled
 // route, so a minute of session-recording uploads used up Place order's ten.
-// The limits are anti-spam for one address, and carrier NAT puts many
-// shoppers behind one: the lock above already stops a double order.
+// Place order and the lead save carry a bot-only ceiling (120/min per
+// address, owner, 4 Dec 2026: "I don't want this limit"): no shopper, nor a
+// carrier NAT full of them, gets near it, while a script flooding fake
+// cash-on-delivery orders still stops. The lock above stops a double order.
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')
-    ->middleware('throttle:20,1')->block(15, 20);
+    ->middleware('throttle:120,1')->block(15, 20);
 Route::post('/checkout/lead', [LeadController::class, 'capture'])->name('checkout.lead')
-    ->middleware('throttle:30,1')->block(15, 20);
+    ->middleware('throttle:120,1')->block(15, 20);
 // The spin wheel holds the session like the two above: a double tap must
 // not spin twice and mint two prizes.
 Route::post('/checkout/spin', SpinWheelController::class)->name('checkout.spin')

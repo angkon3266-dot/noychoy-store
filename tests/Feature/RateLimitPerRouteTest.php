@@ -37,9 +37,20 @@ class RateLimitPerRouteTest extends TestCase
             ->assertStatus(302);   // back to the form with its errors, not a 429
     }
 
+    public function test_a_shopper_retrying_place_order_is_never_refused(): void
+    {
+        // Owner, 4 Dec 2026: no limit a real shopper can reach. Sixty tries in
+        // a minute is far past anyone tapping, and still goes through.
+        for ($i = 0; $i < 60; $i++) {
+            $this->from(route('checkout'))->withHeader('X-Inertia', 'true')
+                ->post(route('checkout.store'), ['name' => '', 'phone' => '', 'address' => ''])
+                ->assertSessionDoesntHaveErrors('throttle');
+        }
+    }
+
     public function test_a_refused_place_order_goes_back_to_the_checkout_with_a_message(): void
     {
-        for ($i = 0; $i < 20; $i++) {
+        for ($i = 0; $i < 120; $i++) {
             $this->from(route('checkout'))->withHeader('X-Inertia', 'true')
                 ->post(route('checkout.store'), ['name' => '', 'phone' => '', 'address' => '']);
         }
@@ -52,7 +63,7 @@ class RateLimitPerRouteTest extends TestCase
 
     public function test_a_script_still_gets_a_plain_429(): void
     {
-        for ($i = 0; $i < 20; $i++) {
+        for ($i = 0; $i < 120; $i++) {
             $this->post(route('checkout.store'), []);
         }
 
