@@ -12,21 +12,21 @@ import { t } from '../i18n';
 // the list runs out the pop-up stops; it never loops the same orders round
 // to look busier than the store is.
 //
-// Timing (owner, 2026-12-04, after paakhihome.com): the first card 10 s into
-// a visit, then a new one every 15 s, at most five per visit (a visit = this
-// browser tab's session). Each card stays 6.5 s, and a thin bar along its foot
+// Timing (owner, 2026-12-04, evening): the first card 12 s into a visit, then
+// a new one every 30 s, at most four per visit (a visit = this browser tab's
+// session). Each card stays 3 s, and a thin bar along its foot
 // drains over that time, so the shopper can see it is about to go; hovering
 // or focusing the card pauses the bar and the card with it. Never on the money
 // pages, never over an open dialog, never while the tab is hidden. The close
 // button turns it off for the rest of the visit.
 
-const FIRST_MS = 10000;
-const EVERY_MS = 15000;
-const SHOW_MS = 6500;
+const FIRST_MS = 12000;
+const EVERY_MS = 30000;
+const SHOW_MS = 3000;
 // Least time between one card leaving and the next arriving (matters only
 // after a hover held a card past its turn).
 const GAP_MS = 2500;
-const MAX_PER_VISIT = 5;
+const MAX_PER_VISIT = 4;
 const KEY = 'nc_pp';
 
 // Pages where a stranger's purchase is a distraction or a worry.
@@ -151,7 +151,7 @@ export default function PurchasePop() {
 
     return (
         <div
-            className={`fixed z-[45] left-2.5 right-[5rem] sm:right-auto sm:w-[370px] md:left-5 md:bottom-5 ${lift} transition-[opacity,transform] duration-500 ease-[var(--ease-lux)] motion-reduce:transition-opacity ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}
+            className={`fixed z-[45] left-2.5 w-[min(300px,calc(100vw-5.5rem))] sm:w-[min(320px,calc(100vw-6rem))] md:left-5 md:bottom-5 ${lift} transition-[opacity,transform] duration-500 ease-[var(--ease-lux)] motion-reduce:transition-opacity ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}
             onMouseEnter={() => setHeld(true)}
             onMouseLeave={() => setHeld(false)}
             onFocus={() => setHeld(true)}
@@ -161,25 +161,25 @@ export default function PurchasePop() {
             aria-label="Recent purchase"
             lang={lang}
         >
-            <div className={`relative overflow-hidden rounded-2xl bg-white/95 backdrop-blur border border-ink-900/[0.07] shadow-[0_24px_60px_-28px_rgb(0_0_0/0.45)] ${held ? 'pp-held' : ''}`}>
+            <div className={`relative overflow-hidden rounded-xl bg-white/95 backdrop-blur border border-ink-900/[0.07] shadow-[0_24px_60px_-28px_rgb(0_0_0/0.45)] ${held ? 'pp-held' : ''}`}>
                 <SmartLink
                     href={item.url}
                     onClick={() => setVisible(false)}
-                    className="group flex items-center gap-3 sm:gap-3.5 p-2 sm:p-2.5 pr-8 sm:pr-10"
+                    className="group flex items-center gap-2.5 p-1.5 sm:p-2 pr-7 sm:pr-8"
                 >
-                    <span className="shrink-0 w-14 h-14 sm:w-[68px] sm:h-[68px] rounded-xl overflow-hidden bg-mist-100">
+                    <span className="shrink-0 w-11 h-11 sm:w-12 sm:h-12 rounded-lg overflow-hidden bg-mist-100">
                         {item.image && (
-                            <img src={item.image} alt="" width="68" height="68" loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                            <img src={item.image} alt="" width="48" height="48" loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                         )}
                     </span>
                     <span className="min-w-0 flex-1">
-                        <span className="block text-[11.5px] sm:text-[12px] leading-tight text-ink-500 truncate">{who}</span>
-                        <span className="mt-1 block text-[13.5px] sm:text-[14px] leading-snug font-medium text-ink-900 truncate group-hover:underline underline-offset-2 decoration-ink-900/30">{item.product}</span>
-                        <span className="mt-1.5 flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-[11.5px] text-ink-500 whitespace-nowrap">
+                        <span className="block text-[10.5px] sm:text-[11px] leading-tight text-ink-500 truncate">{who}</span>
+                        <span className="mt-0.5 block text-[12.5px] sm:text-[13px] leading-snug font-medium text-ink-900 truncate group-hover:underline underline-offset-2 decoration-ink-900/30">{item.product}</span>
+                        <span className="mt-1 flex items-center gap-1.5 text-[10.5px] sm:text-[11px] text-ink-500 whitespace-nowrap">
                             {/* No "3 hours ago" (owner, 2026-12-04): just that it is real. */}
                             <span className="inline-flex items-center gap-1 text-success-700 font-medium">
-                                <span aria-hidden="true" className="grid place-items-center w-3.5 h-3.5 rounded-full bg-success-600 text-white">
-                                    <Icon name="check" className="w-2.5 h-2.5" strokeWidth={3} />
+                                <span aria-hidden="true" className="grid place-items-center w-3 h-3 rounded-full bg-success-600 text-white">
+                                    <Icon name="check" className="w-2 h-2" strokeWidth={3} />
                                 </span>
                                 {t(lang, 'pop.verified')}
                             </span>
@@ -191,9 +191,9 @@ export default function PurchasePop() {
                     onClick={dismiss}
                     aria-label={t(lang, 'pop.close')}
                     title={t(lang, 'pop.close')}
-                    className="absolute top-1 right-1 sm:top-1.5 sm:right-1.5 grid place-items-center w-8 h-8 rounded-full text-ink-400 hover:text-ink-900 hover:bg-ink-900/[0.05] transition-colors"
+                    className="absolute top-0.5 right-0.5 grid place-items-center w-7 h-7 rounded-full text-ink-400 hover:text-ink-900 hover:bg-ink-900/[0.05] transition-colors"
                 >
-                    <Icon name="close" className="w-3.5 h-3.5" strokeWidth={2} />
+                    <Icon name="close" className="w-3 h-3" strokeWidth={2} />
                 </button>
                 {/* How long this card has left: drains from full to empty over
                     SHOW_MS, and its end is what hides the card. */}
