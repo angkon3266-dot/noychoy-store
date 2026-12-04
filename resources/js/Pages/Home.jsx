@@ -81,12 +81,18 @@ Home.layout = (page) => <Layout>{page}</Layout>;
 // a screensaver - take the full landscape. customer will be able to click any
 // image still and go to that page." So the hero slides (Admin → Appearance →
 // Homepage → Hero) drift right-to-left edge to edge, endlessly, each one a
-// link to its slide's page. Hover (or keyboard focus) holds the flow still;
-// reduced-motion visitors get a still row they can scroll sideways instead.
+// link to its slide's page. Hover (or keyboard focus) holds the flow still.
+//
+// Owner, 2026-12-04: "I need to be able to swipe it faster, move it back or
+// forward". So the band is steered by hand as well (HeroBand): a swipe or a
+// mouse drag moves it at once, 1:1 with the finger, and a flick carries on
+// with momentum in either direction; on larger screens round arrows step it
+// one tile back or forward. The drift picks up again shortly after.
+// Reduced-motion visitors get no drift, only the hand controls.
 //
 // The set is repeated until it is wide enough to cover a large screen, then
-// doubled, and the track slides by exactly half its width (.marquee-track), so
-// the seam never shows. The copies are hidden from screen readers and tabbing.
+// doubled, and the band wraps by exactly half its width, so the seam never
+// shows. The copies are hidden from screen readers and tabbing.
 const HERO_MIN_TILES = 8;      // fewer slides are repeated up to this
 const HERO_TILE_SECONDS = 7;   // drift time per tile: slow, like a screensaver
 
@@ -126,6 +132,7 @@ function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
                 src={s.image900 || s.image}
                 alt={copy ? '' : s.alt}
                 decoding="async"
+                draggable={false}
                 {...(first ? { fetchPriority: 'high' } : eager ? {} : { loading: 'lazy' })}
                 {...(s.image900 ? { srcSet: `${s.image450 ? `${s.image450} 450w, ` : ''}${s.image900} 900w, ${s.image} 1600w`, sizes: '(min-width: 1536px) 470px, (min-width: 1024px) 400px, (min-width: 640px) 340px, 270px' } : {})}
                 className="absolute inset-0 w-full h-full object-cover object-[50%_30%] transition-transform duration-[1200ms] ease-[var(--ease-lux)] group-hover/tile:scale-[1.04]"
@@ -149,10 +156,10 @@ function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
                 )}
             </>
         );
-        const cls = `group/tile relative shrink-0 block h-[330px] sm:h-[420px] lg:h-[460px] xl:h-[500px] 2xl:h-[580px] aspect-[4/5] overflow-hidden rounded-[22px] lg:rounded-[28px] bg-mist-100 ${copy ? 'motion-reduce:hidden' : ''}`;
+        const cls = `group/tile relative shrink-0 block h-[330px] sm:h-[420px] lg:h-[460px] xl:h-[500px] 2xl:h-[580px] aspect-[4/5] overflow-hidden rounded-[22px] lg:rounded-[28px] bg-mist-100`;
 
         return s.link ? (
-            <SmartLink key={k} href={s.link} className={cls} aria-label={copy ? undefined : (s.alt || 'View this piece')} aria-hidden={copy || undefined} tabIndex={copy ? -1 : undefined}>{inner}</SmartLink>
+            <SmartLink key={k} href={s.link} className={cls} draggable={false} aria-label={copy ? undefined : (s.alt || 'View this piece')} aria-hidden={copy || undefined} tabIndex={copy ? -1 : undefined}>{inner}</SmartLink>
         ) : (
             <div key={k} className={cls} aria-hidden={copy || undefined}>{inner}</div>
         );
@@ -160,16 +167,9 @@ function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
 
     return (
         <section className="relative pt-3 sm:pt-5" aria-label="Featured">
-            {slides.length > 0 && (
-                <div className={`marquee overflow-hidden motion-reduce:overflow-x-auto motion-reduce:[scrollbar-width:none] ${moving ? '' : 'flex justify-center'}`}>
-                    <div
-                        className={moving ? 'marquee-track gap-3 sm:gap-4 pr-3 sm:pr-4' : 'flex gap-4'}
-                        style={moving ? { '--marquee-dur': `${set.length * HERO_TILE_SECONDS}s` } : undefined}
-                    >
-                        {tiles.map(tile)}
-                    </div>
-                </div>
-            )}
+            {slides.length > 0 && (moving
+                ? <HeroBand tiles={tiles} perSet={set.length} render={tile} />
+                : <div className="flex justify-center">{tiles.map(tile)}</div>)}
 
             <div className={`${shell} mt-8 sm:mt-10 lg:mt-12 grid lg:grid-cols-12 gap-6 lg:gap-12 items-start`}>
                 <div className="lg:col-span-7">
@@ -213,6 +213,186 @@ function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
                 </div>
             </div>
         </section>
+    );
+}
+
+/* ── The hero band's motion: drift, swipe, drag, arrows ───────────────────── */
+// The track is moved with a transform from one requestAnimationFrame loop, not
+// a CSS animation, so a finger can take over mid-drift and let go into
+// momentum. `x` is how far the track has travelled left; it wraps by the width
+// of one set (half the track), so the loop is endless both ways.
+const BAND_FRICTION = 0.0045;   // momentum decay per ms (higher stops sooner)
+const BAND_RESUME_MS = 1800;    // quiet time after a touch before the drift resumes
+const BAND_STEP_MS = 420;       // an arrow press glides one tile in this long
+
+function HeroBand({ tiles, perSet, render }) {
+    const view = useRef(null);
+    const track = useRef(null);
+    const m = useRef({
+        x: 0, v: 0, half: 0, step: 0, speed: 0,
+        drag: null, hover: false, focus: false, glide: null, quietUntil: 0, moved: false, still: false, onScreen: true,
+    });
+
+    useEffect(() => {
+        const st = m.current;
+        const el = view.current;
+        const tr = track.current;
+        if (!el || !tr) return undefined;
+        st.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        const measure = () => {
+            st.half = tr.scrollWidth / 2;
+            const first = tr.children[0];
+            const second = tr.children[1];
+            st.step = first && second ? second.offsetLeft - first.offsetLeft : (first?.offsetWidth || 300);
+            st.speed = st.half / (perSet * HERO_TILE_SECONDS * 1000);   // px per ms, as before
+        };
+        measure();
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+        ro?.observe(tr);
+
+        // Nothing to animate while the band is off screen.
+        const io = typeof IntersectionObserver !== 'undefined'
+            ? new IntersectionObserver(([e]) => { st.onScreen = e.isIntersecting; })
+            : null;
+        io?.observe(el);
+
+        let raf = 0;
+        let last = performance.now();
+        const frame = (now) => {
+            const dt = Math.min(48, now - last);
+            last = now;
+            if (st.onScreen && st.half > 0) {
+                if (st.drag) {
+                    // the finger owns it
+                } else if (st.glide) {
+                    const g = st.glide;
+                    const t = Math.min(1, (now - g.t0) / BAND_STEP_MS);
+                    const ease = 1 - Math.pow(1 - t, 3);
+                    st.x = g.from + (g.to - g.from) * ease;
+                    if (t >= 1) { st.glide = null; st.quietUntil = now + BAND_RESUME_MS; }
+                } else if (Math.abs(st.v) > 0.02) {
+                    st.x += st.v * dt;
+                    st.v *= Math.exp(-BAND_FRICTION * dt);
+                    if (Math.abs(st.v) <= 0.02) st.quietUntil = now + BAND_RESUME_MS;
+                } else if (!st.still && !st.hover && !st.focus && now >= st.quietUntil) {
+                    st.x += st.speed * dt;
+                }
+                const shown = ((st.x % st.half) + st.half) % st.half;
+                tr.style.transform = `translate3d(${-shown}px,0,0)`;
+            }
+            raf = requestAnimationFrame(frame);
+        };
+        raf = requestAnimationFrame(frame);
+
+        return () => { cancelAnimationFrame(raf); ro?.disconnect(); io?.disconnect(); };
+    }, [perSet, tiles.length]);
+
+    // ── Hand controls ──────────────────────────────────────────────────────
+    // touch-action: pan-y leaves vertical page scrolling to the browser and
+    // hands sideways movement to us. A press only becomes a drag once it has
+    // moved sideways, so a plain tap still opens the tile's page.
+    const onPointerDown = (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        const st = m.current;
+        st.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, start: st.x, live: false, pts: [[e.timeStamp, e.clientX]] };
+        st.moved = false;
+    };
+    const onPointerMove = (e) => {
+        const st = m.current;
+        const d = st.drag;
+        if (!d || d.id !== e.pointerId) return;
+        const dx = e.clientX - d.x0;
+        if (!d.live) {
+            if (Math.abs(dx) < 6) return;
+            if (Math.abs(e.clientY - d.y0) > Math.abs(dx)) { st.drag = null; return; }   // a vertical scroll
+            d.live = true;
+            st.moved = true;
+            st.glide = null;
+            st.v = 0;
+            d.start = st.x;
+            d.x0 = e.clientX;
+            try { view.current.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        }
+        st.x = d.start - (e.clientX - d.x0);
+        d.pts.push([e.timeStamp, e.clientX]);
+        if (d.pts.length > 6) d.pts.shift();
+    };
+    const onPointerUp = (e) => {
+        const st = m.current;
+        const d = st.drag;
+        if (!d || d.id !== e.pointerId) return;
+        st.drag = null;
+        if (!d.live) return;
+        // Flick speed from the last ~100ms of movement.
+        const recent = d.pts.filter(([t]) => e.timeStamp - t < 100);
+        const pts = recent.length > 1 ? recent : d.pts.slice(-2);
+        if (pts.length > 1) {
+            const [t0, x0] = pts[0];
+            const [t1, x1] = pts[pts.length - 1];
+            const v = t1 > t0 ? -(x1 - x0) / (t1 - t0) : 0;
+            st.v = Math.max(-6, Math.min(6, v));
+        }
+        st.quietUntil = performance.now() + BAND_RESUME_MS;
+    };
+    // A drag must not also open the tile it started on.
+    const onClickCapture = (e) => {
+        if (m.current.moved) { e.preventDefault(); e.stopPropagation(); m.current.moved = false; }
+    };
+
+    const nudge = (dir) => {
+        const st = m.current;
+        st.v = 0;
+        const from = st.x;
+        // Land on a tile edge so the arrows step cleanly, one tile at a time.
+        const base = st.step ? Math.round((st.glide ? st.glide.to : from) / st.step) * st.step : from;
+        st.glide = { from, to: base + dir * (st.step || 300), t0: performance.now() };
+    };
+
+    const arrow = (dir) => (
+        <button
+            type="button"
+            onClick={() => nudge(dir)}
+            aria-label={dir < 0 ? 'Previous' : 'Next'}
+            className={`hidden sm:grid absolute top-1/2 -translate-y-1/2 ${dir < 0 ? 'left-3 lg:left-5' : 'right-3 lg:right-5'} z-10 place-items-center w-11 h-11 rounded-full bg-white/90 text-ink-900 shadow-[0_6px_20px_-6px_rgba(0,0,0,.35)] backdrop-blur transition hover:bg-white hover:scale-105 focus-visible:outline-2 focus-visible:outline-ink-900`}
+        >
+            <Arrow className={`w-4 h-4 ${dir < 0 ? 'rotate-180' : ''}`} />
+        </button>
+    );
+
+    return (
+        <div
+            className="relative"
+            onPointerEnter={(e) => { if (e.pointerType === 'mouse') m.current.hover = true; }}
+            onPointerLeave={(e) => { if (e.pointerType === 'mouse') m.current.hover = false; }}
+            // Keyboard focus holds the drift (a mouse click on an arrow does not).
+            onFocus={(e) => { let kb = true; try { kb = e.target.matches(':focus-visible'); } catch { /* old browser */ } m.current.focus = kb; }}
+            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) m.current.focus = false; }}
+            onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') { e.preventDefault(); nudge(-1); }
+                if (e.key === 'ArrowRight') { e.preventDefault(); nudge(1); }
+            }}
+        >
+            <div
+                ref={view}
+                className="overflow-hidden touch-pan-y select-none cursor-grab active:cursor-grabbing"
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerUp}
+                onPointerCancel={onPointerUp}
+                onClickCapture={onClickCapture}
+                onDragStart={(e) => e.preventDefault()}
+                // Keyboard focus on a tile scrolls this box natively; the
+                // transform does the moving, so keep that scroll at zero.
+                onScroll={(e) => { e.currentTarget.scrollLeft = 0; }}
+            >
+                <div ref={track} className="flex w-max gap-3 sm:gap-4 pr-3 sm:pr-4 will-change-transform">
+                    {tiles.map(render)}
+                </div>
+            </div>
+            {arrow(-1)}
+            {arrow(1)}
+        </div>
     );
 }
 
