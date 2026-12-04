@@ -355,7 +355,7 @@ html {
    (.pp-held) pauses it. Kept under reduced motion: it is a timer, not a
    flourish, and the card relies on it to close. */
 @keyframes pp-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
-.pp-drain { transform-origin: left; animation: pp-drain var(--pp-dur, 6.5s) linear forwards; }
+.pp-drain { transform-origin: left; animation: pp-drain var(--pp-dur, 3s) linear forwards; }
 .pp-held .pp-drain { animation-play-state: paused; }
 
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
