@@ -169,10 +169,8 @@ class MetaCredentialsTest extends TestCase
         $admin = User::create([
             'name' => 'A', 'email' => 'a@b.c', 'password' => bcrypt('x'), 'role' => 'admin',
         ]);
-        $this->settings()->setSecurityPassword('p');
 
         $html = $this->actingAs($admin)
-            ->withSession(['meta_unlocked_at' => now()->toIso8601String()])
             ->get('/admin/meta')->assertOk()->getContent();
 
         // This is the regression: it used to say "expires soon" at 45 days out.
@@ -188,10 +186,8 @@ class MetaCredentialsTest extends TestCase
         $admin = User::create([
             'name' => 'A', 'email' => 'a@b.c', 'password' => bcrypt('x'), 'role' => 'admin',
         ]);
-        $this->settings()->setSecurityPassword('p');
 
         $html = $this->actingAs($admin)
-            ->withSession(['meta_unlocked_at' => now()->toIso8601String()])
             ->get('/admin/meta')->assertOk()->getContent();
 
         $this->assertStringContainsString('Facebook connection token', $html);

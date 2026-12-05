@@ -33,6 +33,11 @@ class AdminScreensSmokeTest extends TestCase
      * @var array<string, array<int, int>>
      */
     protected array $expected = [
+        // Facebook login hand-offs: with no Meta app configured (and, for the
+        // callback, no code/state from Facebook) they refuse, as they should.
+        // They used to be hidden behind the module's own password page.
+        'admin.meta.oauth.redirect' => [422],
+        'admin.meta.oauth.callback' => [422],
     ];
 
     public function test_every_parameterless_admin_screen_renders(): void

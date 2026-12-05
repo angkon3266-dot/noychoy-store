@@ -235,60 +235,6 @@ class MetaSettings
             && $this->hasToken();
     }
 
-    // ── Secondary security gate ────────────────────────────────────────────
-
-    public function hasSecurityPassword(): bool
-    {
-        return filled($this->get('security_password'));
-    }
-
-    public function setSecurityPassword(string $plain): void
-    {
-        $this->update(['security_password' => Hash::make($plain)]);
-    }
-
-    public function checkSecurityPassword(string $plain): bool
-    {
-        $hash = $this->get('security_password');
-
-        return filled($hash) && Hash::check($plain, $hash);
-    }
-
-    public function isLockedOut(): bool
-    {
-        $until = $this->get('lock_until');
-
-        return $until && now()->lt($until);
-    }
-
-    public function lockedUntil(): ?\Illuminate\Support\Carbon
-    {
-        $until = $this->get('lock_until');
-
-        return $until ? \Illuminate\Support\Carbon::parse($until) : null;
-    }
-
-    public function registerFailedAttempt(): void
-    {
-        $attempts = (int) $this->get('failed_attempts') + 1;
-        $max = (int) config('meta.security.max_attempts', 5);
-
-        $changes = ['failed_attempts' => $attempts];
-        if ($attempts >= $max) {
-            $changes['lock_until'] = now()
-                ->addMinutes((int) config('meta.security.lockout_minutes', 15))
-                ->toIso8601String();
-            $changes['failed_attempts'] = 0;
-        }
-
-        $this->update($changes);
-    }
-
-    public function clearFailedAttempts(): void
-    {
-        $this->update(['failed_attempts' => 0, 'lock_until' => null]);
-    }
-
     public function markSyncedNow(): void
     {
         $this->update(['last_sync_at' => now()->toIso8601String()]);

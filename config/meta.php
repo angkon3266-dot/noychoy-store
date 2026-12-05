@@ -87,13 +87,6 @@ return [
         'worker_php' => env('META_SYNC_WORKER_PHP'),
     ],
 
-    // Secondary security gate (extra password wall on the Meta menu).
-    'security' => [
-        'max_attempts' => 5,
-        'lockout_minutes' => 15,
-        'session_ttl' => (int) env('META_UNLOCK_TTL', 120), // minutes an unlock lasts
-    ],
-
     // Catalog field defaults.
     'defaults' => [
         'condition' => 'new',

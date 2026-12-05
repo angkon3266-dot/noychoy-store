@@ -30,7 +30,6 @@ class MetaPastedTokenExpiryTest extends TestCase
 
         // Connected by Facebook login, three days from expiry.
         $s = $this->settings();
-        $s->setSecurityPassword('p'); // the Meta lock needs one before it honours an unlock
         $s->setToken('old-user-token');
         $s->update([
             'enabled' => true,
@@ -56,7 +55,7 @@ class MetaPastedTokenExpiryTest extends TestCase
     /** Past the Meta module's secondary lock, which otherwise bounces every request. */
     protected function unlocked(): static
     {
-        return $this->actingAs($this->admin())->withSession(['meta_unlocked_at' => now()->toIso8601String()]);
+        return $this->actingAs($this->admin());
     }
 
     protected function paste(?string $token): void

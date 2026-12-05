@@ -190,7 +190,6 @@ class MetaCapiPayloadTest extends TestCase
         ]);
 
         $save = fn (array $extra) => $this->actingAs($admin)
-            ->withSession(['meta_unlocked_at' => now()->toIso8601String()])
             ->post(route('admin.meta.tracking.save'), $extra + ['pixel_id' => '1234567890']);
 
         $save(['country' => 'gb']);
@@ -209,7 +208,6 @@ class MetaCapiPayloadTest extends TestCase
         ]);
 
         $html = $this->actingAs($admin)
-            ->withSession(['meta_unlocked_at' => now()->toIso8601String()])
             ->get(route('admin.meta.tracking'))
             ->assertOk()
             ->getContent();
@@ -227,7 +225,6 @@ class MetaCapiPayloadTest extends TestCase
         ]);
 
         $this->actingAs($admin)
-            ->withSession(['meta_unlocked_at' => now()->toIso8601String()])
             ->post(route('admin.meta.tracking.save'), ['pixel_id' => '1234567890', 'country' => 'zz'])
             ->assertSessionHasErrors('country');
     }

@@ -211,6 +211,6 @@ class MetaReceivedEventsTest extends TestCase
     /** Signed in, and past the Meta area's second password. */
     private function unlocked(User $admin): static
     {
-        return $this->actingAs($admin)->withSession(['meta_unlocked_at' => now()->toIso8601String()]);
+        return $this->actingAs($admin);
     }
 }

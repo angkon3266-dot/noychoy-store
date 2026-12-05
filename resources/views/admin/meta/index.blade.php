@@ -317,7 +317,6 @@
                 @if($configured)
                     <form action="{{ route('admin.meta.disconnect') }}" method="POST" onsubmit="return confirm('Disconnect Meta? Credentials cleared, sync history kept.')">@csrf<button class="btn-outline w-full text-red-600">Disconnect</button></form>
                 @endif
-                <form action="{{ route('admin.meta.lock') }}" method="POST">@csrf<button class="text-xs text-ink-700/50 hover:underline">🔒 Lock module</button></form>
             </div>
         </div>
     </div>
@@ -438,18 +437,6 @@
         @if($batch)<script>window.__metaBatch = @json($batch);</script>@endif
     </div>
 
-    {{-- ── Security password ────────────────────────────────────────────── --}}
-    <div class="card p-5">
-        <h3 class="font-semibold mb-3">Security password</h3>
-        <p class="text-sm text-ink-700/60 mb-3">The separate password that unlocks this module. Does not affect your login password.</p>
-        <form action="{{ route('admin.meta.password.update') }}" method="POST" class="grid sm:grid-cols-3 gap-3">
-            @csrf
-            <div><label class="label">Current</label><input type="password" name="current_password" class="input" autocomplete="off"></div>
-            <div><label class="label">New</label><input type="password" name="new_password" class="input" autocomplete="new-password"></div>
-            <div><label class="label">Confirm new</label><input type="password" name="new_password_confirmation" class="input" autocomplete="new-password"></div>
-            <div class="sm:col-span-3"><button class="btn-outline">Update security password</button></div>
-        </form>
-    </div>
 </div>
 
 <script>

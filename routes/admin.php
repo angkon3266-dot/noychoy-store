@@ -25,7 +25,6 @@ use App\Http\Controllers\Admin\MetaConnectionController;
 use App\Http\Controllers\Admin\MetaIntegrationController;
 use App\Http\Controllers\Admin\MetaOAuthController;
 use App\Http\Controllers\Admin\MetaQueueController;
-use App\Http\Controllers\Admin\MetaSecurityController;
 use App\Http\Controllers\Admin\MetaSyncLogController;
 use App\Http\Controllers\Admin\MetaTrackingController;
 use App\Http\Controllers\Admin\NotificationController;
@@ -391,17 +390,14 @@ Route::middleware('admin')->group(function () {
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
 
     // ── Meta Integration (Super Admin only) ────────────────────────────────
-    // The unlock/security routes are reachable without the secondary password;
-    // everything else sits behind the `meta.gate` wall.
+    // Everything sits behind `meta.gate`, which admits role=admin only. The
+    // module's own extra password is gone (owner, 2026-12-05); its old unlock
+    // address just opens the module, for any bookmark still pointing at it.
     Route::prefix('meta')->name('meta.')->group(function () {
-        // Security wall (reachable without the secondary password).
-        Route::get('unlock', [MetaSecurityController::class, 'show'])->name('unlock');
-        Route::post('unlock', [MetaSecurityController::class, 'unlock'])->name('unlock.submit');
-        Route::post('security-password', [MetaSecurityController::class, 'updatePassword'])->name('password.update');
-        Route::post('lock', [MetaSecurityController::class, 'lock'])->name('lock');
+        Route::redirect('unlock', '/admin/meta')->name('unlock');
 
         // Single-product actions triggered from the product edit page — admin-only
-        // but outside the password wall so they work inline (they only queue a
+        // and outside the gate so they work inline (they only queue a
         // job, never expose credentials).
         Route::post('sync/{product}', [MetaIntegrationController::class, 'syncSingle'])->name('sync-single');
         Route::post('remove/{product}', [MetaIntegrationController::class, 'removeSingle'])->name('remove-single');

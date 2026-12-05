@@ -93,40 +93,26 @@ class MetaTokenHealthTest extends TestCase
         $this->assertSame($expected === 'ok' ? 'ok' : 'expiring', $health);
     }
 
-    // ── The security gate's idle timeout ────────────────────────────────────
+    // ── The gate: admin login only, no module password (2026-12-05) ─────────
 
-    public function test_the_module_locks_again_once_the_session_goes_idle(): void
+    public function test_an_admin_goes_straight_into_the_meta_module(): void
     {
-        $ttl = (int) config('meta.security.session_ttl', 120);
+        $admin = User::create(['name' => 'A', 'email' => 'a@b.c', 'password' => bcrypt('x'), 'role' => 'admin']);
 
-        // Within the window the unlock still counts…
-        $fresh = Carbon::parse(now()->subMinutes($ttl - 5)->toIso8601String());
-        $this->assertTrue($fresh->gt(now()->subMinutes($ttl)));
+        // No unlock in the session, and even with an old module password stored.
+        $this->settings()->update(['security_password' => bcrypt('old-gate-pass')]);
+        $this->actingAs($admin)->get('/admin/meta')->assertOk()
+            ->assertDontSee('Lock module')
+            ->assertDontSee('Security password');
 
-        // …and past it, it must not. Before the fix this was always "unlocked",
-        // so the Meta module's password wall never re-armed.
-        $stale = Carbon::parse(now()->subMinutes($ttl + 5)->toIso8601String());
-        $this->assertFalse($stale->gt(now()->subMinutes($ttl)));
+        // The old unlock address just opens the module.
+        $this->actingAs($admin)->get('/admin/meta/unlock')->assertRedirect('/admin/meta');
     }
 
-    public function test_an_idle_session_is_sent_back_to_the_unlock_screen(): void
+    public function test_a_manager_is_still_kept_out(): void
     {
-        $admin = User::create([
-            'name' => 'A', 'email' => 'a@b.c', 'password' => bcrypt('x'), 'role' => 'admin',
-        ]);
-        $this->settings()->setSecurityPassword('gate-pass');
-        $ttl = (int) config('meta.security.session_ttl', 120);
+        $manager = User::create(['name' => 'M', 'email' => 'm@b.c', 'password' => bcrypt('x'), 'role' => 'manager']);
 
-        // Unlocked well beyond the TTL — must be treated as locked.
-        $this->actingAs($admin)
-            ->withSession(['meta_unlocked_at' => now()->subMinutes($ttl + 60)->toIso8601String()])
-            ->get('/admin/meta')
-            ->assertRedirect(route('admin.meta.unlock'));
-
-        // A recent unlock still gets through.
-        $this->actingAs($admin)
-            ->withSession(['meta_unlocked_at' => now()->subMinutes(5)->toIso8601String()])
-            ->get('/admin/meta')
-            ->assertOk();
+        $this->actingAs($manager)->get('/admin/meta')->assertForbidden();
     }
 }
