@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CollectionController;
 use App\Http\Controllers\Admin\ConfigBackupController;
 use App\Http\Controllers\Admin\ConfigHistoryController;
+use App\Http\Controllers\Admin\ContentTemplateController;
 use App\Http\Controllers\Admin\ConversationController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\CustomerController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\IntegrationController;
 use App\Http\Controllers\Admin\KnowledgeController;
+use App\Http\Controllers\Admin\LandingPageController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\MenuController;
 use App\Http\Controllers\Admin\MetaConnectionController;
@@ -94,6 +96,14 @@ Route::middleware('admin')->group(function () {
     // Polled by the "on the site right now" card — see DashboardController::live.
     Route::get('dashboard/live', [DashboardController::class, 'live'])->name('dashboard.live');
 
+    // Marketing landing pages
+    Route::get('landing', [LandingPageController::class, 'index'])->name('landing.index');
+    Route::get('landing/create', [LandingPageController::class, 'create'])->name('landing.create');
+    Route::post('landing', [LandingPageController::class, 'store'])->name('landing.store');
+    Route::get('landing/{landing}/edit', [LandingPageController::class, 'edit'])->name('landing.edit');
+    Route::put('landing/{landing}', [LandingPageController::class, 'update'])->name('landing.update');
+    Route::post('landing/{landing}/duplicate', [LandingPageController::class, 'duplicate'])->name('landing.duplicate');
+    Route::delete('landing/{landing}', [LandingPageController::class, 'destroy'])->name('landing.destroy');
 
     // AI knowledge base browser/editor
     Route::get('knowledge', [KnowledgeController::class, 'index'])->name('knowledge.index');
@@ -104,9 +114,14 @@ Route::middleware('admin')->group(function () {
     Route::delete('product-images/{image}', [ProductController::class, 'deleteImage'])->name('products.images.delete');
     Route::post('product-images/{image}/primary', [ProductController::class, 'setPrimaryImage'])->name('products.images.primary');
 
-    // Product-page story sections (builder helpers)
+    // Product-page story sections (builder helpers) + reusable template library
     Route::post('products/section-image', [ProductController::class, 'uploadSectionImage'])->name('products.section-image');
     Route::post('products/section-video', [ProductController::class, 'uploadSectionVideo'])->name('products.section-video');
+    Route::post('products/{product}/save-template', [ProductController::class, 'saveAsTemplate'])->name('products.save-template');
+    Route::get('content-templates', [ContentTemplateController::class, 'index'])->name('content-templates.index');
+    Route::post('content-templates', [ContentTemplateController::class, 'store'])->name('content-templates.store');
+    Route::put('content-templates/{template}', [ContentTemplateController::class, 'update'])->name('content-templates.update');
+    Route::delete('content-templates/{template}', [ContentTemplateController::class, 'destroy'])->name('content-templates.destroy');
 
     // Categories
     Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
@@ -490,6 +505,8 @@ Route::middleware('admin')->group(function () {
     Route::delete('messages/{message}', [PageController::class, 'destroyMessage'])->name('messages.destroy');
 
     // Settings
+    // The Settings page: cards for everything set up once (AdminNav::settingsCards).
+    Route::get('settings/all', [SettingController::class, 'hub'])->name('settings.hub');
     Route::get('settings', [SettingController::class, 'index'])->name('settings');
     Route::post('settings', [SettingController::class, 'update'])->name('settings.update');
     Route::post('settings/mail', [SettingController::class, 'updateMail'])->name('settings.mail');

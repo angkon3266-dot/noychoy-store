@@ -22,7 +22,7 @@ class AdminNavTest extends TestCase
     {
         $routes = collect(AdminNav::groups())->flatMap(fn ($g) => array_column($g['items'], 0));
 
-        $this->assertCount(28, $routes);
+        $this->assertCount(25, $routes);
         $this->assertSame($routes->count(), $routes->unique()->count());
         foreach ($routes as $route) {
             $this->assertTrue(Route::has('admin.'.$route), $route);
@@ -34,7 +34,8 @@ class AdminNavTest extends TestCase
         $this->actingAs($this->user('admin'))->get(route('admin.orders.index'))
             ->assertOk()
             ->assertSee('Online store')
-            ->assertSee('Purchasing')
+            ->assertSee('Buying &amp; costs', false)
+            ->assertSee('Catalogue')
             ->assertSee('Search…')
             ->assertSee('Search pages and settings', false)
             // The section you are in is open from the first paint.
@@ -46,7 +47,7 @@ class AdminNavTest extends TestCase
         $staff = $this->user('staff');
 
         $labels = collect(AdminNav::visibleGroups($staff))->pluck('label')->all();
-        $this->assertSame([null, 'Orders', 'Settings'], $labels);
+        $this->assertSame([null, 'Orders'], $labels);
 
         $found = collect(AdminNav::searchIndex($staff))->pluck('label');
         $this->assertTrue($found->contains('Orders'));
@@ -72,5 +73,38 @@ class AdminNavTest extends TestCase
         foreach ($index as $entry) {
             $this->assertStringContainsString('/admin', $entry['url'], $entry['label']);
         }
+    }
+
+    public function test_the_settings_page_gathers_the_set_once_pages_as_cards(): void
+    {
+        $admin = $this->user('admin');
+        $html = $this->actingAs($admin)->get(route('admin.settings.hub'))->assertOk();
+        foreach (['Store settings', 'Integrations', 'Staff &amp; roles', 'Claude connector', 'Knowledge', 'History, backups &amp; audit'] as $title) {
+            $html->assertSee($title, false);
+        }
+
+        // The one Settings link stays lit on the pages its cards open.
+        $this->actingAs($admin)->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('href="'.route('admin.settings.hub').'"', false)
+            ->assertSee('is-active text-white', false);
+
+        // Moved off the sidebar, still found by Ctrl+K.
+        $labels = collect(AdminNav::searchIndex($admin))->pluck('label');
+        foreach (['Staff & roles', 'Claude connector', 'Knowledge', 'My profile', 'System Config'] as $label) {
+            $this->assertTrue($labels->contains($label), $label);
+        }
+    }
+
+    public function test_staff_have_no_settings_page_but_keep_their_profile(): void
+    {
+        $staff = $this->user('staff');
+        $this->assertSame(['profile'], array_column(AdminNav::settingsCards($staff), 'route'));
+
+        $this->actingAs($staff)->get(route('admin.orders.index'))
+            ->assertOk()
+            ->assertSee('href="'.route('admin.profile').'"', false)
+            ->assertDontSee('href="'.route('admin.settings.hub').'"', false);
+        $this->actingAs($staff)->get(route('admin.settings.hub'))->assertForbidden();
     }
 }

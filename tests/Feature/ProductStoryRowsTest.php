@@ -156,7 +156,7 @@ class ProductStoryRowsTest extends TestCase
 
         // The builder's own x-data, not the gallery further down the page.
         $start = strpos($html, 'sectionBuilder(');
-        $builder = substr($html, $start, strpos($html, 'Story sections', $start) - $start);
+        $builder = substr($html, $start, strpos($html, 'saveUrl', $start) - $start);
 
         $this->assertStringContainsString(route('admin.products.section-video'), $builder);
         $this->assertStringContainsString('clip.mp4', $builder);

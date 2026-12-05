@@ -76,6 +76,12 @@ class SitemapController extends Controller
                     );
                 });
 
+            // Marketing landing pages: real, indexable URLs that nothing else
+            // in the sitemap pointed at, so they were invisible to search.
+            foreach ($this->landingPages() as $page) {
+                $add($page['loc'], $page['lastmod'], 'monthly', '0.5');
+            }
+
             return $this->render($urls);
         });
 
@@ -106,5 +112,30 @@ class SitemapController extends Controller
         }
 
         return $out.'</urlset>';
+    }
+
+    /**
+     * Published landing pages, if the table exists. Guarded rather than
+     * assumed: the sitemap must not 500 on an install that has never built one.
+     *
+     * @return list<array{loc:string,lastmod:?string}>
+     */
+    protected function landingPages(): array
+    {
+        if (! class_exists(\App\Models\LandingPage::class)) {
+            return [];
+        }
+
+        try {
+            return \App\Models\LandingPage::query()
+                ->where('is_published', true)
+                ->get(['slug', 'updated_at'])
+                ->map(fn ($p) => [
+                    'loc' => route('landing.show', $p->slug),
+                    'lastmod' => $p->updated_at?->toAtomString(),
+                ])->all();
+        } catch (\Throwable) {
+            return [];
+        }
     }
 }

@@ -11,6 +11,14 @@ use Illuminate\Http\Request;
 
 class SettingController extends Controller
 {
+    /** Everything set up once and rarely touched, as cards (2026-12-05). */
+    public function hub(Request $request)
+    {
+        return view('admin.settings-hub', [
+            'cards' => \App\Support\AdminNav::settingsCards($request->user()),
+        ]);
+    }
+
     public function index(SteadfastService $steadfast, SmsService $sms)
     {
         return view('admin.settings', [

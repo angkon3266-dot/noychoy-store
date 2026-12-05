@@ -532,11 +532,21 @@
                      {{-- What an "auto" row shows: the saved gallery, in order, and the first uploaded video. --}}
                      photos: @js($product->exists ? $product->images->map(fn ($i) => image_variant($i->url) ?: $i->url)->values() : []),
                      video: @js($product->exists ? (collect($product->galleryVideos())->firstWhere('type', 'file')['src'] ?? null) : null),
+                     @if($product->exists) saveUrl: '{{ route('admin.products.save-template', $product) }}', @endif
                  })">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h2 class="font-semibold">Story sections</h2>
                         <p class="text-xs text-ink-700/60">The first row left on “Product's own” is this piece's design line in “Know your piece” on the product page: a heading of about 3 words and about 30 words of text. The product's video now plays in the gallery, not here. A row given its own image or video (drop one onto its box), or set to text only, still shows as a full row under the buy box.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select @change="applyTemplate($event)" class="input py-1.5 text-sm w-auto">
+                            <option value="">Apply a template…</option>
+                            @foreach($contentTemplates ?? [] as $t)
+                                <option value="{{ $t->id }}" data-sections='@json($t->sections)'>{{ $t->name }}</option>
+                            @endforeach
+                        </select>
+                        <a href="{{ route('admin.content-templates.index') }}" target="_blank" class="btn-outline text-sm py-1.5">Manage</a>
                     </div>
                 </div>
 
@@ -546,6 +556,7 @@
 
                 <div class="flex flex-wrap gap-2">
                     <button type="button" @click="add()" class="btn-outline text-sm">+ Add section</button>
+                    @if($product->exists)<button type="button" @click="saveAsTemplate()" class="btn-outline text-sm">Save as template</button>@endif
                 </div>
 
                 <input type="hidden" name="content_sections_json" :value="json">

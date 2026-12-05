@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\LandingPage;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\PinnedMessage;
@@ -82,11 +83,10 @@ class PinnedMessageTest extends TestCase
 
     public function test_the_blade_pages_carry_it_inside_the_sticky_header(): void
     {
-        // A Blade homepage template renders through layouts.shop.
-        Setting::put('theme', ['homepage_template' => 'meridian']);
         $this->pin();
+        $page = LandingPage::create(['title' => 'Eid', 'slug' => 'eid', 'is_published' => true, 'show_header' => true, 'show_footer' => true, 'blocks' => []]);
 
-        $html = $this->get('/')->assertOk()->getContent();
+        $html = $this->get('/lp/'.$page->slug)->assertOk()->getContent();
 
         $this->assertStringContainsString('data-pinned-message', $html);
         $this->assertStringContainsString('Stock clearance sale — flat 30% off on all products', $html);

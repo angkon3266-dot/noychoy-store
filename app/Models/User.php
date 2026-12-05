@@ -36,9 +36,6 @@ class User extends Authenticatable
             // it is chrome, not a section. Leaving it out gave managers and
             // staff a bell that 403'd every 25 seconds and silently swallowed
             // the failure, so they never saw a new order.
-            //
-            // `reminders` — calls to ring back (owner, 2026-09-17) — is on both
-            // lists: staff take the phone orders, so they make those calls.
             'manager' => ['dashboard', 'alerts', 'products', 'categories', 'collections', 'coupons', 'offers', 'reviews', 'abandoned', 'orders', 'customers', 'suppliers', 'purchase-orders', 'media', 'menu', 'profile'],
             'staff' => ['dashboard', 'alerts', 'orders', 'profile'],
             default => ['*'], // admin

@@ -168,10 +168,85 @@
             html.sb-collapsed .sb-search { border-color: transparent; }
         }
 
+
+        /* ── Calmer, lighter look (2026-12-05) ──────────────────────────────
+           The owner: "the full admin panel feels a bit clumsy … make this
+           fluid, modern, sleek". Unlayered and scoped to [data-admin], so it
+           restyles the shared admin components (.card, .input, .btn-*) without
+           a rebuild, beats Tailwind's layered utilities, and cannot leak into
+           the storefront. Colours stay the shop's own ink and gold. */
+        [data-admin] { background-color: #f7f6f3; -webkit-font-smoothing: antialiased; }
+        [data-admin] h1, [data-admin] h2, [data-admin] h3, [data-admin] .font-display {
+            font-family: var(--font-sans);
+            letter-spacing: -0.012em;
+        }
+        [data-admin] .card {
+            border-radius: 14px;
+            border-color: rgb(22 22 24 / .07);
+            box-shadow: 0 1px 2px rgb(22 22 24 / .04), 0 4px 16px -8px rgb(22 22 24 / .08);
+        }
+        [data-admin] .input {
+            border-radius: 10px;
+            border-color: rgb(22 22 24 / .12);
+            box-shadow: none;
+            transition: border-color 150ms ease, box-shadow 150ms ease;
+        }
+        [data-admin] .input:hover { border-color: rgb(22 22 24 / .22); }
+        [data-admin] .btn, [data-admin] .btn-primary, [data-admin] .btn-dark, [data-admin] .btn-outline {
+            border-radius: 10px;
+            transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+        }
+        [data-admin] .btn-primary { box-shadow: 0 1px 2px rgb(122 83 38 / .25), inset 0 1px 0 rgb(255 255 255 / .12); }
+        [data-admin] .btn-primary:active, [data-admin] .btn-dark:active, [data-admin] .btn-outline:active { transform: translateY(1px); }
+        [data-admin] .badge { font-weight: 600; letter-spacing: .01em; }
+        [data-admin] table tbody tr { transition: background-color 120ms ease; }
+        [data-admin] table tbody tr:hover { background-color: rgb(22 22 24 / .018); }
+
+        /* Header: frosted, with a hairline instead of a hard border. */
+        .sb-header {
+            background-color: rgb(255 255 255 / .82);
+            backdrop-filter: saturate(1.4) blur(12px);
+            -webkit-backdrop-filter: saturate(1.4) blur(12px);
+            border-bottom-color: rgb(22 22 24 / .06);
+        }
+
+        /* Sidebar: softer type, and the page you are on marked with a gold
+           edge rather than a grey slab. */
+        .sb-aside { background: linear-gradient(180deg, #1a1a1d 0%, #141416 100%); }
+        .sb-link { color: rgb(245 237 218 / .66); transition: background-color 150ms ease, color 150ms ease; }
+        .sb-link:hover { background-color: rgb(255 255 255 / .045); color: #fff; }
+        .sb-link.is-active {
+            background-color: rgb(255 255 255 / .07);
+            color: #fff;
+            box-shadow: inset 2px 0 0 var(--color-gold-400);
+        }
+        .sb-link.is-active svg { color: var(--color-gold-300); }
+        .sb-group-head { transition: color 150ms ease; }
+
+        /* Flash messages read as part of the page, not stamped on it. */
+        #admin-flash > div { border-radius: 12px; }
+
+        /* Page to page without the white flash: the browser cross-fades the
+           new page in (Chrome, Edge, Safari 18+; others just navigate). The
+           sidebar is its own layer, so it stays put while the content fades. */
+        @view-transition { navigation: auto; }
+        .sb-aside { view-transition-name: admin-sidebar; }
+        .sb-header { view-transition-name: admin-header; }
+        ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 160ms; }
+
         @media (prefers-reduced-motion: reduce) {
             .sb-aside, .sb-main, .sb-backdrop, .sb-toggle-icon { transition: none !important; }
+            @view-transition { navigation: none; }
         }
     </style>
+    {{-- The next page is fetched while the pointer rests on its sidebar link,
+         so a click opens it almost at once. Prefetch only — never prerender:
+         a prerendered admin page would run its scripts (the bell's poll, the
+         live visitors card) for a page nobody has opened. Browsers without
+         speculation rules ignore the tag. --}}
+    <script type="speculationrules">
+        {"prefetch": [{"where": {"selector_matches": ".sb-nav a, .sb-foot a[href*='/admin']"}, "eagerness": "moderate"}]}
+    </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     {{-- Alpine is bundled via Vite (resources/js/app.js) — no CDN. --}}
 </head>
@@ -181,7 +256,7 @@
 
      tip() gives the rail its hover tooltips. In the wide sidebar every label is
      already on screen, and a tooltip repeating it is noise. --}}
-<body class="bg-ink-50 text-ink-800"
+<body data-admin class="bg-ink-50 text-ink-800"
       x-data="{
           sidebar: false,
           rail: document.documentElement.classList.contains('sb-collapsed'),
@@ -242,7 +317,8 @@
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
-        {{-- Eight sections instead of one list of thirty-two (owner, 2026-11-30):
+        {{-- Sections instead of one long list (owner, 2026-11-30; regrouped
+             2026-12-05 with one Settings door at the foot):
              the sections, their links and their icons live in App\Support\AdminNav,
              along with what the search can find. --}}
         @php $navGroups = \App\Support\AdminNav::visibleGroups(auth()->user()); @endphp
@@ -281,11 +357,13 @@
 
             @foreach($navGroups as $g)
                 @php
-                    $groupActive = collect($g['items'])->contains(fn ($i) => request()->routeIs('admin.'.\Illuminate\Support\Str::before($i[0], '.').'*'));
+                    $groupActive = collect($g['items'])->contains(fn ($i) => collect([\Illuminate\Support\Str::before($i[0], '.'), ...($i[3] ?? [])])
+                        ->contains(fn ($prefix) => request()->routeIs('admin.'.$prefix, 'admin.'.$prefix.'.*')));
                     $groupBadge = collect($g['items'])->sum(fn ($i) => $navBadges[$i[0]]['count'] ?? 0);
                 @endphp
                 @if($g['label'] === null)
-                    <div class="space-y-0.5">
+                    {{-- Unnamed groups: Dashboard at the top, Settings at the foot. --}}
+                    <div class="space-y-0.5 {{ $loop->first ? '' : 'sb-rule mt-3 pt-3 border-t border-white/10' }}">
                         @foreach($g['items'] as $item)
                             @include('layouts._admin-nav-link', ['item' => $item])
                         @endforeach
@@ -319,6 +397,12 @@
                 <svg class="sb-foot-icon w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
                 <span class="sb-label"><span aria-hidden="true">↗</span> View store</span>
             </a>
+            {{-- Here rather than under Settings, so managers and staff — who
+                 have no Settings page — can still change their password. --}}
+            <a href="{{ route('admin.profile') }}" class="sb-foot-link block rounded-lg text-sm px-3 py-2 hover:bg-white/5" :title="tip('My profile')">
+                <svg class="sb-foot-icon w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <span class="sb-label">My profile <span class="text-gold-100/40">· {{ auth()->user()->name ?? '' }}</span></span>
+            </a>
             <form action="{{ route('admin.logout') }}" method="POST">@csrf<button class="sb-foot-link w-full text-left text-sm px-3 py-2 hover:bg-white/5 rounded-lg" :title="tip('Log out')">
                 <svg class="sb-foot-icon w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
                 <span class="sb-label">Log out</span>
@@ -332,7 +416,7 @@
              z-[35]: above in-page sticky strips and popovers (z-30), which used
              to paint over the bell and its panel, but under the phone drawer
              and its backdrop (z-40), which come earlier in the page. --}}
-        <header class="h-16 bg-white border-b border-ink-100 flex items-center justify-between gap-3 px-4 sticky top-0 z-[35]">
+        <header class="sb-header h-16 bg-white border-b border-ink-100 flex items-center justify-between gap-3 px-4 sticky top-0 z-[35]">
             <div class="flex min-w-0 items-center gap-2">
                 <button type="button" x-ref="menuButton" @click="openDrawer()"
                         class="sb-needs-js md:hidden p-2 rounded-lg hover:bg-ink-50"

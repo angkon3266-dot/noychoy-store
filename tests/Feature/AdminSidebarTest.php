@@ -95,7 +95,7 @@ class AdminSidebarTest extends TestCase
             'admin.orders.index' => 'Orders',
             'admin.products.index' => 'Products',
             'admin.suppliers.index' => 'Suppliers',
-            'admin.settings' => 'Settings',
+            'admin.settings.hub' => 'Settings',
         ] as $route => $label) {
             $this->assertStringContainsString('href="'.route($route).'"', $html);
             // The label is the link's accessible name, in the rail as well.
