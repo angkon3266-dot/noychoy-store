@@ -106,6 +106,11 @@ class CheckoutController extends Controller
                 // The cart line key, so the summary can remove this line.
                 'key' => $i['key'],
                 'name' => $i['name'],
+                // Thumbnail and variant line for the summary card: the 450px
+                // card copy where one exists, the stored image otherwise.
+                'image' => ($src = $i['image'] ?? null) ? (image_variant($src) ?: $src) : null,
+                'attributes' => ! empty($i['attributes'])
+                    ? collect($i['attributes'])->map(fn ($v) => "$v")->implode(' · ') : null,
                 'qty' => $i['qty'],
                 'lineText' => money($i['price'] * $i['qty']),
                 // The line's Admin → Offers saving, as on the cart page.
@@ -152,6 +157,13 @@ class CheckoutController extends Controller
                 'defaultRedeem' => (int) (floor($custPoints / max(1, $loyalty->redeemStep())) * $loyalty->redeemStep()),
                 'pointsUrl' => route('cart.points'),
             ] : null,
+            // Points this order will earn once delivered — the same sum
+            // LoyaltyService::awardForOrder() pays (subtotal before discounts,
+            // times the customer's tier). Signed-in customers only: a guest
+            // order has no account to credit.
+            'earnPoints' => ($customer && $loyalty->enabled())
+                ? ((int) round($loyalty->pointsForSpend((float) $this->cart->subtotal()) * $loyalty->tierMultiplier($customer)) ?: null)
+                : null,
             'registerPct' => (! $customer && $regPct > 0) ? [
                 'pct' => rtrim(rtrim(number_format($regPct, 2), '0'), '.'),
                 'saving' => round($regSaving, 2),

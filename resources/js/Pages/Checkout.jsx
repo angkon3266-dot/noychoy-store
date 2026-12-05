@@ -29,7 +29,7 @@ const bdPhone = (v) => {
 // COD checkout — the money page. Faithful port of shop/checkout.blade.php:
 // live shipping-zone totals, abandoned-cart lead capture on phone blur,
 // loyalty point redemption, and the InitiateCheckout pixel event.
-export default function Checkout({ items, summary, prefill, loyalty, registerPct, ic, urls, coupon, freeShipping, gift, spin, wallet, exitOffer, trust }) {
+export default function Checkout({ items, summary, prefill, loyalty, earnPoints, registerPct, ic, urls, coupon, freeShipping, gift, spin, wallet, exitOffer, trust }) {
     const { props } = usePage();
     const chromeUrls = props.chrome?.urls || {};
     // A number that can never pass is said at once (2026-12-01), not after a
@@ -451,50 +451,64 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                             aria-controls="order-summary"
                             className="w-full flex items-center justify-between gap-3 px-6 py-4 text-left"
                         >
-                            <span className="font-display text-lg font-semibold">
+                            <span className="font-display text-xl font-semibold text-ink-900 whitespace-nowrap">
                                 Order summary
                                 <span className="ml-2 font-sans text-xs font-normal text-ink-700/70">
                                     {itemCount} {itemCount === 1 ? 'item' : 'items'}
                                 </span>
                             </span>
                             <span className="flex shrink-0 items-center gap-2">
-                                <span className="font-semibold">{wasPrice}{money(payable)}</span>
+                                {/* Shown while folded; open, the large Total below says it. */}
+                                {!summaryOpen && <span className="font-semibold">{wasPrice}{money(payable)}</span>}
                                 <Icon name="chevronDown" className={`w-4 h-4 text-ink-700/70 transition-transform ${summaryOpen ? 'rotate-180' : ''}`} />
                             </span>
                         </button>
                     </h2>
 
                     {summaryOpen && (
-                        <div id="order-summary" className="border-t border-ink-100 px-6 pt-4 pb-6">
+                        <div id="order-summary" className="px-6 pt-1 pb-6">
                             {flash.success && (
                                 <div className="mb-3 rounded-md bg-success-50 border border-success-200 text-success-800 px-3 py-2 text-sm">{flash.success}</div>
                             )}
                             {flash.error && (
                                 <div className="mb-3 rounded-md bg-danger-50 border border-danger-200 text-danger-800 px-3 py-2 text-sm">{flash.error}</div>
                             )}
-                            <div className="space-y-3 max-h-64 overflow-y-auto">
+                            {/* One row per line (restyle, 2026-12-05): thumbnail
+                                with the quantity on a badge, name over the
+                                variant, the line price on the right. */}
+                            <ul className="space-y-4 max-h-80 overflow-y-auto pt-2">
                                 {items.map((item, i) => (
-                                    <div key={item.key || i} className={`flex items-start justify-between text-sm gap-2 ${removing === item.key ? 'opacity-50' : ''}`}>
-                                        <span className="min-w-0 text-ink-700/80">
-                                            {item.name} <span className="text-ink-700/70">× {item.qty}</span>
+                                    <li key={item.key || i} className={`flex items-start gap-3.5 text-sm ${removing === item.key ? 'opacity-50' : ''}`}>
+                                        <div className="relative shrink-0">
+                                            <div className="w-16 h-16 rounded-xl bg-mist-100 border border-ink-900/10 overflow-hidden">
+                                                {item.image && <img src={item.image} alt="" loading="lazy" className="w-full h-full object-cover" />}
+                                            </div>
+                                            <span className="absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full bg-ink-900 text-gold-50 text-[11px] font-semibold leading-5 text-center ring-2 ring-white" aria-hidden="true">{item.qty}</span>
+                                        </div>
+                                        <div className="min-w-0 flex-1 pt-0.5">
+                                            <p className="font-semibold text-ink-900 leading-snug">
+                                                {item.name}
+                                                <span className="sr-only">, quantity {item.qty}</span>
+                                            </p>
+                                            {item.attributes && <p className="mt-0.5 text-xs text-ink-700/70">{item.attributes}</p>}
+                                            {item.promo && (
+                                                <p className="mt-1 text-[11px] text-success-700">
+                                                    {item.promo.label} · you save {item.promo.saving_text}
+                                                    {item.promo.ends && <OfferCountdown ends={item.promo.ends} className="ml-1 font-semibold text-danger-600" />}
+                                                </p>
+                                            )}
                                             {item.key && (
                                                 <button type="button" onClick={() => removeItem(item.key)} disabled={!!removing}
                                                         aria-label={`Remove ${item.name}`}
-                                                        className="ml-2 inline-flex items-center gap-1 text-xs text-danger-600 hover:underline disabled:opacity-50 align-baseline">
+                                                        className="mt-1 inline-flex items-center gap-1 text-xs text-ink-700/60 hover:text-danger-600 hover:underline disabled:opacity-50">
                                                     <Icon name="close" className="w-3 h-3 shrink-0" />{removing === item.key ? 'Removing…' : 'Remove'}
                                                 </button>
                                             )}
-                                            {item.promo && (
-                                                <span className="block text-[11px] text-success-700">
-                                                    {item.promo.label} · you save {item.promo.saving_text}
-                                                    {item.promo.ends && <OfferCountdown ends={item.promo.ends} className="ml-1 font-semibold text-danger-600" />}
-                                                </span>
-                                            )}
-                                        </span>
-                                        <span className="font-medium shrink-0">{item.lineText}</span>
-                                    </div>
+                                        </div>
+                                        <span className="shrink-0 pt-0.5 font-semibold text-ink-900">{item.lineText}</span>
+                                    </li>
                                 ))}
-                            </div>
+                            </ul>
 
                             {/* No coupon box here (owner, 2026-09-23) — a code is
                                 entered on the cart page. One already applied
@@ -509,8 +523,8 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                                 </div>
                             )}
 
-                            <dl className="space-y-2 text-sm border-t border-ink-100 mt-4 pt-4">
-                                <div className="flex justify-between"><dt className="text-ink-700/70">Subtotal</dt><dd>{view.subtotalText}</dd></div>
+                            <dl className="space-y-2.5 text-sm border-t border-ink-900/10 mt-5 pt-4">
+                                <div className="flex justify-between"><dt className="text-ink-700/80">Subtotal</dt><dd className="text-ink-900">{view.subtotalText}</dd></div>
                                 {view.discountLines.length ? view.discountLines.map((line, i) => (
                                     <div key={i} className="flex justify-between text-success-700"><dt>{line.label}</dt><dd>−{line.amount_text}</dd></div>
                                 )) : (view.discountText && (
@@ -520,19 +534,25 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                                     <div className="flex justify-between text-success-700"><dt>Wallet credit</dt><dd>−{money(walletUse)}</dd></div>
                                 )}
                                 <div className="flex justify-between">
-                                    <dt className="text-ink-700/70">Shipping</dt>
-                                    <dd>{deliverySaved > 0
+                                    <dt className="text-ink-700/80">Delivery</dt>
+                                    <dd className="text-ink-900">{deliverySaved > 0
                                         ? <><s className="mr-1 text-ink-700/50"><span className="sr-only">was </span>{money(deliverySaved)}</s><span className="text-success-700">Free</span></>
                                         : money(ship)}</dd>
                                 </div>
-                                <div className="flex justify-between font-semibold text-base border-t border-ink-100 pt-3"><dt>Total</dt><dd>{wasPrice}{money(payable)}</dd></div>
+                                <div className="flex items-baseline justify-between gap-3 border-t border-ink-900/10 mt-4! pt-4">
+                                    <dt className="text-base font-semibold text-ink-900">Total</dt>
+                                    <dd className="text-right">
+                                        {saving && <span className="mr-2 text-sm text-ink-700/60">{wasPrice}</span>}
+                                        <span className="font-display text-2xl sm:text-[1.75rem] font-bold tracking-tight text-ink-900">{money(payable)}</span>
+                                    </dd>
+                                </div>
                             </dl>
 
                             {/* The whole saving, delivery included — the same figure
                                 as the line under Place order. The percentage is
                                 off what the order would have cost. */}
                             {saving && (
-                                <div className="mt-3 rounded-md bg-success-50 border border-success-200 text-success-800 px-3 py-2 text-sm font-medium">
+                                <div className="mt-4 rounded-xl bg-success-50 border border-success-200 text-success-800 px-3.5 py-2.5 text-sm font-medium">
                                     You're saving {money(saved)}{original > 0 && Math.round(saved / original * 100) > 0 ? ` (${Math.round(saved / original * 100)}% off)` : ''}
                                 </div>
                             )}
@@ -546,6 +566,15 @@ export default function Checkout({ items, summary, prefill, loyalty, registerPct
                                     <Icon name="bulb" className="w-3.5 h-3.5 shrink-0 mt-[1px] text-gold-700" />
                                     <span>{view.coupon_notice}</span>
                                 </div>
+                            )}
+
+                            {/* Real points only (LoyaltyService::awardForOrder),
+                                credited when the order is delivered. */}
+                            {earnPoints > 0 && (
+                                <p className="mt-4 flex items-center gap-2 rounded-xl bg-mist-100 px-3.5 py-2.5 text-xs text-ink-800">
+                                    <Icon name="check" className="w-4 h-4 shrink-0 text-gold-700" />
+                                    <span>You'll earn <strong className="font-semibold text-ink-900">{earnPoints.toLocaleString('en-US')} points</strong> when this order is delivered</span>
+                                </p>
                             )}
                         </div>
                     )}
