@@ -358,7 +358,7 @@ server overnight, and noychoy.com went into an `ERR_TOO_MANY_REDIRECTS` loop.
   (`unserialize(): Error at offset …`). The fix is to rebuild the route cache
   (`php artisan route:cache`, or any `deploy.sh` run).
 - Cron is managed only in the Hostnin dashboard now. The scheduler entry must be
-  recreated there with `/home/hcp560711/websites/meridianeclat.shop/noychoy-store/artisan`.
+  recreated there as `/usr/local/bin/php83 /home/hcp560711/websites/meridianeclat.shop/noychoy-store/artisan schedule:run` (the old `/opt/alt/php83/usr/bin/php` path exits 127 here).
 
 **Deploy** (full detail in [DEPLOY.md](../DEPLOY.md)):
 

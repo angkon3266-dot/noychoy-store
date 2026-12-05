@@ -12,7 +12,7 @@ server and the current code on **2026-08-01**.
 | **SSH host alias** | `hostnin` → `hcp560711@136.243.82.43`, port `65002` (since the 2026-12-05 Hostnin migration) |
 | **Project path** | `/home/hcp560711/websites/meridianeclat.shop/noychoy-store` (`~/websites/meridianeclat.shop/noychoy-store`) |
 | **Document root** | `/home/hcp560711/websites/meridianeclat.shop/noychoy-store/public` |
-| **PHP** | 8.3 (`alt-php83` for the web, `/opt/alt/php83/usr/bin/php` on the CLI) |
+| **PHP** | 8.3 (`alt-php83` for the web, `/usr/local/bin/php83` on the CLI and in cron (the old server's `/opt/alt/php83/usr/bin/php` does not exist here)) |
 | **Database** | MySQL |
 | **Cache** | Redis (`phpredis`) |
 | **Sessions / Queue** | database |
@@ -172,7 +172,7 @@ long-running daemon, and there isn't one.
 **There is exactly one cron entry, and it is the scheduler:**
 
 ```cron
-* * * * * /opt/alt/php83/usr/bin/php /home/hcp560711/websites/meridianeclat.shop/noychoy-store/artisan schedule:run >> /dev/null 2>&1
+* * * * * /usr/local/bin/php83 /home/hcp560711/websites/meridianeclat.shop/noychoy-store/artisan schedule:run >> /dev/null 2>&1
 ```
 
 **You do not need a second cron for `queue:work`.** The scheduler starts the
@@ -350,7 +350,7 @@ php artisan optimize
 
 ### 5.8 Cron
 cPanel → **Cron Jobs** → add the single entry from [§4](#4-how-queued-jobs-actually-run).
-Use the absolute PHP binary path (`/opt/alt/php83/usr/bin/php`) — cron's `PATH`
+Use the absolute PHP binary path (`/usr/local/bin/php83`) — cron's `PATH`
 often points at a different, older PHP.
 
 ### 5.9 SSL
