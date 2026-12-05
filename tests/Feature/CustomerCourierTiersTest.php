@@ -838,22 +838,14 @@ class CustomerCourierTiersTest extends TestCase
             ->assertSee("return confirm('Look up the courier history for 01712345678? Uses one BDCourier credit.')", false);
     }
 
-    public function test_the_customer_page_offers_a_call_and_a_reminder_beside_new_order(): void
+    public function test_the_customer_page_offers_a_call_beside_new_order(): void
     {
-        // The reminders screen is another piece of work; stand its route in
-        // if it has not landed, so this pins the button either way.
-        if (! Route::has('admin.reminders.create')) {
-            Route::get('admin/reminders/create', fn () => 'reminders')->name('admin.reminders.create');
-            Route::getRoutes()->refreshNameLookups();
-        }
-
         $customer = $this->customer('Nusrat Jahan', '01712345678');
 
         $this->actingAs($this->admin())
             ->get(route('admin.customers.show', $customer))
             ->assertOk()
-            ->assertSee(route('admin.reminders.create', ['customer' => $customer->id]))
-            ->assertSee('Remind me to call')
+            ->assertDontSee('Remind me to call')
             ->assertSee('href="tel:+8801712345678"', false)
             ->assertSee(route('admin.orders.create', ['customer' => $customer->id]))
             ->assertSee('+ New order');

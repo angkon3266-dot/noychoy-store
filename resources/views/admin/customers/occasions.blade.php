@@ -176,9 +176,6 @@
                                         class="btn-outline px-3 py-1.5 text-xs">💬 SMS</button>
                             @endif
                             <a href="{{ route('admin.orders.create', ['customer' => $c->id]) }}" class="btn-outline px-3 py-1.5 text-xs whitespace-nowrap">+ New order</a>
-                            @if($canRemind)
-                                <a href="{{ route('admin.reminders.create', ['customer' => $c->id]) }}" class="btn-outline px-3 py-1.5 text-xs whitespace-nowrap">⏰ Remind me to call</a>
-                            @endif
                         </div>
                     </div>
 

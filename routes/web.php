@@ -12,7 +12,6 @@ use App\Http\Controllers\Shop\CheckoutController;
 use App\Http\Controllers\Shop\DiscoverController;
 use App\Http\Controllers\Shop\HomeController;
 use App\Http\Controllers\Shop\LadderQuoteController;
-use App\Http\Controllers\Shop\LandingController;
 use App\Http\Controllers\Shop\LeadController;
 use App\Http\Controllers\Shop\LoveController;
 use App\Http\Controllers\Shop\ManifestController;
@@ -44,9 +43,6 @@ Route::post('/webhooks/meta', [MetaWebhookController::class, 'handle'])->name('m
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 Route::get('/site.webmanifest', ManifestController::class)->name('manifest');
-
-// Marketing landing pages built in the admin section builder.
-Route::get('/lp/{slug}', [LandingController::class, 'show'])->name('landing.show');
 
 // A member's invite link: remember the inviter in a cookie, then send a guest
 // to register (a member straight to the shop). Unknown codes fall through to

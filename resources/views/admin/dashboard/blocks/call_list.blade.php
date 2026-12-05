@@ -24,7 +24,7 @@
             'ok' => ['bg-green-100 text-green-700', 'OK'],
         ];
 
-        // A staff login can open orders and reminders but not customers,
+        // A staff login can open orders but not customers,
         // carts or occasions (User::sectionsFor); a link it cannot follow is
         // rendered as plain text rather than a 403 (2026-09-18 review).
         $canOpen = fn (string $route) => (bool) auth()->user()?->canAccess(explode('.', $route)[1] ?? '');
@@ -81,34 +81,6 @@
                 @if($sec['extra']['cod_at_risk'] > 0)
                     <p class="mt-1 text-[11px] sm:text-xs text-red-600 tabular-nums">COD at risk {{ money($sec['extra']['cod_at_risk']) }}</p>
                 @endif
-                @if(count($sec['rows']) > 1)
-                    <button type="button" @click="all = !all" class="md:hidden mt-1 text-xs font-medium text-gold-700"
-                            x-text="all ? 'Show fewer' : 'Show all {{ count($sec['rows']) }}'">Show all {{ count($sec['rows']) }}</button>
-                @endif
-            </section>
-
-            {{-- Reminders due by the end of today. --}}
-            @php $sec = $list['reminders']; @endphp
-            <section class="min-w-0 group" x-data="{ all: false }" :data-all="all">
-                <h3 class="flex items-baseline justify-between gap-2 text-xs sm:text-sm font-semibold mb-1">
-                    @if($link($sec))<a href="{{ $link($sec) }}" class="min-w-0 truncate hover:text-gold-700">Reminders due</a>@else<span class="min-w-0 truncate">Reminders due</span>@endif
-                    <span class="badge bg-ink-100 text-ink-700 tabular-nums shrink-0">{{ $sec['count'] }}</span>
-                </h3>
-                @forelse($sec['rows'] as $r)
-                    <div class="{{ $loop->index >= 1 ? 'hidden md:flex group-data-[all]:flex flex-col' : '' }} py-1.5 border-b border-ink-100 last:border-0 text-[13px] sm:text-sm">
-                        <div class="flex items-center justify-between gap-2 min-w-0">
-                            <span class="min-w-0 truncate">{{ $r['name'] !== '' ? $r['name'] : 'No name' }}</span>
-                            @if($r['overdue'])<span class="badge bg-red-100 text-red-700 text-[10px] shrink-0">overdue</span>@endif
-                        </div>
-                        <div class="min-w-0 truncate mt-0.5 text-[11px] sm:text-xs text-ink-700/60">
-                            @if(tel_link($r['phone']))<a href="{{ tel_link($r['phone']) }}" class="text-gold-700 hover:underline">{{ $r['phone'] }}</a>@else{{ $r['phone'] }}@endif
-                            @if($r['items']) · {{ implode(', ', $r['items']) }}@endif
-                        </div>
-                    </div>
-                @empty
-                    <p class="text-[13px] sm:text-sm text-ink-700/50">No calls scheduled for today.</p>
-                @endforelse
-                <p class="mt-1 text-[11px] sm:text-xs text-ink-700/45 tabular-nums">{{ $sec['extra']['done_week'] }} done this week · {{ $sec['extra']['orders_from_calls'] }} order{{ $sec['extra']['orders_from_calls'] === 1 ? '' : 's' }} from calls</p>
                 @if(count($sec['rows']) > 1)
                     <button type="button" @click="all = !all" class="md:hidden mt-1 text-xs font-medium text-gold-700"
                             x-text="all ? 'Show fewer' : 'Show all {{ count($sec['rows']) }}'">Show all {{ count($sec['rows']) }}</button>

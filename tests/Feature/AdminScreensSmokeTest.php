@@ -33,8 +33,6 @@ class AdminScreensSmokeTest extends TestCase
      * @var array<string, array<int, int>>
      */
     protected array $expected = [
-        // Only reachable while Meta Debug Mode is on; 404 is the guard working.
-        'admin.meta.debug' => [404],
     ];
 
     public function test_every_parameterless_admin_screen_renders(): void

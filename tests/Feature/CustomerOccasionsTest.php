@@ -402,36 +402,14 @@ class CustomerOccasionsTest extends TestCase
             ->assertDontSee('occasion-sms-birthday-'.$noPhone->id);
     }
 
-    public function test_the_reminder_button_is_drawn_only_while_the_reminders_screen_exists(): void
+    public function test_the_page_has_no_reminder_button_now_reminders_are_gone(): void
     {
         $this->atDhaka('2026-09-17 10:00');
         $customer = $this->customer(['birthday_day' => 20, 'birthday_month' => 9]);
-        $admin = $this->user();
 
-        // The call-reminder screen was built in parallel with this page. Stand
-        // one in if it is not there, so both halves are pinned either way.
-        if (! Route::has('admin.reminders.create')) {
-            Route::get('admin/reminders/create', fn () => 'stand-in')->name('admin.reminders.create');
-            Route::getRoutes()->refreshNameLookups();
-        }
-
-        $this->actingAs($admin)->get(route('admin.customers.occasions'))
+        $this->actingAs($this->user())->get(route('admin.customers.occasions'))
             ->assertOk()
-            ->assertSee('href="'.route('admin.reminders.create', ['customer' => $customer->id]).'"', false);
-
-        // Without it the page must still render — just without the button.
-        $routes = new RouteCollection;
-        foreach (Route::getRoutes() as $route) {
-            if ($route->getName() !== 'admin.reminders.create') {
-                $routes->add($route);
-            }
-        }
-        Route::setRoutes($routes);
-        app('url')->setRoutes($routes);
-
-        $this->actingAs($admin)->get(route('admin.customers.occasions'))
-            ->assertOk()
-            ->assertDontSee('reminders/create?customer='.$customer->id, false)
+            ->assertSee(route('admin.orders.create', ['customer' => $customer->id]), false)
             ->assertDontSee('Remind me to call');
     }
 

@@ -6,7 +6,6 @@ use App\Models\AbandonedCart;
 use App\Models\AbandonedCartContact;
 use App\Models\AssistantConversation;
 use App\Models\AssistantMessage;
-use App\Models\CallReminder;
 use App\Models\Coupon;
 use App\Models\CourierCheck;
 use App\Models\Customer;
@@ -1229,9 +1228,8 @@ class DashboardInsights
 
     /**
      * The phone calls worth making today, in order of urgency: risky COD
-     * orders to confirm before booking, reminders that have come due,
-     * abandoned carts worth a ring, occasions this week, and buyers going
-     * quiet. Global — a to-do list has no window — and cached for
+     * orders to confirm before booking, abandoned carts worth a ring,
+     * occasions this week, and buyers going quiet. Global — a to-do list has no window — and cached for
      * CALL_LIST_SECONDS only.
      *
      * The risk tag on an order comes from the stored courier_checks row
@@ -1250,7 +1248,6 @@ class DashboardInsights
      * @return array{
      *   total: int,
      *   confirm: array{count:int, rows:array<int, array{order_id:int, order_number:string, name:string, phone:string, area:?string, total:float, risk:string, hours_waiting:int}>, extra:array{cod_at_risk:float}, link:array{route:string, params:array}},
-     *   reminders: array{count:int, rows:array<int, array{id:int, name:string, phone:string, items:array<int,string>, overdue:bool}>, extra:array{done_week:int, orders_from_calls:int}, link:array{route:string, params:array}},
      *   carts: array{count:int, rows:array<int, array{id:int, name:?string, phone:string, subtotal:float, item_count:int, last_step:string, hours_ago:int, sms_sent:bool}>, extra:array{open_now:array{count:int, amount:float, oldest_days:?int}}, link:array{route:string, params:array}},
      *   occasions: array{count:int, rows:array<int, array{customer_id:int, name:string, phone:?string, type:string, days_until:int, date:string}>, extra:array{coverage:array{customers:int, birthday:int, anniversary:int}}, link:array{route:string, params:array}},
      *   slipping: array{count:int, rows:array<int, array{id:int, name:string, phone:?string, total_spent:float, days_since:?int}>, extra:array{rule:string}, link:array{route:string, params:array}}
@@ -1260,15 +1257,13 @@ class DashboardInsights
     {
         return $this->remember('calls', function () {
             $confirm = $this->confirmBeforeBooking();
-            $reminders = $this->remindersDue();
             $carts = $this->cartsWorthACall();
             $occasions = $this->occasionsThisWeek();
             $slipping = $this->slippingBuyers();
 
             return [
-                'total' => $confirm['count'] + $reminders['count'] + $carts['count'] + $occasions['count'] + $slipping['count'],
+                'total' => $confirm['count'] + $carts['count'] + $occasions['count'] + $slipping['count'],
                 'confirm' => $confirm,
-                'reminders' => $reminders,
                 'carts' => $carts,
                 'occasions' => $occasions,
                 'slipping' => $slipping,
@@ -1349,44 +1344,6 @@ class DashboardInsights
                 'cod_at_risk' => round((float) $rows->whereIn('risk', ['risky', 'warning', 'blacklisted'])->sum('total'), 2),
             ],
             'link' => ['route' => 'admin.orders.index', 'params' => ['status' => 'processing']],
-        ];
-    }
-
-    /**
-     * Call reminders due by the end of the shop's today, and how the week's
-     * calls went. The shop's week starts on Saturday — the order clock
-     * rotates its weekdays Saturday-first for the same reason — so "done
-     * this week" counts from the most recent Saturday midnight in Dhaka, not
-     * Carbon's default Monday, which the 2026-09-18 review caught dropping
-     * Saturday's and Sunday's calls from the count on the shop's busiest days.
-     */
-    protected function remindersDue(): array
-    {
-        $tz = config('app.timezone');
-        $endOfToday = store_time(now())->endOfDay()->setTimezone($tz);
-        $weekStart = store_time(now())->startOfWeek(Carbon::SATURDAY)->setTimezone($tz);
-
-        $due = CallReminder::query()->whereNull('done_at')->where('due_at', '<=', $endOfToday);
-
-        $rows = (clone $due)->with('customer')->orderBy('due_at')->orderBy('id')->take(3)->get()
-            ->map(fn (CallReminder $r) => [
-                'id' => (int) $r->id,
-                'name' => $r->displayName(),
-                'phone' => (string) $r->phone,
-                'items' => collect($r->items ?? [])->pluck('name')->filter()->map(fn ($n) => (string) $n)->take(2)->values()->all(),
-                'overdue' => $r->isOverdue(),
-            ])->values()->all();
-
-        $doneThisWeek = CallReminder::query()->whereNotNull('done_at')->where('done_at', '>=', $weekStart);
-
-        return [
-            'count' => (clone $due)->count(),
-            'rows' => $rows,
-            'extra' => [
-                'done_week' => (clone $doneThisWeek)->count(),
-                'orders_from_calls' => (clone $doneThisWeek)->whereNotNull('order_id')->count(),
-            ],
-            'link' => ['route' => 'admin.reminders.index', 'params' => ['tab' => 'due']],
         ];
     }
 

@@ -18,9 +18,6 @@
         @if($tel = tel_link($customer->phone))
             <a href="{{ $tel }}" class="btn-outline py-2 text-sm" title="Call {{ $customer->phone }}">📞 Call</a>
         @endif
-        @if(\Illuminate\Support\Facades\Route::has('admin.reminders.create'))
-            <a href="{{ route('admin.reminders.create', ['customer' => $customer->id]) }}" class="btn-outline py-2 text-sm">⏰ Remind me to call</a>
-        @endif
 
         {{-- The manual order form, opened with this customer's name, number and
              last delivery details already in it (owner, 2026-09-17). --}}
