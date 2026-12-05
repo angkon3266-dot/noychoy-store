@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\AbandonedCart;
 use App\Models\AbandonedCartContact;
 use App\Models\AssistantConversation;
-use App\Models\CallReminder;
 use App\Models\Category;
 use App\Models\Coupon;
 use App\Models\CourierCheck;
@@ -687,13 +686,6 @@ class DashboardInsightsTest extends TestCase
         $r8 = $this->order(['customer_phone' => '01711000008', 'status' => 'pending', 'total' => 500], [], now()->subHours(4));
         $this->check('01711000008', 95, 10, now()->subDays(100));                                                    // stale check
 
-        // Reminders: one overdue, one later today (10 pm Dhaka), one tomorrow, one done this week that became an order.
-        $overdue = CallReminder::create(['phone' => '01722000001', 'name' => 'Rima', 'due_at' => now()->subHours(3), 'items' => [['name' => 'Ring'], ['name' => 'Band'], ['name' => 'Chain']]]);
-        CallReminder::create(['phone' => '01722000002', 'name' => 'Sadia', 'due_at' => now()->addHours(6)]);
-        CallReminder::create(['phone' => '01722000003', 'name' => 'Tomorrow', 'due_at' => now()->addDay()]);
-        CallReminder::create(['phone' => '01722000004', 'due_at' => now()->subDays(3), 'done_at' => now()->subDays(2), 'order_id' => $r2->id]);
-        CallReminder::create(['phone' => '01722000005', 'due_at' => now()->subDays(12), 'done_at' => now()->subDays(10)]);
-
         // Carts: one open this week (texted), one open but older, one contacted, one recovered.
         $c1 = $this->cart(['subtotal' => 3000, 'item_count' => 2, 'sms_reminded_at' => now()->subDay()], now()->subDays(2));
         $this->cart(['subtotal' => 5000], now()->subDays(10));
@@ -727,13 +719,6 @@ class DashboardInsightsTest extends TestCase
         $this->assertSame(1600.0, $confirm['extra']['cod_at_risk']);
         $this->assertSame('admin.orders.index', $confirm['link']['route']);
 
-        $reminders = $list['reminders'];
-        $this->assertSame(2, $reminders['count']);
-        $this->assertSame(['id' => $overdue->id, 'name' => 'Rima', 'phone' => '01722000001', 'items' => ['Ring', 'Band'], 'overdue' => true], $reminders['rows'][0]);
-        $this->assertSame('Sadia', $reminders['rows'][1]['name']);
-        $this->assertFalse($reminders['rows'][1]['overdue']);
-        $this->assertSame(['done_week' => 1, 'orders_from_calls' => 1], $reminders['extra']);
-
         $carts = $list['carts'];
         $this->assertSame(1, $carts['count']);
         $this->assertSame($c1->id, $carts['rows'][0]['id']);
@@ -754,7 +739,7 @@ class DashboardInsightsTest extends TestCase
         $this->assertSame(120, $slipping['rows'][0]['days_since']);
         $this->assertSame(7000.0, $slipping['rows'][0]['total_spent']);
 
-        $this->assertSame(12, $list['total']);
+        $this->assertSame(10, $list['total']);
     }
 
     public function test_call_list_is_a_to_do_list_and_only_stays_cached_for_a_minute(): void

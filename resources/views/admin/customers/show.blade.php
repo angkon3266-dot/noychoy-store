@@ -12,14 +12,9 @@
 
     <div class="flex flex-wrap items-center gap-2">
         {{-- "…so I can call and follow them" (owner, 2026-09-17): the number
-             one tap away, and a reminder for the call that cannot happen now.
-             The reminders screen is built alongside this page; its button
-             waits for the route. --}}
+             one tap away. --}}
         @if($tel = tel_link($customer->phone))
             <a href="{{ $tel }}" class="btn-outline py-2 text-sm" title="Call {{ $customer->phone }}">📞 Call</a>
-        @endif
-        @if(\Illuminate\Support\Facades\Route::has('admin.reminders.create'))
-            <a href="{{ route('admin.reminders.create', ['customer' => $customer->id]) }}" class="btn-outline py-2 text-sm">⏰ Remind me to call</a>
         @endif
 
         {{-- The manual order form, opened with this customer's name, number and

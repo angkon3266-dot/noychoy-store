@@ -4,7 +4,7 @@
 
 @section('content')
 <div class="max-w-4xl space-y-6">
-    <a href="{{ route('admin.marketing.index') }}" class="text-sm text-ink-700/50 hover:text-gold-700">← Marketing Center</a>
+    <a href="{{ route('admin.meta.index') }}" class="text-sm text-ink-700/50 hover:text-gold-700">← Meta catalogue</a>
     <h2 class="font-display text-xl font-semibold">Meta Connection</h2>
 
     @unless($oauthConfigured)

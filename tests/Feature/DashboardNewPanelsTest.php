@@ -211,9 +211,8 @@ class DashboardNewPanelsTest extends TestCase
             ->assertSee('No sales in this window — try a longer period.')
             ->assertSee('No conversations in this window.')
             ->assertSee('No SMS sent in this window.')
-            // The call list is five sections, each with its own grey line — never a blank card.
+            // The call list is four sections, each with its own grey line — never a blank card.
             ->assertSee('Nothing to confirm')
-            ->assertSee('No calls scheduled for today.')
             ->assertSee('No open carts from the last week.')
             ->assertSee('No birthdays or anniversaries recorded yet')
             ->assertSee('Nobody is slipping away just now.')

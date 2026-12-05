@@ -348,7 +348,6 @@ class ProductController extends Controller
             'product' => new Product(['status' => 'published', 'manage_stock' => true, 'in_stock' => true]),
             'categories' => Category::orderBy('name')->get(),
             'allProducts' => Product::with('primaryImage')->orderBy('name')->get(['id', 'name']),
-            'contentTemplates' => ContentTemplate::orderBy('name')->get(['id', 'name', 'sections']),
         ]);
     }
 
@@ -400,7 +399,6 @@ class ProductController extends Controller
             'product' => $product,
             'categories' => Category::orderBy('name')->get(),
             'allProducts' => Product::with('primaryImage')->where('id', '!=', $product->id)->orderBy('name')->get(['id', 'name']),
-            'contentTemplates' => ContentTemplate::orderBy('name')->get(['id', 'name', 'sections']),
             // For the "Reviews" door at the top of the page.
             'reviewCounts' => $product->reviews()->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status'),
         ]);
@@ -645,24 +643,6 @@ class ProductController extends Controller
         $path = $request->file('video')->store('sections', 'public');
 
         return response()->json(['url' => Storage::disk('public')->url($path)]);
-    }
-
-    /** Save a product's current sections as a reusable content template. */
-    public function saveAsTemplate(Request $request, Product $product)
-    {
-        $data = $request->validate(['name' => ['required', 'string', 'max:120']]);
-
-        $sections = ContentTemplate::cleanSections(
-            json_decode((string) $request->input('content_sections_json'), true)
-        );
-
-        if (empty($sections)) {
-            return back()->with('error', 'Add at least one section before saving it as a template.');
-        }
-
-        ContentTemplate::create(['name' => $data['name'], 'sections' => $sections]);
-
-        return back()->with('success', 'Saved as template “'.$data['name'].'”.');
     }
 
     /** Clone a product (with images & variants) as a new draft. */

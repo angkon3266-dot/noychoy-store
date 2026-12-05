@@ -1,5 +1,5 @@
 {{-- One story section in the sectionBuilder Alpine component (resources/js/app.js),
-     shared by the product form and the content-templates page. The box shows
+     used by the product form. The box shows
      what the storefront will: the product's own video / photo for an "auto"
      row, or the image / video set for this row — and takes a dropped file. --}}
 <template x-for="(s, i) in sections" :key="i">

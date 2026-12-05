@@ -9,7 +9,6 @@ use App\Support\UpcomingOccasions;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Route;
 
 /**
  * Admin → Customers → Birthdays & anniversaries.
@@ -86,11 +85,6 @@ class CustomerOccasionController extends Controller
             'phrase' => $this->phrase($range, $from),
             'automation' => ['enabled' => Occasions::enabled(), 'reminder_days' => Occasions::reminderDays()],
             'smsReady' => $sms->isEnabled(),
-            // The call-reminder screen was built alongside this one. Until its
-            // route exists the button is simply not drawn, so this page can
-            // ship first without a route() call that would 500 it — and a role
-            // without that section is not handed a button that 403s.
-            'canRemind' => Route::has('admin.reminders.create') && (bool) $request->user()?->canAccess('reminders'),
         ]);
     }
 

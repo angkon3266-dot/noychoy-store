@@ -267,13 +267,6 @@
                     'count' => \App\Models\AbandonedCart::open()->count(),
                     'title' => 'abandoned cart(s) waiting for follow-up',
                 ],
-                // Calls whose time has come (owner, 2026-09-17). Covered by the
-                // (done_at, due_at) index; dueCount() answers 0 rather than take
-                // every admin page down if the table is missing mid-deploy.
-                'reminders.index' => [
-                    'count' => \App\Models\CallReminder::dueCount(),
-                    'title' => 'call reminder(s) due',
-                ],
             ];
         @endphp
         <nav class="sb-nav p-3 flex-1 overflow-y-auto min-h-0" aria-label="Admin">

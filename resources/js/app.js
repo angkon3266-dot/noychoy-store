@@ -2148,57 +2148,6 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    // ── Admin: landing page builder (homepage blocks + landing-only blocks) ──
-    window.Alpine.data('landingBuilder', (init) => ({
-        blocks: (init && init.blocks) || [],
-        products: (init && init.products) || [],
-        newType: 'hero_cta',
-        blank(type) {
-            return {
-                type, enabled: true, title: '', layout: 'single', images: [], videos: [],
-                source: 'attached', category_id: '', limit: 8, html: '', review_ids: [],
-                cta_label: 'Add to cart',
-                hero: { image: '', eyebrow: '', heading: '', subheading: '', cta_text: '', cta_link: '', cta2_text: '', cta2_link: '', note: '', dark: true },
-                benefits: [], faqs: [],
-                countdown: { title: '', ends_at: '', cta_text: '', cta_link: '' },
-                sticky: { text: '', button: '', link: '' },
-                cta: { image: '', eyebrow: '', heading: '', subheading: '', button_text: '', button_link: '', align: 'center', height: 'md' },
-                banner: { image: '', link: '' },
-            };
-        },
-        add() { this.blocks.push(this.blank(this.newType)); },
-        remove(i) { this.blocks.splice(i, 1); },
-        move(i, d) { const j = i + d; if (j < 0 || j >= this.blocks.length) return; [this.blocks[i], this.blocks[j]] = [this.blocks[j], this.blocks[i]]; },
-        ensure(b) {
-            const d = this.blank(b.type);
-            for (const k of Object.keys(d)) if (b[k] === undefined || b[k] === null) b[k] = d[k];
-            return '';
-        },
-        // A conversion-tested skeleton the user can edit rather than start blank.
-        preset() {
-            const mk = (type, over) => Object.assign(this.blank(type), over);
-            this.blocks = [
-                mk('hero_cta', { hero: Object.assign(this.blank('hero_cta').hero, {
-                    eyebrow: 'Limited collection', heading: 'Jewelry she\'ll never take off',
-                    subheading: 'Handpicked pieces, delivered across Bangladesh.',
-                    cta_text: 'Order now', cta_link: '#buy', note: 'Cash on delivery — pay when it arrives',
-                }) }),
-                mk('benefits', { title: 'Why customers choose us', benefits: [
-                    { icon: '🚚', title: 'Cash on delivery', text: 'Pay only when the parcel is in your hands.' },
-                    { icon: '💎', title: 'Quality checked', text: 'Every piece inspected before it ships.' },
-                    { icon: '🇧🇩', title: 'Nationwide delivery', text: 'Delivered anywhere in Bangladesh.' },
-                ] }),
-                mk('buy_box', { title: 'Pick yours' }),
-                mk('reviews', { title: 'What they\'re saying' }),
-                mk('faq', { title: 'Questions, answered', faqs: [
-                    { q: 'How do I pay?', a: 'Cash on delivery — you pay the courier when it arrives.' },
-                    { q: 'How long is delivery?', a: 'Delivered via Steadfast courier nationwide.' },
-                ] }),
-                mk('sticky_cta', { sticky: { text: 'Cash on delivery · nationwide', button: 'Order now', link: '#buy' } }),
-            ];
-        },
-    }));
-
     // ── Admin: Discover page tile builder (image + name + link) ─────────────
     window.Alpine.data('discoverBuilder', (init) => ({
         tiles: (init && init.tiles) || [],
@@ -2244,10 +2193,9 @@ document.addEventListener('alpine:init', () => {
         sections: Array.isArray(initial) ? initial.map(storySection) : [],
         uploadUrl: opts.uploadUrl,
         videoUploadUrl: opts.videoUploadUrl,
-        saveUrl: opts.saveUrl || null,
         csrf: opts.csrf,
         // The product's own media, gallery order: what 'auto' rows show. Empty
-        // on the content-templates page, which has no product.
+        // for a product not saved yet.
         photos: opts.photos || [],
         video: opts.video || null,
         over: null,        // index of the box a file is being dragged over
@@ -2318,26 +2266,6 @@ document.addEventListener('alpine:init', () => {
         // Pick this section's image from the shared media library instead of uploading.
         pickLibrary(i) {
             this.$store.mediaLib.openWith((url) => { Object.assign(this.sections[i], { image: url, media: 'image' }); }, 'sections');
-        },
-        applyTemplate(e) {
-            const raw = e.target.selectedOptions[0] && e.target.selectedOptions[0].dataset.sections;
-            if (raw && confirm('Replace the current sections with this template?')) {
-                this.sections = JSON.parse(raw).map(storySection);
-            }
-            e.target.value = '';
-        },
-        async saveAsTemplate() {
-            if (!this.saveUrl) return;
-            const name = prompt('Save these sections as a template. Name:');
-            if (!name) return;
-            const fd = new FormData();
-            fd.append('_token', this.csrf);
-            fd.append('name', name);
-            fd.append('content_sections_json', this.json);
-            try {
-                const r = await fetch(this.saveUrl, { method: 'POST', body: fd, headers: { Accept: 'application/json' } });
-                alert(r.ok ? 'Saved as template.' : 'Could not save template.');
-            } catch (_) { alert('Could not save template.'); }
         },
         get json() { return JSON.stringify(this.sections); },
     }));

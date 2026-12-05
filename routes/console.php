@@ -85,9 +85,6 @@ Schedule::command('crm:winback')->dailyAt('11:00')->name('crm-winback')->without
 // items in their cart (once each; a no-op when off or nobody is due).
 Schedule::command('push:abandoned-cart')->everyThirtyMinutes()->name('push-abandoned-cart')->withoutOverlapping();
 
-// Scheduled drip campaigns — send any due steps (hourly).
-Schedule::command('push:drip')->hourly()->name('push-drip')->withoutOverlapping();
-
 // Abandoned-cart SMS — every 30 minutes, so the reminder lands while the
 // shopper still remembers the pieces. A no-op when off or nobody is due.
 Schedule::command('sms:abandoned-cart')->everyThirtyMinutes()->name('sms-abandoned-cart')->withoutOverlapping();

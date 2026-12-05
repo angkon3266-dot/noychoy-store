@@ -10,21 +10,16 @@ use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\CollectionController;
 use App\Http\Controllers\Admin\ConfigBackupController;
 use App\Http\Controllers\Admin\ConfigHistoryController;
-use App\Http\Controllers\Admin\ContentTemplateController;
 use App\Http\Controllers\Admin\ConversationController;
 use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\DripController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\IntegrationController;
 use App\Http\Controllers\Admin\KnowledgeController;
-use App\Http\Controllers\Admin\LandingPageController;
-use App\Http\Controllers\Admin\MarketingController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\MenuController;
 use App\Http\Controllers\Admin\MetaConnectionController;
-use App\Http\Controllers\Admin\MetaDebugController;
 use App\Http\Controllers\Admin\MetaIntegrationController;
 use App\Http\Controllers\Admin\MetaOAuthController;
 use App\Http\Controllers\Admin\MetaQueueController;
@@ -99,15 +94,6 @@ Route::middleware('admin')->group(function () {
     // Polled by the "on the site right now" card — see DashboardController::live.
     Route::get('dashboard/live', [DashboardController::class, 'live'])->name('dashboard.live');
 
-    // Marketing landing pages
-    Route::get('landing', [LandingPageController::class, 'index'])->name('landing.index');
-    Route::get('landing/create', [LandingPageController::class, 'create'])->name('landing.create');
-    Route::post('landing', [LandingPageController::class, 'store'])->name('landing.store');
-    Route::get('landing/{landing}/edit', [LandingPageController::class, 'edit'])->name('landing.edit');
-    Route::put('landing/{landing}', [LandingPageController::class, 'update'])->name('landing.update');
-    Route::post('landing/{landing}/duplicate', [LandingPageController::class, 'duplicate'])->name('landing.duplicate');
-    Route::delete('landing/{landing}', [LandingPageController::class, 'destroy'])->name('landing.destroy');
-
     // AI knowledge base browser/editor
     Route::get('knowledge', [KnowledgeController::class, 'index'])->name('knowledge.index');
     Route::post('knowledge/save', [KnowledgeController::class, 'save'])->name('knowledge.save');
@@ -117,14 +103,9 @@ Route::middleware('admin')->group(function () {
     Route::delete('product-images/{image}', [ProductController::class, 'deleteImage'])->name('products.images.delete');
     Route::post('product-images/{image}/primary', [ProductController::class, 'setPrimaryImage'])->name('products.images.primary');
 
-    // Product-page story sections (builder helpers) + reusable template library
+    // Product-page story sections (builder helpers)
     Route::post('products/section-image', [ProductController::class, 'uploadSectionImage'])->name('products.section-image');
     Route::post('products/section-video', [ProductController::class, 'uploadSectionVideo'])->name('products.section-video');
-    Route::post('products/{product}/save-template', [ProductController::class, 'saveAsTemplate'])->name('products.save-template');
-    Route::get('content-templates', [ContentTemplateController::class, 'index'])->name('content-templates.index');
-    Route::post('content-templates', [ContentTemplateController::class, 'store'])->name('content-templates.store');
-    Route::put('content-templates/{template}', [ContentTemplateController::class, 'update'])->name('content-templates.update');
-    Route::delete('content-templates/{template}', [ContentTemplateController::class, 'destroy'])->name('content-templates.destroy');
 
     // Categories
     Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
@@ -255,12 +236,6 @@ Route::middleware('admin')->group(function () {
     Route::post('push/test', [AdminPushController::class, 'test'])->name('push.test');
     Route::post('push/toggle', [AdminPushController::class, 'toggle'])->name('push.toggle');
 
-    // Drip campaigns (scheduled push sequences)
-    Route::get('drips', [DripController::class, 'index'])->name('drips.index');
-    Route::post('drips', [DripController::class, 'store'])->name('drips.store');
-    Route::put('drips/{drip}', [DripController::class, 'update'])->name('drips.update');
-    Route::post('drips/{drip}/enroll', [DripController::class, 'enrollSegment'])->name('drips.enroll');
-    Route::delete('drips/{drip}', [DripController::class, 'destroy'])->name('drips.destroy');
     Route::delete('notifications/{notification}', [NotificationController::class, 'destroy'])->name('notifications.destroy');
     Route::get('customers/import', [CustomerController::class, 'importForm'])->name('customers.import');
     Route::post('customers/import', [CustomerController::class, 'import'])->name('customers.import.store');
@@ -366,28 +341,6 @@ Route::middleware('admin')->group(function () {
     Route::post('recordings/{recording}/unwatch', [\App\Http\Controllers\Admin\SessionRecordingController::class, 'unwatch'])->name('recordings.unwatch');
     Route::delete('recordings/{recording}', [\App\Http\Controllers\Admin\SessionRecordingController::class, 'destroy'])->name('recordings.destroy');
 
-    // ── Call reminders ────────────────────────────────────────────────────
-    // Numbers to ring back later, with what they asked about (owner,
-    // 2026-09-17: "create a reminder option where I can add customer lead
-    // phone number along with items to call later"). Every name starts with
-    // 'reminders.' so the section gate and the sidebar's active state both
-    // work; staff have the section, since they take the phone orders.
-    //
-    // A reminder another person deleted can still be open in this tab, so a
-    // stale Snooze or Edit lands back on the list with a word, not on a 404.
-    // Fully qualified rather than imported, so this block stands alone.
-    $reminderIsGone = fn () => redirect()->route('admin.reminders.index')
-        ->with('warning', 'That reminder is no longer there — someone may have deleted it.');
-
-    Route::get('reminders', [\App\Http\Controllers\Admin\CallReminderController::class, 'index'])->name('reminders.index');
-    Route::get('reminders/create', [\App\Http\Controllers\Admin\CallReminderController::class, 'create'])->name('reminders.create');
-    Route::post('reminders', [\App\Http\Controllers\Admin\CallReminderController::class, 'store'])->name('reminders.store');
-    Route::get('reminders/{reminder}/edit', [\App\Http\Controllers\Admin\CallReminderController::class, 'edit'])->name('reminders.edit')->whereNumber('reminder')->missing($reminderIsGone);
-    Route::put('reminders/{reminder}', [\App\Http\Controllers\Admin\CallReminderController::class, 'update'])->name('reminders.update')->whereNumber('reminder')->missing($reminderIsGone);
-    Route::post('reminders/{reminder}/snooze', [\App\Http\Controllers\Admin\CallReminderController::class, 'snooze'])->name('reminders.snooze')->whereNumber('reminder')->missing($reminderIsGone);
-    Route::post('reminders/{reminder}/done', [\App\Http\Controllers\Admin\CallReminderController::class, 'complete'])->name('reminders.done')->whereNumber('reminder')->missing($reminderIsGone);
-    Route::delete('reminders/{reminder}', [\App\Http\Controllers\Admin\CallReminderController::class, 'destroy'])->name('reminders.destroy')->whereNumber('reminder')->missing($reminderIsGone);
-
     // Coupons
     Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
     Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
@@ -424,8 +377,6 @@ Route::middleware('admin')->group(function () {
     // ── Meta Integration (Super Admin only) ────────────────────────────────
     // The unlock/security routes are reachable without the secondary password;
     // everything else sits behind the `meta.gate` wall.
-    // Marketing Center hub (module cards from the registry).
-    Route::get('marketing', [MarketingController::class, 'index'])->name('marketing.index');
 
     Route::prefix('meta')->name('meta.')->group(function () {
         // Security wall (reachable without the secondary password).
@@ -439,14 +390,6 @@ Route::middleware('admin')->group(function () {
         // job, never expose credentials).
         Route::post('sync/{product}', [MetaIntegrationController::class, 'syncSingle'])->name('sync-single');
         Route::post('remove/{product}', [MetaIntegrationController::class, 'removeSingle'])->name('remove-single');
-
-        // ── Meta Debug Mode (temporary) ────────────────────────────────────────
-        // Outside the password wall so it can diagnose gate/OAuth issues; the
-        // controller itself 404s unless Debug Mode is enabled (META_DEBUG=true /
-        // local) and 403s without Meta access.
-        Route::get('debug', [MetaDebugController::class, 'index'])->name('debug');
-        Route::post('debug/test/{what}', [MetaDebugController::class, 'test'])->name('debug.test')->where('what', '[a-z_]+');
-        Route::post('debug/clear', [MetaDebugController::class, 'clear'])->name('debug.clear');
 
         Route::middleware('meta.gate')->group(function () {
             // Meta Connection hub (Token Manager + modular per-module OAuth).

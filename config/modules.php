@@ -15,10 +15,5 @@
 return [
     'providers' => [
         App\Modules\Commerce\CommerceServiceProvider::class,
-        App\Modules\Publishing\PublishingServiceProvider::class,
-        App\Modules\Inbox\InboxServiceProvider::class,
-        App\Modules\Analytics\AnalyticsServiceProvider::class,
-        App\Modules\Ai\AiServiceProvider::class,
-        App\Modules\Automation\AutomationServiceProvider::class,
     ],
 ];
