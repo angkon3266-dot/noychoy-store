@@ -186,6 +186,16 @@ return [
         // Hero
         'hero_finder_label' => 'Shopping for someone?',
         'hero_slide_seconds' => '6.5',          // how long an image slide stays up
+        // What the hero band shows (owner, 2026-12-05): product cards (picture,
+        // name, price, real rating) or the picture/video slides above.
+        // hero_source: auto (best sellers) | tag | category | collection | products.
+        'hero_mode' => 'products',
+        'hero_source' => 'auto',
+        'hero_limit' => '12',                   // at most 15
+        'hero_tag' => null,
+        'hero_collection_id' => null,
+        'hero_category_id' => null,
+        'hero_product_ids' => [],
 
         // Small labels above each section heading, and the "view all" links.
         'categories_eyebrow' => 'Explore',

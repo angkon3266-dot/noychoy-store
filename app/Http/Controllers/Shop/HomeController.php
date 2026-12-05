@@ -60,6 +60,8 @@ class HomeController extends Controller
                 'spotlight' => home_content('show_spotlight')
                     ? $this->sectionProductIds('spotlight', fn ($n) => Product::published()->latest()->take($n)->pluck('id')->all())
                     : [],
+                // The hero band's product cards (when it shows products).
+                'hero' => home_content('hero_mode') === 'products' ? $this->heroProductIds() : [],
                 'featured_lead' => home_content('featured_lead_mode') === 'product'
                     ? ((int) home_content('featured_lead_product_id') ?: null) : null,
                 'sections' => $sectionBlocks,
@@ -77,7 +79,7 @@ class HomeController extends Controller
 
         // One query hydrates every product used anywhere on the page.
         $with = ['images', 'approvedReviews', 'category'];
-        $allIds = collect([$plan['featured'], $plan['new'], $plan['best'], $plan['spotlight'] ?? [], [$plan['featured_lead'] ?? null], $recentIds, $pickedIds])
+        $allIds = collect([$plan['featured'], $plan['new'], $plan['best'], $plan['spotlight'] ?? [], $plan['hero'] ?? [], [$plan['featured_lead'] ?? null], $recentIds, $pickedIds])
             ->flatten()
             ->merge(collect($plan['sections'])->pluck('product_ids')->flatten())
             ->filter()->unique()->values();
@@ -91,6 +93,7 @@ class HomeController extends Controller
         $recentlyViewed = $pick($recentIds);
         $pickedForYou = $pick($pickedIds);
         $spotlight = $pick($plan['spotlight'] ?? []);
+        $heroProducts = $pick($plan['hero'] ?? []);
 
         // Category scroller — admin-chosen categories in order, else auto (top parents).
         $scrollerIds = collect(home_content('category_scroller_ids') ?? [])->map(fn ($i) => (int) $i)->filter();
@@ -141,7 +144,7 @@ class HomeController extends Controller
         // the old Blade homepage instead.
         if (\App\Support\HomePage::isReact($key)) {
             $data = \App\Support\Storefront\HomePageData::make(
-                $featured, $newArrivals, $bestSellers, $categories, $sections, $recentlyViewed, $pickedForYou, $featuredLead, $spotlight,
+                $featured, $newArrivals, $bestSellers, $categories, $sections, $recentlyViewed, $pickedForYou, $featuredLead, $spotlight, $heroProducts,
             );
 
             // First hero slide is the LCP element on almost every home visit.
@@ -158,6 +161,15 @@ class HomeController extends Controller
                     $lcpImage.' 1600w',
                 ])->filter()->implode(', ')
                 : null;
+            $lcpSizes = '(min-width: 1024px) 58vw, 100vw';
+            // Product cards in the band: the first card's photo instead, at
+            // the srcset and sizes HeroProductCard asks for. (The Editorial
+            // design keeps its slides.)
+            if (($data['hero']['mode'] ?? null) === 'products' && $key !== 'editorial' && ($card = $data['hero']['cards'][0] ?? null)) {
+                $lcpImage = $card['thumb450'] ?: $card['thumb'];
+                $lcpSrcset = $card['srcset'];
+                $lcpSizes = '(min-width: 1536px) 470px, (min-width: 1024px) 420px, (min-width: 640px) 360px, 300px';
+            }
 
             $page = \Inertia\Inertia::render('Home', $data + [
                 'seoTitle' => home_content('seo_title'),
@@ -184,7 +196,7 @@ class HomeController extends Controller
                 'seoListName' => 'Featured jewelry',
                 'preloadImage' => $lcpImage,
                 'preloadSrcset' => $lcpSrcset,
-                'preloadSizes' => '(min-width: 1024px) 58vw, 100vw',
+                'preloadSizes' => $lcpSizes,
             ]);
 
             if (! $preview) {
@@ -235,6 +247,67 @@ class HomeController extends Controller
             'category' => $this->sourceProductIds('category', (int) home_content($key.'_category_id') ?: null, $limit),
             default => $auto($limit),
         };
+    }
+
+    /** Most cards the hero band shows (owner, 2026-12-05: "max 15 card"). */
+    public const HERO_MAX = 15;
+
+    /**
+     * The hero band's product cards, in order, from the source chosen in
+     * Admin → Appearance → Homepage → Hero: best sellers (auto), a tag, a
+     * category, a collection, or hand-picked products. At most 15.
+     */
+    protected function heroProductIds(): array
+    {
+        $limit = max(1, min(self::HERO_MAX, (int) (home_content('hero_limit') ?: 12)));
+        // Only pieces with a picture: a card without one would be a grey box
+        // at the very top of the page.
+        $withPicture = fn ($q) => $q->whereHas('images');
+
+        $ids = match (home_content('hero_source') ?: 'auto') {
+            'products' => collect(home_content('hero_product_ids') ?? [])
+                ->map(fn ($id) => (int) $id)->filter()->unique()->values()->all(),
+            'collection' => ($collection = \App\Models\Collection::active()->find((int) home_content('hero_collection_id')))
+                ? app(\App\Services\CollectionService::class)->query($collection)
+                    ->orderByDesc('products.created_at')->take(self::HERO_MAX * 2)->pluck('products.id')->all()
+                : [],
+            'category' => ($cat = (int) home_content('hero_category_id'))
+                ? Product::published()->tap($withPicture)
+                    ->where(fn ($w) => $w->where('category_id', $cat)
+                        ->orWhereHas('categories', fn ($c) => $c->where('categories.id', $cat)))
+                    ->latest()->take($limit)->pluck('id')->all()
+                : [],
+            'tag' => $this->taggedProductIds((string) home_content('hero_tag'), $limit),
+            default => $this->bestSellerIds(self::HERO_MAX * 2),
+        };
+
+        if (! $ids) {
+            return [];
+        }
+
+        // Keep the chosen order; drop anything unpublished or without a picture.
+        $ok = Product::published()->tap($withPicture)->whereIn('id', $ids)->pluck('id')->flip();
+
+        return collect($ids)->filter(fn ($id) => $ok->has($id))->take($limit)->map(fn ($id) => (int) $id)->values()->all();
+    }
+
+    /**
+     * Published products carrying a tag (tags are a comma-separated list on
+     * the product), newest first. Matched whole and case-blind, so "gold"
+     * does not also pick up "rose-gold".
+     */
+    protected function taggedProductIds(string $tag, int $limit): array
+    {
+        $tag = mb_strtolower(trim($tag));
+        if ($tag === '') {
+            return [];
+        }
+
+        return Product::published()
+            ->where('tags', 'like', '%'.addcslashes($tag, '%_\\').'%')
+            ->latest()->get(['id', 'tags'])
+            ->filter(fn ($p) => in_array($tag, array_map('mb_strtolower', $p->tag_list), true))
+            ->take($limit)->pluck('id')->all();
     }
 
     /** Resolve a builder block's product source keyword to an ordered id list. */

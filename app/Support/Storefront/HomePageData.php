@@ -25,8 +25,10 @@ class HomePageData
         ?Collection $pickedForYou = null,
         ?\App\Models\Product $featuredLead = null,
         ?Collection $spotlight = null,
+        ?Collection $heroProducts = null,
     ): array {
         $spotlight ??= collect();
+        $heroProducts ??= collect();
         $recentlyViewed ??= collect();
         $pickedForYou ??= collect();
         $giftProfile = \App\Support\GiftProfile::current();
@@ -45,6 +47,10 @@ class HomePageData
                 'secondaryLink' => home_content('hero_secondary_link') ?: route('track'),
                 'finderLabel' => home_content('hero_finder_label') ?: 'Shopping for someone?',
                 'slides' => self::heroSlides($featured),
+                // Product cards in the band instead of the slides (owner,
+                // 2026-12-05). Falls back to the slides when nothing matched.
+                'mode' => home_content('hero_mode') === 'products' && $heroProducts->isNotEmpty() ? 'products' : 'slides',
+                'cards' => self::heroCards($heroProducts),
             ],
             // The sections below the hero, in the order the owner arranged them
             // (App\Support\HomeLayout): built-in keys and "block:<id>" tokens.
@@ -325,6 +331,23 @@ class HomePageData
             'railTitle' => home_content('spotlight_rail_title') ?: 'Shop the edit',
             'cards' => ProductCardData::collection($products->take(24)),
         ];
+    }
+
+    /**
+     * The hero band's product cards: the usual card payload (its rating and
+     * count come only from approved reviews; null when there are none) plus
+     * the category name shown above the product name.
+     */
+    protected static function heroCards(Collection $products): array
+    {
+        if ($products->isEmpty()) {
+            return [];
+        }
+        $cards = ProductCardData::collection($products);
+
+        return collect($cards)->map(function ($card, $k) use ($products) {
+            return $card + ['category' => $products[$k]->category?->name];
+        })->values()->all();
     }
 
     protected static function heroSlides(Collection $featured): array
