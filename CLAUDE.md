@@ -35,7 +35,7 @@ without waiting for a prompt at each step:
 3. `git push origin main`
 4. Deploy:
    ```
-   ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && bash deploy.sh"
+   ssh hostnin "cd ~/websites/noychoy.com/noychoy-store && bash deploy.sh"
    ```
 5. Confirm the deploy actually took.
 
@@ -46,7 +46,7 @@ failed migration does not get papered over.
 ## Deploying
 
 Use the repo's own `deploy.sh` — do not hand-roll the commands it already
-contains. Production is `~/websites/meridianeclat.shop/noychoy-store` on the `hostnin` SSH host
+contains. Production is `~/websites/noychoy.com/noychoy-store` on the `hostnin` SSH host
 (not `~/noychoy-store`).
 
 Two things `deploy.sh` cannot do, so say so after every deploy rather than

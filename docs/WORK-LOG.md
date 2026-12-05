@@ -348,7 +348,7 @@ model, not a relabel.
 server overnight, and noychoy.com went into an `ERR_TOO_MANY_REDIRECTS` loop.
 - New SSH: `hcp560711@136.243.82.43`, port `65002`, same `hostnin_claude` key
   (the `hostnin` alias now points there). The old server was `noycuuae@91.98.176.112:2036`.
-- App now at `~/websites/meridianeclat.shop/noychoy-store` (docs updated).
+- App now at `~/websites/noychoy.com/noychoy-store` (docs updated).
 - The loop: on the new server PHP never sees the visit as HTTPS, so
   `ForceHttps` redirected every page to itself. The stop-gap is `FORCE_HTTPS=false` in
   the server `.env`, and Cloudflare's Always Use HTTPS still upgrades visitors.
@@ -360,11 +360,19 @@ server overnight, and noychoy.com went into an `ERR_TOO_MANY_REDIRECTS` loop.
 - Cron is managed only in the Hostnin dashboard now. The scheduler entry must be
   recreated there as `/usr/local/bin/php83 /home/hcp560711/websites/meridianeclat.shop/noychoy-store/artisan schedule:run` (the old `/opt/alt/php83/usr/bin/php` path exits 127 here).
 
+**2026-12-05 23:00 (Dhaka) — noychoy.com is the main website.** Hostnin's second
+switch moved the account to `91.98.176.112` at 15:13 Dhaka time (SSH `hcp560711@91.98.176.112:65002`).
+Cloudflare's noychoy.com records (@, mail, webmail, SPF) were repointed there at
+16:40 Dhaka time, and the PHP redis extension is on. At 23:00 Hostnin made noychoy.com the main
+website and meridianeclat.shop an alias. The store now lives at
+`~/websites/noychoy.com/noychoy-store`, and the cron job points there. A stale copy is
+still at `~/websites/meridianeclat.shop/noychoy-store`. Never deploy into it.
+
 **Deploy** (full detail in [DEPLOY.md](../DEPLOY.md)):
 
 ```bash
 git push origin main
-ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && bash deploy.sh"
+ssh hostnin "cd ~/websites/noychoy.com/noychoy-store && bash deploy.sh"
 ```
 
 Then **always** in cPanel — the second one is not optional:
