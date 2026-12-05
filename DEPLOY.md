@@ -9,16 +9,19 @@ server and the current code on **2026-08-01**.
 |---|---|
 | **Live domain** | `https://noychoy.com` (since 2026-09-07; `meridianeclat.shop` 301-redirects here) |
 | **Host** | Hostnin shared cPanel (CloudLinux + LiteSpeed) |
-| **SSH host alias** | `hostnin` |
-| **Project path** | `/home/noycuuae/repositories/noychoy-store` (`~/repositories/noychoy-store`) |
-| **Document root** | `/home/noycuuae/repositories/noychoy-store/public` |
+| **SSH host alias** | `hostnin` → `hcp560711@136.243.82.43`, port `65002` (since the 2026-12-05 Hostnin migration) |
+| **Project path** | `/home/hcp560711/websites/meridianeclat.shop/noychoy-store` (`~/websites/meridianeclat.shop/noychoy-store`) |
+| **Document root** | `/home/hcp560711/websites/meridianeclat.shop/noychoy-store/public` |
 | **PHP** | 8.3 (`alt-php83` for the web, `/opt/alt/php83/usr/bin/php` on the CLI) |
 | **Database** | MySQL |
 | **Cache** | Redis (`phpredis`) |
 | **Sessions / Queue** | database |
-| **Cron entries** | exactly **one** — see [§4](#4-how-queued-jobs-actually-run) |
+| **Cron entries** | exactly **one** — see [§4](#4-how-queued-jobs-actually-run). Managed only in the Hostnin dashboard (Cron jobs); `crontab -l` over SSH refuses |
 
-> The path is `~/repositories/noychoy-store`, **not** `~/noychoy-store`. The
+> The path is `~/websites/meridianeclat.shop/noychoy-store` since Hostnin moved the
+> account to a new server on 2026-12-05 (before that it was
+> `/home/noycuuae/repositories/noychoy-store`). It is **not** `~/repositories/…` or
+> `~/noychoy-store`. The
 > live domain is `noychoy.com` since 2026-09-07 (it was `meridianeclat.shop`
 > before that, and `noychoy.com` was the old WooCommerce store). In cPanel,
 > `noychoy.com` is an addon domain whose document root points at the repo's
@@ -43,20 +46,20 @@ that for you in step 2.)*
 
 **2 · Run the deploy script**
 ```bash
-ssh hostnin "cd ~/repositories/noychoy-store && bash deploy.sh"
+ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && bash deploy.sh"
 ```
 It stops on the first error. If it stops, fix that before going on.
 
 **3 · Verify migrations ran**
 ```bash
-ssh hostnin "cd ~/repositories/noychoy-store && php artisan migrate:status | tail -5"
+ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && php artisan migrate:status | tail -5"
 ```
 Every row should read `Ran`. `deploy.sh` prints `Nothing to migrate` when there
 was nothing new — that's fine.
 
 **4 · Verify queue health**
 ```bash
-ssh hostnin "cd ~/repositories/noychoy-store && php artisan queue:monitor default && php artisan queue:why"
+ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && php artisan queue:monitor default && php artisan queue:why"
 ```
 Expect `[database] default … [0] OK`. A pending count that keeps climbing means
 the scheduler isn't running ([§4](#4-how-queued-jobs-actually-run)).
@@ -78,7 +81,7 @@ home page loads → a product page → add to cart → cart totals look right. T
 
 > **Rollback:** if something is badly wrong, redeploy the previous commit:
 > ```bash
-> ssh hostnin "cd ~/repositories/noychoy-store && git reset --hard <previous-sha> && composer install --no-dev --optimize-autoloader && php artisan optimize:clear && php artisan optimize"
+> ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && git reset --hard <previous-sha> && composer install --no-dev --optimize-autoloader && php artisan optimize:clear && php artisan optimize"
 > ```
 > Then repeat steps 5 and 6. Note this does **not** undo a migration — check
 > whether the bad deploy ran one before rolling back.
@@ -96,7 +99,7 @@ git push origin main
 Then run the deploy script on the server:
 
 ```bash
-ssh hostnin "cd ~/repositories/noychoy-store && bash deploy.sh"
+ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && bash deploy.sh"
 ```
 
 Then do the **two cPanel steps in [§2](#2-after-every-deploy-two-manual-steps)** —
@@ -169,7 +172,7 @@ long-running daemon, and there isn't one.
 **There is exactly one cron entry, and it is the scheduler:**
 
 ```cron
-* * * * * /opt/alt/php83/usr/bin/php /home/noycuuae/repositories/noychoy-store/artisan schedule:run >> /dev/null 2>&1
+* * * * * /opt/alt/php83/usr/bin/php /home/hcp560711/websites/meridianeclat.shop/noychoy-store/artisan schedule:run >> /dev/null 2>&1
 ```
 
 **You do not need a second cron for `queue:work`.** The scheduler starts the
@@ -215,14 +218,14 @@ scheduler remains the guarantee.
 ### Checking the queue is healthy
 
 ```bash
-ssh hostnin "cd ~/repositories/noychoy-store && php artisan queue:monitor default"
+ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && php artisan queue:monitor default"
 ```
 
 To see what failed and *why* (this project ships a custom command for it, because
 `queue:failed` doesn't show the exception):
 
 ```bash
-ssh hostnin "cd ~/repositories/noychoy-store && php artisan queue:why"
+ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && php artisan queue:why"
 ```
 
 Other scheduled work (Meta retry/verify, new-arrival notifications, win-back,
@@ -230,7 +233,7 @@ abandoned-cart pushes, drip campaigns, log pruning) is defined in
 `routes/console.php`. To see it all with next-run times:
 
 ```bash
-ssh hostnin "cd ~/repositories/noychoy-store && php artisan schedule:list"
+ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && php artisan schedule:list"
 ```
 
 ---
@@ -251,7 +254,7 @@ database with **All Privileges**. Note the cPanel-prefixed names.
 ### 5.3 Get the code on the server
 ```bash
 ssh hostnin
-mkdir -p ~/repositories && cd ~/repositories
+mkdir -p ~/websites/meridianeclat.shop && cd ~/websites/meridianeclat.shop
 git clone https://github.com/angkon3266-dot/noychoy-store.git
 cd noychoy-store
 ```
@@ -259,7 +262,7 @@ cd noychoy-store
 ### 5.4 Point the domain at `/public`
 cPanel → **Domains** → set the **Document Root** to:
 ```
-/home/<cpaneluser>/repositories/noychoy-store/public
+/home/<cpaneluser>/websites/meridianeclat.shop/noychoy-store/public
 ```
 Laravel must be served from `public/` — never from the project root, or your
 `.env` becomes web-reachable.

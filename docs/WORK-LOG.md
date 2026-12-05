@@ -344,11 +344,27 @@ model, not a relabel.
 
 ## Operational notes
 
+**2026-12-05 — Hostnin server migration.** Hostnin moved the account to a new
+server overnight, and noychoy.com went into an `ERR_TOO_MANY_REDIRECTS` loop.
+- New SSH: `hcp560711@136.243.82.43`, port `65002`, same `hostnin_claude` key
+  (the `hostnin` alias now points there). The old server was `noycuuae@91.98.176.112:2036`.
+- App now at `~/websites/meridianeclat.shop/noychoy-store` (docs updated).
+- The loop: on the new server PHP never sees the visit as HTTPS, so
+  `ForceHttps` redirected every page to itself. The stop-gap is `FORCE_HTTPS=false` in
+  the server `.env`, and Cloudflare's Always Use HTTPS still upgrades visitors.
+  Remove it only once `$request->isSecure()` is true behind Cloudflare again.
+- `/up` returned 500 because the migration rewrote the old path inside
+  `bootstrap/cache/routes-v7.php` without fixing the serialized string lengths
+  (`unserialize(): Error at offset …`). The fix is to rebuild the route cache
+  (`php artisan route:cache`, or any `deploy.sh` run).
+- Cron is managed only in the Hostnin dashboard now. The scheduler entry must be
+  recreated there with `/home/hcp560711/websites/meridianeclat.shop/noychoy-store/artisan`.
+
 **Deploy** (full detail in [DEPLOY.md](../DEPLOY.md)):
 
 ```bash
 git push origin main
-ssh hostnin "cd ~/repositories/noychoy-store && bash deploy.sh"
+ssh hostnin "cd ~/websites/meridianeclat.shop/noychoy-store && bash deploy.sh"
 ```
 
 Then **always** in cPanel — the second one is not optional:

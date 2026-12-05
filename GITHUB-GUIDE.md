@@ -71,7 +71,7 @@ That's it. Repeat forever.
 
 After you `git push` from your PC, log into the server (cPanel → Terminal / SSH) and run:
 ```bash
-cd ~/repositories/noychoy-store
+cd ~/websites/meridianeclat.shop/noychoy-store
 bash deploy.sh
 ```
 That pulls your changes and refreshes the site. (See [DEPLOY.md](DEPLOY.md) for what it does.)

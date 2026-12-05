@@ -225,7 +225,7 @@ Add the single Laravel scheduler entry to your server's crontab. Use the absolut
 path to the PHP binary — cron's `PATH` often points at an older PHP:
 
 ```cron
-* * * * * /opt/alt/php83/usr/bin/php /home/noycuuae/repositories/noychoy-store/artisan schedule:run >> /dev/null 2>&1
+* * * * * /opt/alt/php83/usr/bin/php /home/hcp560711/websites/meridianeclat.shop/noychoy-store/artisan schedule:run >> /dev/null 2>&1
 ```
 
 This one entry drives everything Meta needs:
