@@ -31,6 +31,10 @@ class AppearanceController extends Controller
             'homeProducts' => \App\Models\Product::published()->with('images')->orderBy('name')->get(['id', 'name'])
                 ->map(fn ($p) => ['id' => $p->id, 'name' => $p->name, 'thumb' => $p->thumbnail ? (image_variant($p->thumbnail) ?: $p->thumbnail) : null])->values(),
             'homeCollections' => \App\Models\Collection::active()->orderBy('name')->get(['id', 'name']),
+            // Every tag in use, for the hero's "products with this tag" choice.
+            'homeTags' => \App\Models\Product::published()->whereNotNull('tags')->where('tags', '!=', '')->pluck('tags')
+                ->flatMap(fn ($t) => explode(',', (string) $t))->map(fn ($t) => trim($t))->filter()
+                ->unique(fn ($t) => mb_strtolower($t))->sort(SORT_NATURAL | SORT_FLAG_CASE)->values(),
             'homeTemplates' => config('theme.homepage_templates'),
             'allCategories' => Category::orderBy('name')->get(['id', 'name']),
             // Collections offered to the menu, so an occasion tile can point at
@@ -563,6 +567,16 @@ class AppearanceController extends Controller
                 $home[$p.'_source'] = 'auto';
             }
         }
+        // The hero band: product cards or the picture slides; at most 15 cards.
+        if (! in_array($home['hero_mode'] ?? 'products', ['products', 'slides'], true)) {
+            $home['hero_mode'] = 'products';
+        }
+        if (! in_array($home['hero_source'] ?? 'auto', ['auto', 'tag', 'category', 'collection', 'products'], true)) {
+            $home['hero_source'] = 'auto';
+        }
+        if (filled($home['hero_limit'] ?? null)) {
+            $home['hero_limit'] = (string) max(1, min(\App\Http\Controllers\Shop\HomeController::HERO_MAX, (int) $home['hero_limit']));
+        }
         if (! in_array($home['featured_lead_mode'] ?? 'first', ['first', 'product', 'custom', 'none'], true)) {
             $home['featured_lead_mode'] = 'first';
         }
@@ -585,9 +599,10 @@ class AppearanceController extends Controller
                 ->filter(fn ($r) => $r['title'] !== '')->take(4)->values()->all();
         }
         foreach (array_keys((array) $request->input('home_products_present', [])) as $p) {
-            if (in_array($p, ['featured', 'best', 'new', 'spotlight'], true)) {
+            if (in_array($p, ['featured', 'best', 'new', 'spotlight', 'hero'], true)) {
                 $home[$p.'_product_ids'] = collect($request->input('home_products.'.$p, []))
-                    ->map(fn ($id) => (int) $id)->filter()->unique()->take(24)->values()->all();
+                    ->map(fn ($id) => (int) $id)->filter()->unique()
+                    ->take($p === 'hero' ? \App\Http\Controllers\Shop\HomeController::HERO_MAX : 24)->values()->all();
             }
         }
         // Collection spotlight: its figures, its poster picture and its video.

@@ -5,12 +5,15 @@
 --}}
 @php
     $src = $home[$p.'_source'] ?? 'auto';
+    // The hero passes its own choices (it adds "With a tag") and its cap of 15.
+    $options ??= ['auto' => $autoLabel, 'products' => 'Pick them myself', 'collection' => 'From a collection', 'category' => 'From a category'];
+    $max ??= 24;
     $picked = collect($home[$p.'_product_ids'] ?? [])->map(fn ($i) => (int) $i)->values();
 @endphp
 <div x-data="{ src: @js($src) }" class="rounded-lg border border-ink-100 bg-ink-50/50 p-3 space-y-3">
     <p class="text-sm font-semibold text-ink-800">Which products</p>
     <div class="flex flex-wrap gap-2 text-sm">
-        @foreach(['auto' => $autoLabel, 'products' => 'Pick them myself', 'collection' => 'From a collection', 'category' => 'From a category'] as $value => $label)
+        @foreach($options as $value => $label)
             <label class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 cursor-pointer transition"
                    :class="src === '{{ $value }}' ? 'border-gold-500 bg-white ring-1 ring-gold-400' : 'border-ink-200 bg-white hover:border-gold-300'">
                 <input type="radio" name="home[{{ $p }}_source]" value="{{ $value }}" x-model="src" class="sr-only">
@@ -59,6 +62,18 @@
         </div>
     </div>
 
+    @if(array_key_exists('tag', $options))
+        <div x-show="src === 'tag'" x-cloak>
+            <input name="home[{{ $p }}_tag]" value="{{ $home[$p.'_tag'] ?? '' }}" list="home-{{ $p }}-tags" class="input" placeholder="Type or choose a tag, e.g. pearl" autocomplete="off">
+            <datalist id="home-{{ $p }}-tags">
+                @foreach($homeTags ?? [] as $tag)
+                    <option value="{{ $tag }}">
+                @endforeach
+            </datalist>
+            <p class="text-xs text-ink-700/50 mt-1">Products carrying this tag, newest first. Add tags on each product's edit page.</p>
+        </div>
+    @endif
+
     <div x-show="src === 'collection'" x-cloak>
         <select name="home[{{ $p }}_collection_id]" class="input">
             <option value="">Choose a collection…</option>
@@ -81,6 +96,6 @@
 
     <div class="flex items-center gap-2">
         <label class="text-sm text-ink-700" for="home-{{ $p }}-limit">How many to show</label>
-        <input id="home-{{ $p }}-limit" type="number" min="1" max="24" name="home[{{ $p }}_limit]" value="{{ $home[$p.'_limit'] ?? '' }}" class="input w-20 py-1.5" placeholder="{{ config('home.defaults.'.$p.'_limit') }}">
+        <input id="home-{{ $p }}-limit" type="number" min="1" max="{{ $max }}" name="home[{{ $p }}_limit]" value="{{ $home[$p.'_limit'] ?? '' }}" class="input w-20 py-1.5" placeholder="{{ config('home.defaults.'.$p.'_limit') }}">
     </div>
 </div>

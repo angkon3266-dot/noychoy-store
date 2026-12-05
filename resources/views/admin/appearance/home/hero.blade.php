@@ -1,5 +1,29 @@
 {{-- The hero: always first on the page. --}}
-<x-admin.home-panel title="Hero (top of the page)" hint="Headline, buttons and the photo / video slideshow" :home="$home" fixed focus="hero">
+<x-admin.home-panel title="Hero (top of the page)" hint="Headline, buttons and the moving band of product cards or photos" :home="$home" fixed focus="hero">
+    {{-- What the moving band at the top shows (owner, 2026-12-05). --}}
+    @php $heroMode = $home['hero_mode'] ?? 'products'; @endphp
+    <div x-data="{ mode: @js($heroMode) }" class="space-y-3">
+        <h3 class="text-sm font-semibold text-ink-800">The moving band at the top</h3>
+        <div class="flex flex-wrap gap-2 text-sm">
+            @foreach(['products' => 'Product cards (picture, name, price, rating)', 'slides' => 'My own pictures and videos (the slideshow below)'] as $value => $label)
+                <label class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 cursor-pointer transition"
+                       :class="mode === '{{ $value }}' ? 'border-gold-500 bg-white ring-1 ring-gold-400' : 'border-ink-200 bg-white hover:border-gold-300'">
+                    <input type="radio" name="home[hero_mode]" value="{{ $value }}" x-model="mode" class="sr-only">
+                    {{ $label }}
+                </label>
+            @endforeach
+        </div>
+        <div x-show="mode === 'products'" x-cloak class="space-y-2">
+            @include('admin.appearance.home._product-source', [
+                'p' => 'hero',
+                'autoLabel' => 'Best sellers',
+                'options' => ['auto' => 'Best sellers', 'tag' => 'With a tag', 'category' => 'From a category', 'collection' => 'From a collection', 'products' => 'Pick them myself'],
+                'max' => \App\Http\Controllers\Shop\HomeController::HERO_MAX,
+            ])
+            <p class="text-xs text-ink-700/50">Up to 15 cards. Each shows the product's main photo, its name and price, and its star rating only when it has approved customer reviews. Products without a photo are left out. If nothing matches, the band shows your slideshow pictures instead.</p>
+        </div>
+    </div>
+
     @include('admin.appearance.home._texts', ['fields' => [
         'hero_eyebrow' => 'Small text above the headline',
         'hero_highlight' => 'Highlighted words (shown in italics and colour)',

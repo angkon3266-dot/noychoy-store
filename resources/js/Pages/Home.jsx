@@ -97,7 +97,14 @@ const HERO_MIN_TILES = 8;      // fewer slides are repeated up to this
 const HERO_TILE_SECONDS = 7;   // drift time per tile: slow, like a screensaver
 
 function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
-    const slides = (hero.slides || []).filter((s) => s.image || (s.type === 'video' && s.video?.type === 'file'));
+    // Owner, 2026-12-05: product cards in the band instead of pictures —
+    // photo, name, price and (real) rating — chosen in Admin → Appearance →
+    // Homepage → Hero: best sellers, a tag, a category, a collection or
+    // hand-picked, at most 15. The server falls back to the slides when
+    // nothing matched.
+    const cards = hero.mode === 'products' ? (hero.cards || []) : [];
+    const productMode = cards.length > 0;
+    const slides = productMode ? cards : (hero.slides || []).filter((s) => s.image || (s.type === 'video' && s.video?.type === 'file'));
     const showFinder = giftFinder?.show && giftFinder.budgets?.length;
 
     // An uploaded clip plays (muted) in its tile. Desktop: at once. Phone:
@@ -165,11 +172,13 @@ function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
         );
     };
 
+    const render = productMode ? (c, k) => <HeroProductCard key={k} card={c} k={k} copy={k >= slides.length} /> : tile;
+
     return (
-        <section className="relative pt-3 sm:pt-5" aria-label="Featured">
+        <section className="relative pt-3 sm:pt-5" aria-label={productMode ? 'Featured pieces' : 'Featured'}>
             {slides.length > 0 && (moving
-                ? <HeroBand tiles={tiles} perSet={set.length} render={tile} />
-                : <div className="flex justify-center">{tiles.map(tile)}</div>)}
+                ? <HeroBand tiles={tiles} perSet={set.length} render={render} fx={productMode} />
+                : <div className="flex justify-center">{tiles.map(render)}</div>)}
 
             <div className={`${shell} mt-8 sm:mt-10 lg:mt-12 grid lg:grid-cols-12 gap-6 lg:gap-12 items-start`}>
                 <div className="lg:col-span-7">
@@ -216,6 +225,97 @@ function Hero({ hero, hasReviews = false, trust = [], giftFinder }) {
     );
 }
 
+/* ── A product card in the hero band ──────────────────────────────────────── */
+// The photo fills the tile; a frosted panel at the foot carries the category,
+// name, price and rating. The rating is shown only when the piece has approved
+// reviews (rating is null otherwise): nothing is invented to fill the space.
+// Hover: the photo eases in, the second photo (when there is one) cross-fades
+// over it, and the panel lifts. In motion, HeroBand sets --p on each card (its
+// distance from the middle of the screen, -1 to 1) for a gentle parallax.
+function HeroProductCard({ card: c, k, copy }) {
+    const eager = k < 4;
+    const soldOut = c.available === false && !c.preorder;
+    const price = c.member ? c.member.price_text : c.price_text;
+    const was = c.member ? c.price_text : (c.on_sale ? c.compare_text : null);
+    const label = [c.name, price, c.rating != null ? `rated ${Number(c.rating).toFixed(1)} out of 5` : null].filter(Boolean).join(', ');
+
+    return (
+        <SmartLink
+            href={c.url}
+            draggable={false}
+            aria-label={copy ? undefined : label}
+            aria-hidden={copy || undefined}
+            tabIndex={copy ? -1 : undefined}
+            data-hero-card
+            className="group/tile relative shrink-0 block h-[360px] sm:h-[420px] lg:h-[460px] xl:h-[500px] 2xl:h-[560px] aspect-[4/5] overflow-hidden rounded-[22px] lg:rounded-[28px] bg-mist-100 shadow-[0_18px_40px_-28px_rgba(20,16,10,.55)] origin-bottom transition-shadow duration-500 hover:shadow-[0_28px_60px_-28px_rgba(20,16,10,.6)] rise-in"
+            style={{ '--d': `${Math.min(k, 6) * 0.07}s` }}
+        >
+            {/* The parallax layer: a touch wider than the tile, slid by --p. */}
+            <span aria-hidden="true" className="absolute inset-y-0 -inset-x-[6%] block will-change-transform" style={{ transform: 'translate3d(calc(var(--p, 0) * -4%), 0, 0)' }}>
+                {c.thumb && (
+                    <img
+                        src={c.thumb450 || c.thumb}
+                        srcSet={c.srcset || undefined}
+                        sizes="(min-width: 1536px) 470px, (min-width: 1024px) 420px, (min-width: 640px) 360px, 300px"
+                        alt=""
+                        decoding="async"
+                        draggable={false}
+                        {...(k === 0 ? { fetchPriority: 'high' } : eager ? {} : { loading: 'lazy' })}
+                        className="absolute inset-0 w-full h-full object-cover transition duration-[1200ms] ease-[var(--ease-lux)] group-hover/tile:scale-[1.05]"
+                    />
+                )}
+                {c.hover && (
+                    <img
+                        src={c.hover}
+                        srcSet={c.hover_srcset || undefined}
+                        sizes="(min-width: 1536px) 470px, (min-width: 1024px) 420px, (min-width: 640px) 360px, 300px"
+                        alt=""
+                        decoding="async"
+                        loading="lazy"
+                        draggable={false}
+                        className="absolute inset-0 w-full h-full object-cover opacity-0 scale-[1.05] transition duration-700 ease-[var(--ease-lux)] group-hover/tile:opacity-100 group-hover/tile:scale-100"
+                    />
+                )}
+            </span>
+            <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/35 via-black/10 to-transparent pointer-events-none" />
+
+            {/* Badges */}
+            <span className="pointer-events-none absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-4 flex items-start justify-between gap-2">
+                {c.preorder ? (
+                    <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-semibold tracking-[0.06em] uppercase text-promo-700 backdrop-blur">Pre-order</span>
+                ) : c.on_sale && c.discount_percent ? (
+                    <span className="rounded-full bg-gold-500 px-2.5 py-1 text-[11px] font-semibold text-ink-900 shadow-sm">−{c.discount_percent}%</span>
+                ) : <span />}
+                {soldOut && <span className="rounded-full bg-ink-900/85 px-2.5 py-1 text-[10.5px] font-medium tracking-[0.06em] uppercase text-white">Sold out</span>}
+            </span>
+
+            {/* The frosted panel */}
+            <span className="absolute inset-x-2.5 bottom-2.5 sm:inset-x-3 sm:bottom-3 flex items-end gap-3 rounded-[16px] lg:rounded-[20px] bg-white/80 backdrop-blur-md ring-1 ring-white/60 px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-[0_10px_30px_-18px_rgba(0,0,0,.5)] transition duration-500 ease-[var(--ease-lux)] group-hover/tile:-translate-y-1 group-hover/tile:bg-white/90">
+                <span className="min-w-0 flex-1">
+                    {c.category && <span className="block text-[10px] font-medium uppercase tracking-[0.16em] text-ink-700/60 truncate">{c.category}</span>}
+                    <span className="mt-0.5 block font-display text-[16px] sm:text-[17px] lg:text-[19px] leading-snug text-ink-900 line-clamp-2">{c.name}</span>
+                    <span className="mt-1.5 flex items-center gap-x-2.5 gap-y-1 flex-wrap">
+                        <span className="flex items-baseline gap-1.5">
+                            <span className={`text-[14px] sm:text-[15px] font-semibold tracking-[-0.01em] ${was && !c.member ? 'text-danger-600' : 'text-ink-900'}`}>{c.has_variants ? 'From ' : ''}{price}</span>
+                            {was && <span className="text-[11.5px] text-ink-500 line-through">{was}</span>}
+                        </span>
+                        {c.rating != null && (
+                            <span className="inline-flex items-center gap-1 text-[11.5px] text-ink-600">
+                                <Star className="w-3.5 h-3.5 text-gold-500" />
+                                <span className="font-semibold text-ink-900">{Number(c.rating).toFixed(1)}</span>
+                                <span className="text-ink-500">({c.review_count})</span>
+                            </span>
+                        )}
+                    </span>
+                </span>
+                <span aria-hidden="true" className="shrink-0 grid place-items-center w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-ink-900 text-white transition duration-500 ease-[var(--ease-lux)] group-hover/tile:bg-gold-500 group-hover/tile:text-ink-900 group-hover/tile:-rotate-45">
+                    <Arrow className="w-3.5 h-3.5" />
+                </span>
+            </span>
+        </SmartLink>
+    );
+}
+
 /* ── The hero band's motion: drift, swipe, drag, arrows ───────────────────── */
 // The track is moved with a transform from one requestAnimationFrame loop, not
 // a CSS animation, so a finger can take over mid-drift and let go into
@@ -225,7 +325,7 @@ const BAND_FRICTION = 0.0045;   // momentum decay per ms (higher stops sooner)
 const BAND_RESUME_MS = 1800;    // quiet time after a touch before the drift resumes
 const BAND_STEP_MS = 420;       // an arrow press glides one tile in this long
 
-function HeroBand({ tiles, perSet, render }) {
+function HeroBand({ tiles, perSet, render, fx = false }) {
     const view = useRef(null);
     const track = useRef(null);
     const m = useRef({
@@ -246,6 +346,10 @@ function HeroBand({ tiles, perSet, render }) {
             const second = tr.children[1];
             st.step = first && second ? second.offsetLeft - first.offsetLeft : (first?.offsetWidth || 300);
             st.speed = st.half / (perSet * HERO_TILE_SECONDS * 1000);   // px per ms, as before
+            // For the product cards' depth effect: each card's middle on the
+            // track, read once here, so the frame loop never reads layout.
+            st.mids = Array.from(tr.children, (c) => c.offsetLeft + c.offsetWidth / 2);
+            st.vw = el.clientWidth;
         };
         measure();
         const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
@@ -280,13 +384,27 @@ function HeroBand({ tiles, perSet, render }) {
                 }
                 const shown = ((st.x % st.half) + st.half) % st.half;
                 tr.style.transform = `translate3d(${-shown}px,0,0)`;
+                // Product cards: the ones off to the sides sit a touch
+                // smaller and lower, the middle ones full size, and each
+                // photo slides a little against its card (parallax).
+                if (fx && !st.still && st.vw) {
+                    const half = st.vw / 2;
+                    const kids = tr.children;
+                    for (let i = 0; i < kids.length; i += 1) {
+                        const p = Math.max(-1, Math.min(1, (st.mids[i] - shown - half) / (half + 200)));
+                        const fall = Math.abs(p);
+                        if (st.mids[i] - shown < -800 || st.mids[i] - shown > st.vw + 800) continue;   // far off screen
+                        kids[i].style.setProperty('--p', p.toFixed(3));
+                        kids[i].style.scale = (1 - fall * 0.06).toFixed(4);   // not transform: rise-in owns that
+                    }
+                }
             }
             raf = requestAnimationFrame(frame);
         };
         raf = requestAnimationFrame(frame);
 
         return () => { cancelAnimationFrame(raf); ro?.disconnect(); io?.disconnect(); };
-    }, [perSet, tiles.length]);
+    }, [perSet, tiles.length, fx]);
 
     // ── Hand controls ──────────────────────────────────────────────────────
     // touch-action: pan-y leaves vertical page scrolling to the browser and
