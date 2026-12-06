@@ -74,7 +74,7 @@
                            @if(!empty($f['placeholder'])) placeholder="{{ $f['placeholder'] }}" @endif>
                 @endif
 
-                @if($f['env'])<p class="text-[11px] text-ink-700/40 mt-1">Falls back to <code>{{ $f['env'] }}</code> in .env</p>@endif
+                @if(!empty($f['env']))<p class="text-[11px] text-ink-700/40 mt-1">Falls back to <code>{{ $f['env'] }}</code> in .env</p>@endif
             </div>
         @endforeach
 

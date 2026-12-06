@@ -47,7 +47,7 @@ class SystemConfigService
             return config($field['config']);
         }
 
-        return $field['env'] ? env($field['env']) : null;
+        return ! empty($field['env']) ? env($field['env']) : null;
     }
 
     /** Real effective values for a section, keyed by field key. */

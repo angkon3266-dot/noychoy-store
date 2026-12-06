@@ -31,6 +31,18 @@ class SystemConfigSectionScreenTest extends TestCase
         );
     }
 
+    public function test_every_section_screen_opens(): void
+    {
+        // Payment's fields carry no 'env' key, and reading it unguarded 500'd
+        // that screen (live, 2026-12-05). Every section must open.
+        $admin = $this->admin();
+        foreach (array_keys(app(\App\Services\SystemConfig\ConfigSchema::class)->sections()) as $section) {
+            $this->actingAs($admin)
+                ->get(route('admin.system-config.edit', $section))
+                ->assertOk();
+        }
+    }
+
     public function test_the_section_screen_does_not_ask_for_a_password(): void
     {
         $this->actingAs($this->admin())
