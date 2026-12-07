@@ -21,7 +21,7 @@ class Product extends Model
 
     protected $fillable = [
         'serial', 'name', 'slug', 'sku', 'category_id', 'short_description', 'description',
-        'price', 'compare_at_price', 'cost_price', 'transport_cost', 'manage_stock', 'stock_quantity',
+        'price', 'compare_at_price', 'cost_price', 'transport_cost', 'source_url', 'manage_stock', 'stock_quantity',
         'in_stock', 'weight', 'has_variants', 'options', 'status', 'is_featured',
         'views', 'meta_title', 'meta_description',
         'quantity_offers', 'upsell_ids', 'cross_sell_ids',
@@ -29,6 +29,9 @@ class Product extends Model
         'custom_label', 'custom_value', 'custom_show', 'custom_fields', 'loves_count',
         'is_bestseller', 'video_urls', 'content_sections', 'pdp_points', 'warranty',
     ];
+
+    /** The supplier listing is for the admin only; keep it out of any JSON. */
+    protected $hidden = ['source_url'];
 
     protected $casts = [
         'price' => 'decimal:2',
@@ -558,5 +561,34 @@ class Product extends Model
 
         return static::published()->whereIn('id', $ids)->with('images', 'approvedReviews', 'category')->get()
             ->sortBy(fn ($p) => $ids->search($p->id))->values();
+    }
+
+    /**
+     * A pasted supplier link, tidied: blank becomes null and a bare
+     * "alibaba.com/…" gets its https:// so it opens as a link.
+     */
+    public static function cleanSourceUrl(?string $url): ?string
+    {
+        $url = trim((string) $url);
+        if ($url === '') {
+            return null;
+        }
+
+        return preg_match('~^https?://~i', $url) ? $url : 'https://'.ltrim($url, '/');
+    }
+
+    /** Short name for a supplier link's button: "Alibaba", "1688", or the site. */
+    public static function sourceLabel(?string $url): string
+    {
+        $host = strtolower((string) parse_url((string) $url, PHP_URL_HOST));
+
+        return match (true) {
+            str_contains($host, 'aliexpress') => 'AliExpress',
+            str_contains($host, 'alibaba') => 'Alibaba',
+            str_contains($host, '1688') => '1688',
+            str_contains($host, 'taobao') => 'Taobao',
+            $host !== '' => preg_replace('/^www\./', '', $host),
+            default => 'Supplier link',
+        };
     }
 }

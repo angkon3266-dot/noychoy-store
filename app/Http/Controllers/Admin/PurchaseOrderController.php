@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
 use App\Models\Supplier;
 use App\Services\PurchaseOrderPdf;
 use Illuminate\Http\Request;
@@ -93,21 +94,88 @@ class PurchaseOrderController extends Controller
             return array_values(old('items'));
         }
 
-        $items = $po->exists ? $po->items->map(fn ($i) => [
+        $items = $po->exists ? $po->items->map(fn ($i) => $this->formItem($i))->all() : [];
+
+        return $items ?: [$this->blankItem()];
+    }
+
+    /**
+     * One saved line item in the shape the Alpine form edits. An item saved
+     * without variant rows gets one plain row holding its qty, because the
+     * form counts quantity from the variant rows only (otherwise it would
+     * show 0 and the next autosave would drop the item).
+     */
+    protected function formItem(PurchaseOrderItem $i, bool $asCopy = false): array
+    {
+        $variants = collect($i->variants ?: [])
+            ->map(fn ($v) => ['attrs' => (object) ($v['attrs'] ?? []), 'qty' => (int) ($v['qty'] ?? 0)])
+            ->values()->all();
+        if (! $variants && $i->qty > 0) {
+            $variants = [['attrs' => (object) [], 'qty' => (int) $i->qty]];
+        }
+
+        return [
             'product_id' => $i->product_id,
             'product_name' => $i->product_name,
             'sku' => $i->sku,
             'qty' => $i->qty,
             'unit_cost' => (float) $i->unit_cost,
             'target_price' => $i->target_price !== null ? (float) $i->target_price : null,
-            'received_qty' => $i->received_qty,
+            // A copy into a new PO has not been received yet.
+            'received_qty' => $asCopy ? 0 : $i->received_qty,
             'product_link' => $i->product_link,
             'image_url' => $i->image_url,
             'attribute_names' => $i->attribute_names ?: [],
-            'variants' => $i->variants ?: [],
-        ])->all() : [];
+            'variants' => $variants,
+        ];
+    }
 
-        return $items ?: [$this->blankItem()];
+    /**
+     * Earlier purchase orders for the "Add from an earlier PO" picker on the
+     * PO form: newest first, searchable by PO number, supplier, or the name /
+     * SKU of anything ordered on it.
+     */
+    public function earlier(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q).'%';
+
+        $orders = PurchaseOrder::with('supplier:id,name')
+            ->withCount('items')
+            ->when($request->integer('except'), fn ($query, $id) => $query->whereKeyNot($id))
+            ->when($request->integer('supplier'), fn ($query, $id) => $query->where('supplier_id', $id))
+            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
+                ->where('po_number', 'like', $like)
+                ->orWhereHas('supplier', fn ($s) => $s->where('name', 'like', $like))
+                ->orWhereHas('items', fn ($i) => $i->where('product_name', 'like', $like)->orWhere('sku', 'like', $like))))
+            ->has('items')
+            ->latest('ordered_at')->latest('id')
+            ->limit(40)
+            ->get();
+
+        return response()->json(['results' => $orders->map(fn (PurchaseOrder $po) => [
+            'id' => $po->id,
+            'po_number' => $po->po_number,
+            'supplier' => $po->supplier?->name,
+            'ordered_at' => $po->ordered_at?->format('j M Y'),
+            'status' => $po->statusLabel(),
+            'currency' => $po->currency ?: 'USD',
+            'total' => (float) $po->total_cost,
+            'items_count' => $po->items_count,
+            'items_url' => route('admin.purchase-orders.items', $po),
+        ])->values()]);
+    }
+
+    /** An earlier PO's line items, ready to copy into the PO being edited. */
+    public function items(PurchaseOrder $purchaseOrder)
+    {
+        $purchaseOrder->load('items');
+
+        return response()->json([
+            'po_number' => $purchaseOrder->po_number,
+            'currency' => $purchaseOrder->currency ?: 'USD',
+            'items' => $purchaseOrder->items->map(fn ($i) => $this->formItem($i, true))->values(),
+        ]);
     }
 
     protected function blankItem(): array

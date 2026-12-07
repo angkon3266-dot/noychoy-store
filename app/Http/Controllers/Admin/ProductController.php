@@ -8,6 +8,7 @@ use App\Models\ContentTemplate;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
+use App\Models\PurchaseOrderItem;
 use App\Services\ImageOptimizer;
 use App\Services\NotificationService;
 use App\Services\StockAlertService;
@@ -77,8 +78,42 @@ class ProductController extends Controller
             ->flatMap(fn ($t) => array_map('trim', explode(',', $t)))->filter()->unique()->sort()->values();
 
         $bulkCategories = Category::orderBy('name')->get(['id', 'name']);
+        $sourceLinks = $this->sourceLinks($products->getCollection());
 
-        return view('admin.products.index', compact('products', 'allTags', 'bulkCategories'));
+        return view('admin.products.index', compact('products', 'allTags', 'bulkCategories', 'sourceLinks'));
+    }
+
+    /**
+     * The supplier link to show above each listed product, keyed by product
+     * id: its own saved link, else the link on the latest purchase-order line
+     * for it (matched by product, or by exactly the same name).
+     */
+    protected function sourceLinks(\Illuminate\Support\Collection $products): array
+    {
+        $links = $products->filter(fn ($p) => filled($p->source_url))
+            ->mapWithKeys(fn ($p) => [$p->id => ['url' => $p->source_url, 'from_po' => false]])->all();
+
+        $missing = $products->reject(fn ($p) => isset($links[$p->id]));
+        if ($missing->isEmpty()) {
+            return $links;
+        }
+
+        $poLines = PurchaseOrderItem::query()
+            ->whereNotNull('product_link')->where('product_link', 'like', 'http%')
+            ->where(fn ($q) => $q->whereIn('product_id', $missing->pluck('id'))
+                ->orWhereIn(DB::raw('LOWER(product_name)'), $missing->map(fn ($p) => mb_strtolower(trim($p->name)))->all()))
+            ->orderByDesc('id')
+            ->get(['product_id', 'product_name', 'product_link']);
+
+        foreach ($missing as $p) {
+            $line = $poLines->first(fn ($l) => $l->product_id === $p->id)
+                ?? $poLines->first(fn ($l) => mb_strtolower(trim($l->product_name)) === mb_strtolower(trim($p->name)));
+            if ($line) {
+                $links[$p->id] = ['url' => $line->product_link, 'from_po' => true];
+            }
+        }
+
+        return $links;
     }
 
     /**
@@ -855,7 +890,12 @@ class ProductController extends Controller
      */
     public function quickMedia(Request $request, Product $product)
     {
+        if ($request->has('source_url')) {
+            $request->merge(['source_url' => Product::cleanSourceUrl($request->input('source_url'))]);
+        }
+
         $data = $request->validate([
+            'source_url' => ['nullable', 'string', 'max:2000', 'url:http,https'],
             'price' => ['nullable', 'numeric', 'min:0'],
             'compare_at_price' => ['nullable', 'numeric', 'min:0'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
@@ -897,6 +937,9 @@ class ProductController extends Controller
         }
         if ($request->has('tags')) {
             $product->tags = $data['tags'] ?: null;
+        }
+        if ($request->has('source_url')) {
+            $product->source_url = $data['source_url'] ?? null;
         }
         if ($request->has('colors')) {
             $product->colors = collect(explode(',', (string) ($data['colors'] ?? '')))
@@ -1243,7 +1286,12 @@ class ProductController extends Controller
 
     protected function validateData(Request $request, ?Product $product = null): array
     {
+        if ($request->has('source_url')) {
+            $request->merge(['source_url' => Product::cleanSourceUrl($request->input('source_url'))]);
+        }
+
         $validated = $request->validate([
+            'source_url' => ['nullable', 'string', 'max:2000', 'url:http,https'],
             'name' => ['required', 'string', 'max:200'],
             'slug' => ['nullable', 'string', 'max:200'],
             // Admin-managed display ID. The unique check must include trashed
