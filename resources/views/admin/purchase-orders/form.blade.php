@@ -186,9 +186,14 @@
             </div>
         </div>
     </div>
-    {{-- Floating add button: reachable from anywhere down a long order. --}}
-    <button type="button" @click="addItemAndFocus()"
-            class="btn-primary fixed bottom-6 left-1/2 -translate-x-1/2 z-30 rounded-full shadow-lg px-5 py-3 text-base font-semibold">+ Add product</button>
+    {{-- Floating add buttons: reachable from anywhere down a long order
+         (the Items header ones scroll out of sight). --}}
+    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2">
+        <button type="button" @click="$dispatch('open-po-picker', { except: poId, currency })"
+                class="btn-outline bg-white rounded-full shadow-lg px-5 py-3 text-base font-semibold whitespace-nowrap">↺ From earlier PO</button>
+        <button type="button" @click="addItemAndFocus()"
+                class="btn-primary rounded-full shadow-lg px-5 py-3 text-base font-semibold whitespace-nowrap">+ Add product</button>
+    </div>
 </form>
 
 {{--
