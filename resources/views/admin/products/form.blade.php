@@ -250,6 +250,13 @@
                 <div class="grid sm:grid-cols-2 gap-4">
                     <div><label class="label">Product cost (৳)</label><input name="cost_price" type="number" step="0.01" x-model.number="cost" class="input" placeholder="What you pay supplier"></div>
                     <div><label class="label">Transport / packaging (৳)</label><input name="transport_cost" type="number" step="0.01" x-model.number="transport" class="input" placeholder="Inbound + packing per unit"></div>
+                    <div class="sm:col-span-2">
+                        <label class="label">Supplier link <span class="text-ink-700/40 font-normal">(Alibaba, 1688…, only shown in admin)</span></label>
+                        <div class="flex gap-2">
+                            <input name="source_url" value="{{ old('source_url', $product->source_url) }}" class="input flex-1" placeholder="https://www.alibaba.com/product-detail/…">
+                            @if($product->source_url)<a href="{{ $product->source_url }}" target="_blank" rel="noopener noreferrer" class="btn-outline text-sm whitespace-nowrap">Open ↗</a>@endif
+                        </div>
+                    </div>
                 </div>
 
                 {{-- Live margin readout --}}

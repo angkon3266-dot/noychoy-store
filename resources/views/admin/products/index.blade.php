@@ -157,6 +157,16 @@
                                      class="w-full h-full object-cover {{ $product->thumbnail ? '' : 'hidden' }}" alt="">
                             </div>
                             <div>
+                                {{-- One click to the supplier listing (owner, 2026-12-07): the
+                                     product's own link, else the latest PO line's for it. --}}
+                                @if($src = $sourceLinks[$product->id] ?? null)
+                                    <a href="{{ $src['url'] }}" target="_blank" rel="noopener noreferrer" data-source-link
+                                       class="inline-flex items-center gap-1 text-xs text-gold-700 hover:underline"
+                                       title="{{ $src['from_po'] ? 'From the latest purchase order · ' : '' }}{{ $src['url'] }}">
+                                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
+                                        {{ \App\Models\Product::sourceLabel($src['url']) }}@if($src['from_po'])<span class="text-ink-700/50">(PO)</span>@endif
+                                    </a>
+                                @endif
                                 <div class="font-medium">{{ $product->name }} @if($product->is_featured)<span class="badge bg-gold-100 text-gold-700 text-[10px]">★</span>@endif</div>
                                 <div class="text-xs text-ink-700/50 flex items-center gap-1.5 flex-wrap">
                                     {{-- Saves itself on blur / Enter — no button, no reload. --}}
@@ -276,6 +286,7 @@
                             </div>
                             <div class="lg:col-span-2"><label class="label">Add video link</label><input name="video_urls[]" class="input" placeholder="YouTube or Vimeo link"></div>
                             <div class="lg:col-span-2"><label class="label">Upload video <span class="text-ink-700/40 font-normal">(MP4/WebM/MOV, max {{ upload_limit_mb() }} MB)</span></label><input type="file" name="video_files[]" accept="video/mp4,video/webm,video/quicktime,video/x-m4v" multiple class="input text-sm"></div>
+                            <div class="lg:col-span-2"><label class="label">Supplier link <span class="text-ink-700/40 font-normal">(Alibaba…, admin only)</span></label><input name="source_url" value="{{ $product->source_url }}" class="input" placeholder="https://www.alibaba.com/product-detail/…"></div>
                             <div><label class="label">Tags</label><input name="tags" value="{{ $product->tags }}" class="input" placeholder="bestseller, eid"></div>
                             <div><label class="label">Colours</label><input name="colors" value="{{ implode(', ', $product->color_list ?? []) }}" class="input" placeholder="Gold, Silver"></div>
                             {{-- Choose the gallery photo customers see first. Only

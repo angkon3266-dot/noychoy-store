@@ -7,7 +7,7 @@
 
 <form method="POST" action="{{ $order->exists ? route('admin.purchase-orders.update', $order) : route('admin.purchase-orders.store') }}"
       x-data="poForm({{ Illuminate\Support\Js::from($initialItems) }}, {{ $order->exists ? 'true' : 'false' }})" x-ref="form"
-      @input="queueSave()" @change="queueSave()" @submit="onSubmit($event)" class="pb-24">
+      @input="queueSave()" @change="queueSave()" @submit="onSubmit($event)" @po-import.window="importItems($event.detail)" class="pb-24">
     @csrf
     <template x-if="exists"><input type="hidden" name="_method" value="PUT"></template>
 
@@ -53,7 +53,10 @@
             <div class="card p-4 sm:p-5">
                 <div class="flex items-center justify-between mb-3">
                     <h2 class="font-semibold">Items</h2>
-                    <button type="button" @click="addItemAndFocus()" class="btn-outline text-sm py-1.5">+ Add product</button>
+                    <div class="flex flex-wrap justify-end gap-2">
+                        <button type="button" @click="$dispatch('open-po-picker', { except: poId, currency })" class="btn-outline text-sm py-1.5">↺ Add from earlier PO</button>
+                        <button type="button" @click="addItemAndFocus()" class="btn-outline text-sm py-1.5">+ Add product</button>
+                    </div>
                 </div>
 
                 <div class="space-y-4">
@@ -188,7 +191,164 @@
             class="btn-primary fixed bottom-6 left-1/2 -translate-x-1/2 z-30 rounded-full shadow-lg px-5 py-3 text-base font-semibold">+ Add product</button>
 </form>
 
+{{--
+    "Add from earlier PO": browse past purchase orders, open one, tick the
+    items to bring over. Lives outside the form so its search box and
+    checkboxes never reach the autosave; the picked items go back to the form
+    as a window `po-import` event ({ po_number, items }).
+--}}
+<div x-data="poPicker(@js(route('admin.purchase-orders.earlier')))"
+     @open-po-picker.window="show($event.detail)" @keydown.escape.window="open && close()"
+     x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4" style="display:none">
+    <div class="absolute inset-0 bg-black/50" @click="close()"></div>
+    <div class="relative bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col" role="dialog" aria-modal="true" aria-labelledby="po-picker-title">
+        <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-ink-100">
+            <h2 id="po-picker-title" class="font-semibold">
+                <span x-show="!picked">Add items from an earlier PO</span>
+                <span x-show="picked" x-text="picked && (picked.po_number + ' · ' + (picked.supplier || ''))"></span>
+            </h2>
+            <button type="button" @click="close()" class="text-ink-700/60 hover:text-ink-900 text-xl leading-none px-2" aria-label="Close">×</button>
+        </div>
+
+        {{-- Step 1: the list of earlier POs --}}
+        <div x-show="!picked" class="flex flex-col min-h-0 flex-1">
+            <div class="flex flex-wrap gap-2 px-5 py-3">
+                <input x-ref="q" x-model="q" @input="search()" @keydown.enter.prevent="results[0] && pick(results[0])"
+                       class="input flex-1 min-w-[180px] text-sm" placeholder="Search PO number, supplier or product…">
+                <select x-model="supplier" @change="search(true)" class="input py-2 text-sm w-auto">
+                    <option value="">All suppliers</option>
+                    @foreach($suppliers as $s)<option value="{{ $s->id }}">{{ $s->name }}</option>@endforeach
+                </select>
+            </div>
+            <div class="overflow-y-auto flex-1 px-5 pb-4">
+                <p x-show="loading" class="text-sm text-ink-700/50 py-2">Loading…</p>
+                <p x-show="!loading && !results.length" class="text-sm text-ink-700/50 py-2" x-text="q.trim() || supplier ? 'No earlier purchase orders match.' : 'No earlier purchase orders yet.'"></p>
+                <ul x-show="results.length" class="divide-y divide-ink-100 rounded-md border border-ink-100">
+                    <template x-for="po in results" :key="po.id">
+                        <li>
+                            <button type="button" @click="pick(po)" class="w-full flex items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-ink-50">
+                                <span class="flex-1 min-w-0">
+                                    <span class="font-medium" x-text="po.po_number"></span>
+                                    <span class="text-ink-700/60" x-text="' · ' + (po.supplier || '—')"></span>
+                                    <span class="block text-xs text-ink-700/50" x-text="[po.ordered_at, po.status, po.items_count + (po.items_count === 1 ? ' item' : ' items')].filter(Boolean).join(' · ')"></span>
+                                </span>
+                                <span class="text-xs text-ink-700/60 shrink-0 whitespace-nowrap" x-text="po.currency + ' ' + po.total.toFixed(2)"></span>
+                                <span class="text-ink-400 shrink-0">›</span>
+                            </button>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+        </div>
+
+        {{-- Step 2: that PO's items, ticked to copy --}}
+        <div x-show="picked" class="flex flex-col min-h-0 flex-1">
+            <div class="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
+                <button type="button" @click="back()" class="text-gold-700 hover:underline">‹ All POs</button>
+                <label class="inline-flex items-center gap-2 ml-auto" x-show="items.length">
+                    <input type="checkbox" :checked="allChecked" @change="toggleAll($event.target.checked)"> Select all
+                </label>
+            </div>
+            <div x-show="currencyMismatch" class="px-5 pb-2">
+                <p class="rounded-md bg-amber-50 border border-amber-200 text-amber-800 px-3 py-2 text-xs">
+                    That PO was priced in <strong x-text="pickedCurrency"></strong>, this one is in <strong x-text="currency"></strong>. Check the unit costs after adding.
+                </p>
+            </div>
+            <div class="overflow-y-auto flex-1 px-5 pb-3">
+                <p x-show="loading" class="text-sm text-ink-700/50 py-2">Loading items…</p>
+                <p x-show="error" class="text-sm text-red-600 py-2" x-text="error"></p>
+                <ul x-show="!loading && items.length" class="divide-y divide-ink-100 rounded-md border border-ink-100">
+                    <template x-for="(it, k) in items" :key="k">
+                        <li>
+                            <label class="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-ink-50">
+                                <input type="checkbox" x-model="checked" :value="k">
+                                <span class="w-10 h-10 rounded-md bg-ink-100 overflow-hidden shrink-0 grid place-items-center text-ink-400 text-xs">
+                                    <template x-if="it.image_url"><img :src="it.image_url" class="w-full h-full object-cover" alt=""></template>
+                                    <template x-if="!it.image_url"><span>IMG</span></template>
+                                </span>
+                                <span class="flex-1 min-w-0">
+                                    <span class="block truncate font-medium" x-text="it.product_name"></span>
+                                    <span class="block truncate text-xs text-ink-700/50" x-text="[it.sku, variantSummary(it)].filter(Boolean).join(' · ')"></span>
+                                </span>
+                                <span class="text-xs text-ink-700/70 shrink-0 whitespace-nowrap text-right">
+                                    Qty <strong x-text="qtyOf(it)"></strong><br>
+                                    <span x-text="pickedCurrency + ' ' + Number(it.unit_cost || 0).toFixed(2)"></span> each
+                                </span>
+                            </label>
+                        </li>
+                    </template>
+                </ul>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 px-5 py-3 border-t border-ink-100">
+                <p class="text-xs text-ink-700/50 flex-1 min-w-[180px]">Quantities, costs, links and variants are copied. You can change them after adding.</p>
+                <button type="button" @click="close()" class="text-sm text-ink-700/60 hover:text-ink-900">Cancel</button>
+                <button type="button" @click="add()" :disabled="!checked.length" class="btn-primary text-sm disabled:opacity-50"
+                        x-text="checked.length ? 'Add ' + checked.length + (checked.length === 1 ? ' item' : ' items') : 'Tick items to add'"></button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
+    function poPicker(searchUrl) {
+        return {
+            open: false, q: '', supplier: '', currency: 'USD', exceptId: 0,
+            results: [], loading: false, timer: null, seq: 0,
+            picked: null, pickedCurrency: '', items: [], checked: [], error: '',
+            show(detail = {}) {
+                this.open = true;
+                this.currency = (detail.currency || 'USD').toUpperCase();
+                this.exceptId = Number(detail.except) || 0;
+                this.back();
+                this.search(true);
+                this.$nextTick(() => this.$refs.q.focus());
+            },
+            close() { this.open = false; this.back(); },
+            back() { this.picked = null; this.items = []; this.checked = []; this.error = ''; },
+            search(now = false) {
+                clearTimeout(this.timer);
+                this.timer = setTimeout(async () => {
+                    const seq = ++this.seq;
+                    this.loading = true;
+                    const params = new URLSearchParams({ q: this.q.trim(), supplier: this.supplier, except: this.exceptId || '' });
+                    try {
+                        const r = await fetch(searchUrl + '?' + params, { headers: { Accept: 'application/json' } });
+                        const json = await r.json();
+                        if (seq === this.seq) this.results = json.results || [];
+                    } catch (e) { if (seq === this.seq) this.results = []; }
+                    if (seq === this.seq) this.loading = false;
+                }, now ? 0 : 250);
+            },
+            async pick(po) {
+                this.picked = po; this.items = []; this.checked = []; this.error = ''; this.loading = true;
+                try {
+                    const r = await fetch(po.items_url, { headers: { Accept: 'application/json' } });
+                    if (!r.ok) throw new Error();
+                    const json = await r.json();
+                    this.items = json.items || [];
+                    this.pickedCurrency = (json.currency || 'USD').toUpperCase();
+                    this.checked = this.items.map((_, k) => k);
+                } catch (e) { this.error = 'Could not load that purchase order. Try again.'; }
+                this.loading = false;
+            },
+            get currencyMismatch() { return this.picked && this.pickedCurrency && this.pickedCurrency !== this.currency; },
+            get allChecked() { return this.items.length > 0 && this.checked.length === this.items.length; },
+            toggleAll(on) { this.checked = on ? this.items.map((_, k) => k) : []; },
+            qtyOf(it) { return (it.variants || []).reduce((s, v) => s + (Number(v.qty) || 0), 0); },
+            variantSummary(it) {
+                return (it.variants || [])
+                    .map(v => Object.values(v.attrs || {}).filter(Boolean).join('/'))
+                    .filter(Boolean).join(', ');
+            },
+            add() {
+                const picks = this.checked.map(Number).sort((a, b) => a - b).map(k => this.items[k]).filter(Boolean);
+                if (!picks.length) return;
+                window.dispatchEvent(new CustomEvent('po-import', { detail: { po_number: this.picked.po_number, items: JSON.parse(JSON.stringify(picks)) } }));
+                this.close();
+            },
+        };
+    }
+
     function poForm(initial, exists) {
         return {
             items: initial,
@@ -196,6 +356,7 @@
             // same store/update routes as JSON. A new PO is created on its first
             // autosave, after which the form keeps saving to that record.
             exists,
+            poId: {{ (int) ($order->id ?? 0) }},
             state: exists ? 'saved' : 'new', // new | idle | pending | saving | saved | error
             savedAt: '',
             saveError: '',
@@ -238,6 +399,7 @@
                     });
                     const data = await res.json().catch(() => ({}));
                     if (res.ok && data.ok) {
+                        this.poId = data.id;
                         if (!this.exists) {
                             this.exists = true;
                             this.$refs.form.action = data.update_url;
@@ -291,6 +453,26 @@
                     name?.focus({ preventScroll: true });
                     if (select) name?.select();
                 });
+            },
+            // Items picked from an earlier PO (see poPicker): appended as fresh
+            // copies. A form that is still just its one empty row loses that row.
+            importItems({ items }) {
+                if (!items || !items.length) return;
+                const rows = items.map(it => ({
+                    product_id: it.product_id ?? null,
+                    product_name: it.product_name || '', sku: it.sku || '',
+                    unit_cost: Number(it.unit_cost) || 0,
+                    target_price: it.target_price ?? null,
+                    received_qty: 0,
+                    product_link: it.product_link || '', image_url: it.image_url || '',
+                    attribute_names: Array.isArray(it.attribute_names) ? it.attribute_names : [],
+                    variants: (it.variants && it.variants.length ? it.variants : [{ attrs: {}, qty: Number(it.qty) || 1 }])
+                        .map(v => ({ attrs: Array.isArray(v.attrs) ? {} : { ...(v.attrs || {}) }, qty: Number(v.qty) || 0 })),
+                }));
+                const blank = this.items.length === 1 && !this.items[0].product_name && !this.items[0].product_link && !this.items[0].image_url;
+                const start = blank ? 0 : this.items.length;
+                if (blank) this.items.splice(0, 1, ...rows); else this.items.push(...rows);
+                this.focusItem(start);
             },
             removeItem(i) { this.items.splice(i, 1); if (!this.items.length) this.addItem(); },
             addAttr(item, name) { if (!item.attribute_names.includes(name)) { item.attribute_names.push(name); item.variants.forEach(v => { if (!(name in v.attrs)) v.attrs[name] = ''; }); } },
