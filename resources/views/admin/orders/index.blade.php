@@ -310,7 +310,7 @@
                         // never the live API, or a page of 20 orders would fire 20
                         // courier calls. The webhook and Refresh keep it current.
                         $courierRaw = $order->courierStatus();
-                        [$courierLabel, , $courierTone] = \App\Services\SteadfastService::describeStatus($courierRaw);
+                        [$courierLabel, , $courierTone] = \App\Services\SteadfastService::describeStatus($courierRaw, forStaff: true);
                         $locked = $order->isStatusLocked();
                         $courierTones = [
                             'green' => 'bg-green-100 text-green-700',

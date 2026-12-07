@@ -168,15 +168,25 @@ class MetaTrackingService
 
     public function addToCart(Product $product, int $quantity, string $eventId, array $user = [], ?ProductVariant $variant = null, ?array $context = null): void
     {
-        $unit = offer_pricing()->priceFor($product, $variant);
+        $this->send('AddToCart', $this->hashUser($user), $this->addToCartData($product, $quantity, $variant),
+            $eventId, context: $context, timeout: self::STOREFRONT_TIMEOUT);
+    }
 
-        $this->send('AddToCart', $this->hashUser($user), [
+    /**
+     * What an AddToCart reports, for the server event and for the browser
+     * Pixel's twin when the server hands it back (Buy now → `metaEvents`).
+     *
+     * @return array{content_type:string, content_ids:list<string>, content_name:string, currency:string, value:float}
+     */
+    public function addToCartData(Product $product, int $quantity, ?ProductVariant $variant = null): array
+    {
+        return [
             'content_type' => 'product',
             'content_ids' => [$this->contentId($product, $variant)],
             'content_name' => $product->name,
             'currency' => $this->currency(),
-            'value' => $unit * max(1, $quantity),
-        ], $eventId, context: $context, timeout: self::STOREFRONT_TIMEOUT);
+            'value' => (float) offer_pricing()->priceFor($product, $variant) * max(1, $quantity),
+        ];
     }
 
     /**

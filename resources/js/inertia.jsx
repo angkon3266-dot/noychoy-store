@@ -15,6 +15,9 @@ import { createRoot } from 'react-dom/client';
 // keeps the old behaviour.
 let firstNavigate = true;
 let lastPageView = null;
+// Ids already fired: Back/Forward replays a page's old props, and an event
+// must reach Meta once.
+const firedEvents = new Set();
 router.on('navigate', (event) => {
     const props = event.detail?.page?.props || {};
 
@@ -22,6 +25,15 @@ router.on('navigate', (event) => {
     const token = props.csrf;
     const meta = document.querySelector('meta[name="csrf-token"]');
     if (token && meta && meta.content !== token) meta.content = token;
+
+    // Events the server handed back for the browser Pixel (Buy now's
+    // AddToCart, sent only when the piece really went in), under the id its
+    // own copy went out with.
+    (Array.isArray(props.metaEvents) ? props.metaEvents : []).forEach((e) => {
+        if (!e?.event || !e?.id || firedEvents.has(e.id) || !window.track) return;
+        firedEvents.add(e.id);
+        window.track(e.event, e.params || {}, { eventID: e.id });
+    });
 
     const pageViewId = props.metaPageView || null;
     if (firstNavigate) {

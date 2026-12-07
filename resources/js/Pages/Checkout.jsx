@@ -26,6 +26,9 @@ const bdPhone = (v) => {
     return d;
 };
 
+// InitiateCheckout ids the Pixel has already sent in this tab.
+const firedCheckouts = new Set();
+
 // COD checkout — the money page. Faithful port of shop/checkout.blade.php:
 // live shipping-zone totals, abandoned-cart lead capture on phone blur,
 // loyalty point redemption, and the InitiateCheckout pixel event.
@@ -133,7 +136,11 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     });
 
     // InitiateCheckout — same event id as the server's CAPI call (dedup).
+    // Once per id: Back to the checkout remounts the page with its old props,
+    // which used to send the Pixel's copy a second time.
     useEffect(() => {
+        if (firedCheckouts.has(ic.eventId)) return;
+        firedCheckouts.add(ic.eventId);
         if (window.track) {
             window.track('InitiateCheckout', {
                 content_ids: ic.contentIds,

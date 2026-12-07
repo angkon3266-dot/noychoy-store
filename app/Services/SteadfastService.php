@@ -125,10 +125,26 @@ class SteadfastService
         );
     }
 
-    /** Map a raw Steadfast status to [label, step(0-3), tone]. */
-    public static function describeStatus(?string $raw): array
+    /**
+     * Map a raw Steadfast status to [label, step(0-3), tone].
+     *
+     * `$forStaff` tells the rider's report apart from Steadfast's verdict.
+     * "delivered_approval_pending" — the rider says delivered, Steadfast has
+     * not approved it yet — read as a green "Delivered" in the order list
+     * while the order rightly stayed at Shipped (Order::statusForCourierStatus
+     * waits for the approval), so the owner saw delivered orders that would
+     * not move (2026-12-07; #10327 sat in that state for over 19 hours). The
+     * customer's tracker still says Delivered: for them it is.
+     */
+    public static function describeStatus(?string $raw, bool $forStaff = false): array
     {
         $s = strtolower((string) $raw);
+
+        if ($forStaff && str_ends_with($s, 'approval_pending')) {
+            return str_contains($s, 'partial')
+                ? ['Partial · awaiting Steadfast approval', 3, 'amber']
+                : ['Delivered · awaiting Steadfast approval', 3, 'amber'];
+        }
 
         return match (true) {
             str_contains($s, 'delivered') && ! str_contains($s, 'partial') => ['Delivered', 3, 'green'],

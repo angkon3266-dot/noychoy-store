@@ -286,28 +286,29 @@ function usePurchase(pp) {
         return onSale ? money(compareAt) : null;
     };
 
-    /** One event id shared by the browser Pixel and the server CAPI AddToCart. */
-    const makeAddEvent = useCallback(() => {
-        const cid = (pp.hasVariants && matched)
-            ? `prod-${pp.id}-var-${matched.id}`
-            : `prod-${pp.id}`;
-        const eventId = newEventId('AddToCart');
-        if (window.track) {
-            window.track('AddToCart', {
-                content_ids: [cid],
-                content_name: pp.name,
-                content_type: 'product',
-                value: price * qty,
-                currency: 'BDT',
-            }, { eventID: eventId });
-        }
-        return eventId;
-    }, [pp, matched, price, qty]);
+    /**
+     * What the browser Pixel's AddToCart reports for this choice. It fires
+     * only once the server has taken the add (2026-12-07): fired on the tap,
+     * a double tap, or Buy now pressed again with the piece already in the
+     * bag, reached Meta as an add the store never made.
+     */
+    const addTrack = useCallback(() => ({
+        contentId: (pp.hasVariants && matched) ? `prod-${pp.id}-var-${matched.id}` : `prod-${pp.id}`,
+        name: pp.name,
+        value: price * qty,
+    }), [pp, matched, price, qty]);
+
+    /**
+     * The id Buy now's server AddToCart goes out under. No Pixel here: the
+     * server hands it back (`metaEvents`) only if the piece really went in,
+     * and inertia.jsx fires it on the checkout page.
+     */
+    const makeAddEvent = useCallback(() => newEventId('AddToCart'), []);
 
     return {
         img, setImg, qty, setQty, selected, selectAttr, valueInStock,
         matched, variantId, unitPrice, compareAt, onSale, discountPct,
-        offerPercent, price, savings, canBuy, priceText, compareText, makeAddEvent,
+        offerPercent, price, savings, canBuy, priceText, compareText, makeAddEvent, addTrack,
         hasVariants: !!pp.hasVariants,
         attributesList: attributes,
         variantInStock: matched ? !!matched.inStock : null,
@@ -641,12 +642,10 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
 
     const addToCart = async () => {
         if (!purchase.canBuy) return;
-        const eventId = purchase.makeAddEvent();
         await add(product.add_url, {
             variant_id: purchase.variantId === 'none' ? '' : purchase.variantId,
             qty: purchase.qty,
-            event_id: eventId,
-        });
+        }, purchase.addTrack());
     };
 
     // Buy now → Inertia POST; the server adds the line and redirects to
@@ -1558,12 +1557,10 @@ function StickyBar({ product, purchase, ui }) {
 
     const addToCart = async () => {
         if (!purchase.canBuy) return;
-        const eventId = purchase.makeAddEvent();
         await add(product.add_url, {
             variant_id: purchase.variantId === 'none' ? '' : purchase.variantId,
             qty: purchase.qty,
-            event_id: eventId,
-        });
+        }, purchase.addTrack());
     };
 
     return (

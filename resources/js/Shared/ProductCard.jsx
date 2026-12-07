@@ -25,19 +25,12 @@ export default function ProductCard({ product: p, priority = false }) {
     const buyNow = () => {
         if (buying) return;
         setBuying(true);
-        // Buy now skips the cart, so without this the
-        // strongest intent signal on the page reached
-        // Meta as nothing at all.
+        // The id Buy now's AddToCart goes out under. The server sends it to
+        // Meta and hands it back for the Pixel (`metaEvents`, fired by
+        // inertia.jsx on the checkout page) only if the piece really went in:
+        // pressed again with it already in the bag, nothing is added, and the
+        // Pixel used to count an add all the same (2026-12-07).
         const eventId = newEventId('AddToCart');
-        if (window.track) {
-            window.track('AddToCart', {
-                content_ids: [`prod-${p.id}`],
-                content_name: p.name,
-                content_type: 'product',
-                value: p.price,
-                currency: 'BDT',
-            }, { eventID: eventId });
-        }
         // Buy now posts through Inertia: the server adds to the
         // cart and redirects to /checkout, which renders in place.
         router.post(p.buynow_url, { variant_id: '', qty: 1, event_id: eventId }, {

@@ -31,6 +31,10 @@ class HandleInertiaRequests extends Middleware
             // fires the Pixel's PageView with it on every React navigation, so
             // Meta can merge it with the server copy.
             'metaPageView' => fn () => $request->attributes->get(SendMetaPageView::ATTRIBUTE),
+            // Pixel events the previous request earned and could not fire
+            // itself — Buy now's AddToCart, which redirects to the checkout.
+            // inertia.jsx fires each once, under the id the server used.
+            'metaEvents' => fn () => $request->session()->get(\App\Http\Controllers\Shop\CartController::PIXEL_FLASH),
             'flash' => fn () => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),

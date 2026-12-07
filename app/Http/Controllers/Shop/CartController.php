@@ -395,10 +395,24 @@ class CartController extends Controller
             $atcUser = $tracking->customerMatchData(auth('customer')->user());
             $atcContext = MetaTrackingService::captureClientContext();
             app()->terminating(fn () => $tracking->addToCart($product, $atcQty, $atcEventId, $atcUser, $variant, $atcContext));
+
+            // The browser Pixel's twin, under the same id, fired by inertia.jsx
+            // on the checkout page. Handed back only now that the piece went
+            // in: the page used to fire it on the tap, so pressing Buy now
+            // again with the piece already in the bag (the return above) still
+            // reached Meta as an add (2026-12-07).
+            session()->flash(self::PIXEL_FLASH, [[
+                'event' => 'AddToCart',
+                'id' => $atcEventId,
+                'params' => $tracking->addToCartData($product, $atcQty, $variant),
+            ]]);
         }
 
         return redirect()->route('checkout');
     }
+
+    /** Session flash holding browser Pixel events for the next page (HandleInertiaRequests → metaEvents). */
+    public const PIXEL_FLASH = 'meta_pixel_events';
 
     /** Add several products at once ("frequently bought together" bundle). */
     public function addMany(Request $request, MetaTrackingService $tracking)

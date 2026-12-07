@@ -78,33 +78,32 @@ export function CartProvider({ children }) {
     // Pixel and CAPI, and Meta was optimising delivery on a partial signal.
     //
     // `track` carries what the browser event needs; the server fills in the
-    // rest from the product. A caller that already made its own event id (the
-    // product page, which knows the chosen variant) keeps it — generating a
-    // second one here would break the dedup pair.
+    // rest from the product. The Pixel fires only once the server has taken
+    // the add, under the id the server's own AddToCart went out with
+    // (2026-12-07): fired first, a double tap or a refused add reached Meta as
+    // a browser AddToCart with a fresh id and no server twin, so Meta counted
+    // two adds where the cart had one.
     const add = useCallback(async (action, fields = {}, track = null) => {
         if (busyRef.current) return false;      // rapid double-taps add once
         busyRef.current = true;
         try {
             const sent = { ...fields };
-
-            if (!sent.event_id) {
-                sent.event_id = newEventId('AddToCart');
-
-                if (window.track && track) {
-                    window.track('AddToCart', {
-                        content_ids: [track.contentId],
-                        content_name: track.name,
-                        content_type: 'product',
-                        value: track.value,
-                        currency: 'BDT',
-                    }, { eventID: sent.event_id });
-                }
-            }
+            if (!sent.event_id) sent.event_id = newEventId('AddToCart');
 
             const body = new FormData();
             Object.entries(sent).forEach(([k, v]) => body.append(k, v ?? ''));
             const data = await fetchJson(action, { method: 'POST', body });
             apply(data);
+
+            if (window.track && track) {
+                window.track('AddToCart', {
+                    content_ids: [track.contentId],
+                    content_name: track.name,
+                    content_type: 'product',
+                    value: track.value,
+                    currency: 'BDT',
+                }, { eventID: sent.event_id });
+            }
             showToast((data.added || 'Item') + ' added to cart ✓');
             return true;
         } catch (e) {
@@ -127,15 +126,6 @@ export function CartProvider({ children }) {
         busyRef.current = true;
         try {
             const eventId = newEventId('AddToCart');
-            if (window.track) {
-                window.track('AddToCart', {
-                    content_ids: items.map((i) => i.contentId || `prod-${i.id}`),
-                    content_type: 'product',
-                    value: items.reduce((s, i) => s + (Number(i.price) || 0), 0),
-                    currency: 'BDT',
-                    num_items: items.length,
-                }, { eventID: eventId });
-            }
 
             const body = new FormData();
             items.forEach((i) => {
@@ -145,6 +135,17 @@ export function CartProvider({ children }) {
             body.append('event_id', eventId);
             const data = await fetchJson(usePageSafeUrl(props, 'cartAddMany') || '/cart/add-many', { method: 'POST', body });
             apply(data);
+
+            // After the server took the set, as add() does.
+            if (window.track) {
+                window.track('AddToCart', {
+                    content_ids: items.map((i) => i.contentId || `prod-${i.id}`),
+                    content_type: 'product',
+                    value: items.reduce((s, i) => s + (Number(i.price) || 0), 0),
+                    currency: 'BDT',
+                    num_items: items.length,
+                }, { eventID: eventId });
+            }
             showToast(`${data.added || 'Pieces'} added to cart ✓`);
             cartTrigger.current = document.activeElement;
             setDrawer(true);

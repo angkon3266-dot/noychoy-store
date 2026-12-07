@@ -868,7 +868,9 @@
             @if($order->shipment?->consignment_id)
                 @php
                     $cs = strtolower((string) $order->shipment->status);
-                    $deliveryBadge = str_contains($cs, 'partial') ? 'bg-amber-100 text-amber-700'
+                    // The rider's report, not yet Steadfast's verdict: amber,
+                    // so it does not read as a delivery the order ignored.
+                    $deliveryBadge = str_contains($cs, 'partial') || str_ends_with($cs, 'approval_pending') ? 'bg-amber-100 text-amber-700'
                         : (str_contains($cs, 'deliver') ? 'bg-green-100 text-green-700'
                         : (str_contains($cs, 'cancel') || str_contains($cs, 'return') ? 'bg-red-100 text-red-700'
                         : 'bg-gold-100 text-gold-800'));
