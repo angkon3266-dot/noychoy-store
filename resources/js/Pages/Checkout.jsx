@@ -178,12 +178,14 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     const payable = Math.max(0, total - walletUse);
     // What she is saving, and the price it came off (owner, 2026-09-19: the
     // original struck through beside the total, and the saving said). The
-    // same sum as the header's "saved" badge (CartService::totalSaved): money
-    // off the pieces, plus the delivery charge once delivery is free — at the
+    // same sum as the header's "saved" badge (CartService::totalSaved): the
+    // markdowns off each piece's compare-at price (owner, 2026-12-09: measure
+    // the saving from the original price), money off the pieces, plus the
+    // delivery charge once delivery is free — at the
     // lower of the two rates, as the badge counts it, since the zone is not
     // asked for then.
     const deliverySaved = freeShip ? Math.min(view.shipInside, view.shipOutside) : 0;
-    const saved = Math.max(0, (view.rawSubtotal ?? view.sub) - view.sub) + deliverySaved;
+    const saved = (view.compareSaving || 0) + Math.max(0, (view.rawSubtotal ?? view.sub) - view.sub) + deliverySaved;
     const original = total + saved;
     // A whole taka at least: money() rounds, and a paisa of saving would
     // strike through the very figure printed beside it.
@@ -512,7 +514,10 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                                                 </button>
                                             )}
                                         </div>
-                                        <span className="shrink-0 pt-0.5 font-semibold text-ink-900">{item.lineText}</span>
+                                        <span className="shrink-0 pt-0.5 text-right">
+                                            {item.compareText && <s className="block text-xs text-ink-700/50"><span className="sr-only">was </span>{item.compareText}</s>}
+                                            <span className="font-semibold text-ink-900">{item.lineText}</span>
+                                        </span>
                                     </li>
                                 ))}
                             </ul>

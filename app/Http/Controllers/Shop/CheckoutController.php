@@ -100,6 +100,8 @@ class CheckoutController extends Controller
             }
         }
 
+        $compareAt = $this->cart->compareAtPrices();
+
         return Inertia::render('Checkout', [
             'pageTitle' => 'Checkout',
             'items' => $this->cart->items()->map(fn ($i) => [
@@ -113,6 +115,8 @@ class CheckoutController extends Controller
                     ? collect($i['attributes'])->map(fn ($v) => "$v")->implode(' · ') : null,
                 'qty' => $i['qty'],
                 'lineText' => money($i['price'] * $i['qty']),
+                // The line at its compare-at price, struck through beside it.
+                'compareText' => isset($compareAt[$i['key']]) ? money($compareAt[$i['key']] * $i['qty']) : null,
                 // The line's Admin → Offers saving, as on the cart page.
                 'promo' => ($promo = $this->cart->linePromo($i['key'])) ? [
                     'label' => $promo['label'],
@@ -132,6 +136,8 @@ class CheckoutController extends Controller
                 // Client-side shipping math inputs (same rules the server applies).
                 'sub' => (float) ($this->cart->subtotal() - $discount),
                 'rawSubtotal' => (float) $this->cart->subtotal(),
+                // Markdowns off the compare-at prices: part of "You're saving".
+                'compareSaving' => $this->cart->compareAtSaving(),
                 'shipInside' => (float) Setting::get('shipping_inside', config('store.shipping.inside_dhaka')),
                 'shipOutside' => (float) Setting::get('shipping_outside', config('store.shipping.outside_dhaka')),
                 'freeThreshold' => free_shipping_threshold(),
