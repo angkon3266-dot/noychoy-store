@@ -100,6 +100,10 @@ class LeadController extends Controller
             // Credit on this number, offered on the checkout the moment the
             // number is known (WalletService). Null when it holds nothing.
             'wallet' => app(\App\Services\WalletService::class)->checkoutCard($data['phone']),
+            // Her last delivery details, if the number has ordered before: in
+            // full for a browser with a claim on the number, masked for any
+            // other (ReturningCustomer). Null for a first-time number.
+            'returning' => app(\App\Support\ReturningCustomer::class)->lookup($request, $data['phone']),
         ]);
     }
 

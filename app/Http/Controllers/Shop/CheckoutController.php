@@ -20,6 +20,7 @@ use App\Services\WalletService;
 use App\Support\DeliveryEstimate;
 use App\Support\DuplicateOrders;
 use App\Support\Referral;
+use App\Support\ReturningCustomer;
 use App\Support\SpinWheel;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -48,6 +49,10 @@ class CheckoutController extends Controller
 
         $customer = auth('customer')->user();
         $address = $customer?->defaultAddress;
+        // A member with no saved address still has the one her last order
+        // went to: the number is hers, so it fills in full (ReturningCustomer).
+        $recent = ($customer && ! $address && $customer->phone)
+            ? app(ReturningCustomer::class)->find($customer->phone) : null;
 
         // Funnel step for the dashboard's conversion report, carrying what the
         // cart was worth at this moment — the same figure the Meta
@@ -145,13 +150,13 @@ class CheckoutController extends Controller
             'prefill' => [
                 'name' => old('name', $customer->name ?? ''),
                 'phone' => old('phone', $customer->phone ?? ''),
-                'address' => old('address', $address->address ?? ''),
-                'area' => old('area', $address->area ?? ''),
+                'address' => old('address', $address->address ?? $recent['address'] ?? ''),
+                'area' => old('area', $address->area ?? $recent['area'] ?? ''),
                 // Inside Dhaka by default (owner, 2026-09-23): it is where most
                 // orders go, and the picker now sits above Place order, so the
                 // cheaper zone is the one already selected rather than a box
                 // the customer has to find. A saved address still wins.
-                'inside' => (bool) old('is_inside_dhaka', $address?->is_inside_dhaka ?? true),
+                'inside' => (bool) old('is_inside_dhaka', $address?->is_inside_dhaka ?? $recent['inside'] ?? true),
             ],
             'loyalty' => ($customer && $loyalty->enabled() && ($custPoints > 0 || $appliedPoints > 0)) ? [
                 'points' => $custPoints,
@@ -227,6 +232,23 @@ class CheckoutController extends Controller
             return redirect()->route('cart')->with('error', 'Your cart is empty.');
         }
 
+        // "Deliver here" on a returning customer's masked preview: the name
+        // and address were never sent to the page, so they come from the copy
+        // this session holds for that number (ReturningCustomer). A number
+        // changed since then finds nothing here, and the fields it left blank
+        // fail as blank fields do.
+        $returning = app(ReturningCustomer::class);
+        $saved = $request->boolean('use_saved')
+            ? $returning->savedFor($request, (string) $request->input('phone'))
+            : null;
+        if ($saved) {
+            $request->merge([
+                'name' => $saved['name'],
+                'address' => $saved['address'],
+                'area' => $saved['area'] !== '' ? $saved['area'] : $request->input('area'),
+            ]);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', new BdPhone],
@@ -284,6 +306,19 @@ class CheckoutController extends Controller
         )), -5);
         session()->put('placed_orders', $placed);
 
+        // Typed by hand on this browser: next time the number fills the form
+        // here in full. An order from a masked preview proves nothing about
+        // the number, so its thank-you page does not print the name either.
+        if ($saved) {
+            session()->put(ReturningCustomer::MASKED_ORDERS_KEY, array_slice(array_merge(
+                (array) session(ReturningCustomer::MASKED_ORDERS_KEY, []),
+                [$order->order_number],
+            ), -5));
+        } else {
+            $returning->rememberDevice($request, $data['phone']);
+        }
+        session()->forget(ReturningCustomer::SESSION_KEY);
+
         // Her session recording counts as "bought" from this moment, whether
         // or not the thank-you page's own upload makes it.
         \App\Support\SessionRecorder::markOrdered($request->cookie('visitor_token'), $order->order_number);
@@ -311,7 +346,9 @@ class CheckoutController extends Controller
             'pageTitle' => 'Order Confirmed',
             'order' => [
                 'number' => $order->order_number,
-                'name' => $order->customer_name,
+                // Null after a masked preview: the page says "Thank you!".
+                'name' => in_array($order->order_number, (array) session(ReturningCustomer::MASKED_ORDERS_KEY, []), true)
+                    ? null : $order->customer_name,
                 'items' => $order->items->map(fn ($i) => [
                     'name' => $i->name,
                     'qty' => $i->quantity,
