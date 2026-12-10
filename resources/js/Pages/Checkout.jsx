@@ -46,7 +46,7 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     // each message belonged to.
     const err = (k) => [].concat(errors[k] ?? [])[0];
     // DOM order of the form's fields — decides which one gets focus on failure.
-    const FIELD_ORDER = ['name', 'phone', 'address', 'is_inside_dhaka', 'is_gift', 'card_message', 'notes'];
+    const FIELD_ORDER = ['phone', 'name', 'address', 'is_inside_dhaka', 'is_gift', 'card_message', 'notes'];
     // `email`, `district` and `area` are validated server-side but have no
     // input here; without this they would fail silently.
     const unmapped = Object.keys(errors).filter((k) => !FIELD_ORDER.includes(k));
@@ -133,7 +133,59 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
         is_gift: false,
         card_message: '',
         use_wallet: true,
+        // "Deliver here" on a returning customer's masked preview: the server
+        // fills the name and address from its own copy (ReturningCustomer).
+        use_saved: false,
     });
+
+    // Returning customer (owner, 2026-12-10): the lead capture answers a
+    // number that has ordered before with its last delivery details. In full
+    // for a browser with a claim on the number, which fills the form; masked
+    // for any other, which offers "Deliver here" and keeps the details on
+    // the server. Keyed to the number it answered, so editing the number
+    // drops it.
+    const [returning, setReturning] = useState(null);
+    const [filled, setFilled] = useState(null);
+    const returningFits = !!returning && bdPhone(form.data.phone) === returning.phone;
+    const usingSaved = returningFits && returning.mode === 'saved' && form.data.use_saved;
+    const offerSaved = returningFits && returning.mode === 'saved' && !form.data.use_saved && !returning.dismissed;
+    const onReturning = (r) => {
+        if (!r) { setReturning(null); return; }
+        if (returning && returning.phone === r.phone) return;   // already answered
+        setReturning(r);
+        if (r.mode !== 'full') return;
+        // Only the boxes she has not typed in: her own words win.
+        const fill = {};
+        if (!(form.data.name || '').trim() && r.name) fill.name = r.name;
+        if (!(form.data.address || '').trim() && r.address) fill.address = r.address;
+        if (!(form.data.area || '').trim() && r.area) fill.area = r.area;
+        if (!zoneTouched.current && fill.address) fill.is_inside_dhaka = r.inside ? '1' : '0';
+        if (Object.keys(fill).length) {
+            form.setData((d) => ({ ...d, ...fill }));
+            setFilled(fill);
+        }
+    };
+    const useSaved = (on) => {
+        form.setData((d) => ({
+            ...d,
+            use_saved: on,
+            ...(on && !zoneTouched.current ? { is_inside_dhaka: returning.inside ? '1' : '0' } : {}),
+        }));
+        if (!on) {
+            setReturning((r) => (r ? { ...r, dismissed: true } : r));
+            setTimeout(() => document.getElementById('co-name')?.focus(), 0);
+        }
+    };
+    const clearFilled = () => {
+        form.setData((d) => ({ ...d, ...Object.fromEntries(Object.keys(filled).map((k) => [k, k === 'is_inside_dhaka' ? d[k] : ''])) }));
+        setFilled(null);
+        setTimeout(() => document.getElementById('co-name')?.focus(), 0);
+    };
+    // A name or address the server could not fill (the number changed, the
+    // session expired) comes back as a blank-field error: show the boxes.
+    useEffect(() => {
+        if (form.data.use_saved && (errors.name || errors.address)) form.setData('use_saved', false);
+    }, [errors.name, errors.address]);
 
     // InitiateCheckout — same event id as the server's CAPI call (dedup).
     // Once per id: Back to the checkout remounts the page with its old props,
@@ -232,10 +284,21 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                 leadSent.current = key;
                 if (res?.summary) setLive(res.summary);
                 if (res && 'wallet' in res) setWalletCard(res.wallet || null);
+                if (res && 'returning' in res) onReturning(res.returning);
             })
             .catch(() => {})
             .finally(() => { leadBusy.current = false; });
     };
+
+    // The number is captured the moment it is whole, not only when she leaves
+    // the field: a returning customer's details then appear as she finishes
+    // typing it, before she has started on her name (2026-12-10).
+    // Not for the number the page opened with (a member's own): opening the
+    // checkout is not leaving a lead, and her details are already filled.
+    useEffect(() => {
+        if (form.data.phone === prefill.phone) return;
+        if (/^01[3-9]\d{8}$/.test(bdPhone(form.data.phone))) captureLead();
+    }, [form.data.phone]);
 
     // Send the customer straight to the first thing that needs fixing, rather
     // than making them hunt for it under a list at the top of the page.
@@ -264,7 +327,14 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
         // shown_total: what the summary said before wallet credit. The server
         // refuses to write the order at more than that — a spin prize or an
         // offer that ran out while she typed sends her back to look first.
-        form.transform((data) => ({ ...data, use_wallet: walletUse > 0, shown_total: Math.round(total * 100) / 100 }));
+        form.transform((data) => ({
+            ...data,
+            use_wallet: walletUse > 0,
+            shown_total: Math.round(total * 100) / 100,
+            // Only for the number the preview was for.
+            use_saved: usingSaved,
+            ...(usingSaved ? { name: '', address: '' } : {}),
+        }));
         form.post(urls.store, {
             // Hold scroll only when we stay on this page; a placed order
             // redirects to the confirmation, which must open at the top.
@@ -322,11 +392,6 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                         in a session replay (sessionRecorder.js); every other
                         field is recorded as asterisks. */}
                     <div className="grid sm:grid-cols-2 gap-4">
-                        <div data-field="name" data-rec-show>
-                            <label className="label" htmlFor="co-name">Full name *</label>
-                            <input {...a11y('name')} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} onBlur={captureLead} className="input" required autoComplete="name" />
-                            {err('name') && <p id="co-name-error" className="text-xs text-danger-600 mt-1">{err('name')}</p>}
-                        </div>
                         <div data-field="phone" data-rec-show>
                             {/* The phone gets the numeric keypad — this form is filled
                                 one-thumbed on a phone, and a COD order lives or dies
@@ -346,7 +411,25 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                             />
                             {err('phone') && <p id="co-phone-error" className="text-xs text-danger-600 mt-1">{err('phone')}</p>}
                         </div>
+                        {/* Second, after the number (2026-12-10): a returning
+                            customer's number fills this in for her. */}
+                        {!usingSaved && (
+                        <div data-field="name" data-rec-show>
+                            <label className="label" htmlFor="co-name">Full name *</label>
+                            <input {...a11y('name')} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} onBlur={captureLead} className="input" required autoComplete="name" />
+                            {err('name') && <p id="co-name-error" className="text-xs text-danger-600 mt-1">{err('name')}</p>}
+                        </div>
+                        )}
                     </div>
+                    {offerSaved && <SavedOffer saved={returning} onUse={() => useSaved(true)} onSkip={() => useSaved(false)} />}
+                    {usingSaved && <SavedAddress saved={returning} onChange={() => useSaved(false)} />}
+                    {filled && returningFits && returning.mode === 'full' && (
+                        <p className="flex items-center gap-1.5 text-xs text-ink-700/80 motion-safe:animate-[fadeUp_.35s_ease-out_both]" aria-live="polite">
+                            <Icon name="sparkle" className="w-3.5 h-3.5 shrink-0 text-gold-600" />
+                            <span>Welcome back! We filled in your last delivery details.</span>
+                            <button type="button" onClick={clearFilled} className="underline underline-offset-2 hover:text-ink-900">Clear</button>
+                        </p>
+                    )}
                     {walletFits && (
                         <WalletCard
                             card={walletCard}
@@ -355,11 +438,13 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                             onChange={(on) => form.setData('use_wallet', on)}
                         />
                     )}
+                    {!usingSaved && (
                     <div data-field="address" data-rec-show>
                         <label className="label" htmlFor="co-address">Full address *</label>
                         <AutoTextarea {...a11y('address')} value={form.data.address} onChange={(e) => form.setData('address', e.target.value)} onBlur={captureLead} rows={2} className="input" required autoComplete="street-address" />
                         {err('address') && <p id="co-address-error" className="text-xs text-danger-600 mt-1">{err('address')}</p>}
                     </div>
+                    )}
                     {/* Free delivery leaves nothing to choose between: the zone
                         still travels with the order, inferred from the address
                         above. */}
@@ -684,6 +769,43 @@ function TrustStrip({ trust, inside }) {
 
 // Credit the shop put on this number. On by default — it is her money — and
 // one tick box to keep it for later.
+// A number that has ordered here before, on a browser with no claim on it:
+// the name and address masked, so she can recognise them and nobody else can
+// read them (ReturningCustomer).
+function SavedOffer({ saved, onUse, onSkip }) {
+    return (
+        <div className="rounded-xl border border-gold-300 bg-gold-50/60 p-4 motion-safe:animate-[fadeUp_.35s_ease-out_both]" aria-live="polite">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-ink-900">
+                <Icon name="sparkle" className="w-4 h-4 shrink-0 text-gold-600" />
+                Welcome back! Deliver to your last address?
+            </p>
+            <p className="mt-1.5 text-sm text-ink-800 break-words">
+                <span className="font-medium">{saved.nameMasked}</span>
+                <span className="block text-ink-700/80">{saved.addressMasked}</span>
+            </p>
+            <p className="mt-1 text-xs text-ink-700/60">Hidden for your privacy. We use the full address you gave us last time.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={onUse} className="btn-primary !py-2 !px-4 text-sm">Deliver here</button>
+                <button type="button" onClick={onSkip} className="rounded-full border border-ink-900/15 px-4 py-2 text-sm hover:border-ink-900/40">Use a new address</button>
+            </div>
+        </div>
+    );
+}
+
+// "Deliver here" chosen: this stands in for the name and address boxes.
+function SavedAddress({ saved, onChange }) {
+    return (
+        <div data-field="address" className="flex items-start gap-3 rounded-xl border border-success-200 bg-success-50 p-4 motion-safe:animate-[fadeUp_.35s_ease-out_both]">
+            <Icon name="pin" className="w-4 h-4 mt-0.5 shrink-0 text-success-700" />
+            <div className="min-w-0 flex-1 text-sm">
+                <p className="font-semibold text-ink-900">Delivering to your saved address</p>
+                <p className="mt-0.5 text-ink-800 break-words">{saved.nameMasked}<span className="block text-ink-700/80">{saved.addressMasked}</span></p>
+            </div>
+            <button type="button" onClick={onChange} className="shrink-0 text-sm underline underline-offset-2 text-ink-700 hover:text-ink-900">Change</button>
+        </div>
+    );
+}
+
 function WalletCard({ card, use, on, onChange }) {
     const left = Math.max(0, card.balance - use);
     return (
