@@ -9,11 +9,17 @@
     $badgeShown = $badge && $badge['count'] > 0;
     $navActive = collect([\Illuminate\Support\Str::before($route, '.'), ...($item[3] ?? [])])
         ->contains(fn ($prefix) => request()->routeIs('admin.'.$prefix, 'admin.'.$prefix.'.*'));
+    // The gliding pill (layouts/_admin-motion) is a view-transition name, and a
+    // name used twice on one page cancels the whole transition. Only the first
+    // lit link on the page carries it, should two ever light up together.
+    $pillFirst = $navActive && ! request()->attributes->get('admin_nav_pill');
+    if ($pillFirst) request()->attributes->set('admin_nav_pill', true);
 @endphp
 <a href="{{ route('admin.'.$route) }}"
    class="sb-link flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm {{ $navActive ? 'is-active text-white' : 'hover:text-white' }}"
    @if($navActive) aria-current="page" @endif
    :title="tip(@js($badgeShown ? $label.' · '.$badge['count'].' '.$badge['title'] : $label))">
+    @if($navActive)<span class="sb-pill{{ $pillFirst ? ' is-first' : '' }}" aria-hidden="true"></span>@endif
     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $icon }}"/></svg>
     <span class="sb-label">{{ $label }}</span>
     @if($badgeShown)

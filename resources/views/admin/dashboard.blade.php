@@ -52,7 +52,7 @@
              x-init="$nextTick(() => { const a = $el.querySelector('[data-current]'); if (a && $el.scrollWidth > $el.clientWidth) $el.scrollLeft = a.offsetLeft - ($el.clientWidth - a.offsetWidth) / 2 })">
             @foreach(\App\Support\DateRange::PRESETS as $key => $label)
                 <a href="{{ route('admin.dashboard', ['period' => $key]) }}"
-                   @if($range->key === $key) aria-current="page" data-current @endif
+                   @if($range->key === $key) aria-current="page" data-current data-range-current @endif
                    class="shrink-0 whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-medium border transition
                           {{ $range->key === $key
                                 ? 'bg-ink-900 text-white border-ink-900'
@@ -60,7 +60,7 @@
             @endforeach
 
             <button type="button" @click="custom = !custom" :aria-expanded="custom"
-                    @if($range->isCustom()) data-current @endif
+                    @if($range->isCustom()) data-current data-range-current @endif
                     class="shrink-0 whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-medium border transition
                            {{ $range->isCustom()
                                 ? 'bg-ink-900 text-white border-ink-900'
