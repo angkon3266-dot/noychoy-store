@@ -39,7 +39,7 @@
                 <span class="truncate" title="{{ $label }}">{{ $label }}</span>
                 <span aria-hidden="true" class="shrink-0 text-ink-700/30 transition group-hover:translate-x-0.5 group-hover:text-gold-700">›</span>
             </div>
-            <div class="mt-0.5 sm:mt-1 text-lg sm:text-xl xl:text-2xl leading-tight font-semibold tabular-nums [overflow-wrap:anywhere] {{ $color }}">{{ $value }}</div>
+            <div data-countup class="mt-0.5 sm:mt-1 text-lg sm:text-xl xl:text-2xl leading-tight font-semibold tabular-nums [overflow-wrap:anywhere] {{ $color }}">{{ $value }}</div>
             <div class="mt-0.5 text-[11px] sm:text-xs leading-snug text-ink-700/40">{{ $sub }}</div>
         </a>
     @endforeach

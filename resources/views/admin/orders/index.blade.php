@@ -130,7 +130,7 @@
         <label class="inline-flex cursor-pointer select-none items-center gap-1.5 text-xs text-ink-700/60"
                title="Off: a pill replaces the filter. On: pills add up, so you can watch Pending and Processing together.">
             <input type="checkbox" x-model="multi"
-                   @change="try { localStorage.setItem('orderStatusMulti', multi ? '1' : '0') } catch (e) {}"
+                   @change="(() => { try { localStorage.setItem('orderStatusMulti', multi ? '1' : '0') } catch (e) {} })()"
                    class="rounded border-ink-300">
             Multi
         </label>

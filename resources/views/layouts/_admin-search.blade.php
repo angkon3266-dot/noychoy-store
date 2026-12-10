@@ -1,17 +1,19 @@
 {{-- Search the admin (owner, 2026-11-30): every page, and the settings inside
-     them, by name. Opens from the box at the top of the sidebar, or Ctrl+K /
-     ⌘K anywhere. A setting result lands on the setting itself — the page
-     scrolls to it and lights it up (resources/js/app.js, "#find="). --}}
+     them, by name. Opens from the box at the top of the sidebar, Ctrl+K / ⌘K
+     anywhere, or / when no field has the cursor. A setting result lands on
+     the setting itself — the page scrolls to it and lights it up
+     (resources/js/app.js, "#find="). --}}
 <div x-data="adminSearch(@js(\App\Support\AdminNav::searchIndex(auth()->user())))"
      @admin-search.window="show()"
      @keydown.window.ctrl.k.prevent="show()"
      @keydown.window.meta.k.prevent="show()"
+     @keydown.window.slash="if (! open && ! $event.target.closest('input, textarea, select, [contenteditable]')) { $event.preventDefault(); show() }"
      x-show="open" x-cloak
      class="fixed inset-0 z-[70] flex items-start justify-center p-4 pt-[12vh]"
      role="dialog" aria-modal="true" aria-label="Search the admin">
-    <div class="absolute inset-0 bg-ink-900/50" @click="close()" aria-hidden="true"></div>
+    <div class="mx-palette-backdrop absolute inset-0 bg-ink-900/50" @click="close()" aria-hidden="true"></div>
 
-    <div class="relative w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl" @keydown.escape.prevent.stop="close()">
+    <div class="mx-palette-panel relative w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl" @keydown.escape.prevent.stop="close()">
         <div class="flex items-center gap-3 border-b border-ink-100 px-4">
             <svg class="h-5 w-5 shrink-0 text-ink-700/50" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
             <label for="admin-search-input" class="sr-only">Search pages and settings</label>
