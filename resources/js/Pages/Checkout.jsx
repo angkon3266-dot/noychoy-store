@@ -178,12 +178,14 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     const payable = Math.max(0, total - walletUse);
     // What she is saving, and the price it came off (owner, 2026-09-19: the
     // original struck through beside the total, and the saving said). The
-    // same sum as the header's "saved" badge (CartService::totalSaved): money
-    // off the pieces, plus the delivery charge once delivery is free — at the
+    // same sum as the header's "saved" badge (CartService::totalSaved): the
+    // markdowns off each piece's compare-at price (owner, 2026-12-09: measure
+    // the saving from the original price), money off the pieces, plus the
+    // delivery charge once delivery is free — at the
     // lower of the two rates, as the badge counts it, since the zone is not
     // asked for then.
     const deliverySaved = freeShip ? Math.min(view.shipInside, view.shipOutside) : 0;
-    const saved = Math.max(0, (view.rawSubtotal ?? view.sub) - view.sub) + deliverySaved;
+    const saved = (view.compareSaving || 0) + Math.max(0, (view.rawSubtotal ?? view.sub) - view.sub) + deliverySaved;
     const original = total + saved;
     // A whole taka at least: money() rounds, and a paisa of saving would
     // strike through the very figure printed beside it.
@@ -458,15 +460,23 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                             aria-controls="order-summary"
                             className="w-full flex items-center justify-between gap-3 px-6 py-4 text-left"
                         >
-                            <span className="font-display text-xl font-semibold text-ink-900 whitespace-nowrap">
-                                Order summary
-                                <span className="ml-2 font-sans text-xs font-normal text-ink-700/70">
+                            {/* The item count drops under the title on a small
+                                phone, so a folded header with its total still
+                                fits a 320px screen. */}
+                            <span className="min-w-0 font-display text-xl font-semibold text-ink-900">
+                                <span className="whitespace-nowrap">Order summary</span>
+                                <span className="block font-sans text-xs font-normal text-ink-700/70 sm:inline sm:ml-2">
                                     {itemCount} {itemCount === 1 ? 'item' : 'items'}
                                 </span>
                             </span>
                             <span className="flex shrink-0 items-center gap-2">
                                 {/* Shown while folded; open, the large Total below says it. */}
-                                {!summaryOpen && <span className="font-semibold">{wasPrice}{money(payable)}</span>}
+                                {!summaryOpen && (
+                                    <span className="text-right font-semibold whitespace-nowrap">
+                                        {wasPrice && <span className="hidden sm:inline">{wasPrice}</span>}
+                                        {money(payable)}
+                                    </span>
+                                )}
                                 <Icon name="chevronDown" className={`w-4 h-4 text-ink-700/70 transition-transform ${summaryOpen ? 'rotate-180' : ''}`} />
                             </span>
                         </button>
@@ -487,13 +497,13 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                                 {items.map((item, i) => (
                                     <li key={item.key || i} className={`flex items-start gap-3.5 text-sm ${removing === item.key ? 'opacity-50' : ''}`}>
                                         <div className="relative shrink-0">
-                                            <div className="w-16 h-16 rounded-xl bg-mist-100 border border-ink-900/10 overflow-hidden">
+                                            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-mist-100 border border-ink-900/10 overflow-hidden">
                                                 {item.image && <img src={item.image} alt="" loading="lazy" className="w-full h-full object-cover" />}
                                             </div>
                                             <span className="absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full bg-ink-900 text-gold-50 text-[11px] font-semibold leading-5 text-center ring-2 ring-white" aria-hidden="true">{item.qty}</span>
                                         </div>
                                         <div className="min-w-0 flex-1 pt-0.5">
-                                            <p className="font-semibold text-ink-900 leading-snug">
+                                            <p className="font-semibold text-ink-900 leading-snug line-clamp-2" title={item.name}>
                                                 {item.name}
                                                 <span className="sr-only">, quantity {item.qty}</span>
                                             </p>
@@ -507,12 +517,15 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                                             {item.key && (
                                                 <button type="button" onClick={() => removeItem(item.key)} disabled={!!removing}
                                                         aria-label={`Remove ${item.name}`}
-                                                        className="mt-1 inline-flex items-center gap-1 text-xs text-ink-700/60 hover:text-danger-600 hover:underline disabled:opacity-50">
+                                                        className="mt-0.5 -ml-1 inline-flex items-center gap-1 rounded px-1 py-1 text-xs text-ink-700/60 hover:text-danger-600 hover:underline disabled:opacity-50">
                                                     <Icon name="close" className="w-3 h-3 shrink-0" />{removing === item.key ? 'Removing…' : 'Remove'}
                                                 </button>
                                             )}
                                         </div>
-                                        <span className="shrink-0 pt-0.5 font-semibold text-ink-900">{item.lineText}</span>
+                                        <span className="shrink-0 pt-0.5 text-right">
+                                            {item.compareText && <s className="block text-xs text-ink-700/50"><span className="sr-only">was </span>{item.compareText}</s>}
+                                            <span className="font-semibold text-ink-900">{item.lineText}</span>
+                                        </span>
                                     </li>
                                 ))}
                             </ul>

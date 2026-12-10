@@ -1323,7 +1323,55 @@ class CartService
      */
     public function totalSaved(): float
     {
-        return round($this->discount() + $this->deliverySaving(), 2);
+        return round($this->compareAtSaving() + $this->discount() + $this->deliverySaving(), 2);
+    }
+
+    /**
+     * Per line, the compare-at ("was") price the shop prints above the real
+     * one, for each line on a markdown: [key => unit compare-at]. Read fresh,
+     * not from the session snapshot, so a markdown ended since the add no
+     * longer counts. The rule is the product page's (Product.jsx): a variant's
+     * own compare-at, the product's otherwise, only when above the unit price,
+     * and never on a line under a live Admin → Offers deal, whose page strikes
+     * the regular price instead.
+     *
+     * @return array<string, float>
+     */
+    public function compareAtPrices(): array
+    {
+        return $this->memo('compare_at_prices', function () {
+            $items = $this->items();
+            if ($items->isEmpty()) {
+                return [];
+            }
+            $products = Product::whereIn('id', $items->pluck('product_id')->unique())->get(['id', 'compare_at_price'])->keyBy('id');
+            $variants = ProductVariant::whereIn('id', $items->pluck('variant_id')->filter()->unique())->get(['id', 'compare_at_price'])->keyBy('id');
+
+            $out = [];
+            foreach ($items as $i) {
+                $compare = (float) ($i['variant_id']
+                    ? $variants->get($i['variant_id'])?->compare_at_price
+                    : $products->get($i['product_id'])?->compare_at_price);
+                if ($compare > (float) $i['price'] && ! $this->linePromo($i['key'])) {
+                    $out[$i['key']] = round($compare, 2);
+                }
+            }
+
+            return $out;
+        });
+    }
+
+    /**
+     * What the markdowns are worth: compare-at less the price, times the
+     * quantity, over every marked-down line. Display only, like totalSaved():
+     * the cart is already priced at the lower figure, so nothing here bills.
+     */
+    public function compareAtSaving(): float
+    {
+        $compare = $this->compareAtPrices();
+
+        return round((float) $this->items()->sum(fn ($i) => isset($compare[$i['key']])
+            ? ($compare[$i['key']] - (float) $i['price']) * $i['qty'] : 0), 2);
     }
 
     protected static function lineKey(int $productId, ?int $variantId): string
