@@ -54,6 +54,11 @@
                     <label class="label text-xs" for="w-amount">Amount ৳</label>
                     <input id="w-amount" type="number" name="amount" value="{{ old('amount') }}" min="1" step="0.01" class="input" required>
                 </div>
+                <div>
+                    <label class="label text-xs" for="w-min">Minimum spend ৳ <span class="font-normal text-ink-700/50">— blank = any order</span></label>
+                    <input id="w-min" type="number" name="min_spend" value="{{ old('min_spend') }}" min="0" step="1" class="input" placeholder="e.g. 2000">
+                    <p class="mt-1 text-[11px] text-ink-700/55">Used only when the products on the order come to at least this much. Applies when adding; each top-up sets it again.</p>
+                </div>
                 <input name="note" value="{{ old('note') }}" class="input" maxlength="200"
                        placeholder="Why (optional) — e.g. refund for order NC-1234">
                 <button class="btn-primary w-full">Save</button>
@@ -68,7 +73,7 @@
                 <textarea name="template" rows="7" maxlength="1000" class="input text-sm">{{ old('template', $template) }}</textarea>
                 <p class="text-xs text-ink-700/60">
                     Fills in <code>{name}</code> <code>{amount}</code> (the credit added) <code>{balance}</code>
-                    <code>{phone}</code> <code>{store}</code> <code>{link}</code>. Leave it empty to go back to the default.
+                    <code>{phone}</code> <code>{store}</code> <code>{link}</code> <code>{minimum}</code> (“ on orders of ৳2,000 or more”, or nothing). Leave it empty to go back to the default.
                 </p>
                 <button class="btn-outline w-full text-sm">Save message</button>
             </form>
@@ -113,7 +118,10 @@
                                         <span class="text-xs text-ink-700/40">no orders yet</span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3 text-right font-semibold {{ (float) $row->balance > 0 ? 'text-green-700' : 'text-ink-700/50' }}">{{ money($row->balance) }}</td>
+                                <td class="px-4 py-3 text-right font-semibold {{ (float) $row->balance > 0 ? 'text-green-700' : 'text-ink-700/50' }}">
+                                    {{ money($row->balance) }}
+                                    @if($row->minSpend() !== null)<div class="text-[10px] font-normal text-ink-700/50">on orders {{ money($row->minSpend()) }}+</div>@endif
+                                </td>
                                 <td class="px-4 py-3 text-xs text-ink-700/60">{{ store_time($row->updated_at)->format('d M Y, g:i a') }}</td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap">
                                     @if($wa = $whatsapp[$row->id] ?? null)

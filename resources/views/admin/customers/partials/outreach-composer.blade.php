@@ -38,7 +38,7 @@
                             <span>Message <span x-text="c.name || 'customer'"></span></span>
                         </template>
                     </h3>
-                    <div class="text-xs text-ink-700/55" x-show="!done && c.phone" x-text="c.phone"></div>
+                    <div class="text-xs text-ink-700/55" x-show="!done && c.phone"><span x-text="c.phone"></span><span x-show="c.walletBalance" class="text-green-700"> · 💳 <span x-text="c.walletBalance"></span> wallet credit — <code>{wallet}</code> mentions it</span></div>
                 </div>
                 <button type="button" @click="close()" class="text-ink-700/50 hover:text-ink-900 text-xl leading-none" aria-label="Close">&times;</button>
             </div>
@@ -158,7 +158,7 @@
                 <div>
                     <div class="flex items-center justify-between mb-1">
                         <label for="outreach-draft" class="text-xs font-medium uppercase tracking-wide text-ink-700/55">Message for everyone</label>
-                        <span class="text-[11px] text-ink-700/45">{first_name}, {name} and {link} are filled in per customer.</span>
+                        <span class="text-[11px] text-ink-700/45">{first_name}, {name}, {link} and {wallet} are filled in per customer.</span>
                     </div>
                     <textarea id="outreach-draft" x-model="draft" @input="refresh()" rows="5" class="input w-full text-sm leading-relaxed"></textarea>
                 </div>
@@ -361,6 +361,10 @@
                     : this.links.length === 1 ? this.links[0].url
                     : this.links.map((l) => '• ' + l.label + '\n' + l.url).join('\n\n');
                 if (linkText && ! body.includes('{link}')) body = body.trimEnd() + '\n\n{link}';
+                // Wallet fill-ins first: {wallet} is also the start of {wallet_bn}.
+                body = body.split('{wallet_balance}').join(c.walletBalance || '')
+                    .split('{wallet_bn}').join(c.walletBn || '')
+                    .split('{wallet}').join(c.wallet || '');
                 const out = body.split('{name}').join(name)
                     .split('{first_name}').join(first)
                     .split('{store}').join(cfg.store)

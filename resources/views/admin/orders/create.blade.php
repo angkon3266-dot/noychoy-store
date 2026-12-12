@@ -283,6 +283,7 @@
             <div x-show="walletUse() > 0" class="flex justify-between text-green-700">
                 <span>Wallet credit</span><span x-text="'−' + money(walletUse())"></span>
             </div>
+            <p x-show="walletMin && walletShort() > 0" class="text-[11px] text-amber-700">Used on orders of <span x-text="money(walletMin)"></span> or more — <span x-text="money(walletShort())"></span> short.</p>
             <p class="text-[11px] text-ink-700/60">Pays for products, not delivery. Goes back to the wallet if the order is cancelled or returned.</p>
         </div>
 
@@ -348,6 +349,7 @@
             couponOptions: [],
             // Wallet credit on the number in the Phone box, from the same lookup.
             wallet: 0,
+            walletMin: null,
             useWallet: restored ? !!restored.useWallet : true,
             // The code this form filled in or was picked from its suggestions —
             // cleared again if the number changes to one it is not for.
@@ -451,8 +453,12 @@
                     return sum + unit * (Number(l.qty) || 0);
                 }, 0);
             },
+            walletShort() {
+                const products = this.subtotal() - (Number(this.discount) || 0) - this.couponDiscount();
+                return this.walletMin ? Math.max(0, this.walletMin - products) : 0;
+            },
             walletUse() {
-                if (!this.useWallet || this.wallet <= 0) return 0;
+                if (!this.useWallet || this.wallet <= 0 || this.walletShort() >= 0.005) return 0;
                 const products = this.subtotal() - (Number(this.discount) || 0) - this.couponDiscount();
                 return Math.max(0, Math.min(this.wallet, products));
             },
@@ -480,7 +486,7 @@
                 this.holdAutofill = false;
 
                 if (!/^01\d{9}$/.test(phone)) {
-                    this.wallet = 0;
+                    this.wallet = 0; this.walletMin = null;
                     this.offerCoupons([], seq, hold);
                     return;
                 }
@@ -491,7 +497,7 @@
                 })
                     .then((res) => (res.ok ? res.json() : null))
                     .then((body) => {
-                        if (body && seq === this.lookupSeq) this.wallet = Number(body.wallet) || 0;
+                        if (body && seq === this.lookupSeq) { this.wallet = Number(body.wallet) || 0; this.walletMin = body.walletMin ? Number(body.walletMin) : null; }
                         if (body && Array.isArray(body.coupons)) this.offerCoupons(body.coupons, seq, hold);
                     })
                     // Advisory only: a lookup that fails leaves the form as it was.

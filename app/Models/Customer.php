@@ -120,6 +120,12 @@ class Customer extends Authenticatable
         return $this->hasMany(OutreachMessage::class)->latest('id');
     }
 
+    /** Store credit on the customer's number (wallets are keyed on the phone). */
+    public function wallet(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(Wallet::class, 'phone', 'phone');
+    }
+
     public function lastOutreach(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(OutreachMessage::class)->latestOfMany();

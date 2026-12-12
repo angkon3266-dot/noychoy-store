@@ -262,4 +262,56 @@ class WalletTest extends TestCase
             ->getJson(route('admin.orders.coupon-lookup', ['phone' => '+8801712345678']))
             ->assertOk()->assertJsonPath('wallet', 450);
     }
+
+    public function test_credit_with_a_minimum_spend_waits_for_a_big_enough_order(): void
+    {
+        // ৳1,000 of products is short of the ৳1,500 minimum: nothing spent.
+        app(WalletService::class)->adjust('01712345678', 500, null, null, 1500);
+        $this->checkout()->assertRedirect();
+        $this->assertEquals(0, (float) Order::sole()->wallet_amount);
+        $this->assertEquals(500, app(WalletService::class)->balanceFor('01712345678'));
+
+        $card = app(WalletService::class)->checkoutCard('01712345678');
+        $this->assertEquals(1500, $card['minSpend']);
+    }
+
+    public function test_a_minimum_spend_that_is_met_spends_the_credit(): void
+    {
+        app(WalletService::class)->adjust('01712345678', 300, null, null, 800);
+        $this->checkout()->assertRedirect();
+        $this->assertEquals(300, (float) Order::sole()->wallet_amount);
+    }
+
+    public function test_each_top_up_sets_the_minimum_and_blank_clears_it(): void
+    {
+        $this->actingAs($this->admin())
+            ->post(route('admin.customers.wallets.store'), ['phone' => '01712345678', 'direction' => 'add', 'amount' => 200, 'min_spend' => 2000])
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'orders of ৳2,000'));
+        $this->assertEquals(2000, Wallet::sole()->minSpend());
+
+        // Taking money off leaves the minimum alone…
+        $this->post(route('admin.customers.wallets.store'), ['phone' => '01712345678', 'direction' => 'take', 'amount' => 50]);
+        $this->assertEquals(2000, Wallet::sole()->fresh()->minSpend());
+
+        // …adding again with it blank means any order.
+        $this->post(route('admin.customers.wallets.store'), ['phone' => '01712345678', 'direction' => 'add', 'amount' => 100, 'min_spend' => '']);
+        $this->assertNull(Wallet::sole()->fresh()->minSpend());
+    }
+
+    public function test_the_promo_line_mentions_credit_auto_deduction_and_the_minimum(): void
+    {
+        $service = app(WalletService::class);
+        $this->assertSame('', $service->promoLine(null));
+
+        $service->adjust('01712345678', 500, null, null, 2000);
+        $line = $service->promoLine(Wallet::sole());
+        $this->assertStringContainsString('৳500', $line);
+        $this->assertStringContainsString('comes off automatically', $line);
+        $this->assertStringContainsString('৳2,000 or more', $line);
+        $this->assertStringContainsString('৳2,000', $service->promoLine(Wallet::sole(), 'bn'));
+
+        $this->actingAs($this->admin())
+            ->getJson(route('admin.orders.coupon-lookup', ['phone' => '01712345678']))
+            ->assertJsonPath('walletMin', 2000);
+    }
 }

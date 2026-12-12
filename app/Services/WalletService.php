@@ -22,6 +22,9 @@ use InvalidArgumentException;
  *     order's `discount` and lowers the total the rider collects.
  *   - It pays for products only, never the delivery charge.
  *   - No SMS when money is added (the shop sends two automatic texts, no more).
+ *   - (2026-12-13) An optional minimum spend, set with each top-up: the credit
+ *     is only used when the order's products, after every other discount,
+ *     come to at least that much. Blank = any order.
  *
  * Every movement writes a ledger row and the balance together, under a lock
  * on the wallet row, so two checkouts on one number cannot both spend it.
@@ -46,7 +49,25 @@ class WalletService
      */
     public function usableFor(?string $phone, float $productsDue): float
     {
-        return round(max(0, min($this->balanceFor($phone), $productsDue)), 2);
+        return $this->usable($this->walletFor($phone), $productsDue);
+    }
+
+    /** The number's wallet, or null. */
+    public function walletFor(?string $phone): ?Wallet
+    {
+        $phone = bd_phone((string) $phone);
+
+        return $phone === '' ? null : Wallet::where('phone', $phone)->first();
+    }
+
+    /** What a wallet pays towards products worth $productsDue: nothing below its minimum. */
+    public function usable(?Wallet $wallet, float $productsDue): float
+    {
+        if (! $wallet || (($min = $wallet->minSpend()) !== null && $productsDue + 0.005 < $min)) {
+            return 0.0;
+        }
+
+        return round(max(0, min((float) $wallet->balance, $productsDue)), 2);
     }
 
     /**
@@ -55,12 +76,16 @@ class WalletService
      */
     public function checkoutCard(?string $phone): ?array
     {
-        $balance = $this->balanceFor($phone);
+        $wallet = $this->walletFor($phone);
+        $balance = (float) ($wallet?->balance ?? 0);
+        $min = $wallet?->minSpend();
 
         return $balance > 0 ? [
             'phone' => bd_phone((string) $phone),
             'balance' => $balance,
             'balanceText' => money($balance),
+            'minSpend' => $min,
+            'minSpendText' => $min !== null ? money($min) : null,
         ] : null;
     }
 
@@ -71,7 +96,7 @@ class WalletService
      * owner typed a figure, and quietly writing a different one is how a
      * ledger stops matching what she remembers doing.
      */
-    public function adjust(string $phone, float $amount, ?string $note = null, ?int $userId = null): WalletTransaction
+    public function adjust(string $phone, float $amount, ?string $note = null, ?int $userId = null, ?float $minSpend = null): WalletTransaction
     {
         $amount = round($amount, 2);
         $phone = bd_phone($phone);
@@ -80,7 +105,7 @@ class WalletService
             throw new InvalidArgumentException('A number and an amount are needed.');
         }
 
-        return DB::transaction(function () use ($phone, $amount, $note, $userId) {
+        return DB::transaction(function () use ($phone, $amount, $note, $userId, $minSpend) {
             $wallet = $this->lockedWallet($phone, create: $amount > 0);
 
             if (! $wallet || (float) $wallet->balance + $amount < 0) {
@@ -88,6 +113,12 @@ class WalletService
                     $phone.' has '.money((float) ($wallet->balance ?? 0)).' in its wallet — '
                     .money(abs($amount)).' cannot be taken off.'
                 );
+            }
+
+            // Every top-up says the minimum anew; blank clears it. Taking
+            // money off leaves it as it was.
+            if ($amount > 0) {
+                $wallet->min_spend = $minSpend !== null && $minSpend > 0 ? round($minSpend, 2) : null;
             }
 
             return $this->move($wallet, $amount, $amount > 0 ? 'credit' : 'debit', $note, null, $userId);
@@ -101,7 +132,7 @@ class WalletService
     public function reserve(string $phone, float $productsDue): array
     {
         $wallet = $this->lockedWallet(bd_phone($phone), create: false);
-        $use = $wallet ? round(max(0, min((float) $wallet->balance, $productsDue)), 2) : 0.0;
+        $use = $this->usable($wallet, $productsDue);
 
         return [$wallet, $use];
     }
@@ -146,7 +177,32 @@ class WalletService
      * "message the customer via whatsapp about the offer with pre filled
      * message"). Edited on the Wallets page; this is the default.
      */
-    public const WHATSAPP_DEFAULT = "Hello {name}! {store} has added {amount} credit to your wallet for {phone}. Your balance is now {balance}.\n\nJust order on {link} with this number — it comes off the price automatically at checkout.";
+    public const WHATSAPP_DEFAULT = "Hello {name}! {store} has added {amount} credit to your wallet for {phone}. Your balance is now {balance}.\n\nJust order on {link} with this number — it comes off the price automatically at checkout{minimum}.";
+
+    /**
+     * The wallet in one sentence for a promotional message (owner, 2026-12-13:
+     * "add wallet money offer in the whatsapp template too if they have any
+     * available credit … let them know that wallet money will be auto
+     * deducted"). Empty when the number holds nothing, so a template with
+     * {wallet} still reads right for everyone.
+     */
+    public function promoLine(?Wallet $wallet, string $lang = 'en'): string
+    {
+        $balance = (float) ($wallet?->balance ?? 0);
+        if ($balance < 1) {
+            return '';
+        }
+
+        $min = $wallet->minSpend();
+
+        if ($lang === 'bn') {
+            return '💳 আপনার '.store_name().' ওয়ালেটে '.money($balance).' জমা আছে। এই নম্বর দিয়ে অর্ডার করলে টাকাটা নিজে থেকেই দাম থেকে কেটে যাবে'
+                .($min !== null ? ' ('.money($min).' বা তার বেশি কেনাকাটায়)' : '').'।';
+        }
+
+        return '💳 You have '.money($balance).' in your '.store_name().' wallet. It comes off automatically when you order with this number'
+            .($min !== null ? ' (on orders of '.money($min).' or more)' : '').'.';
+    }
 
     public function whatsappTemplate(): string
     {
@@ -167,6 +223,8 @@ class WalletService
             '{balance}' => money($balance),
             '{phone}' => bd_phone($phone),
             '{link}' => rtrim(url('/'), '/'),
+            // " on orders of ৳2,000 or more", or nothing when any order will do.
+            '{minimum}' => ($min = $this->walletFor($phone)?->minSpend()) !== null ? ' on orders of '.money($min).' or more' : '',
         ]);
 
         // "Hello {name}!" with no name on file reads "Hello!", not "Hello !".

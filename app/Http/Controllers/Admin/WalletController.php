@@ -79,6 +79,8 @@ class WalletController extends Controller
             'direction' => ['required', 'in:add,take'],
             'amount' => ['required', 'numeric', 'min:1', 'max:1000000'],
             'note' => ['nullable', 'string', 'max:200'],
+            // Only read with "add": blank = the credit works on any order.
+            'min_spend' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
         ], [
             'phone.regex' => 'Please enter a valid Bangladeshi mobile number (e.g. 01XXXXXXXXX).',
         ]);
@@ -86,7 +88,8 @@ class WalletController extends Controller
         $amount = round((float) $data['amount'], 2) * ($data['direction'] === 'take' ? -1 : 1);
 
         try {
-            $tx = $wallets->adjust($data['phone'], $amount, $data['note'] ?? null, $request->user()?->id);
+            $tx = $wallets->adjust($data['phone'], $amount, $data['note'] ?? null, $request->user()?->id,
+                isset($data['min_spend']) && $data['min_spend'] !== '' ? (float) $data['min_spend'] : null);
         } catch (InvalidArgumentException $e) {
             return back()->withInput()->withErrors(['amount' => $e->getMessage()]);
         }
@@ -97,7 +100,9 @@ class WalletController extends Controller
             ->with('success', ($amount > 0
                 ? money($amount).' added to '.$phone
                 : money(abs($amount)).' taken off '.$phone)
-                .' — balance now '.money($tx->balance_after).'.')
+                .' — balance now '.money($tx->balance_after)
+                .($amount > 0 && ($min = $tx->wallet->minSpend()) !== null ? ', used on orders of '.money($min).' or more' : '')
+                .'.')
             // Credit added: offer to tell them on WhatsApp, message filled in.
             ->with('wallet_whatsapp', $amount > 0 ? [
                 'phone' => $phone,

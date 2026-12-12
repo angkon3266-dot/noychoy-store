@@ -1076,6 +1076,8 @@ class OrderController extends Controller
                 ->values(),
             // Wallet credit on the number, offered on the form (WalletService).
             'wallet' => app(\App\Services\WalletService::class)->balanceFor(is_string($phone) ? $phone : null),
+            // Below this on products (after discounts) the credit is not used.
+            'walletMin' => app(\App\Services\WalletService::class)->walletFor(is_string($phone) ? $phone : null)?->minSpend(),
         ]);
     }
 

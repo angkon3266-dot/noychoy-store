@@ -54,6 +54,17 @@ class CustomerOutreachTest extends TestCase
         $this->assertNull($t->fresh());
     }
 
+    public function test_existing_templates_got_the_wallet_line_in_their_language_once(): void
+    {
+        [$en, $bn] = OutreachTemplate::ordered()->pluck('body')->all();
+        $this->assertStringContainsString("{link}\n\n{wallet}\n\n", $en);
+        $this->assertStringContainsString("{link}\n\n{wallet_bn}\n\n", $bn);
+
+        // Running it again changes nothing.
+        (require database_path('migrations/2026_12_13_110000_add_wallet_line_to_outreach_templates.php'))->up();
+        $this->assertSame([$en, $bn], OutreachTemplate::ordered()->pluck('body')->all());
+    }
+
     public function test_product_search_returns_storefront_links(): void
     {
         Product::create(['name' => 'Pearl Drop Earrings', 'slug' => 'pearl-drop', 'status' => 'published', 'price' => 900]);
@@ -144,6 +155,26 @@ class CustomerOutreachTest extends TestCase
         $this->assertFalse($detail($old)['recent']);
         $this->assertFalse($detail($failed)['recent']);
         $this->assertSame('88'.$recent->phone, $detail($recent)['wa']);
+    }
+
+    public function test_wallet_credit_shows_on_the_row_and_fills_the_wallet_placeholders(): void
+    {
+        $rich = $this->customer(['name' => 'Rich Rina']);
+        $none = $this->customer(['name' => 'None Nila']);
+        app(\App\Services\WalletService::class)->adjust($rich->phone, 500, null, null, 2000);
+
+        $this->actingAs($this->admin())
+            ->get(route('admin.customers.index'))
+            ->assertOk()->assertSee('💳 ৳500')->assertSee('Add wallet credit');
+
+        $detail = \App\Http\Controllers\Admin\OutreachController::customerDetail($rich->fresh());
+        $this->assertSame('৳500', $detail['walletBalance']);
+        $this->assertStringContainsString('comes off automatically', $detail['wallet']);
+        $this->assertStringContainsString('৳2,000 or more', $detail['wallet']);
+
+        $empty = \App\Http\Controllers\Admin\OutreachController::customerDetail($none->fresh());
+        $this->assertSame('', $empty['wallet']);
+        $this->assertSame('', $empty['walletBalance']);
     }
 
     public function test_composer_carries_active_collections_and_needs_a_phone(): void

@@ -204,6 +204,11 @@ class OutreachController extends Controller
             // Messaged (not a failed SMS) within the week — the send queue
             // holds these back unless asked, as the list's filter does.
             'recent' => static::isRecent($c->lastOutreach),
+            // Store credit on the number, for {wallet} / {wallet_bn} /
+            // {wallet_balance} — empty when there is none (owner, 2026-12-13).
+            'wallet' => app(\App\Services\WalletService::class)->promoLine($c->wallet),
+            'walletBn' => app(\App\Services\WalletService::class)->promoLine($c->wallet, 'bn'),
+            'walletBalance' => (float) ($c->wallet?->balance ?? 0) >= 1 ? money((float) $c->wallet->balance) : '',
         ];
     }
 

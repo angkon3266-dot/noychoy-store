@@ -15,11 +15,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Wallet extends Model
 {
-    protected $fillable = ['phone', 'balance'];
+    protected $fillable = ['phone', 'balance', 'min_spend'];
 
     protected $casts = [
         'balance' => 'decimal:2',
+        'min_spend' => 'decimal:2',
     ];
+
+    /** The minimum product spend before the credit is used, or null for any order. */
+    public function minSpend(): ?float
+    {
+        return $this->min_spend !== null && (float) $this->min_spend > 0 ? (float) $this->min_spend : null;
+    }
 
     /** Stored canonically whatever was typed. */
     public function setPhoneAttribute($value): void

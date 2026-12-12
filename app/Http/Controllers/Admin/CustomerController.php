@@ -26,7 +26,7 @@ class CustomerController extends Controller
             // and a `phone`, and the courier row's id would overwrite the
             // customer's on every hydrated model.
             ->select('customers.*')
-            ->with(['courierCheck', 'lastOutreach'])
+            ->with(['courierCheck', 'lastOutreach', 'wallet'])
             ->when(
                 $sort === 'parcels',
                 // Never-checked customers have no parcel count and sort last

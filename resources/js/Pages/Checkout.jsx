@@ -225,7 +225,9 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     // 2026-11-03), and only for the number it belongs to — a number changed
     // after the card appeared has not been looked up yet, so it gets nothing.
     const walletFits = !!walletCard && bdPhone(form.data.phone) === walletCard.phone;
-    const walletUse = walletFits && form.data.use_wallet
+    // A minimum spend on the credit (owner, 2026-12-13): below it, nothing.
+    const walletShort = walletFits && walletCard.minSpend ? Math.max(0, walletCard.minSpend - view.sub) : 0;
+    const walletUse = walletFits && form.data.use_wallet && walletShort < 0.005
         ? Math.round(Math.min(walletCard.balance, Math.max(0, view.sub)) * 100) / 100 : 0;
     const payable = Math.max(0, total - walletUse);
     // What she is saving, and the price it came off (owner, 2026-09-19: the
@@ -434,6 +436,7 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                         <WalletCard
                             card={walletCard}
                             use={walletUse}
+                            short={walletShort}
                             on={form.data.use_wallet}
                             onChange={(on) => form.setData('use_wallet', on)}
                         />
@@ -806,8 +809,22 @@ function SavedAddress({ saved, onChange }) {
     );
 }
 
-function WalletCard({ card, use, on, onChange }) {
+function WalletCard({ card, use, short, on, onChange }) {
     const left = Math.max(0, card.balance - use);
+    if (short >= 0.005) {
+        // Below the wallet's minimum spend: say how far, nothing to tick.
+        return (
+            <div className="flex items-start gap-3 rounded-xl border border-ink-100 p-4">
+                <Icon name="cash" className="w-4 h-4 mt-0.5 shrink-0 text-ink-700/60" />
+                <span className="text-sm">
+                    <span className="block font-semibold text-ink-900">You have {card.balanceText} wallet credit</span>
+                    <span className="block text-xs text-ink-700/70 mt-0.5">
+                        It is used on orders of {card.minSpendText} or more — add {money(short)} more and it comes off automatically.
+                    </span>
+                </span>
+            </div>
+        );
+    }
     return (
         <label className={`flex items-start gap-3 cursor-pointer rounded-xl border p-4 transition-colors ${on ? 'border-success-200 bg-success-50' : 'border-ink-100'}`}>
             <input
@@ -824,7 +841,7 @@ function WalletCard({ card, use, on, onChange }) {
                 <span className="block text-xs text-ink-700/70 mt-0.5">
                     {on && use > 0
                         ? <>{money(use)} off the products on this order{left >= 1 ? <> · {money(left)} stays in your wallet</> : null}. Delivery is paid on delivery.</>
-                        : <>Pays for products, not delivery.</>}
+                        : <>Pays for products, not delivery.{card.minSpendText ? <> On orders of {card.minSpendText} or more.</> : null}</>}
                 </span>
             </span>
         </label>

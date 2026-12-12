@@ -44,6 +44,15 @@
         </form>
     @endif
 </div>
+{{-- Credit just added from a row: tell them on WhatsApp, message already
+     written (as on the Wallets page). Nothing is sent until she presses send. --}}
+@if(($sent = session('wallet_whatsapp')) && ($sent['url'] ?? null))
+    <div class="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm">
+        <span class="text-green-800">Let {{ $sent['phone'] }} know about the credit:</span>
+        <a href="{{ $sent['url'] }}" target="_blank" rel="noopener"
+           class="inline-flex items-center gap-1.5 rounded-md bg-green-600 px-3 py-1.5 font-medium text-white hover:bg-green-700">💬 Message on WhatsApp</a>
+    </div>
+@endif
 {{-- Analytics --}}
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
     <div class="card p-4"><div class="text-xs text-ink-700/50">Total customers</div><div class="text-2xl font-semibold">{{ number_format($analytics['total']) }}</div></div>
@@ -269,6 +278,18 @@
                                 Message
                             </button>
                         @endif
+                        {{-- Wallet credit straight from the list (owner, 2026-12-13:
+                             "add wallet money from top rather than going in the
+                             customer profile"). Shows the balance when there is one. --}}
+                        @if($c->phone)
+                            @php $bal = (float) ($c->wallet?->balance ?? 0); $min = $c->wallet?->minSpend(); @endphp
+                            <button type="button"
+                                    @click.stop="$dispatch('wallet-topup', @js(['phone' => bd_phone($c->phone), 'name' => $c->name, 'balance' => money($bal), 'min' => $min]))"
+                                    class="rounded-lg border px-2.5 py-1 text-xs font-medium {{ $bal > 0 ? 'border-green-200 bg-white text-green-700 hover:bg-green-50' : 'border-ink-200 bg-white text-ink-700 hover:border-gold-300 hover:bg-gold-50' }}"
+                                    title="{{ $bal > 0 ? 'Wallet '.money($bal).($min !== null ? ', on orders of '.money($min).' or more' : '').' — add more' : 'Add wallet credit' }}">
+                                💳 {{ $bal > 0 ? money($bal) : 'Add' }}
+                            </button>
+                        @endif
                         <a href="{{ route('admin.orders.create', ['customer' => $c->id]) }}" onclick="event.stopPropagation()"
                            class="btn-outline py-1 text-xs whitespace-nowrap">+ New order</a>
                     </td>
@@ -280,6 +301,40 @@
     </table>
 </div>
 <div class="mt-6">{{ $customers->links() }}</div>
+</div>
+
+{{-- Add wallet credit from a row. Posts to the Wallets page's own form
+     handler, which comes back here with the WhatsApp offer above. --}}
+<div x-data="{ open: false, w: {} }" @wallet-topup.window="w = $event.detail; open = true; $nextTick(() => $refs.amount.focus())"
+     @keydown.escape.window="open = false" x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4" style="display:none">
+    <div class="absolute inset-0 bg-black/50" @click="open = false"></div>
+    <form action="{{ route('admin.customers.wallets.store') }}" method="POST" class="relative w-full max-w-md rounded-xl bg-white p-5 shadow-2xl space-y-3" role="dialog" aria-modal="true" aria-labelledby="topup-title">
+        @csrf
+        <input type="hidden" name="phone" :value="w.phone">
+        <input type="hidden" name="direction" value="add">
+        <div class="flex items-start justify-between gap-3">
+            <div>
+                <h3 id="topup-title" class="font-semibold">Add wallet credit</h3>
+                <div class="text-xs text-ink-700/55"><span x-text="w.name"></span> · <span x-text="w.phone"></span> · balance <span x-text="w.balance"></span></div>
+            </div>
+            <button type="button" @click="open = false" class="text-xl leading-none text-ink-700/50 hover:text-ink-900" aria-label="Close">&times;</button>
+        </div>
+        <div>
+            <label class="label text-xs" for="topup-amount">Amount to add ৳</label>
+            <input id="topup-amount" x-ref="amount" type="number" name="amount" min="1" step="0.01" class="input w-full" required>
+        </div>
+        <div>
+            <label class="label text-xs" for="topup-min">Minimum spend ৳ <span class="font-normal text-ink-700/50">— blank = any order</span></label>
+            <input id="topup-min" type="number" name="min_spend" min="0" step="1" class="input w-full" placeholder="e.g. 2000" :value="w.min ?? ''">
+            <p class="mt-1 text-[11px] text-ink-700/55">The credit comes off automatically at checkout when the products come to at least this much. This replaces any minimum already on the wallet.</p>
+        </div>
+        <input name="note" class="input w-full" maxlength="200" placeholder="Why (optional) — e.g. Eid gift">
+        <div class="flex justify-end gap-2 pt-1">
+            <a :href="@js(route('admin.customers.wallets')) + '?phone=' + encodeURIComponent(w.phone || '')" class="btn-outline text-sm mr-auto">Take off / history</a>
+            <button type="button" @click="open = false" class="btn-outline text-sm">Cancel</button>
+            <button class="btn-primary text-sm">Add credit</button>
+        </div>
+    </form>
 </div>
 
 @include('admin.customers.partials.outreach-composer', [
