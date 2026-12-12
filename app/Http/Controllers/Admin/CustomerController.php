@@ -26,7 +26,7 @@ class CustomerController extends Controller
             // and a `phone`, and the courier row's id would overwrite the
             // customer's on every hydrated model.
             ->select('customers.*')
-            ->with('courierCheck')
+            ->with(['courierCheck', 'lastOutreach'])
             ->when(
                 $sort === 'parcels',
                 // Never-checked customers have no parcel count and sort last
@@ -107,6 +107,14 @@ class CustomerController extends Controller
             ->when($request->filled('min_spend'), fn ($q) => $q->where('customers.total_spent', '>=', (float) $request->query('min_spend')))
             ->when($request->filled('max_spend'), fn ($q) => $q->where('customers.total_spent', '<=', (float) $request->query('max_spend')))
             ->when($request->filled('min_orders'), fn ($q) => $q->where('customers.total_orders', '>=', (int) $request->query('min_orders')))
+            // Not sent a promotional message (WhatsApp or SMS that went) in the
+            // last N days, default 7 — so working down the list never messages
+            // somebody twice for the same drop.
+            ->when($request->boolean('unmessaged'), fn ($q) => $q->whereNotExists(fn ($m) => $m
+                ->selectRaw('1')->from('outreach_messages')
+                ->whereColumn('outreach_messages.customer_id', 'customers.id')
+                ->where('outreach_messages.status', '!=', 'failed')
+                ->where('outreach_messages.created_at', '>=', now()->subDays((int) ($request->query('unmessaged_days') ?: 7)))))
             // Lapsed = has ordered but not in the last N days (default 30 when toggled).
             ->when($request->boolean('lapsed'), fn ($q) => $q->where('customers.total_orders', '>', 0)
                 ->where('customers.last_order_at', '<', now()->subDays((int) ($request->query('lapsed_days') ?: 30))));

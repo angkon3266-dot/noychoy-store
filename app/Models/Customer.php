@@ -114,6 +114,17 @@ class Customer extends Authenticatable
         return $this->hasMany(CustomerOffer::class)->latest();
     }
 
+    /** Promotional WhatsApp / SMS messages sent by hand from the admin. */
+    public function outreachMessages(): HasMany
+    {
+        return $this->hasMany(OutreachMessage::class)->latest('id');
+    }
+
+    public function lastOutreach(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(OutreachMessage::class)->latestOfMany();
+    }
+
     public function segments(): BelongsToMany
     {
         return $this->belongsToMany(CustomerSegment::class, 'customer_segment_members');

@@ -1,0 +1,146 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Collection;
+use App\Models\Customer;
+use App\Models\OutreachMessage;
+use App\Models\OutreachTemplate;
+use App\Models\Product;
+use App\Models\User;
+use App\Services\SmsService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Promotional WhatsApp / SMS from the customer list (owner, 2026-12-12):
+ * templates, attachable product / collection links, and a log of who was
+ * messaged when.
+ */
+class CustomerOutreachTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function admin(): User
+    {
+        return User::firstOrCreate(['email' => 'a@b.test'], ['name' => 'Admin', 'password' => bcrypt('secret'), 'role' => 'admin']);
+    }
+
+    protected function customer(array $attrs = []): Customer
+    {
+        static $n = 0;
+        $n++;
+
+        return Customer::create($attrs + ['name' => 'Nusrat Jahan', 'phone' => '0171100000'.$n]);
+    }
+
+    public function test_starter_templates_exist_and_can_be_managed(): void
+    {
+        $this->assertSame(2, OutreachTemplate::count());
+
+        $this->actingAs($this->admin())
+            ->get(route('admin.customers.outreach.templates'))
+            ->assertOk()->assertSee('New arrivals')->assertSee('{first_name}');
+
+        $this->post(route('admin.customers.outreach.templates.store'), ['name' => 'Eid', 'body' => 'Hi {first_name} {link}'])
+            ->assertRedirect();
+        $t = OutreachTemplate::where('name', 'Eid')->firstOrFail();
+        $this->assertSame(3, $t->position);
+
+        $this->put(route('admin.customers.outreach.templates.update', $t), ['name' => 'Eid 2', 'body' => 'Changed'])->assertRedirect();
+        $this->assertSame('Changed', $t->fresh()->body);
+
+        $this->delete(route('admin.customers.outreach.templates.destroy', $t))->assertRedirect();
+        $this->assertNull($t->fresh());
+    }
+
+    public function test_product_search_returns_storefront_links(): void
+    {
+        Product::create(['name' => 'Pearl Drop Earrings', 'slug' => 'pearl-drop', 'status' => 'published', 'price' => 900]);
+        Product::create(['name' => 'Pearl Draft', 'slug' => 'pearl-draft', 'status' => 'draft', 'price' => 900]);
+
+        $res = $this->actingAs($this->admin())
+            ->getJson(route('admin.customers.outreach.links', ['q' => 'pearl']))
+            ->assertOk()->json('results');
+
+        $this->assertCount(1, $res);
+        $this->assertSame(route('product.show', 'pearl-drop'), $res[0]['url']);
+        $this->assertSame('product', $res[0]['type']);
+    }
+
+    public function test_whatsapp_open_is_logged_and_shown_on_the_list(): void
+    {
+        $c = $this->customer();
+        $tpl = OutreachTemplate::first();
+
+        $this->actingAs($this->admin())
+            ->postJson(route('admin.customers.outreach.whatsapp', $c), [
+                'body' => 'Hi Nusrat https://example.test/collection/eid',
+                'template_id' => $tpl->id,
+                'links' => [['type' => 'collection', 'id' => 4, 'label' => 'Eid', 'url' => 'https://example.test/collection/eid']],
+            ])
+            ->assertOk()->assertJson(['ok' => true]);
+
+        $m = OutreachMessage::sole();
+        $this->assertSame('whatsapp', $m->channel);
+        $this->assertSame('opened', $m->status);
+        $this->assertSame($tpl->id, $m->outreach_template_id);
+        $this->assertSame('Eid', $m->links[0]['label']);
+
+        $this->get(route('admin.customers.index'))->assertOk()->assertSee('WhatsApp · ');
+        $this->get(route('admin.customers.show', $c))->assertOk()->assertSee('Hi Nusrat');
+    }
+
+    public function test_sms_goes_through_the_gateway_and_failures_are_logged(): void
+    {
+        $c = $this->customer();
+        $sms = $this->mock(SmsService::class);
+        $sms->shouldReceive('send')->once()->with($c->phone, 'Sale today')->andReturn(false);
+
+        $this->actingAs($this->admin())
+            ->postJson(route('admin.customers.outreach.sms', $c), ['body' => 'Sale today'])
+            ->assertStatus(422)->assertJson(['ok' => false]);
+
+        $this->assertSame('failed', OutreachMessage::sole()->status);
+    }
+
+    public function test_not_messaged_filter_hides_recent_sends_but_not_failures(): void
+    {
+        $messaged = $this->customer(['name' => 'Messaged Mina']);
+        $failed = $this->customer(['name' => 'Failed Farah']);
+        $old = $this->customer(['name' => 'Long Ago Lima']);
+        $fresh = $this->customer(['name' => 'Never Nadia']);
+
+        $messaged->outreachMessages()->create(['channel' => 'whatsapp', 'phone' => $messaged->phone, 'body' => 'x', 'status' => 'opened']);
+        $failed->outreachMessages()->create(['channel' => 'sms', 'phone' => $failed->phone, 'body' => 'x', 'status' => 'failed']);
+        $m = $old->outreachMessages()->create(['channel' => 'whatsapp', 'phone' => $old->phone, 'body' => 'x', 'status' => 'opened']);
+        $m->forceFill(['created_at' => now()->subDays(10)])->save();
+
+        $this->actingAs($this->admin())
+            ->get(route('admin.customers.index', ['unmessaged' => 1]))
+            ->assertOk()
+            ->assertDontSee('Messaged Mina')
+            ->assertSee('Failed Farah')
+            ->assertSee('Long Ago Lima')
+            ->assertSee('Never Nadia');
+    }
+
+    public function test_composer_carries_active_collections_and_needs_a_phone(): void
+    {
+        Collection::create(['name' => 'Eid Edit', 'slug' => 'eid-edit', 'is_active' => true, 'type' => 'manual']);
+        Collection::create(['name' => 'Hidden Old', 'slug' => 'hidden-old', 'is_active' => false, 'type' => 'manual']);
+        $this->customer();
+
+        $this->actingAs($this->admin())
+            ->get(route('admin.customers.index'))
+            ->assertOk()->assertSee('Eid Edit')->assertSee('outreachComposer');
+
+        // The admin's own search index lists every collection, so check the composer's data itself.
+        $labels = collect(\App\Http\Controllers\Admin\OutreachController::composerData()['collections'])->pluck('label')->all();
+        $this->assertSame(['Eid Edit'], $labels);
+
+        $nophone = Customer::create(['name' => 'No Phone']);
+        $this->postJson(route('admin.customers.outreach.whatsapp', $nophone), ['body' => 'x'])->assertStatus(422);
+        $this->assertSame(0, OutreachMessage::count());
+    }
+}

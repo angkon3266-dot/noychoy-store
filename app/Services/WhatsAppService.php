@@ -137,7 +137,7 @@ class WhatsAppService
      * Send a template by the shop's key (order_received, …) with its body
      * parameters, in config order.
      */
-    public function sendTemplate(string $phone, string $key, array $params, ?int $orderId = null): WhatsAppMessage
+    public function sendTemplate(string $phone, string $key, array $params, ?int $orderId = null, ?string $kind = null): WhatsAppMessage
     {
         $params = array_map([static::class, 'cleanParam'], $params);
         $body = $this->templateBody($key);
@@ -150,17 +150,34 @@ class WhatsAppService
             'parameters' => array_map(fn ($v) => ['type' => 'text', 'text' => $v], $params),
         ]] : [];
 
-        return $this->send($phone, $key, (string) $this->templateName($key), config('whatsapp.language', 'en'), $components, $body, $orderId);
+        return $this->send($phone, $kind ?? $key, (string) $this->templateName($key), config('whatsapp.language', 'en'), $components, $body, $orderId);
     }
 
     /**
-     * The test button: Meta's own hello_world template, which every new
-     * WhatsApp Business Account has approved from the start, so a test works
-     * before any of the shop's templates are.
+     * The test button: the first of the shop's templates Meta has approved,
+     * filled with its sample values. Meta's hello_world sample only goes out
+     * from its public test numbers (#131058), so it can't test a real one.
+     * This is a real, billed utility message.
      */
     public function sendTest(string $phone): WhatsAppMessage
     {
-        return $this->send($phone, 'test', 'hello_world', 'en_US', [], 'Hello World — Meta\'s sample template.', null);
+        $statuses = $this->templateStatuses();
+
+        $key = collect(array_keys(config('whatsapp.templates')))
+            ->first(fn ($k) => $statuses === null || ($statuses[$this->templateName($k)] ?? null) === 'APPROVED');
+
+        if ($key === null) {
+            $row = new WhatsAppMessage([
+                'direction' => 'out',
+                'phone' => wa_phone($phone) ?: substr(preg_replace('/\D/', '', $phone) ?? '', 0, 20),
+                'kind' => 'test',
+                'body' => 'Test message',
+            ]);
+
+            return $this->finish($row, 'failed', 'None of the shop\'s templates is approved yet. Wait for an APPROVED badge, then test again.');
+        }
+
+        return $this->sendTemplate($phone, $key, config("whatsapp.templates.{$key}.example", []), null, 'test');
     }
 
     protected function send(string $phone, string $kind, string $template, string $language, array $components, string $body, ?int $orderId): WhatsAppMessage
@@ -266,6 +283,7 @@ class WhatsAppService
             $code === 131030 => ' While the number is a test number, Meta only sends to the numbers added as recipients in the App Dashboard.',
             in_array($code, [131042, 131031], true) => ' Meta stopped sending for this account: check payment method and account status in WhatsApp Manager.',
             $code === 133010 => ' The phone number is not registered with the Cloud API yet.',
+            $code === 131058 => ' Meta\'s Hello World sample only goes out from its test numbers.',
             default => '',
         };
 

@@ -136,6 +136,7 @@ class AdminNav
         ['reviews.import', 'Import reviews', 'Products', 'csv upload'],
         ['customers.blocked', 'Blocked numbers', 'Customers', 'block ban fake fraud phone'],
         ['customers.wallets', 'Wallets', 'Customers', 'store credit balance money'],
+        ['customers.outreach.templates', 'Message templates', 'Customers', 'whatsapp sms promotional promo message template campaign'],
         ['customers.occasions', 'Birthdays & anniversaries', 'Customers', 'occasion dates'],
         ['customers.import', 'Import customers', 'Customers', 'csv upload'],
         ['messages', 'Contact messages', 'Customers', 'inbox contact form email'],

@@ -360,15 +360,46 @@
             </form>
         </div>
 
-        {{-- Send SMS --}}
+        {{-- Promotional message (owner, 2026-12-12): WhatsApp or SMS from a
+             template, with products / collections / links attached. The same
+             composer as the customer list; every send is listed below it. --}}
+        @php
+            $outreach = $customer->outreachMessages()->with(['template:id,name'])->limit(10)->get();
+            $customer->setRelation('lastOutreach', $outreach->first());
+        @endphp
         <div class="card p-5">
-            <h2 class="font-semibold mb-3">Send SMS</h2>
-            <form action="{{ route('admin.customers.sms', $customer) }}" method="POST" class="space-y-3">
-                @csrf
-                <textarea name="message" rows="3" class="input" placeholder="Type a message to {{ $customer->phone }}…" maxlength="500" required></textarea>
-                <button class="btn-outline w-full" {{ $customer->phone ? '' : 'disabled' }}>Send SMS</button>
-            </form>
+            <h2 class="font-semibold mb-3">Message</h2>
+            @if($customer->phone)
+                <button x-data type="button" @click="$dispatch('outreach', @js(\App\Http\Controllers\Admin\OutreachController::customerDetail($customer)))"
+                        class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95">
+                    💬 WhatsApp / SMS from a template
+                </button>
+            @else
+                <p class="text-sm text-ink-700/50">No phone number to message.</p>
+            @endif
+
+            <div x-data="{ fresh: [] }" @outreach-logged.window="if ($event.detail.id === {{ $customer->id }}) fresh.unshift($event.detail.label)" class="mt-4">
+                <template x-for="(l, i) in fresh" :key="i">
+                    <div class="border-t border-ink-100 py-2 text-xs text-green-700" x-text="l"></div>
+                </template>
+                @forelse($outreach as $m)
+                    <details class="border-t border-ink-100 py-2 text-xs">
+                        <summary class="cursor-pointer list-none flex items-center justify-between gap-2">
+                            <span>
+                                <span class="font-medium {{ $m->status === 'failed' ? 'text-red-600' : 'text-ink-800' }}">{{ $m->channelLabel() }}{{ $m->status === 'failed' ? ' failed' : '' }}</span>
+                                <span class="text-ink-700/50">· {{ $m->template?->name ?? 'No template' }}</span>
+                            </span>
+                            <span class="text-ink-700/45 whitespace-nowrap" title="{{ store_time($m->created_at)?->format('j M Y, g:i a') }}">{{ $m->created_at->diffForHumans() }}</span>
+                        </summary>
+                        <div class="mt-1.5 whitespace-pre-line rounded bg-ink-50 p-2 text-ink-700">{{ $m->body }}</div>
+                    </details>
+                @empty
+                    <p x-show="!fresh.length" class="text-xs text-ink-700/45">No promotional messages sent yet.</p>
+                @endforelse
+            </div>
         </div>
     </div>
 </div>
+
+@include('admin.customers.partials.outreach-composer')
 @endsection

@@ -118,7 +118,7 @@ class WhatsAppController extends Controller
             $row->status === 'failed' ? 'error' : 'success',
             $row->status === 'failed'
                 ? 'Test message failed: '.$row->error
-                : 'Meta accepted the test message. It shows as Delivered below once the phone receives it (needs the webhook).',
+                : 'Meta accepted the test message ('.$row->template.'). It shows as Delivered below once the phone receives it (needs the webhook).',
         );
     }
 

@@ -18,6 +18,7 @@
     @endif
     <a href="{{ route('admin.customers.blocked') }}" class="btn-outline text-sm">🚫 Blocked numbers</a>
     <a href="{{ route('admin.customers.wallets') }}" class="btn-outline text-sm">💳 Wallets</a>
+    <a href="{{ route('admin.customers.outreach.templates') }}" class="btn-outline text-sm">💬 Message templates</a>
     <a href="{{ route('admin.customers.all-offers') }}" class="btn-outline text-sm inline-flex items-center gap-1.5">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
         Member offers
@@ -73,6 +74,7 @@
     <label class="flex items-center gap-1.5 text-sm px-1"><input type="checkbox" name="has_email" value="1" onchange="submitForm(this.form)" @checked(request('has_email'))> Has email</label>
     <label class="flex items-center gap-1.5 text-sm px-1"><input type="checkbox" name="has_points" value="1" onchange="submitForm(this.form)" @checked(request('has_points'))> Has points</label>
     <label class="flex items-center gap-1.5 text-sm px-1"><input type="checkbox" name="lapsed" value="1" onchange="submitForm(this.form)" @checked(request('lapsed'))> Lapsed 30d+</label>
+    <label class="flex items-center gap-1.5 text-sm px-1" title="Hide customers sent a WhatsApp or SMS from here in the last 7 days"><input type="checkbox" name="unmessaged" value="1" onchange="submitForm(this.form)" @checked(request('unmessaged'))> Not messaged 7d</label>
     <button class="btn-outline">Filter</button>
     <a href="{{ route('admin.customers.export', request()->query()) }}" class="btn-outline ml-auto">⬇ Export Excel</a>
     <a href="{{ route('admin.customers.import') }}" class="btn-outline">⬆ Import CSV</a>
@@ -198,6 +200,11 @@
                     <td class="px-4 py-3">
                         <div class="font-medium">{{ $c->name }} @if($c->blacklisted)<span class="badge bg-red-100 text-red-700 text-[10px]">Blacklisted</span>@endif</div>
                         <div class="text-xs text-ink-700/50">{{ $c->phone }}@if($c->email) · {{ $c->email }}@endif</div>
+                        {{-- Last promotional message; a send from the composer updates it in place. --}}
+                        <div x-data="{ l: @js(\App\Http\Controllers\Admin\OutreachController::lastLabel($c->lastOutreach)) }"
+                             @outreach-logged.window="if ($event.detail.id === {{ $c->id }}) l = $event.detail.label"
+                             x-show="l" @style(['display: none' => ! $c->lastOutreach])
+                             class="mt-0.5 text-[10px] text-green-700" title="Last promotional message sent from here">💬 <span x-text="l">{{ \App\Http\Controllers\Admin\OutreachController::lastLabel($c->lastOutreach) }}</span></div>
                     </td>
                     {{-- The tier, in its colour, with the parcel count, and the
                          delivered rate beside it. Read from the stored lookup
@@ -246,7 +253,16 @@
                          The click stops here so the row does not also open the
                          customer page underneath it. Blacklisted customers keep
                          the button; the form warns before anything is saved. --}}
-                    <td class="px-4 py-3 text-right">
+                    <td class="px-4 py-3 text-right whitespace-nowrap">
+                        {{-- Promotional message from a template (owner, 2026-12-12). --}}
+                        @if($c->phone)
+                            <button type="button" @click.stop="$dispatch('outreach', @js(\App\Http\Controllers\Admin\OutreachController::customerDetail($c)))"
+                                    class="inline-flex items-center gap-1 rounded-lg border border-green-200 bg-green-50 px-2.5 py-1 text-xs font-medium text-green-800 hover:bg-green-100"
+                                    title="WhatsApp or SMS from a template, with product / collection links">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.05.7C5.79.7.7 5.79.7 12.04c0 2 .52 3.95 1.52 5.67L.6 23.3l5.73-1.5a11.33 11.33 0 005.72 1.46h.01c6.25 0 11.34-5.09 11.34-11.34S18.3.7 12.05.7zm5.42 13.68c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49 2.47 1.07 2.97.86 3.5.8.57-.08 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35z"/></svg>
+                                Message
+                            </button>
+                        @endif
                         <a href="{{ route('admin.orders.create', ['customer' => $c->id]) }}" onclick="event.stopPropagation()"
                            class="btn-outline py-1 text-xs whitespace-nowrap">+ New order</a>
                     </td>
@@ -259,4 +275,6 @@
 </div>
 <div class="mt-6">{{ $customers->links() }}</div>
 </div>
+
+@include('admin.customers.partials.outreach-composer')
 @endsection

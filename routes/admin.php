@@ -252,6 +252,17 @@ Route::middleware('admin')->group(function () {
     Route::post('push/toggle', [AdminPushController::class, 'toggle'])->name('push.toggle');
 
     Route::delete('notifications/{notification}', [NotificationController::class, 'destroy'])->name('notifications.destroy');
+    // Promotional WhatsApp / SMS from the customer list (owner, 2026-12-12).
+    // Declared above `customers/{customer}` so "outreach" is never read as an id.
+    Route::get('customers/outreach/templates', [\App\Http\Controllers\Admin\OutreachController::class, 'templates'])->name('customers.outreach.templates');
+    Route::post('customers/outreach/templates', [\App\Http\Controllers\Admin\OutreachController::class, 'storeTemplate'])->name('customers.outreach.templates.store');
+    Route::put('customers/outreach/templates/{template}', [\App\Http\Controllers\Admin\OutreachController::class, 'updateTemplate'])->name('customers.outreach.templates.update');
+    Route::delete('customers/outreach/templates/{template}', [\App\Http\Controllers\Admin\OutreachController::class, 'destroyTemplate'])->name('customers.outreach.templates.destroy');
+    Route::get('customers/outreach/links', [\App\Http\Controllers\Admin\OutreachController::class, 'linkSearch'])
+        ->middleware('throttle:120,1')->name('customers.outreach.links');
+    Route::post('customers/{customer}/outreach/whatsapp', [\App\Http\Controllers\Admin\OutreachController::class, 'logWhatsApp'])->name('customers.outreach.whatsapp');
+    Route::post('customers/{customer}/outreach/sms', [\App\Http\Controllers\Admin\OutreachController::class, 'sendSms'])
+        ->middleware('throttle:30,1')->name('customers.outreach.sms');
     Route::get('customers/import', [CustomerController::class, 'importForm'])->name('customers.import');
     Route::post('customers/import', [CustomerController::class, 'import'])->name('customers.import.store');
     Route::get('customers/{customer}', [CustomerController::class, 'show'])->name('customers.show');

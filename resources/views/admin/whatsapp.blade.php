@@ -133,7 +133,7 @@
         </div>
         <div class="card p-6">
             <h2 class="font-semibold mb-1">Send a test message</h2>
-            <p class="text-xs text-ink-700/60 mb-3">Sends Meta's “Hello World” sample, which works before your own templates are approved.</p>
+            <p class="text-xs text-ink-700/60 mb-3">Sends your first <strong>approved</strong> template, filled with sample values (Rahima, order NC-10245 …). It is a real message, so Meta charges it like one (about Tk 0.45).</p>
             <form action="{{ route('admin.system-config.whatsapp.test') }}" method="POST" class="flex gap-2">
                 @csrf
                 <input name="phone" placeholder="01XXXXXXXXX" class="input" required>

@@ -268,6 +268,41 @@ class WhatsAppCloudApiTest extends TestCase
             ->assertSessionHasErrors('phone_number_id');
     }
 
+    public function test_the_test_button_sends_the_first_approved_template_not_hello_world(): void
+    {
+        $this->connect();
+        Http::fake([
+            'graph.facebook.com/*/message_templates*' => Http::response(['data' => [
+                ['name' => 'noychoy_order_received', 'status' => 'PENDING'],
+                ['name' => 'noychoy_order_shipped', 'status' => 'APPROVED'],
+            ]]),
+            'graph.facebook.com/*/messages' => Http::response(['messages' => [['id' => 'wamid.TEST']]]),
+        ]);
+
+        $this->actingAs($this->admin())->post(route('admin.system-config.whatsapp.test'), ['phone' => '01712345678'])
+            ->assertSessionHas('success');
+
+        $row = WhatsAppMessage::sole();
+        $this->assertSame(['test', 'noychoy_order_shipped', 'accepted'], [$row->kind, $row->template, $row->status]);
+        $this->assertNull($row->order_id);
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/messages')
+            && array_column($r['template']['components'][0]['parameters'], 'text') === ['Rahima', 'NC-10245', 'SFR1234567890']);
+        Http::assertNotSent(fn (HttpRequest $r) => ($r['template']['name'] ?? null) === 'hello_world');
+    }
+
+    public function test_the_test_button_says_so_when_nothing_is_approved_yet(): void
+    {
+        $this->connect();
+        Http::fake(['graph.facebook.com/*' => Http::response(['data' => [
+            ['name' => 'noychoy_order_received', 'status' => 'PENDING'],
+        ]])]);
+
+        $this->actingAs($this->admin())->post(route('admin.system-config.whatsapp.test'), ['phone' => '01712345678'])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'approved yet'));
+
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/messages'));
+    }
+
     public function test_templates_are_submitted_to_the_business_account(): void
     {
         $this->connect();
