@@ -111,6 +111,59 @@ class WalletController extends Controller
             ] : null);
     }
 
+    /**
+     * The same credit for every customer ticked on the customer list (owner,
+     * 2026-12-13: "add wallet credit to selected customers in bulk").
+     *
+     * One credit per wallet number (a number is credited once even if it
+     * comes up twice). Customers without a number are left out and counted. All or nothing — a failure part-way through adds
+     * nothing — and afterwards the list offers a prefilled WhatsApp to each.
+     */
+    public function bulkStore(Request $request, WalletService $wallets)
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer'],
+            'amount' => ['required', 'numeric', 'min:1', 'max:100000'],
+            'min_spend' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'note' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $amount = round((float) $data['amount'], 2);
+        $min = isset($data['min_spend']) && $data['min_spend'] !== '' ? (float) $data['min_spend'] : null;
+
+        $customers = Customer::whereIn('id', $data['ids'])->orderBy('id')->get(['id', 'name', 'phone']);
+        $byPhone = $customers
+            ->filter(fn (Customer $c) => bd_phone((string) $c->phone) !== '')
+            ->unique(fn (Customer $c) => bd_phone((string) $c->phone));
+        $noPhone = $customers->count() - $customers->filter(fn (Customer $c) => bd_phone((string) $c->phone) !== '')->count();
+
+        if ($byPhone->isEmpty()) {
+            return back()->withErrors(['amount' => 'None of the selected customers has a phone number, so no wallet was credited.']);
+        }
+
+        $credited = \Illuminate\Support\Facades\DB::transaction(fn () => $byPhone->map(function (Customer $c) use ($wallets, $amount, $min, $data, $request) {
+            $tx = $wallets->adjust($c->phone, $amount, $data['note'] ?? 'Bulk credit', $request->user()?->id, $min);
+
+            return [
+                'name' => $c->name,
+                'phone' => bd_phone($c->phone),
+                'balance' => money((float) $tx->balance_after),
+                'url' => $wallets->whatsappLink($c->phone, $amount, (float) $tx->balance_after, $c->name),
+            ];
+        })->values()->all());
+
+        $count = count($credited);
+
+        return back()
+            ->with('success', money($amount).' added to '.$count.' '.($count === 1 ? 'wallet' : 'wallets')
+                .' ('.money($amount * $count).' in all)'
+                .($min !== null ? ', used on orders of '.money($min).' or more' : '')
+                .($noPhone ? ' — '.$noPhone.' selected without a phone number left out' : '')
+                .'.')
+            ->with('wallet_whatsapp_bulk', $credited);
+    }
+
     /** The WhatsApp message, edited on the Wallets page. Blank = the default. */
     public function template(Request $request)
     {

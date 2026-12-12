@@ -314,4 +314,33 @@ class WalletTest extends TestCase
             ->getJson(route('admin.orders.coupon-lookup', ['phone' => '01712345678']))
             ->assertJsonPath('walletMin', 2000);
     }
+
+    public function test_bulk_credit_reaches_each_number_once_and_offers_whatsapp(): void
+    {
+        $a = \App\Models\Customer::create(['name' => 'Asha', 'phone' => '01711000001']);
+        $b = \App\Models\Customer::create(['name' => 'Bina', 'phone' => '01711000002']);
+        $none = \App\Models\Customer::create(['name' => 'No Phone']);
+        app(WalletService::class)->adjust('01711000001', 100);
+
+        $this->actingAs($this->admin())
+            ->post(route('admin.customers.wallets.bulk'), ['ids' => [$a->id, $b->id, $none->id], 'amount' => 300, 'min_spend' => 1500, 'note' => 'Eid'])
+            ->assertSessionHas('success', fn ($m) => str_contains($m, '2 wallets') && str_contains($m, '৳600 in all') && str_contains($m, '1 selected without a phone'))
+            ->assertSessionHas('wallet_whatsapp_bulk', fn ($rows) => count($rows) === 2 && str_starts_with($rows[0]['url'], 'https://wa.me/8801711000001'));
+
+        $service = app(WalletService::class);
+        $this->assertEquals(400, $service->balanceFor('01711000001'));
+        $this->assertEquals(300, $service->balanceFor('01711000002'));
+        $this->assertEquals(1500, Wallet::where('phone', '01711000002')->value('min_spend'));
+        $this->assertSame(3, \App\Models\WalletTransaction::count());
+    }
+
+    public function test_bulk_credit_with_nobody_reachable_adds_nothing(): void
+    {
+        $none = \App\Models\Customer::create(['name' => 'No Phone']);
+
+        $this->actingAs($this->admin())
+            ->post(route('admin.customers.wallets.bulk'), ['ids' => [$none->id], 'amount' => 300])
+            ->assertSessionHasErrors('amount');
+        $this->assertSame(0, Wallet::count());
+    }
 }

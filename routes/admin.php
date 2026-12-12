@@ -202,6 +202,7 @@ Route::middleware('admin')->group(function () {
     Route::get('customers/wallets', [\App\Http\Controllers\Admin\WalletController::class, 'index'])->name('customers.wallets');
     Route::post('customers/wallets', [\App\Http\Controllers\Admin\WalletController::class, 'store'])->name('customers.wallets.store');
     Route::post('customers/wallets/template', [\App\Http\Controllers\Admin\WalletController::class, 'template'])->name('customers.wallets.template');
+    Route::post('customers/wallets/bulk', [\App\Http\Controllers\Admin\WalletController::class, 'bulkStore'])->name('customers.wallets.bulk');
     Route::get('customers/wallets/{wallet}', [\App\Http\Controllers\Admin\WalletController::class, 'show'])->name('customers.wallets.show');
 
     // ── Customer courier tiers (owner, 2026-09-17) ─────────────────────────

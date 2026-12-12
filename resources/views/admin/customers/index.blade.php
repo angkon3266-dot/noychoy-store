@@ -53,6 +53,24 @@
            class="inline-flex items-center gap-1.5 rounded-md bg-green-600 px-3 py-1.5 font-medium text-white hover:bg-green-700">💬 Message on WhatsApp</a>
     </div>
 @endif
+{{-- Bulk credit just added: a prefilled WhatsApp for each number. Each
+     opens her WhatsApp; she presses send. Crossed off once clicked. --}}
+@if(($bulkSent = session('wallet_whatsapp_bulk')) && count($bulkSent))
+    <details class="mb-4 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm" open>
+        <summary class="cursor-pointer font-medium text-green-800">Tell {{ count($bulkSent) }} {{ count($bulkSent) === 1 ? 'customer' : 'customers' }} about the credit on WhatsApp</summary>
+        <ul class="mt-2 grid sm:grid-cols-2 lg:grid-cols-3 gap-1.5">
+            @foreach($bulkSent as $row)
+                <li x-data="{ done: false }" class="flex items-center justify-between gap-2 rounded border border-green-100 bg-white px-2.5 py-1.5">
+                    <span class="min-w-0 truncate" :class="done && 'line-through opacity-50'">{{ $row['name'] ?: $row['phone'] }} <span class="text-xs text-ink-700/50">· {{ $row['balance'] }}</span></span>
+                    @if($row['url'])
+                        <a href="{{ $row['url'] }}" target="_blank" rel="noopener" @click="done = true"
+                           class="shrink-0 rounded bg-green-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-green-700">WhatsApp</a>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+    </details>
+@endif
 {{-- Analytics --}}
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
     <div class="card p-4"><div class="text-xs text-ink-700/50">Total customers</div><div class="text-2xl font-semibold">{{ number_format($analytics['total']) }}</div></div>
@@ -169,12 +187,13 @@
     @endif
 </div>
 
-<div x-data="{ sel: [], showOffer: false }" @outreach-queue-done.window="sel = []">
+<div x-data="{ sel: [], showOffer: false, showWallet: false }" @outreach-queue-done.window="sel = []">
     {{-- Bulk personalised-offer bar --}}
     <div x-show="sel.length" x-cloak class="mb-4 rounded-lg border border-gold-200 bg-gold-50 p-4">
         <div class="flex flex-wrap items-center gap-3">
             <span class="text-sm font-medium"><span x-text="sel.length"></span> selected</span>
-            <button type="button" @click="showOffer = !showOffer" class="btn-primary py-2 text-sm">🎁 Apply personalised offer</button>
+            <button type="button" @click="showOffer = !showOffer; showWallet = false" class="btn-primary py-2 text-sm">🎁 Apply personalised offer</button>
+            <button type="button" @click="showWallet = !showWallet; showOffer = false; $nextTick(() => showWallet && $refs.bulkAmount.focus())" class="btn-outline py-2 text-sm bg-white">💳 Add wallet credit</button>
             {{-- Send queue (owner, 2026-12-12): one template + links, then step
                  through the ticked customers one by one in WhatsApp / SMS. --}}
             <button type="button" @click="$dispatch('outreach-queue', { ids: sel })"
@@ -183,6 +202,28 @@
             </button>
             <button type="button" @click="sel = []" class="text-sm text-ink-700/60 hover:underline ml-auto">Clear</button>
         </div>
+        {{-- The same credit for every ticked customer (owner, 2026-12-13). --}}
+        <form x-show="showWallet" x-cloak action="{{ route('admin.customers.wallets.bulk') }}" method="POST"
+              x-data="{ amount: '', money(n) { return '৳' + Number(n || 0).toLocaleString('en-BD', { maximumFractionDigits: 2 }); } }"
+              @submit="if (! confirm('Add ' + money(amount) + ' wallet credit to each of the ' + sel.length + ' selected customers (' + money(amount * sel.length) + ' in all)?')) $event.preventDefault()"
+              class="mt-3 grid sm:grid-cols-3 gap-2 border-t border-gold-200 pt-3">
+            @csrf
+            <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
+            <div>
+                <label class="label text-xs" for="bulk-amount">Amount each ৳</label>
+                <input id="bulk-amount" x-ref="bulkAmount" x-model.number="amount" name="amount" type="number" min="1" step="0.01" class="input w-full" required>
+            </div>
+            <div>
+                <label class="label text-xs" for="bulk-min">Minimum spend ৳ <span class="font-normal text-ink-700/50">— blank = any order</span></label>
+                <input id="bulk-min" name="min_spend" type="number" min="0" step="1" class="input w-full" placeholder="e.g. 2000">
+            </div>
+            <div>
+                <label class="label text-xs" for="bulk-note">Note (optional)</label>
+                <input id="bulk-note" name="note" class="input w-full" maxlength="200" placeholder="e.g. Eid gift">
+            </div>
+            <p class="sm:col-span-3 text-[11px] text-ink-700/60">Each customer's wallet gets this amount, and the minimum replaces any they already have. Customers without a phone number are left out. Afterwards you get a WhatsApp button for each.</p>
+            <button class="btn-primary sm:col-span-3" :disabled="! amount">Add <span x-text="amount ? money(amount) : ''"></span> to <span x-text="sel.length"></span> customer(s)</button>
+        </form>
         <form x-show="showOffer" x-cloak action="{{ route('admin.customers.bulk-offer') }}" method="POST" class="mt-3 grid sm:grid-cols-2 gap-2 border-t border-gold-200 pt-3">
             @csrf
             <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
