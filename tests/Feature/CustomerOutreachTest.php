@@ -47,8 +47,8 @@ class CustomerOutreachTest extends TestCase
         $t = OutreachTemplate::where('name', 'Eid')->firstOrFail();
         $this->assertSame(3, $t->position);
 
-        $this->put(route('admin.customers.outreach.templates.update', $t), ['name' => 'Eid 2', 'body' => 'Changed'])->assertRedirect();
-        $this->assertSame('Changed', $t->fresh()->body);
+        $this->put(route('admin.customers.outreach.templates.update', $t), ['name' => 'Eid 2', 'body' => "Changed\r\n\r\n{link}"])->assertRedirect();
+        $this->assertSame("Changed\n\n{link}", $t->fresh()->body);
 
         $this->delete(route('admin.customers.outreach.templates.destroy', $t))->assertRedirect();
         $this->assertNull($t->fresh());

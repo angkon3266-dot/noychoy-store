@@ -361,6 +361,9 @@
                     : this.links.length === 1 ? this.links[0].url
                     : this.links.map((l) => '• ' + l.label + '\n' + l.url).join('\n\n');
                 if (linkText && ! body.includes('{link}')) body = body.trimEnd() + '\n\n{link}';
+                // Templates typed in a browser come with \r\n; one kind of line break
+                // lets an empty fill-in collapse cleanly below.
+                body = body.replace(/\r\n?/g, "\n");
                 // Wallet fill-ins first: {wallet} is also the start of {wallet_bn}.
                 body = body.split('{wallet_balance}').join(c.walletBalance || '')
                     .split('{wallet_bn}').join(c.walletBn || '')

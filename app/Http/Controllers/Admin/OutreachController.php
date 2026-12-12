@@ -144,10 +144,15 @@ class OutreachController extends Controller
 
     protected function validateTemplate(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'body' => ['required', 'string', 'max:2000'],
         ]);
+
+        // A browser textarea sends \r\n; keep plain \n line breaks.
+        $data['body'] = str_replace(["\r\n", "\r"], "\n", $data['body']);
+
+        return $data;
     }
 
     protected function validateSend(Request $request): array
