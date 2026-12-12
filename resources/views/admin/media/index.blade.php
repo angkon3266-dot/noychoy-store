@@ -253,7 +253,9 @@ document.addEventListener('alpine:init', () => {
                             <td class="px-4 py-2">
                                 <div class="flex items-center gap-2">
                                     <span class="w-9 h-9 rounded bg-ink-100 overflow-hidden shrink-0">
-                                        @if($m['type']==='image' && $m['ext']!=='svg')<img src="{{ $m['url'] }}" class="w-full h-full object-cover" loading="lazy" alt="">@endif
+                                        @if($m['type']==='image' && $m['ext']!=='svg')<img src="{{ $m['url'] }}" class="w-full h-full object-cover" loading="lazy" alt="">
+                                        @elseif($m['type']==='video')<video src="{{ $m['url'] }}#t=0.1" class="w-full h-full object-cover bg-ink-900" muted loop playsinline preload="metadata"
+                                                onmouseenter="this.play().catch(() => {})" onmouseleave="this.pause()"></video>@endif
                                     </span>
                                     <a href="{{ $m['url'] }}" target="_blank" rel="noopener" class="truncate max-w-[220px] inline-block align-middle hover:underline">{{ basename($m['path']) }}</a>
                                 </div>
@@ -275,7 +277,10 @@ document.addEventListener('alpine:init', () => {
                     <label class="relative block bg-ink-100 aspect-square cursor-pointer">
                         <input type="checkbox" value="{{ $m['path'] }}" x-model="sel" class="absolute top-2 left-2 z-10 w-4 h-4">
                         @if($m['type']==='video')
-                            <video src="{{ $m['url'] }}" class="w-full h-full object-cover" muted preload="metadata"></video>
+                            {{-- First frame at rest; plays (muted) while the pointer is over it. --}}
+                            <video src="{{ $m['url'] }}#t=0.1" class="w-full h-full object-cover bg-ink-900" muted loop playsinline preload="metadata"
+                                   onmouseenter="this.play().catch(() => {})" onmouseleave="this.pause()"></video>
+                            <span class="absolute bottom-1.5 left-1.5 bg-black/55 text-white text-[10px] rounded px-1.5 py-0.5 pointer-events-none">&#9654; Video</span>
                         @elseif($m['ext']==='svg')
                             <img src="{{ $m['url'] }}" class="w-full h-full object-contain p-4" alt="">
                         @else

@@ -146,14 +146,16 @@
             <div class="flex flex-wrap gap-2 mb-2" x-show="picks.length" x-cloak>
                 <template x-for="(u, i) in picks" :key="i">
                     <div class="relative">
-                        <img :src="u.startsWith('http') || u.startsWith('/') ? u : '/storage/'+u" class="w-20 h-12 object-cover rounded border border-ink-100">
+                        <template x-if="!/\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(u)"><img :src="u.startsWith('http') || u.startsWith('/') ? u : '/storage/'+u" class="w-20 h-12 object-cover rounded border border-ink-100"></template>
+                        <template x-if="/\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(u)"><video :src="(u.startsWith('http') || u.startsWith('/') ? u : '/storage/'+u) + '#t=0.1'" muted playsinline preload="metadata" class="w-20 h-12 object-cover rounded border border-ink-100 bg-ink-900"></video></template>
                         <input type="hidden" name="hero_slide_urls[]" :value="u">
                         <button type="button" @click="picks.splice(i,1)" class="absolute -top-1.5 -right-1.5 bg-red-600 text-white rounded-full w-4 h-4 text-[10px] leading-none">&times;</button>
                     </div>
                 </template>
             </div>
-            <button type="button" @click="$store.mediaLib.openWith(sel => (Array.isArray(sel) ? sel : [sel]).forEach(u => picks.push(u)), 'hero', { multi: true })"
+            <button type="button" @click="$store.mediaLib.openWith(sel => (Array.isArray(sel) ? sel : [sel]).forEach(u => picks.push(u)), 'hero', { multi: true, accept: 'any' })"
                     class="btn-outline text-sm mb-3">🖼 Add from media library</button>
+            <p class="text-xs text-ink-700/50 -mt-2 mb-3">Pick pictures, or videos you’ve uploaded before: a video picked here becomes a video slide.</p>
             <p class="text-xs text-ink-700/50 mb-1">…or upload from your device:</p>
             <template x-for="r in rows" :key="r">
                 <div class="flex items-center gap-2 mb-2">

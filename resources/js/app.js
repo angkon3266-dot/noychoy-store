@@ -2317,7 +2317,7 @@ document.addEventListener('alpine:init', () => {
         },
         // Pick this section's image from the shared media library instead of uploading.
         pickLibrary(i) {
-            this.$store.mediaLib.openWith((url) => { Object.assign(this.sections[i], { image: url, media: 'image' }); }, 'sections');
+            this.$store.mediaLib.openWith((url) => { Object.assign(this.sections[i], { image: url, media: 'image' }); }, 'sections', { accept: 'any' });
         },
         applyTemplate(e) {
             const raw = e.target.selectedOptions[0] && e.target.selectedOptions[0].dataset.sections;
@@ -2359,12 +2359,18 @@ document.addEventListener('alpine:init', () => {
         multi: false,          // multi-select mode (add several at once)
         selected: [],          // chosen urls while in multi mode
         dragOver: false,       // a file is being dragged over the modal
+        accept: 'image',       // what the field can take: 'image' | 'video' | 'any'
+        kind: 'image',         // library filter: 'all' | 'image' | 'video'
         _cb: null,
+        // opts: { multi: bool, accept: 'image' (default) | 'video' | 'any' }
         openWith(cb, folder, opts) {
             this._cb = cb;
             this.folder = folder || '';
             this.browseFolder = '';        // browse everything by default
             this.multi = !!(opts && opts.multi);
+            this.accept = ['video', 'any'].includes(opts && opts.accept) ? opts.accept : 'image';
+            // Open on what the field takes; the filter can still show the rest.
+            this.kind = this.accept === 'any' ? 'all' : this.accept;
             this.selected = [];
             this.tab = 'library';
             this.q = '';
@@ -2372,13 +2378,26 @@ document.addEventListener('alpine:init', () => {
             this.load();
         },
         close() { this.open = false; this._cb = null; this.multi = false; this.selected = []; },
+        setKind(k) { this.kind = k; this.load(); },
+        // Can this field take the item? A picture field still shows videos (so
+        // they can be found and watched) but cannot pick one, and vice versa.
+        canPick(m) { return this.accept === 'any' || m.type === this.accept; },
+        get acceptLabel() { return this.accept === 'video' ? 'a video' : this.accept === 'any' ? 'a picture or a video' : 'a picture'; },
+        get fileAccept() {
+            const video = 'video/mp4,video/webm,video/quicktime,video/x-m4v';
+            return this.accept === 'video' ? video : this.accept === 'any' ? 'image/*,' + video : 'image/*';
+        },
         isSelected(url) { return this.selected.includes(url); },
         toggle(url) {
             const i = this.selected.indexOf(url);
             if (i === -1) this.selected.push(url); else this.selected.splice(i, 1);
         },
         // Tile click: toggle in multi mode, pick-and-close in single mode.
-        pick(url) { if (this.multi) this.toggle(url); else this.choose(url); },
+        pick(m) {
+            if (typeof m === 'string') m = { url: m, type: this.accept === 'video' ? 'video' : 'image' };
+            if (!this.canPick(m)) return;
+            if (this.multi) this.toggle(m.url); else this.choose(m.url);
+        },
         // Confirm a multi selection: hand the whole array to the callback once.
         confirm() {
             if (this._cb && this.selected.length) this._cb(this.selected.slice());
@@ -2391,6 +2410,7 @@ document.addEventListener('alpine:init', () => {
                 const url = new URL(window.MEDIA.picker, window.location.origin);
                 if (this.q) url.searchParams.set('q', this.q);
                 if (this.browseFolder) url.searchParams.set('folder', this.browseFolder);
+                url.searchParams.set('type', this.kind);
                 const r = await fetch(url, { headers: { Accept: 'application/json' } });
                 const d = await r.json();
                 this.items = d.items || [];
@@ -2408,30 +2428,36 @@ document.addEventListener('alpine:init', () => {
             e.target.value = '';
             return this.uploadFiles(files);
         },
-        // Upload one or more image files (from the picker OR a drag-and-drop),
-        // add them to the library, then select/return them like a device upload.
+        // Upload one or more files the field can take (from the picker OR a
+        // drag-and-drop), add them to the library, then select/return them
+        // like a device upload. Pictures are shrunk to WebP; videos kept as-is.
         async uploadFiles(fileList) {
-            let files = Array.from(fileList || []).filter((f) => (f.type || '').startsWith('image/'));
-            if (!this.multi) files = files.slice(0, 1);   // single-pick: first image only
-            if (!files.length || !window.MEDIA) return;
+            const kindOf = (f) => ((f.type || '').startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(f.name || '') ? 'video'
+                : (f.type || '').startsWith('image/') ? 'image' : null);
+            let files = Array.from(fileList || []).filter((f) => kindOf(f) && this.canPick({ type: kindOf(f) }));
+            if (!this.multi) files = files.slice(0, 1);   // single-pick: first file only
+            this.dragOver = false;
+            if (!files.length) { alert(`Choose ${this.acceptLabel} for this spot.`); return; }
+            if (!window.MEDIA) return;
 
             this.uploading = true;
-            this.dragOver = false;
             const urls = [];
+            let why = '';
             for (const file of files) {
                 const fd = new FormData();
-                fd.append('image', file);
+                fd.append(kindOf(file), file);
                 fd.append('_token', window.MEDIA.csrf);
                 if (this.folder) fd.append('folder', this.folder);
                 try {
                     const r = await fetch(window.MEDIA.upload, { method: 'POST', body: fd, headers: { Accept: 'application/json' } });
-                    const d = await r.json();
+                    const d = await r.json().catch(() => ({}));
                     if (d.url) urls.push(d.url);
+                    else why = d.errors ? Object.values(d.errors).flat()[0] : (r.status === 413 ? 'The file is too large for this server.' : (d.message || ''));
                 } catch (_) { /* keep going with the rest */ }
             }
             this.uploading = false;
 
-            if (!urls.length) { alert('Upload failed.'); return; }
+            if (!urls.length) { alert('Upload failed' + (why ? ': ' + why : '.')); return; }
 
             if (this.multi) {
                 // Add the uploads to the selection and return to the library grid.
@@ -2447,13 +2473,17 @@ document.addEventListener('alpine:init', () => {
     // Reusable single-image field: device upload OR media-library pick. Backend
     // reads an uploaded file `name` first, else the picked/remote URL `name_url`
     // (see resolve_media()). Rendered by the <x-media-field> Blade component.
-    window.Alpine.data('mediaField', (initial, folder) => ({
+    window.Alpine.data('mediaField', (initial, folder, accept) => ({
         value: initial || '',   // library / remote URL (posted as name_url)
         deviceName: '',         // filename chosen from device (file posts via name)
-        cleared: false,         // user removed an existing image (posted as name_cleared)
+        cleared: false,         // user removed an existing file (posted as name_cleared)
         folder: folder || 'uploads',
+        accept: accept === 'video' ? 'video' : 'image',
         _localPreview: '',
         get preview() { return this.value || this._localPreview || ''; },
+        // A video's first frame: ask for a moment in, which also makes Safari draw it.
+        get previewSrc() { return this.preview && !this.preview.startsWith('blob:') && !this.preview.includes('#') ? this.preview + '#t=0.1' : this.preview; },
+        accepts(file) { return (file.type || '').startsWith(this.accept + '/'); },
         pickLibrary() {
             this.$store.mediaLib.openWith((url) => {
                 this.value = url;
@@ -2461,7 +2491,7 @@ document.addEventListener('alpine:init', () => {
                 this._localPreview = '';
                 this.cleared = false;
                 this.$refs.file.value = '';       // library pick wins over any stale file
-            }, this.folder);
+            }, this.folder, { accept: this.accept });
         },
         chooseDevice() { this.$refs.file.click(); },
         onDevice(e) {
@@ -2472,11 +2502,11 @@ document.addEventListener('alpine:init', () => {
             this._localPreview = URL.createObjectURL(file);
             this.cleared = false;
         },
-        // Drag-and-drop an image straight onto the field.
+        // Drag-and-drop a file straight onto the field.
         over: false,
         onDrop(e) {
             this.over = false;
-            const file = Array.from(e.dataTransfer?.files || []).find((f) => (f.type || '').startsWith('image/'));
+            const file = Array.from(e.dataTransfer?.files || []).find((f) => this.accepts(f));
             if (!file) return;
             const dt = new DataTransfer();          // route it through the file input so it submits
             dt.items.add(file);

@@ -165,7 +165,7 @@ class AppearanceController extends Controller
             'hero_image' => ['nullable', 'image', 'max:4096'],
             'promise_image' => ['nullable', 'image', 'max:4096'],
             'spotlight_image' => ['nullable', 'image', 'max:4096'],
-            'spotlight_video_file' => ['nullable', 'file', 'mimes:mp4,webm,mov,m4v', 'max:51200'],
+            'spotlight_video' => ['nullable', 'file', 'mimes:mp4,webm,mov,m4v', 'max:51200'],
             'spotlight_stats' => ['nullable', 'array', 'max:8'],
             'spotlight_stats.*.value' => ['nullable', 'string', 'max:16'],
             'spotlight_stats.*.label' => ['nullable', 'string', 'max:40'],
@@ -622,11 +622,18 @@ class AppearanceController extends Controller
         } elseif ($request->boolean('spotlight_image_cleared')) {
             $home['spotlight_image'] = null;
         }
-        if ($request->hasFile('spotlight_video_file') && ! $dryRun) {
-            if (! empty($home['spotlight_video']) && ! str_starts_with($home['spotlight_video'], 'http')) {
-                $delete($home['spotlight_video']);
+        // The video field works like the picture field: a file from the
+        // device, a pick from the media library (or a pasted link), or Remove.
+        // A replaced video stays in the library — it may be picked again.
+        $videoPick = trim((string) $request->input('spotlight_video_url', ''));
+        if ($request->hasFile('spotlight_video')) {
+            if (! $dryRun) {
+                $home['spotlight_video'] = $request->file('spotlight_video')->store('hero-videos', 'public');
             }
-            $home['spotlight_video'] = $request->file('spotlight_video_file')->store('hero-videos', 'public');
+        } elseif ($videoPick !== '') {
+            $home['spotlight_video'] = public_url_to_path($videoPick) ?: $videoPick;
+        } elseif ($request->boolean('spotlight_video_cleared')) {
+            $home['spotlight_video'] = null;
         }
 
         if ($request->has('reviews_ids_present')) {
@@ -722,10 +729,12 @@ class AppearanceController extends Controller
             }
         }
         // Media-library picks → new slides (store the disk path, or keep a remote URL).
+        // A video picked from the library becomes a video slide.
         foreach ((array) $request->input('hero_slide_urls', []) as $url) {
             $url = trim((string) $url);
             if ($url !== '') {
-                $slides->push(['image' => public_url_to_path($url) ?: $url, 'link' => '']);
+                $isVideo = (bool) preg_match('/\.(mp4|webm|mov|m4v)(\?.*)?$/i', $url);
+                $slides->push([$isVideo ? 'video' : 'image' => public_url_to_path($url) ?: $url, 'link' => '']);
             }
         }
         // Video slides: an uploaded file (self-hosted) or a pasted YouTube/Vimeo
