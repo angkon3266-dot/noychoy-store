@@ -7,7 +7,7 @@
 
 <form method="POST" action="{{ $order->exists ? route('admin.purchase-orders.update', $order) : route('admin.purchase-orders.store') }}"
       x-data="poForm({{ Illuminate\Support\Js::from($initialItems) }}, {{ $order->exists ? 'true' : 'false' }})" x-ref="form"
-      @input="queueSave()" @change="queueSave()" @submit="onSubmit($event)" @po-import.window="importItems($event.detail)" class="pb-24">
+      @input="queueSave()" @change="queueSave()" @submit="onSubmit($event)" @po-import.window="importItems($event.detail)" @paste.window="onPaste($event)" class="pb-24">
     @csrf
     <template x-if="exists"><input type="hidden" name="_method" value="PUT"></template>
 
@@ -80,6 +80,7 @@
                                     <div><label class="label">Unit cost ({{ '' }}<span x-text="currency"></span>)</label><input :name="`items[${i}][unit_cost]`" x-model.number="item.unit_cost" type="number" step="0.01" min="0" class="input w-28"></div>
                                     <div><label class="label">Target</label><input :name="`items[${i}][target_price]`" x-model.number="item.target_price" type="number" step="0.01" min="0" class="input w-24"></div>
                                     <span class="text-sm text-green-700 pb-2" x-show="rate > 0">= ৳<span x-text="(item.unit_cost * rate).toFixed(0)"></span> each</span>
+                                    <span class="text-xs text-ink-700/50 pb-2" x-show="item.tiers && item.tiers.length" x-text="'Alibaba: ' + tierLabel(item)"></span>
                                     <span class="text-xs text-ink-700/50 pb-2 ml-auto">Qty <strong x-text="itemQty(item)"></strong> · <span x-text="currency"></span> <span x-text="(itemQty(item) * (item.unit_cost||0)).toFixed(2)"></span></span>
                                 </div>
 
@@ -124,7 +125,7 @@
                                                     <template x-for="a in item.attribute_names" :key="a">
                                                         <td class="py-1 pr-2"><input x-model="v.attrs[a]" class="input py-1 text-sm" :placeholder="a"></td>
                                                     </template>
-                                                    <td class="py-1 pr-2"><input x-model.number="v.qty" type="number" min="0" class="input py-1 text-sm w-20"></td>
+                                                    <td class="py-1 pr-2"><input x-model.number="v.qty" @input="applyTier(item)" type="number" min="0" class="input py-1 text-sm w-20"></td>
                                                     <td><button type="button" @click="removeVariant(item, vi)" class="text-red-600 text-sm">×</button></td>
                                                 </tr>
                                             </template>
@@ -144,10 +145,15 @@
                     </template>
                 </div>
 
+                <p x-show="notice" x-cloak x-text="notice" role="status" aria-live="polite"
+                   class="mt-3 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-800"></p>
+
                 <div class="flex justify-between items-center mt-3 pt-3 border-t border-ink-100 text-sm">
                     <span class="text-ink-700/60">Total qty: <strong x-text="totalQty"></strong></span>
                     <span class="font-medium">Subtotal: <span x-text="currency"></span> <span x-text="itemsSubtotal.toFixed(2)"></span> <span class="text-ink-700/50" x-show="rate > 0">≈ ৳<span x-text="(itemsSubtotal * rate).toFixed(0)"></span></span></span>
                 </div>
+
+                @include('admin.purchase-orders.partials.alibaba-bookmarklet')
 
                 <datalist id="po-products">
                     @foreach($products as $p)<option value="{{ $p->name }}">{{ $p->sku }}</option>@endforeach
@@ -479,6 +485,53 @@
                 if (blank) this.items.splice(0, 1, ...rows); else this.items.push(...rows);
                 this.focusItem(start);
             },
+            // "Copy to NoyChoy PO" bookmark data (see partials/alibaba-bookmarklet):
+            // pasted into a row it fills that row, pasted anywhere else it
+            // fills the empty starting row or adds a new one.
+            notice: '',
+            onPaste(e) {
+                const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+                if (!text.startsWith('NOYCHOY-PO:')) return;
+                e.preventDefault();
+                let d;
+                try { d = JSON.parse(text.slice(11)); } catch (err) { this.notice = 'That copied Alibaba product could not be read. Click the bookmark again.'; return; }
+                const card = e.target.closest ? e.target.closest('[data-po-item]') : null;
+                let i = card ? [...document.querySelectorAll('[data-po-item]')].indexOf(card) : -1;
+                if (i < 0) {
+                    const blank = this.items.length === 1 && !this.items[0].product_name && !this.items[0].product_link && !this.items[0].image_url;
+                    if (blank) i = 0; else { this.addItem(); i = this.items.length - 1; }
+                }
+                const item = this.items[i];
+                if (!item.product_name) item.product_name = (d.name || '').slice(0, 250);
+                if (d.link) item.product_link = d.link;
+                if (d.image && !item.image_url) item.image_url = d.image;
+                item.tiers = Array.isArray(d.tiers) ? d.tiers : [];
+                const noCost = !Number(item.unit_cost);
+                if (noCost) item.unit_cost = Number(d.price) || 0;
+                this.applyTier(item, noCost);
+                this.notice = 'Filled from Alibaba: ' + (item.product_name || 'product') + (item.unit_cost ? ' · ' + this.currency + ' ' + Number(item.unit_cost).toFixed(2) + ' each' : '');
+                clearTimeout(this.noticeTimer); this.noticeTimer = setTimeout(() => this.notice = '', 6000);
+                this.focusItem(i);
+            },
+            noticeTimer: null,
+            tierFor(item, qty) {
+                const tiers = item.tiers || [];
+                return tiers.find(t => qty >= t.min && (t.max < 0 || qty <= t.max)) || (qty < (tiers[0]?.min || 1) ? tiers[0] : tiers[tiers.length - 1]);
+            },
+            // Follow Alibaba's quantity price tiers while the cost is still an
+            // Alibaba tier price; a cost typed by hand is left alone.
+            applyTier(item, force = false) {
+                this.$nextTick(() => {
+                    if (!item.tiers || !item.tiers.length) return;
+                    const current = Number(item.unit_cost) || 0;
+                    if (!force && current && !item.tiers.some(t => t.price === current)) return;
+                    const t = this.tierFor(item, this.itemQty(item));
+                    if (t) item.unit_cost = t.price;
+                });
+            },
+            tierLabel(item) {
+                return (item.tiers || []).map(t => (t.max < 0 ? t.min + '+' : t.min + '–' + t.max) + ' $' + Number(t.price).toFixed(2)).join(' · ');
+            },
             removeItem(i) { this.items.splice(i, 1); if (!this.items.length) this.addItem(); },
             addAttr(item, name) { if (!item.attribute_names.includes(name)) { item.attribute_names.push(name); item.variants.forEach(v => { if (!(name in v.attrs)) v.attrs[name] = ''; }); } },
             addCustomAttr(item) { const n = (prompt('Attribute name (e.g. Length)') || '').trim(); if (n) this.addAttr(item, n); },
@@ -496,7 +549,9 @@
                     });
                     const data = await res.json();
                     if (data.ok && data.image) item.image_url = data.image;
-                    else alert('Could not auto-fetch an image from that link. Paste the image URL manually.');
+                    else alert(/alibaba\.com|1688\.com/i.test(item.product_link)
+                        ? 'Alibaba blocks this. Use the "Copy to NoyChoy PO" bookmark on the Alibaba page instead (see "Fill from Alibaba" under the items).'
+                        : 'Could not auto-fetch an image from that link. Paste the image URL manually.');
                 } catch (e) { alert('Auto-fetch failed.'); }
             },
             get totalQty() { return this.items.reduce((s, it) => s + this.itemQty(it), 0); },
