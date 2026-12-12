@@ -108,6 +108,23 @@
                             @endif
                         </div>
                         <p class="text-xs text-ink-700/70 mt-2 whitespace-pre-line">{{ $t['body'] }}</p>
+                        @if($t['buttons'])
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                @foreach($t['buttons'] as $button)
+                                    <span class="badge bg-ink-100 text-ink-700">↗ {{ $button }}</span>
+                                @endforeach
+                            </div>
+                        @endif
+                        @if($t['previous'] && $statuses !== null && $status !== 'APPROVED' && blank($s['template_names'][$t['key']] ?? null))
+                            @php $prevStatus = $statuses[$t['previous']] ?? null; @endphp
+                            <p class="text-xs mt-2 {{ $prevStatus === 'APPROVED' ? 'text-ink-700/70' : 'text-red-700' }}">
+                                @if($prevStatus === 'APPROVED')
+                                    Until Meta approves this version, orders get the earlier one (<code>{{ $t['previous'] }}</code>, without the button). It switches over by itself.
+                                @else
+                                    The earlier version (<code>{{ $t['previous'] }}</code>) isn't approved either, so this message can't go out yet.
+                                @endif
+                            </p>
+                        @endif
                         <div class="mt-3 max-w-sm">
                             <label class="label">Template name at Meta</label>
                             <input name="template_names[{{ $t['key'] }}]" value="{{ ($s['template_names'][$t['key']] ?? null) }}" class="input font-mono text-xs" placeholder="{{ $t['default_name'] }}">

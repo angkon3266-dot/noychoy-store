@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\WhatsAppMessage;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -90,7 +91,99 @@ class WhatsAppService
     /** The body as submitted to Meta, with the store's name in it. */
     public function templateBody(string $key): string
     {
-        return str_replace('{store}', store_name(), (string) config("whatsapp.templates.{$key}.body"));
+        return $this->withStore((string) config("whatsapp.templates.{$key}.body"));
+    }
+
+    protected function withStore(string $text): string
+    {
+        return str_replace('{store}', store_name(), $text);
+    }
+
+    /** A button's URL as Meta stores it: the shop's address, Meta's {{1}} at the end. */
+    public function buttonUrl(array $button): string
+    {
+        return rtrim(url($button['path']), '/').'/{{1}}';
+    }
+
+    /**
+     * The version of a template to send right now.
+     *
+     * A changed template goes to Meta under a new name, and Meta approves it in
+     * its own time. Until it does, the earlier version (`previous`) keeps the
+     * messages going; once it does, the new one takes over by itself. When Meta
+     * can't be asked, the current version is tried.
+     *
+     * @return array{name: string, body: string, buttons: array}
+     */
+    public function version(string $key): array
+    {
+        $t = config("whatsapp.templates.{$key}");
+        $current = ['name' => (string) $this->templateName($key), 'body' => $this->templateBody($key), 'buttons' => $t['buttons'] ?? []];
+        $previous = $t['previous'] ?? null;
+
+        // The owner's own template, or nothing older to fall back to.
+        if (! $previous || filled($this->settings()['template_names'][$key] ?? null)) {
+            return $current;
+        }
+
+        $statuses = $this->cachedStatuses();
+        if ($statuses === null || ($statuses[$current['name']] ?? null) === 'APPROVED') {
+            return $current;
+        }
+        if (($statuses[$previous['name']] ?? null) === 'APPROVED') {
+            return ['name' => $previous['name'], 'body' => $this->withStore($previous['body']), 'buttons' => []];
+        }
+
+        return $current;
+    }
+
+    /** Whether the version version() would pick is approved at Meta (null: can't tell). */
+    public function versionApproved(string $key): ?bool
+    {
+        $statuses = $this->cachedStatuses();
+
+        return $statuses === null ? null : ($statuses[$this->version($key)['name']] ?? null) === 'APPROVED';
+    }
+
+    /** templateStatuses(), held for a few minutes so an order doesn't wait on a Graph call each time. */
+    protected function cachedStatuses(): ?array
+    {
+        $statuses = Cache::get('whatsapp.template_statuses');
+        if (is_array($statuses)) {
+            return $statuses;
+        }
+
+        $statuses = $this->templateStatuses();
+        if ($statuses !== null) {
+            Cache::put('whatsapp.template_statuses', $statuses, now()->addMinutes(10));
+        }
+
+        return $statuses;
+    }
+
+    // ── Tracking links ──────────────────────────────────────────────────────
+
+    /**
+     * The part after /t/ in an order's tracking link: its number and a
+     * signature, so the link opens that order and can't be guessed for
+     * another one.
+     */
+    public static function trackRef(string $orderNumber): string
+    {
+        return $orderNumber.'-'.substr(hash_hmac('sha256', 'track|'.$orderNumber, (string) config('app.key')), 0, 16);
+    }
+
+    /** The order number a tracking ref belongs to, or null when it was not made here. */
+    public static function orderNumberFromRef(string $ref): ?string
+    {
+        $cut = strrpos($ref, '-');
+        if ($cut === false || $cut === 0) {
+            return null;
+        }
+
+        $number = substr($ref, 0, $cut);
+
+        return hash_equals(static::trackRef($number), $ref) ? $number : null;
     }
 
     // ── Sending ─────────────────────────────────────────────────────────────
@@ -123,24 +216,26 @@ class WhatsAppService
             'qty' => (string) $order->total_quantity,
             'total' => number_format((float) $order->total, 0),
             'tracking' => $order->shipment?->tracking_code ?: 'shared by the courier soon',
+            'track_ref' => static::trackRef((string) $order->order_number),
         ];
 
-        $params = array_map(
-            fn ($p) => $values[$p] ?? '-',
-            config("whatsapp.templates.{$key}.params", []),
-        );
-
-        return $this->sendTemplate((string) $order->customer_phone, $key, $params, $order->id);
+        return $this->sendTemplate((string) $order->customer_phone, $key, $values, $order->id);
     }
 
     /**
-     * Send a template by the shop's key (order_received, …) with its body
-     * parameters, in config order.
+     * Send a template by the shop's key (order_received, …). $values is keyed
+     * by the names in the template's `params` and its buttons' `param`.
      */
-    public function sendTemplate(string $phone, string $key, array $params, ?int $orderId = null, ?string $kind = null): WhatsAppMessage
+    public function sendTemplate(string $phone, string $key, array $values, ?int $orderId = null, ?string $kind = null): WhatsAppMessage
     {
-        $params = array_map([static::class, 'cleanParam'], $params);
-        $body = $this->templateBody($key);
+        $version = $this->version($key);
+
+        $params = array_map(
+            fn ($p) => static::cleanParam($values[$p] ?? '-'),
+            config("whatsapp.templates.{$key}.params", []),
+        );
+
+        $body = $version['body'];
         foreach ($params as $i => $value) {
             $body = str_replace('{{'.($i + 1).'}}', $value, $body);
         }
@@ -150,7 +245,17 @@ class WhatsAppService
             'parameters' => array_map(fn ($v) => ['type' => 'text', 'text' => $v], $params),
         ]] : [];
 
-        return $this->send($phone, $kind ?? $key, (string) $this->templateName($key), config('whatsapp.language', 'en'), $components, $body, $orderId);
+        foreach (array_values($version['buttons']) as $i => $button) {
+            $components[] = [
+                'type' => 'button',
+                'sub_type' => 'url',
+                'index' => (string) $i,
+                'parameters' => [['type' => 'text', 'text' => (string) ($values[$button['param']] ?? '')]],
+            ];
+            $body .= "\n[".$button['text'].']';
+        }
+
+        return $this->send($phone, $kind ?? $key, $version['name'], config('whatsapp.language', 'en'), $components, $body, $orderId);
     }
 
     /**
@@ -161,10 +266,10 @@ class WhatsAppService
      */
     public function sendTest(string $phone): WhatsAppMessage
     {
-        $statuses = $this->templateStatuses();
+        Cache::forget('whatsapp.template_statuses');
 
         $key = collect(array_keys(config('whatsapp.templates')))
-            ->first(fn ($k) => $statuses === null || ($statuses[$this->templateName($k)] ?? null) === 'APPROVED');
+            ->first(fn ($k) => $this->versionApproved($k) !== false);
 
         if ($key === null) {
             $row = new WhatsAppMessage([
@@ -306,16 +411,33 @@ class WhatsAppService
         foreach (config('whatsapp.templates') as $key => $t) {
             $name = config("whatsapp.templates.{$key}.name");
 
+            $components = [[
+                'type' => 'BODY',
+                'text' => $this->templateBody($key),
+                'example' => ['body_text' => [array_map(
+                    fn ($p) => static::cleanParam($t['example'][$p] ?? '-'),
+                    $t['params'],
+                )]],
+            ]];
+
+            if (! empty($t['buttons'])) {
+                $components[] = [
+                    'type' => 'BUTTONS',
+                    'buttons' => array_map(fn ($b) => [
+                        'type' => 'URL',
+                        'text' => $b['text'],
+                        'url' => $this->buttonUrl($b),
+                        'example' => [rtrim(url($b['path']), '/').'/'.($t['example'][$b['param']] ?? 'example')],
+                    ], $t['buttons']),
+                ];
+            }
+
             try {
                 $response = $this->http()->post($this->endpoint($this->wabaId().'/message_templates'), [
                     'name' => $name,
                     'language' => config('whatsapp.language', 'en'),
                     'category' => $t['category'],
-                    'components' => [[
-                        'type' => 'BODY',
-                        'text' => $this->templateBody($key),
-                        'example' => ['body_text' => [array_map([static::class, 'cleanParam'], $t['example'])]],
-                    ]],
+                    'components' => $components,
                 ]);
                 $data = $response->json() ?? [];
 
@@ -334,6 +456,9 @@ class WhatsAppService
                 $out[$key] = "{$name}: could not reach Meta.";
             }
         }
+
+        // Ask Meta afresh next time: a submit is when statuses change.
+        Cache::forget('whatsapp.template_statuses');
 
         return $out;
     }

@@ -53,13 +53,28 @@ class WhatsAppCloudApiTest extends TestCase
         return User::create(['name' => 'A', 'email' => 'wa-api@b.test', 'password' => bcrypt('x'), 'role' => 'admin']);
     }
 
-    protected function fakeAccepted(string $wamid = 'wamid.ABC123'): void
+    /** Meta accepts every send; $approved are the template names it reports as approved. */
+    protected function fakeAccepted(string $wamid = 'wamid.ABC123', array $approved = ['noychoy_order_received_v2', 'noychoy_order_shipped_v2']): void
     {
-        Http::fake(['graph.facebook.com/*' => Http::response([
-            'messaging_product' => 'whatsapp',
-            'contacts' => [['input' => '8801712345678', 'wa_id' => '8801712345678']],
-            'messages' => [['id' => $wamid, 'message_status' => 'accepted']],
-        ])]);
+        Http::fake([
+            'graph.facebook.com/*/message_templates*' => Http::response(['data' => array_map(
+                fn ($n) => ['name' => $n, 'status' => 'APPROVED'], $approved,
+            )]),
+            'graph.facebook.com/*' => Http::response([
+                'messaging_product' => 'whatsapp',
+                'contacts' => [['input' => '8801712345678', 'wa_id' => '8801712345678']],
+                'messages' => [['id' => $wamid, 'message_status' => 'accepted']],
+            ]),
+        ]);
+    }
+
+    /** The one /messages POST the test made. */
+    protected function sentMessage(): HttpRequest
+    {
+        $sent = Http::recorded(fn (HttpRequest $r) => str_ends_with($r->url(), '/messages'));
+        $this->assertCount(1, $sent);
+
+        return $sent->first()[0];
     }
 
     protected function postWebhook(array $payload, ?string $secret = 'shh-secret')
@@ -96,16 +111,43 @@ class WhatsAppCloudApiTest extends TestCase
         $this->assertStringContainsString('Hi Farida, thank you for your', $row->body);
         $this->assertStringContainsString('order 50001', $row->body);
 
-        Http::assertSent(function (HttpRequest $r) {
-            $t = $r['template'];
+        $r = $this->sentMessage();
+        $t = $r['template'];
+        $this->assertStringEndsWith('/111222333444555/messages', $r->url());
+        $this->assertTrue($r->hasHeader('Authorization', 'Bearer EAAG-test-token'));
+        $this->assertSame('8801712345678', $r['to']);
+        $this->assertSame('noychoy_order_received_v2', $t['name']);
+        $this->assertSame('en', $t['language']['code']);
+        $this->assertSame(['Farida', '50001', '0', '1,920'], array_column($t['components'][0]['parameters'], 'text'));
 
-            return str_ends_with($r->url(), '/111222333444555/messages')
-                && $r->hasHeader('Authorization', 'Bearer EAAG-test-token')
-                && $r['to'] === '8801712345678'
-                && $t['name'] === 'noychoy_order_received'
-                && $t['language']['code'] === 'en'
-                && array_column($t['components'][0]['parameters'], 'text') === ['Farida', '50001', '0', '1,920'];
-        });
+        // The Track order button carries this order's signed link.
+        $button = $t['components'][1];
+        $this->assertSame(['button', 'url', '0'], [$button['type'], $button['sub_type'], $button['index']]);
+        $this->assertSame(WhatsAppService::trackRef('50001'), $button['parameters'][0]['text']);
+    }
+
+    public function test_until_the_new_version_is_approved_the_earlier_one_goes_out_without_the_button(): void
+    {
+        $this->connect();
+        $this->fakeAccepted(approved: ['noychoy_order_received']);
+
+        app(WhatsAppService::class)->sendOrderTemplate('order_received', $this->order());
+
+        $t = $this->sentMessage()['template'];
+        $this->assertSame('noychoy_order_received', $t['name']);
+        $this->assertCount(1, $t['components']); // body only
+        $this->assertStringNotContainsString('Track order', WhatsAppMessage::sole()->body);
+    }
+
+    public function test_the_track_order_link_opens_that_order_and_cannot_be_guessed(): void
+    {
+        $order = $this->order();
+        $ref = WhatsAppService::trackRef('50001');
+
+        $this->get('/t/'.$ref)->assertRedirect(route('track', ['order_number' => '50001', 'phone' => $order->customer_phone]));
+
+        $this->get('/t/50001-0000000000000000')->assertRedirect(route('track'));
+        $this->get('/t/50002-'.substr($ref, -16))->assertRedirect(route('track'));
     }
 
     public function test_an_order_is_messaged_once_per_kind_but_a_failure_can_be_retried(): void
@@ -113,9 +155,11 @@ class WhatsAppCloudApiTest extends TestCase
         $this->connect();
         $order = $this->order();
 
-        Http::fake(['graph.facebook.com/*' => Http::sequence()
-            ->push(['error' => ['message' => 'Template name does not exist in the translation', 'code' => 132001]], 404)
-            ->push(['messages' => [['id' => 'wamid.RETRY', 'message_status' => 'accepted']]]),
+        Http::fake([
+            'graph.facebook.com/*/message_templates*' => Http::response(['data' => []]),
+            'graph.facebook.com/*/messages' => Http::sequence()
+                ->push(['error' => ['message' => 'Template name does not exist in the translation', 'code' => 132001]], 404)
+                ->push(['messages' => [['id' => 'wamid.RETRY', 'message_status' => 'accepted']]]),
         ]);
         $failed = app(WhatsAppService::class)->sendOrderTemplate('order_received', $order);
         $this->assertSame('failed', $failed->status);
@@ -240,7 +284,7 @@ class WhatsAppCloudApiTest extends TestCase
     {
         $this->connect();
         Http::fake(['graph.facebook.com/*' => Http::response(['data' => [
-            ['name' => 'noychoy_order_received', 'status' => 'APPROVED'],
+            ['name' => 'noychoy_order_received_v2', 'status' => 'APPROVED'],
         ]])]);
         $admin = $this->admin();
 
@@ -273,8 +317,8 @@ class WhatsAppCloudApiTest extends TestCase
         $this->connect();
         Http::fake([
             'graph.facebook.com/*/message_templates*' => Http::response(['data' => [
-                ['name' => 'noychoy_order_received', 'status' => 'PENDING'],
-                ['name' => 'noychoy_order_shipped', 'status' => 'APPROVED'],
+                ['name' => 'noychoy_order_received_v2', 'status' => 'PENDING'],
+                ['name' => 'noychoy_order_shipped_v2', 'status' => 'APPROVED'],
             ]]),
             'graph.facebook.com/*/messages' => Http::response(['messages' => [['id' => 'wamid.TEST']]]),
         ]);
@@ -283,7 +327,7 @@ class WhatsAppCloudApiTest extends TestCase
             ->assertSessionHas('success');
 
         $row = WhatsAppMessage::sole();
-        $this->assertSame(['test', 'noychoy_order_shipped', 'accepted'], [$row->kind, $row->template, $row->status]);
+        $this->assertSame(['test', 'noychoy_order_shipped_v2', 'accepted'], [$row->kind, $row->template, $row->status]);
         $this->assertNull($row->order_id);
         Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/messages')
             && array_column($r['template']['components'][0]['parameters'], 'text') === ['Rahima', 'NC-10245', 'SFR1234567890']);
@@ -294,7 +338,7 @@ class WhatsAppCloudApiTest extends TestCase
     {
         $this->connect();
         Http::fake(['graph.facebook.com/*' => Http::response(['data' => [
-            ['name' => 'noychoy_order_received', 'status' => 'PENDING'],
+            ['name' => 'noychoy_order_received_v2', 'status' => 'PENDING'],
         ]])]);
 
         $this->actingAs($this->admin())->post(route('admin.system-config.whatsapp.test'), ['phone' => '01712345678'])
@@ -309,10 +353,11 @@ class WhatsAppCloudApiTest extends TestCase
         Http::fake(['graph.facebook.com/*' => Http::response(['id' => '123', 'status' => 'PENDING', 'category' => 'UTILITY'])]);
 
         $this->actingAs($this->admin())->post(route('admin.system-config.whatsapp.templates'))
-            ->assertSessionHas('success', fn ($m) => str_contains($m, 'noychoy_order_shipped: submitted'));
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'noychoy_order_shipped_v2: submitted'));
 
         Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/999888777666555/message_templates')
-            && $r['name'] === 'noychoy_order_shipped'
+            && $r['name'] === 'noychoy_order_shipped_v2'
+            && str_ends_with($r['components'][1]['buttons'][0]['url'], '/t/{{1}}')
             && $r['category'] === 'UTILITY'
             && ! str_contains($r['components'][0]['text'], '{store}')
             && count($r['components'][0]['example']['body_text'][0]) === 3);

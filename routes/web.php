@@ -91,7 +91,7 @@ Route::get('/robots.txt', function () {
     // slamming the door and hoping.
     $disallow = [
         '/admin', '/cart', '/checkout', '/account', '/login', '/register',
-        '/logout', '/password/', '/order/', '/track', '/search/suggest', '/assistant/',
+        '/logout', '/password/', '/order/', '/track', '/t/', '/search/suggest', '/assistant/',
     ];
 
     $body = $private
@@ -149,6 +149,9 @@ Route::get('/feed/google.xml', [ProductFeedController::class, 'google'])->name('
 // Throttled: order numbers are sequential, so an unthrottled lookup would let
 // someone who knows a phone number enumerate their way to the matching order.
 Route::get('/track', [CheckoutController::class, 'track'])->name('track')->middleware('throttle:20,1');
+// The WhatsApp "Track order" button: a signed per-order link to the page above.
+Route::get('/t/{ref}', \App\Http\Controllers\Shop\TrackLinkController::class)->name('track.link')
+    ->where('ref', '[A-Za-z0-9._-]{18,80}')->middleware('throttle:20,1');
 
 // Cart
 Route::controller(CartController::class)->group(function () {

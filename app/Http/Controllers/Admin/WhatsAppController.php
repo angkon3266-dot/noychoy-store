@@ -40,6 +40,8 @@ class WhatsAppController extends Controller
             'name' => $whatsapp->templateName($key),
             'default_name' => $t['name'],
             'body' => $whatsapp->templateBody($key),
+            'buttons' => collect($t['buttons'] ?? [])->pluck('text')->all(),
+            'previous' => $t['previous']['name'] ?? null,
         ]);
 
         $since = now()->startOfMonth();
