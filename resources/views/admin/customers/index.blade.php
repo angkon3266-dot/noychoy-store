@@ -160,12 +160,18 @@
     @endif
 </div>
 
-<div x-data="{ sel: [], showOffer: false }">
+<div x-data="{ sel: [], showOffer: false }" @outreach-queue-done.window="sel = []">
     {{-- Bulk personalised-offer bar --}}
     <div x-show="sel.length" x-cloak class="mb-4 rounded-lg border border-gold-200 bg-gold-50 p-4">
         <div class="flex flex-wrap items-center gap-3">
             <span class="text-sm font-medium"><span x-text="sel.length"></span> selected</span>
             <button type="button" @click="showOffer = !showOffer" class="btn-primary py-2 text-sm">🎁 Apply personalised offer</button>
+            {{-- Send queue (owner, 2026-12-12): one template + links, then step
+                 through the ticked customers one by one in WhatsApp / SMS. --}}
+            <button type="button" @click="$dispatch('outreach-queue', { ids: sel })"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-2 text-sm font-semibold text-white hover:brightness-95">
+                💬 Message one by one
+            </button>
             <button type="button" @click="sel = []" class="text-sm text-ink-700/60 hover:underline ml-auto">Clear</button>
         </div>
         <form x-show="showOffer" x-cloak action="{{ route('admin.customers.bulk-offer') }}" method="POST" class="mt-3 grid sm:grid-cols-2 gap-2 border-t border-gold-200 pt-3">
@@ -276,5 +282,7 @@
 <div class="mt-6">{{ $customers->links() }}</div>
 </div>
 
-@include('admin.customers.partials.outreach-composer')
+@include('admin.customers.partials.outreach-composer', [
+    'outreachRows' => $customers->getCollection()->map(fn ($c) => \App\Http\Controllers\Admin\OutreachController::customerDetail($c))->values(),
+])
 @endsection

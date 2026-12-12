@@ -125,6 +125,27 @@ class CustomerOutreachTest extends TestCase
             ->assertSee('Never Nadia');
     }
 
+    public function test_send_queue_gets_every_row_and_knows_who_was_messaged_this_week(): void
+    {
+        $recent = $this->customer(['name' => 'Recent Rumana']);
+        $old = $this->customer(['name' => 'Old Osman']);
+        $failed = $this->customer(['name' => 'Failed Fahim']);
+        $recent->outreachMessages()->create(['channel' => 'whatsapp', 'phone' => $recent->phone, 'body' => 'x', 'status' => 'opened']);
+        $failed->outreachMessages()->create(['channel' => 'sms', 'phone' => $failed->phone, 'body' => 'x', 'status' => 'failed']);
+        $m = $old->outreachMessages()->create(['channel' => 'whatsapp', 'phone' => $old->phone, 'body' => 'x', 'status' => 'opened']);
+        $m->forceFill(['created_at' => now()->subDays(8)])->save();
+
+        $this->actingAs($this->admin())
+            ->get(route('admin.customers.index'))
+            ->assertOk()->assertSee('Message one by one')->assertSee('outreach-queue');
+
+        $detail = fn (Customer $c) => \App\Http\Controllers\Admin\OutreachController::customerDetail($c->fresh('lastOutreach'));
+        $this->assertTrue($detail($recent)['recent']);
+        $this->assertFalse($detail($old)['recent']);
+        $this->assertFalse($detail($failed)['recent']);
+        $this->assertSame('88'.$recent->phone, $detail($recent)['wa']);
+    }
+
     public function test_composer_carries_active_collections_and_needs_a_phone(): void
     {
         Collection::create(['name' => 'Eid Edit', 'slug' => 'eid-edit', 'is_active' => true, 'type' => 'manual']);

@@ -201,6 +201,17 @@ class OutreachController extends Controller
             'whatsappUrl' => route('admin.customers.outreach.whatsapp', $c),
             'smsUrl' => route('admin.customers.outreach.sms', $c),
             'last' => static::lastLabel($c->lastOutreach),
+            // Messaged (not a failed SMS) within the week — the send queue
+            // holds these back unless asked, as the list's filter does.
+            'recent' => static::isRecent($c->lastOutreach),
         ];
+    }
+
+    public const RECENT_DAYS = 7;
+
+    public static function isRecent(?OutreachMessage $m): bool
+    {
+        return $m !== null && $m->status !== 'failed'
+            && $m->created_at?->gte(now()->subDays(self::RECENT_DAYS));
     }
 }

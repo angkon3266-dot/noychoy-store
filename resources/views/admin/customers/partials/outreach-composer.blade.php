@@ -1,33 +1,81 @@
-{{-- Promotional message composer (owner, 2026-12-12). One per page; a row or
-     the customer page opens it with
-       $dispatch('outreach', { id, name, phone, wa, whatsappUrl, smsUrl, channel })
+{{-- Promotional message composer (owner, 2026-12-12). One per page.
+
+     One customer: a row or the customer page opens it with
+       $dispatch('outreach', OutreachController::customerDetail($customer))
      Pick a template, attach products / collections / categories / any link,
      check the text, then WhatsApp (opens the owner's own WhatsApp with the
      text filled in — she presses send) or SMS (sent through the gateway).
+
+     Several customers (the "send queue"): the list's selection bar opens it with
+       $dispatch('outreach-queue', { ids })
+     and the page passes $outreachRows (customerDetail for every row). The
+     template, attachments and text are set once — fill-ins such as
+     {first_name} stay in the text and change per customer — then she steps
+     through the customers one by one: each WhatsApp still opens her own app
+     for her to press send. Anyone messaged in the last 7 days is held back
+     unless she asks to include them.
+
      Every send is logged, and `outreach-logged` tells the page who was just
      messaged so the row can say so without a reload. --}}
-<div x-data="outreachComposer(@js(\App\Http\Controllers\Admin\OutreachController::composerData()))"
-     @outreach.window="start($event.detail)" @keydown.escape.window="open && close()"
+<div x-data="outreachComposer(@js(\App\Http\Controllers\Admin\OutreachController::composerData()), @js($outreachRows ?? []))"
+     @outreach.window="start($event.detail)" @outreach-queue.window="startQueue($event.detail)"
+     @keydown.escape.window="open && close()"
      x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4" style="display:none">
     <div class="absolute inset-0 bg-black/50" @click="close()"></div>
 
     <div class="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col" role="dialog" aria-modal="true" aria-labelledby="outreach-title">
-        <div class="flex items-start justify-between gap-3 px-5 py-3 border-b border-ink-100">
-            <div>
-                <h3 id="outreach-title" class="font-semibold">Message <span x-text="c.name || 'customer'"></span></h3>
-                <div class="text-xs text-ink-700/55" x-text="c.phone"></div>
+        <div class="px-5 py-3 border-b border-ink-100">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 id="outreach-title" class="font-semibold">
+                        <template x-if="mode === 'queue' && !done && queue.length">
+                            <span>Message <span x-text="(qi + 1) + ' of ' + queue.length"></span> · <span x-text="c.name || 'customer'"></span></span>
+                        </template>
+                        <template x-if="mode === 'queue' && (done || !queue.length)">
+                            <span x-text="done ? 'Send queue finished' : 'Send queue'"></span>
+                        </template>
+                        <template x-if="mode === 'single'">
+                            <span>Message <span x-text="c.name || 'customer'"></span></span>
+                        </template>
+                    </h3>
+                    <div class="text-xs text-ink-700/55" x-show="!done && c.phone" x-text="c.phone"></div>
+                </div>
+                <button type="button" @click="close()" class="text-ink-700/50 hover:text-ink-900 text-xl leading-none" aria-label="Close">&times;</button>
             </div>
-            <button type="button" @click="close()" class="text-ink-700/50 hover:text-ink-900 text-xl leading-none" aria-label="Close">&times;</button>
+            <div x-show="mode === 'queue' && queue.length" class="mt-2 h-1.5 rounded-full bg-ink-100 overflow-hidden">
+                <div class="h-full bg-[#25D366] transition-all" :style="'width:' + Math.round((done ? queue.length : qi) / Math.max(queue.length, 1) * 100) + '%'"></div>
+            </div>
         </div>
 
-        <div class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+        {{-- Queue finished: what happened --}}
+        <div x-show="done" class="flex-1 min-h-0 overflow-y-auto px-5 py-6 space-y-3 text-sm">
+            <p class="text-base font-medium">Done — <span x-text="queue.length"></span> customers.</p>
+            <ul class="space-y-1 text-ink-700">
+                <li x-show="tally.whatsapp">💬 WhatsApp opened for <strong x-text="tally.whatsapp"></strong></li>
+                <li x-show="tally.sms">📱 SMS sent to <strong x-text="tally.sms"></strong></li>
+                <li x-show="tally.skipped">⏭ Skipped <strong x-text="tally.skipped"></strong></li>
+            </ul>
+            <p class="text-xs text-ink-700/50">Each WhatsApp is logged when it opens — check WhatsApp that you pressed send on every chat.</p>
+        </div>
+
+        <div x-show="!done" class="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+            {{-- Queue: who was left out, and why --}}
+            <div x-show="mode === 'queue' && (held.length || noPhone)" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 space-y-1">
+                <div x-show="held.length" class="flex flex-wrap items-center gap-2">
+                    <span><span x-text="held.length"></span> left out — messaged in the last 7 days (<span x-text="held.map(h => h.name || h.phone).slice(0, 4).join(', ') + (held.length > 4 ? '…' : '')"></span>).</span>
+                    <button type="button" @click="includeHeld()" class="font-medium underline">Include them</button>
+                </div>
+                <div x-show="noPhone"><span x-text="noPhone"></span> selected without a phone number — left out.</div>
+            </div>
+            <p x-show="mode === 'queue' && !queue.length" class="text-sm text-ink-700/60">Nobody left to message in this selection.</p>
+
             {{-- 1. Template --}}
             <div>
                 <div class="flex items-center justify-between mb-1">
                     <label for="outreach-template" class="text-xs font-medium uppercase tracking-wide text-ink-700/55">Template</label>
                     <a :href="cfg.templatesUrl" class="text-xs text-gold-700 hover:underline">Edit templates</a>
                 </div>
-                <select id="outreach-template" x-model="templateId" @change="compose()" class="input py-2 w-full">
+                <select id="outreach-template" x-model="templateId" @change="onTemplate()" class="input py-2 w-full">
                     <option value="">No template — just the links</option>
                     <template x-for="t in cfg.templates" :key="t.id">
                         <option :value="String(t.id)" x-text="t.name"></option>
@@ -96,32 +144,58 @@
                 </div>
             </div>
 
-            {{-- 3. The message itself, editable --}}
-            <div>
+            {{-- 3a. One customer: the finished text, editable --}}
+            <div x-show="mode === 'single'">
                 <div class="flex items-center justify-between mb-1">
                     <label for="outreach-body" class="text-xs font-medium uppercase tracking-wide text-ink-700/55">Message</label>
                     <span class="text-[11px] text-ink-700/45">Edit freely — changing the template or attachments rewrites it.</span>
                 </div>
                 <textarea id="outreach-body" x-model="message" rows="8" class="input w-full text-sm leading-relaxed"></textarea>
-                <div class="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-700/50">
-                    <span x-text="message.length + ' characters'"></span>
-                    <span x-text="smsCost"></span>
+            </div>
+
+            {{-- 3b. Queue: one text for everyone, fill-ins kept, and a preview --}}
+            <div x-show="mode === 'queue' && queue.length" class="space-y-2">
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="outreach-draft" class="text-xs font-medium uppercase tracking-wide text-ink-700/55">Message for everyone</label>
+                        <span class="text-[11px] text-ink-700/45">{first_name}, {name} and {link} are filled in per customer.</span>
+                    </div>
+                    <textarea id="outreach-draft" x-model="draft" @input="refresh()" rows="5" class="input w-full text-sm leading-relaxed"></textarea>
                 </div>
+                <div>
+                    <div class="text-xs font-medium uppercase tracking-wide text-ink-700/55 mb-1">What <span x-text="c.name || 'this customer'"></span> gets</div>
+                    <div class="whitespace-pre-line rounded-lg border border-ink-100 bg-ink-50 p-3 text-sm text-ink-800 max-h-48 overflow-y-auto" x-text="message"></div>
+                </div>
+            </div>
+
+            <div x-show="mode === 'single' || queue.length" class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-700/50">
+                <span x-text="message.length + ' characters'"></span>
+                <span x-text="smsCost"></span>
             </div>
 
             <p x-show="note" x-text="note" :class="noteOk ? 'text-green-700' : 'text-red-600'" class="text-sm"></p>
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t border-ink-100">
-            <span class="mr-auto text-xs text-ink-700/45" x-show="c.last" x-text="'Last messaged: ' + c.last"></span>
-            <button type="button" @click="sms()" :disabled="busy || !message.trim()" class="btn-outline text-sm disabled:opacity-50">
-                <span x-text="busy ? 'Sending…' : '💬 Send SMS'"></span>
-            </button>
-            <button type="button" @click="whatsapp()" :disabled="!message.trim()"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-4 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35zM12.05 21.5h-.01a9.4 9.4 0 01-4.8-1.31l-.34-.2-3.57.94.95-3.48-.22-.36a9.42 9.42 0 01-1.44-5.02c0-5.2 4.23-9.43 9.44-9.43a9.4 9.4 0 016.67 2.77 9.37 9.37 0 012.76 6.67c0 5.2-4.23 9.43-9.44 9.43zm8.03-17.46A11.3 11.3 0 0012.05.7C5.79.7.7 5.79.7 12.04c0 2 .52 3.95 1.52 5.67L.6 23.3l5.73-1.5a11.33 11.33 0 005.72 1.46h.01c6.25 0 11.34-5.09 11.34-11.34 0-3.03-1.18-5.88-3.32-8.02z"/></svg>
-                Open WhatsApp
-            </button>
+            <template x-if="done">
+                <button type="button" @click="close()" class="btn-primary text-sm">Close</button>
+            </template>
+            <template x-if="!done">
+                <span class="contents">
+                    <span class="mr-auto text-xs" :class="c.recent ? 'text-amber-700' : 'text-ink-700/45'" x-show="c.last" x-text="'Last messaged: ' + c.last"></span>
+                    <span class="mr-auto" x-show="!c.last"></span>
+                    <button type="button" x-show="mode === 'queue' && qi > 0" @click="back()" class="btn-outline text-sm">← Back</button>
+                    <button type="button" x-show="mode === 'queue' && queue.length" @click="advance('skipped')" class="btn-outline text-sm">Skip</button>
+                    <button type="button" @click="sms()" x-show="mode === 'single' || queue.length" :disabled="busy || !message.trim()" class="btn-outline text-sm disabled:opacity-50">
+                        <span x-text="busy ? 'Sending…' : '💬 Send SMS'"></span>
+                    </button>
+                    <button type="button" @click="whatsapp()" x-show="mode === 'single' || queue.length" :disabled="!message.trim()"
+                            class="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-4 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.42.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35zM12.05 21.5h-.01a9.4 9.4 0 01-4.8-1.31l-.34-.2-3.57.94.95-3.48-.22-.36a9.42 9.42 0 01-1.44-5.02c0-5.2 4.23-9.43 9.44-9.43a9.4 9.4 0 016.67 2.77 9.37 9.37 0 012.76 6.67c0 5.2-4.23 9.43-9.44 9.43zm8.03-17.46A11.3 11.3 0 0012.05.7C5.79.7.7 5.79.7 12.04c0 2 .52 3.95 1.52 5.67L.6 23.3l5.73-1.5a11.33 11.33 0 005.72 1.46h.01c6.25 0 11.34-5.09 11.34-11.34 0-3.03-1.18-5.88-3.32-8.02z"/></svg>
+                        <span x-text="mode === 'queue' ? (qi + 1 < queue.length ? 'Open WhatsApp → next' : 'Open WhatsApp → finish') : 'Open WhatsApp'"></span>
+                    </button>
+                </span>
+            </template>
         </div>
     </div>
 </div>
@@ -129,9 +203,11 @@
 @push('scripts')
 <script>
     document.addEventListener('alpine:init', () => {
-        Alpine.data('outreachComposer', (cfg) => ({
+        Alpine.data('outreachComposer', (cfg, rows) => ({
             cfg,
+            rows,
             open: false,
+            mode: 'single',
             c: {},
             templateId: '',
             links: [],
@@ -143,26 +219,97 @@
             customUrl: '',
             customLabel: '',
             customError: '',
+            draft: '',
             message: '',
             busy: false,
             _touched: false,
             note: '',
             noteOk: true,
+            // Send queue
+            queue: [],
+            qi: 0,
+            held: [],
+            noPhone: 0,
+            done: false,
+            outcome: {},   // customer id → whatsapp | sms | skipped
+            picked: [],
 
-            start(detail) {
-                this.c = detail;
+            get tally() {
+                const t = { whatsapp: 0, sms: 0, skipped: 0 };
+                Object.values(this.outcome).forEach((k) => t[k]++);
+                return t;
+            },
+
+            reset() {
                 this.links = [];
                 this.q = ''; this.results = []; this.filter = '';
                 this.customUrl = ''; this.customLabel = ''; this.customError = '';
-                this.note = '';
+                this.note = ''; this.busy = false; this.done = false;
                 // The last template used stays picked: messaging twenty people
                 // about the same drop should not mean choosing it twenty times.
                 if (this.templateId === '' && cfg.templates.length && ! this._touched) this.templateId = String(cfg.templates[0].id);
-                this.compose();
+                this._touched = true;
+            },
+            start(detail) {
+                this.mode = 'single';
+                this.queue = []; this.held = []; this.noPhone = 0;
+                this.c = { ...detail };
+                this.reset();
+                this.onTemplate();
                 this.open = true;
                 this.$nextTick(() => this.$refs.q_product?.focus());
             },
-            close() { this.open = false; },
+            startQueue({ ids }) {
+                const wanted = new Set((ids || []).map(Number));
+                // Page order, not the order the boxes were ticked in.
+                const picked = this.rows.filter((r) => wanted.has(Number(r.id)));
+                this.picked = picked.filter((r) => r.wa);
+                this.noPhone = picked.length - this.picked.length;
+                this.held = this.picked.filter((r) => r.recent);
+                this.queue = this.picked.filter((r) => ! r.recent).map((r) => ({ ...r }));
+                this.mode = 'queue';
+                this.qi = 0;
+                this.outcome = {};
+                this.reset();
+                this.c = this.queue[0] || {};
+                this.onTemplate();
+                this.open = true;
+            },
+            includeHeld() {
+                // Rebuild in page order; whoever was already handled stays handled.
+                const handled = new Set(this.queue.slice(0, this.qi).map((r) => r.id));
+                const before = this.queue.slice(0, this.qi);
+                const rest = this.picked.filter((r) => ! handled.has(r.id)).map((r) => ({ ...r }));
+                this.queue = before.concat(rest);
+                this.held = [];
+                this.c = this.queue[this.qi] || {};
+                this.refresh();
+            },
+            advance(kind) {
+                if (! this.queue.length || this.done) return;
+                this.outcome[this.c.id] = kind;
+                this.note = '';
+                if (this.qi + 1 >= this.queue.length) {
+                    this.done = true;
+                    window.dispatchEvent(new CustomEvent('outreach-queue-done'));
+                    return;
+                }
+                this.qi++;
+                this.c = this.queue[this.qi];
+                this.refresh();
+            },
+            back() {
+                if (this.qi === 0) return;
+                this.qi--;
+                this.c = this.queue[this.qi];
+                this.note = '';
+                this.refresh();
+            },
+            close() {
+                if (this.mode === 'queue' && ! this.done && this.queue.length && this.qi > 0
+                    && ! confirm('Stop the send queue? ' + (this.queue.length - this.qi) + ' customer(s) are not messaged yet.')) return;
+                this.open = false;
+            },
 
             listed(kind) {
                 const f = this.filter.trim().toLowerCase();
@@ -176,9 +323,9 @@
                 const i = this.links.findIndex((l) => this.key(l) === k);
                 if (i >= 0) this.links.splice(i, 1);
                 else this.links.push({ type: r.type, id: r.id ?? null, label: r.label, url: r.url });
-                this.compose();
+                this.refresh();
             },
-            remove(i) { this.links.splice(i, 1); this.compose(); },
+            remove(i) { this.links.splice(i, 1); this.refresh(); },
             addCustom() {
                 let url = this.customUrl.trim();
                 this.customError = '';
@@ -187,7 +334,7 @@
                 try { new URL(url); } catch (e) { this.customError = 'That does not look like a web address.'; return; }
                 this.links.push({ type: 'custom', id: null, label: this.customLabel.trim() || url.replace(/^https?:\/\//i, ''), url });
                 this.customUrl = ''; this.customLabel = '';
-                this.compose();
+                this.refresh();
             },
 
             async search() {
@@ -202,24 +349,30 @@
                 this.searching = false;
             },
 
-            /** Template + customer + attachments → the text. */
-            compose() {
-                this._touched = true;
+            templateBody() {
                 const t = cfg.templates.find((x) => String(x.id) === String(this.templateId));
-                const name = (this.c.name || '').trim();
+                return t ? t.body : '{link}';
+            },
+            /** Template text + customer + attachments → what the customer reads. */
+            render(body, c) {
+                const name = (c.name || '').trim();
                 const first = name.split(/\s+/)[0] || '';
                 const linkText = this.links.length === 0 ? ''
                     : this.links.length === 1 ? this.links[0].url
                     : this.links.map((l) => '• ' + l.label + '\n' + l.url).join('\n\n');
-                let body = t ? t.body : '{link}';
                 if (linkText && ! body.includes('{link}')) body = body.trimEnd() + '\n\n{link}';
-                let out = body.split('{name}').join(name)
+                const out = body.split('{name}').join(name)
                     .split('{first_name}').join(first)
                     .split('{store}').join(cfg.store)
                     .split('{link}').join(linkText);
                 // A blank name or no links should not leave "Hi !" or a gap.
-                out = out.replace(/[ \t]+([,!।?])/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
-                this.message = out;
+                return out.replace(/[ \t]+([,!।?])/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+            },
+            onTemplate() { this.draft = this.templateBody(); this.refresh(); },
+            refresh() {
+                // One customer: the text is rewritten from the template. The
+                // queue keeps her edited draft, fill-ins and all.
+                this.message = this.render(this.mode === 'queue' ? this.draft : this.templateBody(), this.c);
             },
 
             get smsCost() {
@@ -231,39 +384,49 @@
             },
 
             payload() {
-                return { body: this.message, template_id: this.templateId ? Number(this.templateId) : null, links: this.links };
+                return { body: this.message, template_id: this.templateId ? Number(this.templateId) : null, links: this.links.map((l) => ({ ...l })) };
             },
-            async post(url) {
+            async post(url, payload) {
                 const res = await fetch(url, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
-                    body: JSON.stringify(this.payload()),
+                    body: JSON.stringify(payload),
                 });
                 let data = {};
                 try { data = await res.json(); } catch (e) {}
                 return { ok: res.ok && data.ok !== false, data };
             },
-            logged(label) {
-                this.c.last = label;
-                window.dispatchEvent(new CustomEvent('outreach-logged', { detail: { id: this.c.id, label } }));
+            logged(target, label, ok = true) {
+                target.last = label;
+                if (ok) target.recent = true;
+                window.dispatchEvent(new CustomEvent('outreach-logged', { detail: { id: target.id, label } }));
             },
 
             whatsapp() {
+                // Captured before the queue moves on to the next customer.
+                const target = this.c;
+                const payload = this.payload();
                 // Opened inside the click itself, or the browser treats it as a pop-up.
-                window.open('https://wa.me/' + this.c.wa + '?text=' + encodeURIComponent(this.message), '_blank', 'noopener');
-                this.post(this.c.whatsappUrl).then(({ ok, data }) => {
-                    if (ok) { this.logged(data.last); this.note = 'WhatsApp opened — press send there. Logged.'; this.noteOk = true; }
-                    else { this.note = data.message || 'WhatsApp opened, but the send could not be logged.'; this.noteOk = false; }
-                }).catch(() => { this.note = 'WhatsApp opened, but the send could not be logged.'; this.noteOk = false; });
+                window.open('https://wa.me/' + target.wa + '?text=' + encodeURIComponent(this.message), '_blank', 'noopener');
+                const failed = 'WhatsApp opened for ' + (target.name || target.phone) + ', but the send could not be logged.';
+                this.post(target.whatsappUrl, payload).then(({ ok, data }) => {
+                    if (ok) {
+                        this.logged(target, data.last);
+                        if (this.mode === 'single') { this.note = 'WhatsApp opened — press send there. Logged.'; this.noteOk = true; }
+                    } else { this.note = data.message || failed; this.noteOk = false; }
+                }).catch(() => { this.note = failed; this.noteOk = false; });
+                if (this.mode === 'queue') this.advance('whatsapp');
             },
             async sms() {
-                if (! confirm('Send this as an SMS to ' + this.c.phone + '? ' + this.smsCost + '.')) return;
+                const target = this.c;
+                if (this.mode === 'single' && ! confirm('Send this as an SMS to ' + target.phone + '? ' + this.smsCost + '.')) return;
                 this.busy = true; this.note = '';
                 try {
-                    const { ok, data } = await this.post(this.c.smsUrl);
+                    const { ok, data } = await this.post(target.smsUrl, this.payload());
+                    if (data.last) this.logged(target, data.last, ok);
+                    if (ok && this.mode === 'queue') { this.busy = false; this.advance('sms'); return; }
                     this.note = data.message || (ok ? 'SMS sent.' : 'SMS failed.');
                     this.noteOk = ok;
-                    if (data.last) this.logged(data.last);
                 } catch (e) { this.note = 'SMS failed — no answer from the server.'; this.noteOk = false; }
                 this.busy = false;
             },
