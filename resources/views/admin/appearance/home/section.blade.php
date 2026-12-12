@@ -266,14 +266,12 @@
                 'spotlight_from_label' => 'Price lead-in (“From ৳1,890”)', 'spotlight_rail_title' => 'Heading over the products',
             ]])
             <div class="grid sm:grid-cols-2 gap-4">
-                <div>
-                    <label class="label">Video (MP4)</label>
-                    <input type="file" name="spotlight_video_file" accept="video/mp4,video/webm,video/quicktime" class="block w-full text-sm">
-                    <input name="home[spotlight_video]" value="{{ $home['spotlight_video'] ?? '' }}" class="input mt-2 text-xs" placeholder="…or a stored path / video URL">
-                    <p class="text-[11px] text-ink-700/50 mt-1">Plays muted and looped. Landscape (16:9) fills the frame best. Clear the box to show the picture instead.</p>
+                <x-media-field name="spotlight_video" accept="video" folder="hero-videos"
+                    :value="filled($home['spotlight_video'] ?? null) ? (video_meta($home['spotlight_video'])['src'] ?? $home['spotlight_video']) : ''"
+                    label="Video (MP4)" help="Plays muted and looped. Landscape (16:9) fills the frame best. Remove it to show the picture instead.">
                     <input type="hidden" name="home[spotlight_sound]" value="0">
-                    <label class="flex items-center gap-2 text-sm mt-2"><input type="checkbox" name="home[spotlight_sound]" value="1" @checked($home['spotlight_sound'] ?? true)> Show a sound button</label>
-                </div>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="home[spotlight_sound]" value="1" @checked($home['spotlight_sound'] ?? true)> Show a sound button</label>
+                </x-media-field>
                 <x-media-field name="spotlight_image" :value="theme_asset($home['spotlight_image'] ?? null) ?: ''" folder="branding"
                     label="Picture" help="The video’s first frame, and what phones on slow connections see. Leave empty to use the first product’s photo." />
             </div>

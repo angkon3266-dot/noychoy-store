@@ -130,7 +130,7 @@ class HomeSpotlightTest extends TestCase
             'home' => ['spotlight_source' => 'products'],
             'home_show_spotlight_present' => 1,
             'home_show_spotlight' => '1',
-            'spotlight_video_file' => UploadedFile::fake()->create('edit.mp4', 900, 'video/mp4'),
+            'spotlight_video' => UploadedFile::fake()->create('edit.mp4', 900, 'video/mp4'),
             'home_products_present' => ['spotlight' => 1],
             'home_products' => ['spotlight' => [$b->id, $a->id]],
         ]);
@@ -149,7 +149,52 @@ class HomeSpotlightTest extends TestCase
     {
         $this->actingAs($this->admin())->get('/admin/appearance')->assertOk()
             ->assertSee('Collection spotlight')
-            ->assertSee('name="spotlight_video_file"', false)
+            ->assertSee('name="spotlight_video"', false)
+            ->assertSee('name="spotlight_video_url"', false)
             ->assertSee('name="section_order[]" value="spotlight"', false);
+    }
+
+    public function test_a_video_picked_from_the_media_library_is_used_where_it_is(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('hero-videos/old-edit.mp4', 'film');
+
+        $this->save([
+            'spotlight_video_url' => Storage::disk('public')->url('hero-videos/old-edit.mp4'),
+            'spotlight_video_cleared' => 0,
+        ]);
+
+        $this->assertSame('hero-videos/old-edit.mp4', Setting::get('home_content')['spotlight_video']);
+        $this->assertCount(1, Storage::disk('public')->allFiles('hero-videos')); // no copy made
+    }
+
+    public function test_replacing_the_video_keeps_the_old_one_in_the_library(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('hero-videos/old-edit.mp4', 'film');
+        Setting::put('home_content', ['spotlight_video' => 'hero-videos/old-edit.mp4']);
+
+        $this->save(['spotlight_video' => UploadedFile::fake()->create('new.mp4', 900, 'video/mp4')]);
+
+        $this->assertNotSame('hero-videos/old-edit.mp4', Setting::get('home_content')['spotlight_video']);
+        Storage::disk('public')->assertExists('hero-videos/old-edit.mp4');
+    }
+
+    public function test_removing_the_video_falls_back_to_the_picture(): void
+    {
+        Setting::put('home_content', ['spotlight_video' => 'hero-videos/old-edit.mp4']);
+
+        $this->save(['spotlight_video_url' => '', 'spotlight_video_cleared' => 1]);
+
+        $this->assertNull(Setting::get('home_content')['spotlight_video']);
+    }
+
+    public function test_an_untouched_video_field_keeps_the_saved_video(): void
+    {
+        Setting::put('home_content', ['spotlight_video' => 'hero-videos/old-edit.mp4']);
+
+        $this->save(['spotlight_video_url' => '', 'spotlight_video_cleared' => 0]);
+
+        $this->assertSame('hero-videos/old-edit.mp4', Setting::get('home_content')['spotlight_video']);
     }
 }
