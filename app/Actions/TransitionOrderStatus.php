@@ -54,6 +54,7 @@ class TransitionOrderStatus
         // an order row for.
         if ($changed) {
             $this->push($order->fresh(), $status);
+            $this->whatsapp($order, $status);
         }
 
         return $changed;
@@ -219,6 +220,26 @@ class TransitionOrderStatus
                 $product->refresh();
                 $product->update(['in_stock' => $product->stock_quantity > 0]);
             }
+        }
+    }
+
+    /**
+     * WhatsApp "on its way" message when an order is marked Shipped — from the
+     * order page, the bulk button or anywhere else — if the owner switched it
+     * on. Queued: the Graph call never holds the admin's request.
+     */
+    protected function whatsapp(Order $order, string $status): void
+    {
+        if ($status !== 'shipped') {
+            return;
+        }
+
+        try {
+            if (app(\App\Services\WhatsAppService::class)->wants('order_shipped')) {
+                \App\Jobs\SendWhatsAppOrderUpdate::dispatch($order, 'order_shipped');
+            }
+        } catch (\Throwable $e) {
+            report($e);
         }
     }
 

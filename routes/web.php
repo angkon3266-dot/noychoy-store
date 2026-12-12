@@ -40,6 +40,10 @@ Route::post('/webhooks/steadfast', [SteadfastWebhookController::class, 'handle']
 Route::get('/webhooks/meta', [MetaWebhookController::class, 'verify'])->name('meta.webhook.verify');
 Route::post('/webhooks/meta', [MetaWebhookController::class, 'handle'])->name('meta.webhook');
 
+// WhatsApp Cloud API webhook — delivery receipts and customer replies.
+Route::get('/webhooks/whatsapp', [\App\Http\Controllers\WhatsAppWebhookController::class, 'verify'])->name('whatsapp.webhook.verify');
+Route::post('/webhooks/whatsapp', [\App\Http\Controllers\WhatsAppWebhookController::class, 'handle'])->name('whatsapp.webhook');
+
 // ── Storefront ──────────────────────────────────────────────────────────────
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');

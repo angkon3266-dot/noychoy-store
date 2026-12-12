@@ -138,6 +138,8 @@
             <h2 class="font-semibold mb-1">WhatsApp message</h2>
             <p class="text-xs text-ink-700/60 mb-4">
                 Pre-filled when you tap the WhatsApp button on an order — you can still edit it in WhatsApp before sending.
+                Automatic WhatsApp messages (order received, shipped) are set up in
+                <a href="{{ route('admin.system-config.whatsapp') }}" class="text-gold-700 underline">Settings → WhatsApp</a>.
                 Placeholders: <code>&#123;name&#125;</code> <code>&#123;store&#125;</code> <code>&#123;order_number&#125;</code> <code>&#123;total&#125;</code>.
             </p>
             <textarea name="whatsapp_order_template" rows="2" class="input"

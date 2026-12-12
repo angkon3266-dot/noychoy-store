@@ -105,6 +105,7 @@ class AdminAlerts
             ...$this->returningCustomers(),
             ...$this->couponIssues(),
             ...$this->integrationsDown(),
+            ...$this->whatsappReplies(),
         ]);
 
         // An entry written before this contract was enforced would come back
@@ -257,6 +258,24 @@ class AdminAlerts
                 'Abandoned cart · '.money($c->subtotal),
                 trim(($c->name ?: 'A visitor').' left '.$c->item_count.' item(s) at '.$c->last_step.'. Nobody has followed up.'),
                 route('admin.abandoned.show', $c), $c->created_at,
+            ))->all());
+    }
+
+    /**
+     * A customer answered on WhatsApp, and nobody has opened Settings →
+     * WhatsApp since. Opening the page reads them all.
+     */
+    protected function whatsappReplies(): array
+    {
+        return $this->guard(fn () => \App\Models\WhatsAppMessage::unreadReplies()
+            ->where('created_at', '>=', now()->subDays(7))
+            ->latest('id')->limit(self::PER_SOURCE)
+            ->get(['id', 'phone', 'contact_name', 'body', 'created_at'])
+            ->map(fn ($m) => $this->alert(
+                "whatsapp.reply.{$m->id}", 'message', 'warning',
+                'WhatsApp reply from '.($m->contact_name ?: $m->phone),
+                Str::limit((string) $m->body, 90),
+                route('admin.system-config.whatsapp'), $m->created_at,
             ))->all());
     }
 

@@ -489,6 +489,12 @@ Route::middleware('admin')->group(function () {
         Route::post('integrations', [IntegrationController::class, 'update'])->name('integrations.update');
         Route::post('integrations/test-sms', [IntegrationController::class, 'testSms'])->name('integrations.test-sms');
 
+        // WhatsApp Cloud API: connection, automatic order messages, templates, log.
+        Route::get('whatsapp', [\App\Http\Controllers\Admin\WhatsAppController::class, 'index'])->name('whatsapp');
+        Route::post('whatsapp', [\App\Http\Controllers\Admin\WhatsAppController::class, 'update'])->name('whatsapp.update');
+        Route::post('whatsapp/test', [\App\Http\Controllers\Admin\WhatsAppController::class, 'test'])->name('whatsapp.test');
+        Route::post('whatsapp/templates', [\App\Http\Controllers\Admin\WhatsAppController::class, 'submitTemplates'])->name('whatsapp.templates');
+
         // Section edit/save/test (catch-all — keep last).
         Route::get('{section}', [SystemConfigController::class, 'edit'])->name('edit')->where('section', '[a-z-]+');
         Route::post('{section}', [SystemConfigController::class, 'save'])->name('save')->where('section', '[a-z-]+');

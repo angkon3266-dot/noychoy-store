@@ -88,6 +88,16 @@ class SendOrderPlacedEffects implements ShouldQueue
             report($e);
         }
 
+        try {
+            // The same "we have your order" on WhatsApp, when switched on.
+            $whatsapp = app(\App\Services\WhatsAppService::class);
+            if ($whatsapp->wants('order_received')) {
+                $whatsapp->sendOrderTemplate('order_received', $order);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         if (filled($order->customer_email)) {
             try {
                 // Signed link so the email recipient can open the gated
