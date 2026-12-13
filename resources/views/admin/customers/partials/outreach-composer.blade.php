@@ -38,7 +38,7 @@
                             <span>Message <span x-text="c.name || 'customer'"></span></span>
                         </template>
                     </h3>
-                    <div class="text-xs text-ink-700/55" x-show="!done && c.phone"><span x-text="c.phone"></span><span x-show="c.walletBalance" class="text-green-700"> · 💳 <span x-text="c.walletBalance"></span> wallet credit — <code>{wallet}</code> mentions it</span></div>
+                    <div class="text-xs text-ink-700/55" x-show="!done && c.phone"><span x-text="c.phone"></span><span x-show="c.walletBalance" class="text-green-700"> · 💳 <span x-text="c.walletBalance"></span> wallet credit — the message opens with it</span></div>
                 </div>
                 <button type="button" @click="close()" class="text-ink-700/50 hover:text-ink-900 text-xl leading-none" aria-label="Close">&times;</button>
             </div>
@@ -158,7 +158,7 @@
                 <div>
                     <div class="flex items-center justify-between mb-1">
                         <label for="outreach-draft" class="text-xs font-medium uppercase tracking-wide text-ink-700/55">Message for everyone</label>
-                        <span class="text-[11px] text-ink-700/45">{first_name}, {name}, {link} and {wallet} are filled in per customer.</span>
+                        <span class="text-[11px] text-ink-700/45">{first_name}, {name} and {link} are filled in per customer; wallet credit opens the message for anyone who has some.</span>
                     </div>
                     <textarea id="outreach-draft" x-model="draft" @input="refresh()" rows="5" class="input w-full text-sm leading-relaxed"></textarea>
                 </div>
@@ -364,10 +364,20 @@
                 // Templates typed in a browser come with \r\n; one kind of line break
                 // lets an empty fill-in collapse cleanly below.
                 body = body.replace(/\r\n?/g, "\n");
-                // Wallet fill-ins first: {wallet} is also the start of {wallet_bn}.
+                // Wallet credit leads the message, like a promotion, for anyone who
+                // has some (owner, 2026-12-13: "if anybody have any wallet, it should
+                // come first like an promotional message then the rest"). Wherever
+                // {wallet} / {wallet_bn} sit in the template they only pick the
+                // language; with neither, a Bangla template gets the Bangla line.
+                // No credit: no line, and the message reads as before.
+                const bangla = body.includes('{wallet_bn}')
+                    || (! body.includes('{wallet}') && /[\u0980-\u09FF]/.test(body));
+                const walletLine = (bangla ? c.walletBn : c.wallet) || '';
+                // {wallet_balance} first: it also starts with {wallet.
                 body = body.split('{wallet_balance}').join(c.walletBalance || '')
-                    .split('{wallet_bn}').join(c.walletBn || '')
-                    .split('{wallet}').join(c.wallet || '');
+                    .split('{wallet_bn}').join('')
+                    .split('{wallet}').join('');
+                if (walletLine) body = walletLine + '\n\n' + body.trimStart();
                 const out = body.split('{name}').join(name)
                     .split('{first_name}').join(first)
                     .split('{store}').join(cfg.store)

@@ -20,8 +20,8 @@ class OutreachTemplate extends Model
         '{first_name}' => 'Just the first name',
         '{link}' => 'The products, collections or links you attach when sending',
         '{store}' => 'The store name',
-        '{wallet}' => 'A line about their wallet credit — how much, that it comes off automatically at checkout, and any minimum spend. Left out when they have none',
-        '{wallet_bn}' => 'The same wallet line in Bangla',
+        '{wallet}' => 'Their wallet credit as a promotional opener — how much, that it comes off automatically at checkout, and any minimum spend. It always goes first in the message, wherever you type it, and is left out when they have none',
+        '{wallet_bn}' => 'The same wallet opener in Bangla (a Bangla template gets it anyway)',
         '{wallet_balance}' => 'Just the wallet amount, e.g. ৳500 (empty when none)',
     ];
 

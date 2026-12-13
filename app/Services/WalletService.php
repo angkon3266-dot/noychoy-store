@@ -180,7 +180,7 @@ class WalletService
     public const WHATSAPP_DEFAULT = "Hello {name}! {store} has added {amount} credit to your wallet for {phone}. Your balance is now {balance}.\n\nJust order on {link} with this number — it comes off the price automatically at checkout{minimum}.";
 
     /**
-     * The wallet in one sentence for a promotional message (owner, 2026-12-13:
+     * The wallet as a promotional opener (owner, 2026-12-13:
      * "add wallet money offer in the whatsapp template too if they have any
      * available credit … let them know that wallet money will be auto
      * deducted"). Empty when the number holds nothing, so a template with
@@ -196,11 +196,11 @@ class WalletService
         $min = $wallet->minSpend();
 
         if ($lang === 'bn') {
-            return '💳 আপনার '.store_name().' ওয়ালেটে '.money($balance).' জমা আছে। এই নম্বর দিয়ে অর্ডার করলে টাকাটা নিজে থেকেই দাম থেকে কেটে যাবে'
+            return '🎁 আপনার জন্য বিশেষ অফার: আপনার '.store_name().' ওয়ালেটে '.money($balance).' জমা আছে! এই নম্বর দিয়ে অর্ডার করলে টাকাটা নিজে থেকেই দাম থেকে কেটে যাবে'
                 .($min !== null ? ' ('.money($min).' বা তার বেশি কেনাকাটায়)' : '').'।';
         }
 
-        return '💳 You have '.money($balance).' in your '.store_name().' wallet. It comes off automatically when you order with this number'
+        return '🎁 A special offer for you: '.money($balance).' is waiting in your '.store_name().' wallet! It comes off automatically when you order with this number'
             .($min !== null ? ' (on orders of '.money($min).' or more)' : '').'.';
     }
 

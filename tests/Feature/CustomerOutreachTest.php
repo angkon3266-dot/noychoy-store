@@ -57,11 +57,16 @@ class CustomerOutreachTest extends TestCase
     public function test_existing_templates_got_the_wallet_line_in_their_language_once(): void
     {
         [$en, $bn] = OutreachTemplate::ordered()->pluck('body')->all();
-        $this->assertStringContainsString("{link}\n\n{wallet}\n\n", $en);
-        $this->assertStringContainsString("{link}\n\n{wallet_bn}\n\n", $bn);
+        // The wallet line opens each template, in its language, once.
+        $this->assertStringStartsWith("{wallet}\n\nHi {first_name}!", $en);
+        $this->assertStringStartsWith("{wallet_bn}\n\nআসসালামু আলাইকুম", $bn);
+        $this->assertSame(1, substr_count($en, '{wallet'));
+        $this->assertSame(1, substr_count($bn, '{wallet'));
+        $this->assertStringContainsString("{link}\n\nReply here", $en);
 
-        // Running it again changes nothing.
+        // Running them again changes nothing.
         (require database_path('migrations/2026_12_13_110000_add_wallet_line_to_outreach_templates.php'))->up();
+        (require database_path('migrations/2026_12_13_140000_move_wallet_line_to_top_of_outreach_templates.php'))->up();
         $this->assertSame([$en, $bn], OutreachTemplate::ordered()->pluck('body')->all());
     }
 
