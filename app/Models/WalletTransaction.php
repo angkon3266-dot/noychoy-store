@@ -13,6 +13,8 @@ class WalletTransaction extends Model
         'debit' => 'Taken off',
         'spend' => 'Used on order',
         'refund' => 'Returned from order',
+        'cashback' => 'Cashback',
+        'cashback_reversed' => 'Cashback taken back',
     ];
 
     protected $fillable = [

@@ -62,6 +62,11 @@ class WalletController extends Controller
             'whatsapp' => $whatsapp,
             'template' => $service->whatsappTemplate(),
             'templateDefault' => WalletService::WHATSAPP_DEFAULT,
+            'cashback' => [
+                'per' => (float) \App\Models\Setting::get('wallet_cashback_per', WalletService::CASHBACK_PER_DEFAULT),
+                'amount' => (float) \App\Models\Setting::get('wallet_cashback_amount', WalletService::CASHBACK_AMOUNT_DEFAULT),
+                'on' => $service->cashbackRate() !== null,
+            ],
             'customers' => $customers,
             'q' => $q,
             // Opened from a customer or an order: the form starts on that number.
@@ -172,6 +177,24 @@ class WalletController extends Controller
         \App\Models\Setting::put('whatsapp_wallet_template', trim((string) ($data['template'] ?? '')) ?: null);
 
         return back()->with('success', 'WhatsApp message saved.');
+    }
+
+    /** The cashback rate: ৳Y back for every ৳X paid for products. 0 in either = off. */
+    public function cashback(Request $request)
+    {
+        $data = $request->validate([
+            'cashback_per' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'cashback_amount' => ['required', 'numeric', 'min:0', 'max:100000'],
+        ]);
+
+        \App\Models\Setting::put('wallet_cashback_per', (string) round((float) $data['cashback_per'], 2));
+        \App\Models\Setting::put('wallet_cashback_amount', (string) round((float) $data['cashback_amount'], 2));
+
+        $on = (float) $data['cashback_per'] > 0 && (float) $data['cashback_amount'] > 0;
+
+        return back()->with('success', $on
+            ? 'Cashback saved: '.money((float) $data['cashback_amount']).' for every '.money((float) $data['cashback_per']).' spent, paid when the order is delivered.'
+            : 'Cashback turned off.');
     }
 
     public function show(Wallet $wallet)

@@ -153,12 +153,22 @@ class ThankYouCardTest extends TestCase
             ->assertSee('যত্নের নিয়ম');
     }
 
-    public function test_a_delivered_order_adds_nothing_to_the_wallet(): void
+    public function test_a_delivered_order_adds_no_card_credit_to_the_wallet(): void
     {
+        // The card's flat ৳30 credit is gone (2026-11-29). Since 2026-12-13
+        // delivery pays the wallet cashback (৳50 per ৳1,000), and only that.
         $order = $this->order('processing', '30060', 'Nusrat');
         app(\App\Actions\TransitionOrderStatus::class)->handle($order, 'delivered', null, 'Admin');
 
-        $this->assertSame(0.0, app(\App\Services\WalletService::class)->balanceFor('01712345678'));
+        $wallets = app(\App\Services\WalletService::class);
+        $this->assertSame($wallets->cashbackFor($order->fresh()), $wallets->balanceFor('01712345678'));
+        $this->assertSame(0, \App\Models\WalletTransaction::where('type', '!=', 'cashback')->count());
+
+        \App\Models\Setting::put('wallet_cashback_amount', '0');
+        $other = $this->order('processing', '30061', 'Nusrat');
+        $before = $wallets->balanceFor('01712345678');
+        app(\App\Actions\TransitionOrderStatus::class)->handle($other, 'delivered', null, 'Admin');
+        $this->assertSame($before, $wallets->balanceFor('01712345678'));
     }
 
     public function test_a_scanned_product_code_opens_the_review_page_on_that_piece(): void

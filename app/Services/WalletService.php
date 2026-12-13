@@ -25,6 +25,9 @@ use InvalidArgumentException;
  *   - (2026-12-13) An optional minimum spend, set with each top-up: the credit
  *     is only used when the order's products, after every other discount,
  *     come to at least that much. Blank = any order.
+ *   - (2026-12-13) Cashback: for every full ৳1,000 a customer pays for
+ *     products, ৳50 lands in the number's wallet once the order is delivered
+ *     (taken back if it is then returned). The rate is set on the Wallets page.
  *
  * Every movement writes a ledger row and the balance together, under a lock
  * on the wallet row, so two checkouts on one number cannot both spend it.
@@ -169,6 +172,99 @@ class WalletService
             $order->forceFill(['wallet_refunded_at' => now()])->saveQuietly();
 
             return $tx;
+        });
+    }
+
+    /** Defaults for the cashback rate (owner, 2026-12-13: "For each 1000 taka customer spend, they will get 50 Taka in their wallet"). */
+    public const CASHBACK_PER_DEFAULT = 1000;
+
+    public const CASHBACK_AMOUNT_DEFAULT = 50;
+
+    /** [every ৳X spent, ৳Y back], or null when the owner has turned it off. */
+    public function cashbackRate(): ?array
+    {
+        $per = (float) \App\Models\Setting::get('wallet_cashback_per', self::CASHBACK_PER_DEFAULT);
+        $amount = (float) \App\Models\Setting::get('wallet_cashback_amount', self::CASHBACK_AMOUNT_DEFAULT);
+
+        return $per > 0 && $amount > 0 ? [$per, $amount] : null;
+    }
+
+    /**
+     * What the customer paid for the products on an order: the total less the
+     * delivery charge. Wallet credit used on it is already off the total, so
+     * credit never earns more credit.
+     */
+    public function cashbackBase(Order $order): float
+    {
+        return max(0.0, round((float) $order->total - (float) $order->shipping_cost, 2));
+    }
+
+    /** The cashback an order earns: the reward for each full step, nothing below the first. */
+    public function cashbackFor(Order $order): float
+    {
+        if (! ($rate = $this->cashbackRate())) {
+            return 0.0;
+        }
+        [$per, $amount] = $rate;
+
+        return round(floor(($this->cashbackBase($order) + 0.005) / $per) * $amount, 2);
+    }
+
+    /** Cashback this order holds in its wallet right now (earned less taken back). */
+    public function cashbackHeld(Order $order): float
+    {
+        return round((float) WalletTransaction::where('order_id', $order->id)
+            ->whereIn('type', ['cashback', 'cashback_reversed'])->sum('amount'), 2);
+    }
+
+    /**
+     * Pay an order's cashback into the number's wallet, on delivery. Once:
+     * an order that already holds its cashback is skipped, so a repeat of the
+     * delivered status pays nothing more. Like the owner's own top-ups it
+     * leaves the wallet's minimum spend as it is.
+     */
+    public function awardCashbackForOrder(Order $order): ?WalletTransaction
+    {
+        $earned = $this->cashbackFor($order);
+        $phone = bd_phone((string) $order->customer_phone);
+
+        if ($earned <= 0 || $phone === '') {
+            return null;
+        }
+
+        return DB::transaction(function () use ($order, $earned, $phone) {
+            $wallet = $this->lockedWallet($phone, create: true);
+
+            if ($this->cashbackHeld($order) > 0) {
+                return null;
+            }
+
+            return $this->move($wallet, $earned, 'cashback', 'Cashback for order '.$order->order_number.' (delivered)', $order);
+        });
+    }
+
+    /**
+     * A delivered order that is returned or cancelled gives its cashback back.
+     * What is left of it, that is: if part was already spent, only the rest
+     * comes off, and the balance never goes below zero.
+     */
+    public function reverseCashbackForOrder(Order $order): ?WalletTransaction
+    {
+        $phone = bd_phone((string) $order->customer_phone);
+
+        if ($phone === '') {
+            return null;
+        }
+
+        return DB::transaction(function () use ($order, $phone) {
+            $wallet = $this->lockedWallet($phone, create: false);
+            $take = $wallet ? min($this->cashbackHeld($order), (float) $wallet->balance) : 0;
+
+            if ($take <= 0) {
+                return null;
+            }
+
+            return $this->move($wallet, -$take, 'cashback_reversed', 'Order '.$order->order_number.' '.$order->status.' — cashback taken back', $order);
         });
     }
 

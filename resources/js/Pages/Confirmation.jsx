@@ -4,7 +4,7 @@ import Layout from '../Shared/Chrome/Layout';
 import SmartLink from '../Shared/SmartLink';
 import Icon from '../Shared/Icons';
 
-export default function Confirmation({ order, purchase, trackUrl, estimate, storePhone }) {
+export default function Confirmation({ order, purchase, trackUrl, estimate, storePhone, wallet }) {
     const { props } = usePage();
     const urls = props.chrome?.urls || {};
 
@@ -68,6 +68,8 @@ export default function Confirmation({ order, purchase, trackUrl, estimate, stor
                     </dl>
                 </div>
 
+                {wallet && <WalletCashback wallet={wallet} />}
+
                 {/* What actually happens next. Without this the page ends the
                     conversation at "thank you" — and a cash-on-delivery buyer
                     still has two things to do: take a call, and have the money
@@ -105,6 +107,45 @@ export default function Confirmation({ order, purchase, trackUrl, estimate, stor
                     <SmartLink href={trackUrl} className="btn-outline">Track order</SmartLink>
                 </div>
             </div>
+        </div>
+    );
+}
+
+// Wallet cashback (owner, 2026-12-13): what this order earns, and what the
+// wallet on her number holds now.
+function WalletCashback({ wallet }) {
+    const { earnText, added, cancelled, balanceText, rateText } = wallet;
+
+    return (
+        <div className="text-left mt-6 rounded-xl border border-success-200 bg-success-50/60 p-5">
+            <div className="flex items-start gap-3">
+                <Icon name="cash" className="w-5 h-5 mt-0.5 shrink-0 text-success-700" />
+                <div className="min-w-0 flex-1">
+                    {earnText && ! cancelled ? (
+                        <p className="font-semibold text-sm text-ink-900">
+                            {added
+                                ? <>{earnText} cashback was added to your wallet for this order.</>
+                                : <>This order earns you {earnText} cashback in your wallet.</>}
+                        </p>
+                    ) : (
+                        <p className="font-semibold text-sm text-ink-900">Your wallet</p>
+                    )}
+                    {earnText && ! added && ! cancelled && (
+                        <p className="text-xs text-ink-700/70 mt-0.5">It's added as soon as the order is delivered.</p>
+                    )}
+                    {rateText && (
+                        <p className="text-xs text-ink-700/70 mt-1">
+                            You get {rateText} you spend. Your wallet money comes off automatically when you order again with this number.
+                        </p>
+                    )}
+                </div>
+            </div>
+            {balanceText && (
+                <div className="mt-4 flex items-center justify-between border-t border-success-200 pt-3 text-sm">
+                    <span className="text-ink-700/70">Your wallet balance now</span>
+                    <span className="text-lg font-semibold text-success-700">{balanceText}</span>
+                </div>
+            )}
         </div>
     );
 }

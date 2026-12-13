@@ -65,6 +65,24 @@
             </form>
         </div>
 
+        {{-- Cashback (owner, 2026-12-13): wallet credit back on what customers
+             pay for products, paid when the order is delivered. --}}
+        <div class="card p-5">
+            <h2 class="font-semibold">Cashback <span class="ml-1 rounded-full px-2 py-0.5 text-[11px] font-medium {{ $cashback['on'] ? 'bg-green-100 text-green-800' : 'bg-ink-100 text-ink-700/70' }}">{{ $cashback['on'] ? 'On' : 'Off' }}</span></h2>
+            <form action="{{ route('admin.customers.wallets.cashback') }}" method="POST" class="mt-3 space-y-2">
+                @csrf
+                <div class="flex flex-wrap items-center gap-2 text-sm">
+                    <span>৳</span>
+                    <input type="number" name="cashback_amount" value="{{ old('cashback_amount', $cashback['amount'] + 0) }}" min="0" step="1" class="input w-20" aria-label="Cashback amount">
+                    <span>back for every ৳</span>
+                    <input type="number" name="cashback_per" value="{{ old('cashback_per', $cashback['per'] + 0) }}" min="0" step="1" class="input w-24" aria-label="For every amount spent">
+                    <span>spent</span>
+                </div>
+                <p class="text-[11px] text-ink-700/60">Counts what the customer pays for products (not delivery, not wallet credit). Lands in the number's wallet when the order is delivered, and is taken back if it is returned. The thank-you page tells customers what the order earns and what their wallet holds. Set either to 0 to turn it off.</p>
+                <button class="btn-outline w-full text-sm">Save cashback</button>
+            </form>
+        </div>
+
         {{-- The message every WhatsApp button on these pages fills in. --}}
         <details class="card p-5" @if($errors->has('template')) open @endif>
             <summary class="font-semibold cursor-pointer">WhatsApp message</summary>

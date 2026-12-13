@@ -327,6 +327,38 @@ class CheckoutController extends Controller
             ->with('prompt_push', 'order');   // ask about notifications now they have bought
     }
 
+    /**
+     * The thank-you page's wallet card (owner, 2026-12-13: "For each 1000 taka
+     * customer spend, they will get 50 Taka in their wallet. communicate this
+     * in the thank you page with their current wallet value"). Null when
+     * cashback is off and the number holds nothing.
+     *
+     * After an order from a masked preview the number is not proven to be
+     * hers, so the balance stays hidden, the same as her name.
+     */
+    protected function confirmationWallet(Order $order, bool $masked): ?array
+    {
+        $wallets = app(\App\Services\WalletService::class);
+        $rate = $wallets->cashbackRate();
+        $balance = $wallets->balanceFor($order->customer_phone);
+
+        if (! $rate && $balance < 0.01) {
+            return null;
+        }
+
+        $earn = $wallets->cashbackFor($order);
+        $added = $earn > 0 && $wallets->cashbackHeld($order) > 0;
+
+        return [
+            'earnText' => $earn > 0 ? money($earn) : null,
+            // Already in the wallet (page revisited after delivery), or still to come.
+            'added' => $added,
+            'cancelled' => in_array($order->status, Order::NOT_SALES, true),
+            'balanceText' => $masked ? null : money($balance),
+            'rateText' => $rate ? money($rate[1]).' for every '.money($rate[0]) : null,
+        ];
+    }
+
     public function confirmation(Request $request, string $orderNumber)
     {
         $order = Order::where('order_number', $orderNumber)
@@ -342,13 +374,15 @@ class CheckoutController extends Controller
                 ->with('error', 'Please verify with your order number and phone to view this order.');
         }
 
+        $masked = in_array($order->order_number, (array) session(ReturningCustomer::MASKED_ORDERS_KEY, []), true);
+
         return Inertia::render('Confirmation', [
             'pageTitle' => 'Order Confirmed',
+            'wallet' => $this->confirmationWallet($order, $masked),
             'order' => [
                 'number' => $order->order_number,
                 // Null after a masked preview: the page says "Thank you!".
-                'name' => in_array($order->order_number, (array) session(ReturningCustomer::MASKED_ORDERS_KEY, []), true)
-                    ? null : $order->customer_name,
+                'name' => $masked ? null : $order->customer_name,
                 'items' => $order->items->map(fn ($i) => [
                     'name' => $i->name,
                     'qty' => $i->quantity,

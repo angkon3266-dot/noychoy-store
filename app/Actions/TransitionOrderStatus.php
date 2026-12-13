@@ -91,6 +91,8 @@ class TransitionOrderStatus
             app(LoyaltyService::class)->awardForOrder($order->fresh('customer'));
             // An invited customer's first delivery pays the referral, both ways.
             app(LoyaltyService::class)->awardReferralForOrder($order->fresh('customer'));
+            // Wallet cashback on what she paid for the products (owner, 2026-12-13).
+            app(\App\Services\WalletService::class)->awardCashbackForOrder($order->fresh());
 
             // On cash on delivery, "delivered" IS the payment — the courier
             // took the money at the door. Nothing in the codebase ever moved
@@ -116,6 +118,7 @@ class TransitionOrderStatus
         if ($from === 'delivered' && in_array($status, Order::NOT_SALES, true)) {
             app(LoyaltyService::class)->reverseForOrder($order->fresh('customer'));
             app(LoyaltyService::class)->reverseReferralForOrder($order->fresh('customer'));
+            app(\App\Services\WalletService::class)->reverseCashbackForOrder($order->fresh());
         }
 
         // Points the customer SPENT are a different ledger from points they
