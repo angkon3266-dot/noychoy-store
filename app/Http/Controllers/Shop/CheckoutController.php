@@ -195,6 +195,9 @@ class CheckoutController extends Controller
             // typed earlier). A number typed now brings its own card back from
             // the lead capture, which fires when the phone field is left.
             'wallet' => app(WalletService::class)->checkoutCard(old('phone', $customer->phone ?? $this->cart->checkoutPhone())),
+            // Wallet cashback rate (owner, 2026-12-13), so the summary can say
+            // what this order earns. Null when it is turned off.
+            'cashback' => ($rate = app(WalletService::class)->cashbackRate()) ? ['per' => $rate[0], 'amount' => $rate[1]] : null,
             'coupon' => ($c = $this->cart->coupon()) ? ['code' => $c->code] : null,
             // Free delivery already won: the zone picker is noise at that
             // point, so the page drops it (the zone still travels with the

@@ -32,7 +32,7 @@ const firedCheckouts = new Set();
 // COD checkout — the money page. Faithful port of shop/checkout.blade.php:
 // live shipping-zone totals, abandoned-cart lead capture on phone blur,
 // loyalty point redemption, and the InitiateCheckout pixel event.
-export default function Checkout({ items, summary, prefill, loyalty, earnPoints, registerPct, ic, urls, coupon, freeShipping, gift, spin, wallet, exitOffer, trust }) {
+export default function Checkout({ items, summary, prefill, loyalty, earnPoints, registerPct, ic, urls, coupon, freeShipping, gift, spin, wallet, exitOffer, trust, cashback }) {
     const { props } = usePage();
     const chromeUrls = props.chrome?.urls || {};
     // A number that can never pass is said at once (2026-12-01), not after a
@@ -230,6 +230,12 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     const walletUse = walletFits && form.data.use_wallet && walletShort < 0.005
         ? Math.round(Math.min(walletCard.balance, Math.max(0, view.sub)) * 100) / 100 : 0;
     const payable = Math.max(0, total - walletUse);
+    // Wallet cashback earned on delivery (WalletService::cashbackFor): a reward
+    // per full step of what she pays for the pieces — wallet credit used here
+    // and delivery not counted.
+    const cashbackBase = Math.max(0, view.sub - walletUse);
+    const cashbackEarn = cashback ? Math.floor((cashbackBase + 0.005) / cashback.per) * cashback.amount : 0;
+    const cashbackShort = cashback && cashbackEarn === 0 && cashbackBase > 0 ? cashback.per - cashbackBase : 0;
     // What she is saving, and the price it came off (owner, 2026-09-19: the
     // original struck through beside the total, and the saving said). The
     // same sum as the header's "saved" badge (CartService::totalSaved): the
@@ -674,6 +680,21 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                                     <Icon name="bulb" className="w-3.5 h-3.5 shrink-0 mt-[1px] text-gold-700" />
                                     <span>{view.coupon_notice}</span>
                                 </div>
+                            )}
+
+                            {/* Wallet cashback (owner, 2026-12-13): what this order
+                                puts in her wallet once delivered, or how far
+                                the first step is. */}
+                            {cashbackEarn > 0 ? (
+                                <p className="mt-4 flex items-center gap-2 rounded-xl bg-success-50 border border-success-200 px-3.5 py-2.5 text-xs text-success-800">
+                                    <Icon name="cash" className="w-4 h-4 shrink-0" />
+                                    <span>You'll get <strong className="font-semibold">{money(cashbackEarn)} cashback</strong> in your wallet when this order is delivered</span>
+                                </p>
+                            ) : cashbackShort > 0 && (
+                                <p className="mt-4 flex items-center gap-2 rounded-xl bg-mist-100 px-3.5 py-2.5 text-xs text-ink-800">
+                                    <Icon name="cash" className="w-4 h-4 shrink-0 text-gold-700" />
+                                    <span>Add {money(cashbackShort)} more to get <strong className="font-semibold text-ink-900">{money(cashback.amount)} cashback</strong> in your wallet</span>
+                                </p>
                             )}
 
                             {/* Real points only (LoyaltyService::awardForOrder),
