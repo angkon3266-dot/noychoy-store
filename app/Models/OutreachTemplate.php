@@ -21,7 +21,7 @@ class OutreachTemplate extends Model
         '{link}' => 'The products, collections or links you attach when sending',
         '{store}' => 'The store name',
         '{wallet}' => 'Their wallet credit as a promotional opener — how much, that it comes off automatically at checkout, and any minimum spend. It always goes first in the message, wherever you type it, and is left out when they have none',
-        '{wallet_bn}' => 'The same wallet opener in Bangla (a Bangla template gets it anyway)',
+        '{wallet_bn}' => 'The wallet opener in simple Bangla — "আপনি … ওয়ালেটে ৳500 পেয়েছেন। মেয়াদ ৩০ দিন।" and that it comes off automatically (a Bangla template gets it anyway)',
         '{wallet_balance}' => 'Just the wallet amount, e.g. ৳500 (empty when none)',
     ];
 

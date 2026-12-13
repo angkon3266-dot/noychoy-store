@@ -196,8 +196,12 @@ class WalletService
         $min = $wallet->minSpend();
 
         if ($lang === 'bn') {
-            return '🎁 আপনার জন্য বিশেষ অফার: আপনার '.store_name().' ওয়ালেটে '.money($balance).' জমা আছে! এই নম্বর দিয়ে অর্ডার করলে টাকাটা নিজে থেকেই দাম থেকে কেটে যাবে'
-                .($min !== null ? ' ('.money($min).' বা তার বেশি কেনাকাটায়)' : '').'।';
+            // Short and plain, in the owner's words (2026-12-13: "Apni wallet e
+            // peyechen *** taka. Meyad 30 din."). The 30 days is wording only —
+            // the owner chose not to make credit actually expire.
+            return '🎁 আপনি '.store_name().' ওয়ালেটে '.money($balance).' পেয়েছেন। মেয়াদ ৩০ দিন।'
+                ."\n".'এই নম্বর দিয়ে অর্ডার করলে টাকাটা নিজে থেকেই কেটে যাবে'
+                .($min !== null ? ' ('.money($min).' বা তার বেশি অর্ডারে)' : '').'।';
         }
 
         return '🎁 A special offer for you: '.money($balance).' is waiting in your '.store_name().' wallet! It comes off automatically when you order with this number'

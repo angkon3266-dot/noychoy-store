@@ -36,7 +36,8 @@ class CustomerOutreachTest extends TestCase
 
     public function test_starter_templates_exist_and_can_be_managed(): void
     {
-        $this->assertSame(2, OutreachTemplate::count());
+        // Two starters, plus the Bangla wallet offer (2026-12-13).
+        $this->assertSame(3, OutreachTemplate::count());
 
         $this->actingAs($this->admin())
             ->get(route('admin.customers.outreach.templates'))
@@ -45,7 +46,7 @@ class CustomerOutreachTest extends TestCase
         $this->post(route('admin.customers.outreach.templates.store'), ['name' => 'Eid', 'body' => 'Hi {first_name} {link}'])
             ->assertRedirect();
         $t = OutreachTemplate::where('name', 'Eid')->firstOrFail();
-        $this->assertSame(3, $t->position);
+        $this->assertSame(4, $t->position);
 
         $this->put(route('admin.customers.outreach.templates.update', $t), ['name' => 'Eid 2', 'body' => "Changed\r\n\r\n{link}"])->assertRedirect();
         $this->assertSame("Changed\n\n{link}", $t->fresh()->body);
@@ -56,7 +57,7 @@ class CustomerOutreachTest extends TestCase
 
     public function test_existing_templates_got_the_wallet_line_in_their_language_once(): void
     {
-        [$en, $bn] = OutreachTemplate::ordered()->pluck('body')->all();
+        [$en, $bn] = OutreachTemplate::ordered()->take(2)->pluck('body')->all();
         // The wallet line opens each template, in its language, once.
         $this->assertStringStartsWith("{wallet}\n\nHi {first_name}!", $en);
         $this->assertStringStartsWith("{wallet_bn}\n\nআসসালামু আলাইকুম", $bn);
@@ -67,7 +68,7 @@ class CustomerOutreachTest extends TestCase
         // Running them again changes nothing.
         (require database_path('migrations/2026_12_13_110000_add_wallet_line_to_outreach_templates.php'))->up();
         (require database_path('migrations/2026_12_13_140000_move_wallet_line_to_top_of_outreach_templates.php'))->up();
-        $this->assertSame([$en, $bn], OutreachTemplate::ordered()->pluck('body')->all());
+        $this->assertSame([$en, $bn], OutreachTemplate::ordered()->take(2)->pluck('body')->all());
     }
 
     public function test_product_search_returns_storefront_links(): void
@@ -177,9 +178,25 @@ class CustomerOutreachTest extends TestCase
         $this->assertStringContainsString('comes off automatically', $detail['wallet']);
         $this->assertStringContainsString('৳2,000 or more', $detail['wallet']);
 
+        // The Bangla line is the owner's short wording.
+        $this->assertStringStartsWith('🎁 আপনি', $detail['walletBn']);
+        $this->assertStringContainsString('ওয়ালেটে ৳500 পেয়েছেন। মেয়াদ ৩০ দিন।', $detail['walletBn']);
+        $this->assertStringContainsString('নিজে থেকেই কেটে যাবে (৳2,000 বা তার বেশি অর্ডারে)।', $detail['walletBn']);
+
         $empty = \App\Http\Controllers\Admin\OutreachController::customerDetail($none->fresh());
         $this->assertSame('', $empty['wallet']);
         $this->assertSame('', $empty['walletBalance']);
+    }
+
+    public function test_a_bangla_wallet_offer_template_is_ready_to_use(): void
+    {
+        $t = OutreachTemplate::where('name', 'ওয়ালেট অফার (বাংলা)')->sole();
+        $this->assertSame("{wallet_bn}\n\nএখনই আমাদের প্রোডাক্ট এক্সপ্লোর করুন 👇\n\n{link}", $t->body);
+        $this->assertSame($t->id, OutreachTemplate::ordered()->last()->id);
+
+        // Added once only.
+        (require database_path('migrations/2026_12_13_150000_add_bangla_wallet_offer_outreach_template.php'))->up();
+        $this->assertSame(1, OutreachTemplate::where('name', 'ওয়ালেট অফার (বাংলা)')->count());
     }
 
     public function test_composer_carries_active_collections_and_needs_a_phone(): void
