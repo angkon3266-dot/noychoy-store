@@ -135,6 +135,9 @@ class ProductPageData
             // own, else its category's, else the store-wide one. The footer
             // strip still reads theme.trust_badges in HandleInertiaRequests.
             'pdpPoints' => PdpPoints::for($product),
+            // A moissanite piece shows its carat / metal / weight card in
+            // that spot instead (MoissaniteSpecs). Null on everything else.
+            'moissaniteSpecs' => MoissaniteSpecs::for($product),
             // "Find my size" beside the size options of a ring or bangle
             // (Nov 2026). Null on everything else.
             'sizeGuide' => SizeGuide::for($product),

@@ -1,0 +1,148 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Category;
+use App\Models\Collection;
+use App\Models\Product;
+use App\Models\Setting;
+use App\Support\Storefront\MoissaniteSpecs;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+/**
+ * Owner, 2026-12-14: moissanite pieces show carat / metal / weight where the
+ * "why buy" list was, and the menu splits Moissanite into Ring / Earring /
+ * Necklace.
+ */
+class MoissaniteSpecsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function piece(string $name, array $details, array $extra = []): Product
+    {
+        return Product::create(array_merge([
+            'name' => $name, 'status' => 'published', 'price' => 4780,
+            'manage_stock' => false, 'in_stock' => true,
+            'custom_fields' => collect($details)->map(fn ($v, $k) => ['label' => $k, 'value' => $v, 'show' => true])->values()->all(),
+            'pdp_points' => [['icon' => 'trackBox', 'title' => 'GRA Certificate Included', 'text' => null]],
+        ], $extra));
+    }
+
+    public function test_the_card_is_read_from_the_pieces_details(): void
+    {
+        $studs = $this->piece('Petal Brilliance Moissanite Silver Studs', [
+            'Stone' => 'Moissanite (D colour, VVS1)',
+            'Stone Size' => '4mm (0.4ct) each earring',
+            'Metal' => '925 Sterling Silver',
+            'Silver Weight' => '1.25 G',
+            'Finish' => 'Rhodium Plated',
+            'Earring Size' => '1cm',
+        ]);
+
+        $this->get(route('product.show', $studs))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('moissaniteSpecs.heading', 'Moissanite details')
+                ->where('moissaniteSpecs.items', [
+                    ['key' => 'carat', 'label' => 'Carat', 'value' => '0.4 ct each'],
+                    ['key' => 'size', 'label' => 'Stone size', 'value' => '4 mm'],
+                    ['key' => 'grade', 'label' => 'Colour & clarity', 'value' => 'D · VVS1'],
+                    ['key' => 'metal', 'label' => 'Metal', 'value' => '925 Sterling Silver'],
+                    ['key' => 'weight', 'label' => 'Weight', 'value' => '1.25 g'],
+                    ['key' => 'finish', 'label' => 'Finish', 'value' => 'Rhodium Plated'],
+                    ['key' => 'fit', 'label' => 'Earring Size', 'value' => '1cm'],
+                    ['key' => 'certificate', 'label' => 'Certificate', 'value' => 'GRA certificate included'],
+                ]));
+    }
+
+    public function test_the_stone_size_forms_the_live_pieces_use(): void
+    {
+        $this->assertSame('0.1 ct × 4 each', MoissaniteSpecs::carat('3mm (.1ct) * 4 each earring'));
+        $this->assertSame('1 ct', MoissaniteSpecs::carat('1ct'));
+        $this->assertSame('0.5 ct each', MoissaniteSpecs::carat('0.5ct each earring'));
+        $this->assertNull(MoissaniteSpecs::carat('5 x 7mm each (2 pear stones)'));
+        $this->assertSame('5 × 7 mm', MoissaniteSpecs::millimetres('5 x 7mm each (2 pear stones)'));
+        $this->assertNull(MoissaniteSpecs::millimetres('1ct'));
+    }
+
+    public function test_a_piece_in_the_moissanites_category_gets_the_card_without_guessing(): void
+    {
+        $moissanites = Category::create(['name' => 'Moissanites', 'slug' => 'moissanites', 'is_active' => true]);
+        $rings = Category::create(['name' => 'Moissanite Rings', 'slug' => 'moissanite-rings', 'parent_id' => $moissanites->id, 'is_active' => true]);
+
+        // Stone line says only "Moissanite", no carat, no GRA claim.
+        $ring = $this->piece('Toi et Moi Pear Moissanite Bypass Ring', [
+            'Stone' => 'Lab stone', 'Stone Size' => '5 x 7mm each (2 pear stones)',
+            'Metal' => '925 Sterling Silver', 'Silver Weight' => '2.1 G', 'Ring Size' => 'Adjustable',
+        ], ['pdp_points' => null]);
+        $ring->categories()->attach($rings->id);
+
+        $specs = MoissaniteSpecs::for($ring->fresh());
+        $keys = array_column($specs['items'], 'key');
+
+        $this->assertSame(['size', 'metal', 'weight', 'fit'], $keys);
+        $this->assertSame('Ring Size', $specs['items'][3]['label']);
+    }
+
+    public function test_other_pieces_keep_the_why_buy_list(): void
+    {
+        $cz = $this->piece('Pearl Scallop CZ Stud Earrings', ['Stone' => 'Cubic Zirconia', 'Metal' => 'Brass']);
+
+        $this->get(route('product.show', $cz))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('moissaniteSpecs', null)->has('pdpPoints.items', 1));
+    }
+
+    public function test_the_migration_splits_moissanite_and_fixes_the_menu(): void
+    {
+        Storage::fake();
+        $moissanites = Category::create(['name' => 'Moissanites', 'slug' => 'moissanites', 'is_active' => true]);
+        $earrings = Category::create(['name' => 'Earrings', 'slug' => 'earrings', 'is_active' => true, 'filters' => [
+            'enabled' => true, 'facets' => [['key' => 'collections', 'label' => 'Collection', 'on' => true, 'collections' => [8]]],
+        ]]);
+        $collection = Collection::create(['name' => 'The Moissanite', 'slug' => 'moissanite', 'type' => 'smart', 'is_active' => true]);
+
+        $studs = $this->piece('Lucky Clover Moissanite Silver Studs', []);
+        $ring = $this->piece('Toi et Moi Pear Moissanite Bypass Ring', []);
+        $pendant = $this->piece('Teardrop Brilliance 1ct Moissanite Pendant Necklace', []);
+        foreach ([$studs, $ring, $pendant] as $p) {
+            $p->categories()->attach($moissanites->id);
+        }
+        $orphan = $this->piece('Geometric Yellow Zircon Earrings', []);
+
+        Setting::put('menu', [
+            ['label' => 'Moissanite', 'type' => 'link', 'url' => 'https://x/collection/moissanite', 'target' => 'collection', 'collection_id' => $collection->id,
+                'children' => [['label' => 'Earring', 'url' => 'https://x/category/earring']], 'columns' => []],
+            ['label' => 'Earrings', 'type' => 'dropdown', 'url' => 'https://x/category/earrings', 'children' => [['label' => 'All Earrings', 'url' => 'https://x/category/earrings']], 'columns' => []],
+        ]);
+
+        $migration = require database_path('migrations/2026_12_14_100300_split_moissanite_by_piece_type.php');
+        $migration->up();
+        $migration->up(); // twice: nothing doubles
+
+        $this->assertSame(['moissanite-earrings', 'moissanites', 'earrings'], $this->slugs($studs, ['moissanite-earrings', 'moissanites', 'earrings']));
+        $this->assertTrue($ring->categories()->where('slug', 'moissanite-rings')->exists());
+        $this->assertTrue($pendant->categories()->where('slug', 'moissanite-necklaces')->exists());
+        $this->assertFalse($ring->categories()->where('slug', 'earrings')->exists());
+        $this->assertSame($earrings->id, $orphan->fresh()->category_id);
+        $this->assertSame([8, $collection->id], $earrings->fresh()->filters['facets'][0]['collections']);
+
+        // The category page still lists every piece through its children.
+        $this->assertSame(3, $moissanites->shopQuery()->count());
+
+        $menu = Setting::get('menu');
+        $this->assertSame('dropdown', $menu[0]['type']);
+        $this->assertSame(['Ring', 'Earring', 'Necklace'], array_column($menu[0]['children'], 'label'));
+        $this->assertSame(route('category.show', 'moissanite-rings'), $menu[0]['children'][0]['url']);
+        $this->assertSame(['All Earrings', 'Moissanite Earrings'], array_column($menu[1]['children'], 'label'));
+        Storage::assertExists('moissanite-split-backup-2026-12-14.json');
+    }
+
+    private function slugs(Product $p, array $order): array
+    {
+        $have = $p->categories()->pluck('slug')->all();
+
+        return array_values(array_filter($order, fn ($s) => in_array($s, $have, true)));
+    }
+}

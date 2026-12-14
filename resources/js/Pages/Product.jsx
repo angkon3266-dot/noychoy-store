@@ -632,7 +632,7 @@ const GalleryVideo = forwardRef(function GalleryVideo({ src, poster, on, label }
 });
 
 /* ── Buy box ──────────────────────────────────────────────────────────────── */
-function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints, sizeGuide, reviews, loved, lovesCount, ui, chrome, ladderQuote, onOpenReviews }) {
+function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints, moissaniteSpecs, sizeGuide, reviews, loved, lovesCount, ui, chrome, ladderQuote, onOpenReviews }) {
     const { add, gift } = useCart();
     const preorder = product.preorder;
     const lang = chrome?.lang || 'en';
@@ -832,8 +832,27 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
             )}
             {sizing && sizeGuide && <SizeFinder guide={sizeGuide} purchase={purchase} onClose={closeSizing} />}
 
+            {/* A moissanite piece: its carat / metal / weight card in place of
+                "why buy from us" (MoissaniteSpecs, owner 2026-12-14). */}
+            {moissaniteSpecs?.items?.length > 0 && (
+                <div className="mt-7 rounded-[20px] border border-ink-900/10 bg-mist-50 p-4 sm:p-5">
+                    <p className="mb-3.5 eyebrow flex items-center gap-2">
+                        <Icon name="diamond" className="w-4 h-4 text-ink-900" />
+                        {moissaniteSpecs.heading}
+                    </p>
+                    <dl className="grid grid-cols-2 gap-x-5 gap-y-3.5">
+                        {moissaniteSpecs.items.map((s) => (
+                            <div key={s.key} className={`min-w-0 ${s.key === 'certificate' ? 'col-span-2' : ''}`}>
+                                <dt className="text-[11px] uppercase tracking-[0.08em] text-ink-700/70">{s.label}</dt>
+                                <dd className="mt-0.5 text-sm font-semibold leading-snug text-ink-900">{s.value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </div>
+            )}
+
             {/* "Why buy from us" — product, else category, else store-wide list */}
-            {pdpPoints?.items?.length > 0 && (
+            {!(moissaniteSpecs?.items?.length > 0) && pdpPoints?.items?.length > 0 && (
                 <div className="mt-7">
                     {pdpPoints.heading && <p className="mb-3 eyebrow" lang={/[ঀ-৿]/.test(pdpPoints.heading) ? 'bn' : undefined}>{pdpPoints.heading}</p>}
                     <ul className="grid gap-2.5">
