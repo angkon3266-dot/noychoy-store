@@ -139,6 +139,30 @@ class MoissaniteSpecsTest extends TestCase
         Storage::assertExists('moissanite-split-backup-2026-12-14.json');
     }
 
+    public function test_the_earring_collections_keep_earrings_only(): void
+    {
+        Storage::fake();
+        $earrings = Category::create(['name' => 'Earrings', 'slug' => 'earrings', 'is_active' => true]);
+        $statement = Category::create(['name' => 'Premium Statement Earrings', 'slug' => 'statement-earrings', 'parent_id' => $earrings->id, 'is_active' => true]);
+        $rings = Category::create(['name' => 'Ring', 'slug' => 'rings', 'is_active' => true]);
+
+        $drop = $this->piece('Pearl Cascade Bridal Earrings', [], ['category_id' => $statement->id]);
+        $draft = $this->piece('Draft Pearl Studs', [], ['status' => 'draft']);
+        $draft->categories()->attach($earrings->id);
+        $ring = $this->piece('Halo Pearl Statement Ring', [], ['category_id' => $rings->id]);
+
+        $pearl = Collection::create(['name' => 'Pearl Edit', 'slug' => 'pearl-edit', 'type' => 'manual', 'is_active' => true]);
+        $other = Collection::create(['name' => 'Gift for Her', 'slug' => 'gift-for-her', 'type' => 'manual', 'is_active' => true]);
+        $pearl->products()->attach([$drop->id => ['position' => 1], $draft->id => ['position' => 2], $ring->id => ['position' => 3]]);
+        $other->products()->attach([$ring->id => ['position' => 1]]);
+
+        (require database_path('migrations/2026_12_14_100400_keep_earring_collections_to_earrings.php'))->up();
+
+        $this->assertEqualsCanonicalizing([$drop->id, $draft->id], $pearl->products()->pluck('products.id')->all());
+        $this->assertSame([$ring->id], $other->products()->pluck('products.id')->all());
+        Storage::assertExists('earring-collections-backup-2026-12-14.json');
+    }
+
     private function slugs(Product $p, array $order): array
     {
         $have = $p->categories()->pluck('slug')->all();
