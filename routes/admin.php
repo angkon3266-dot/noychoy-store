@@ -144,6 +144,12 @@ Route::middleware('admin')->group(function () {
 
     // Orders
     Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
+    // Orders the BDCourier check held (App\Support\OrderScreening). Above
+    // orders/{order}, so "held" is not read as an order id.
+    Route::get('orders/held', [\App\Http\Controllers\Admin\HeldOrderController::class, 'index'])->name('orders.held');
+    Route::post('orders/held/settings', [\App\Http\Controllers\Admin\HeldOrderController::class, 'settings'])->name('orders.held.settings');
+    Route::post('orders/held/{held}/approve', [\App\Http\Controllers\Admin\HeldOrderController::class, 'approve'])->name('orders.held.approve');
+    Route::post('orders/held/{held}/reject', [\App\Http\Controllers\Admin\HeldOrderController::class, 'reject'])->name('orders.held.reject');
     Route::get('orders/labels', [OrderController::class, 'labels'])->name('orders.labels');
     // Thank-you cards (parcel inserts) + their message templates
     Route::get('orders/cards', [OrderController::class, 'cards'])->name('orders.cards');

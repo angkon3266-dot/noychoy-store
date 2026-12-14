@@ -7,8 +7,18 @@
     [$route, $label, $icon] = $item;
     $badge = $navBadges[$route] ?? null;
     $badgeShown = $badge && $badge['count'] > 0;
-    $navActive = collect([\Illuminate\Support\Str::before($route, '.'), ...($item[3] ?? [])])
-        ->contains(fn ($prefix) => request()->routeIs('admin.'.$prefix, 'admin.'.$prefix.'.*'));
+    // A page that has a sidebar link of its own lights that link and no other:
+    // "Waiting for approval" lives under orders.*, and must not light Orders too.
+    $navOwn = request()->attributes->get('admin_nav_own');
+    if ($navOwn === null) {
+        $navOwn = collect(\App\Support\AdminNav::groups())->flatMap(fn ($g) => $g['items'])->pluck(0)
+            ->first(fn ($r) => request()->routeIs('admin.'.$r)) ?? '';
+        request()->attributes->set('admin_nav_own', $navOwn);
+    }
+    $navActive = $navOwn !== ''
+        ? $navOwn === $route
+        : collect([\Illuminate\Support\Str::before($route, '.'), ...($item[3] ?? [])])
+            ->contains(fn ($prefix) => request()->routeIs('admin.'.$prefix, 'admin.'.$prefix.'.*'));
     // The gliding pill (layouts/_admin-motion) is a view-transition name, and a
     // name used twice on one page cancels the whole transition. Only the first
     // lit link on the page carries it, should two ever light up together.

@@ -57,7 +57,19 @@ class PlaceOrder
         $insideDhaka = (bool) ($data['is_inside_dhaka'] ?? false);
         $source = in_array($data['source'] ?? null, Order::SOURCES, true) ? $data['source'] : 'web';
 
-        $order = DB::transaction(function () use ($data, $insideDhaka, $source) {
+        // Ask BDCourier about the number before anything is written (owner,
+        // 2026-12-14: fake orders). The answer decides whether this is an
+        // order now or one that waits for approval — App\Support\OrderScreening.
+        // Outside the transaction on purpose: it is an HTTP call of up to
+        // twelve seconds, and the transaction holds row locks on the products.
+        $screen = $this->cart->isEmpty()
+            ? ['hold' => false, 'reason' => null, 'summary' => null, 'error' => null]
+            : app(\App\Support\OrderScreening::class)->screen($data['phone']);
+        // The browser, captured once: Meta's Purchase needs it now, or at the
+        // moment a held order is approved — by which time the request is gone.
+        $context = MetaTrackingService::captureClientContext();
+
+        $order = DB::transaction(function () use ($data, $insideDhaka, $source, $screen, $context) {
             // Re-validate every line against live data, holding row locks so two
             // simultaneous checkouts can't both take the last unit. Throws
             // CheckoutException (rolling back) if anything no longer holds.
@@ -271,7 +283,15 @@ class PlaceOrder
                 'total' => max(0, $subtotal - $discount + $shipping),
                 'payment_method' => 'cod',
                 'payment_status' => 'unpaid',
-                'status' => 'processing',
+                'status' => $screen['hold'] ? Order::HELD : 'processing',
+                'is_held' => $screen['hold'],
+                'held_at' => $screen['hold'] ? now() : null,
+                'hold_reason' => $screen['reason'],
+                'hold_meta' => $screen['hold'] ? [
+                    'summary' => $screen['summary'],
+                    'error' => $screen['error'],
+                    'context' => $context,
+                ] : null,
                 'coupon_code' => $coupon?->code,
                 'notes' => $data['notes'] ?? null,
                 // Gift orders: the buyer's message lands in card_message so the
@@ -306,7 +326,9 @@ class PlaceOrder
                 $this->decrementStock($product, $variants->get($item['variant_id']), (int) $item['qty']);
             }
 
-            $order->history()->create(['status' => 'processing', 'note' => 'Order placed by customer']);
+            $order->history()->create($screen['hold']
+                ? ['status' => Order::HELD, 'note' => 'Placed by customer; held for approval ('.$screen['reason'].')']
+                : ['status' => 'processing', 'note' => 'Order placed by customer']);
 
             if ($coupon) {
                 $coupon->increment('used_count');
@@ -333,15 +355,22 @@ class PlaceOrder
                 app(WalletService::class)->spend($wallet, $walletUse, $order);
             }
 
-            // Update customer rollups.
-            $customer->increment('total_orders');
-            $customer->increment('total_spent', $order->total);
-            $customer->update(['last_order_at' => now()]);
+            // Update customer rollups. A held order is not hers yet: approving
+            // it recounts them (TransitionOrderStatus, out of NOT_SALES).
+            if (! $screen['hold']) {
+                $customer->increment('total_orders');
+                $customer->increment('total_spent', $order->total);
+                $customer->update(['last_order_at' => now()]);
+            }
 
             return $order;
         });
 
         $order = $order->fresh('items');
+
+        if ($order->is_held) {
+            return $this->finishHeld($order, $data);
+        }
 
         // Mark any abandoned-cart lead for this phone/session as recovered.
         AbandonedCart::where('recovered', false)
@@ -351,16 +380,48 @@ class PlaceOrder
         // Confirmation SMS, invoice email and Meta CAPI Purchase are queued so a
         // slow gateway never delays the buyer's redirect. The browser context is
         // captured now — the queue worker has no request to read it from.
-        SendOrderPlacedEffects::dispatch(
-            $order,
-            MetaTrackingService::captureClientContext(),
-        );
+        SendOrderPlacedEffects::dispatch($order, $context);
 
         // A first order from a number the shop has never sold to gets its
         // BDCourier history looked up on its own, so the COD risk is on the
         // order page before anyone opens it. Queued, off unless the shop turns
         // it on, and never for a returning customer — the job decides.
         CheckOrderCourier::queueFor($order);
+
+        $this->cart->clear();
+
+        return $order;
+    }
+
+    /**
+     * The end of a checkout whose order is held for approval.
+     *
+     * To the customer it is an order like any other: her basket is emptied,
+     * her abandoned-cart lead is closed, and she lands on the same thank-you
+     * page. What does NOT happen is everything that makes it an order for the
+     * shop: no "new order" alert, no confirmation SMS or email, no Meta
+     * Purchase. Those wait for TransitionOrderStatus::resolveHold(). Staff are
+     * told one thing instead: that something is waiting.
+     */
+    protected function finishHeld(Order $order, array $data): Order
+    {
+        AbandonedCart::where('recovered', false)
+            ->where(fn ($q) => $q->where('phone', $data['phone'])->orWhere('session_id', session()->getId()))
+            ->update(['recovered' => true]);
+
+        try {
+            app(\App\Services\NotificationService::class)->alertAdminsOrderHeld($order);
+            // The bell reads a cached list; this order should be on it now.
+            \Illuminate\Support\Facades\Cache::forget('admin.alerts.v1');
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        // BDCourier could not be asked in time: ask again from the queue, and
+        // record the order without anyone's help if the number passes.
+        if ($order->hold_reason === \App\Support\OrderScreening::UNCHECKED) {
+            \App\Jobs\RecheckHeldOrder::dispatch($order);
+        }
 
         $this->cart->clear();
 

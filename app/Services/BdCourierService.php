@@ -188,8 +188,11 @@ class BdCourierService
      *
      * @return array{ok:bool, error?:string, summary?:array, couriers?:array, reports?:array, risk?:array, checked_at?:string}
      */
-    public function check(string $phone): array
+    public function check(string $phone, ?int $timeout = null): array
     {
+        // $timeout: checkout's own, shorter wait (App\Support\OrderScreening).
+        $timeout = max(2, $timeout ?? self::TIMEOUT_SECONDS);
+
         if (! $this->isConfigured()) {
             return ['ok' => false, 'error' => 'BDCourier is not configured. Add the API key under Admin → Integrations.'];
         }
@@ -199,8 +202,8 @@ class BdCourierService
         try {
             $response = Http::withToken((string) $this->config()['bdcourier_api_key'])
                 ->acceptJson()
-                ->connectTimeout(self::CONNECT_TIMEOUT_SECONDS)
-                ->timeout(self::TIMEOUT_SECONDS)
+                ->connectTimeout(min($timeout, self::CONNECT_TIMEOUT_SECONDS))
+                ->timeout($timeout)
                 ->post($this->baseUrl().'/courier-check', ['phone' => bd_phone($phone)]);
         } catch (\Throwable $e) {
             $elapsed = microtime(true) - $started;
@@ -215,7 +218,7 @@ class BdCourierService
                 'error' => $e->getMessage(),
             ]);
 
-            return ['ok' => false, 'error' => $this->transportError($elapsed)];
+            return ['ok' => false, 'error' => $this->transportError($elapsed, $timeout)];
         }
 
         if ($response->status() === 401 || $response->status() === 403) {
@@ -255,9 +258,9 @@ class BdCourierService
      * pressing again will not help. Told apart by the clock rather than by the
      * wording of a cURL error, which varies by build.
      */
-    protected function transportError(float $elapsed): string
+    protected function transportError(float $elapsed, ?int $timeout = null): string
     {
-        return $elapsed >= self::TIMEOUT_SECONDS - 2
+        return $elapsed >= ($timeout ?? self::TIMEOUT_SECONDS) - 2
             ? 'BDCourier did not answer within '.self::TIMEOUT_SECONDS.' seconds. It is being slow rather than down — try that number again.'
             : 'Could not reach BDCourier. Please try again.';
     }

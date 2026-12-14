@@ -596,7 +596,7 @@ class AssistantService
             'order_number' => $order->order_number,
             'status' => Order::STATUSES[$order->status] ?? ucfirst(str_replace('_', ' ', (string) $order->status)),
             'placed_at' => store_time($order->created_at)->format('d M Y'),
-            'updates' => $order->history->sortByDesc('created_at')->take(3)->map(fn ($h) => [
+            'updates' => $order->customerTimeline()->sortByDesc('created_at')->take(3)->map(fn ($h) => [
                 'status' => Order::STATUSES[$h->status] ?? $h->status,
                 'at' => store_time($h->created_at)->format('d M Y, g:i a'),
             ])->values()->all(),

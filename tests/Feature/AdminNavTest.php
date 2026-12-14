@@ -22,7 +22,7 @@ class AdminNavTest extends TestCase
     {
         $routes = collect(AdminNav::groups())->flatMap(fn ($g) => array_column($g['items'], 0));
 
-        $this->assertCount(25, $routes);
+        $this->assertCount(26, $routes);   // +1 on 2026-12-14: Orders → Waiting for approval
         $this->assertSame($routes->count(), $routes->unique()->count());
         foreach ($routes as $route) {
             $this->assertTrue(Route::has('admin.'.$route), $route);

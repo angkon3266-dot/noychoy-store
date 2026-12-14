@@ -30,6 +30,7 @@ class AdminNav
             ]],
             ['key' => 'orders', 'label' => 'Orders', 'items' => [
                 ['orders.index', 'Orders', 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z'],
+                ['orders.held', 'Waiting for approval', 'M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z'],
                 ['abandoned.index', 'Abandoned carts', 'M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z'],
                 ['recordings.index', 'Session recordings', 'M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z'],
             ]],
@@ -114,8 +115,15 @@ class AdminNav
             ->values()->all();
     }
 
+    /** Pages only an administrator may open, whatever their section allows. */
+    public const ADMIN_ONLY = ['orders.held'];
+
     public static function allowed(?User $user, string $route): bool
     {
+        if (in_array($route, self::ADMIN_ONLY, true) && ! $user?->isAdmin()) {
+            return false;
+        }
+
         return (bool) $user?->canAccess(Str::before($route, '.'));
     }
 
@@ -204,6 +212,7 @@ class AdminNav
         ['system-config.whatsapp', 'WhatsApp webhook', 'WhatsApp', 'whatsapp webhook verify token callback', 'find=Webhook', null],
         ['system-config.whatsapp', 'WhatsApp test message', 'WhatsApp', 'whatsapp test hello world', 'find=Send a test message', null],
         ['system-config.integrations', 'Send a test SMS', 'Integrations', 'test sms', 'find=Send a test SMS', null],
+        ['orders.held', 'Fake order check: parcels and success rate', 'Orders', 'held hold fake spam approve reject bdcourier courier check screening fraud threshold', 'order-check', null],
         ['system-config.integrations', 'Meta product catalog feed', 'Integrations', 'facebook catalogue feed csv', 'find=Meta product catalog feed', null],
         ['system-config.integrations', 'Google Shopping feed', 'Integrations', 'google merchant shopping feed', 'find=Google Shopping feed', null],
     ];

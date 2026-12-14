@@ -66,6 +66,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // then the Meta click id (?fbclid= → _fbc) so later events in the same
         // journey can still be attributed to the ad that started it.
         $middleware->web(append: [
+            // A shopper sees her own order even while it is held for approval;
+            // the back office does not. First, so every later one agrees.
+            \App\Http\Middleware\ShopperSeesHeldOrders::class,
             TrackVisit::class,
             CaptureMetaClickId::class,
             // The page's PageView id for the Pixel, and its server copy once

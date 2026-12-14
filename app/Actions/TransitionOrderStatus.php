@@ -42,7 +42,8 @@ class TransitionOrderStatus
             // stale copy still read "shipped, not restocked" and restocked it a
             // second time — or paid a delivery's points twice. The row lock
             // makes the second caller wait, then see the first one's work.
-            $locked = Order::whereKey($order->getKey())->lockForUpdate()->first();
+            // withHeld(): an order held for approval is resolved through here too.
+            $locked = Order::withHeld()->whereKey($order->getKey())->lockForUpdate()->first();
             if ($locked) {
                 $order->setRawAttributes($locked->getAttributes(), true);
             }
@@ -60,10 +61,65 @@ class TransitionOrderStatus
         return $changed;
     }
 
+    /**
+     * An administrator's decision on an order held for approval
+     * (App\Support\OrderScreening, owner 2026-12-14: "only I can convert them
+     * to order").
+     *
+     * Approved, it becomes an ordinary "processing" order from this moment: it
+     * joins the lists and the customer's totals (the move out of NOT_SALES
+     * recounts them), and the effects every new order has — staff alert, the
+     * customer's "order received", Meta's Purchase — go out now, with the
+     * browser context kept from the checkout. Rejected, it is cancelled the
+     * usual way (stock back, wallet and points returned) and stays hidden.
+     *
+     * @return bool False when it was not waiting any more (decided in another tab).
+     */
+    public function resolveHold(Order $order, bool $approve, string $by, ?string $note = null): bool
+    {
+        $resolved = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $approve, $by) {
+            $locked = Order::withHeld()->whereKey($order->getKey())->lockForUpdate()->first();
+            if (! $locked || ! $locked->isAwaitingApproval()) {
+                return false;
+            }
+
+            $locked->update([
+                'is_held' => ! $approve,
+                'hold_resolved_at' => now(),
+                'hold_resolved_by' => $by,
+                'hold_outcome' => $approve ? 'approved' : 'rejected',
+            ]);
+            $order->setRawAttributes($locked->getAttributes(), true);
+
+            return true;
+        });
+
+        if (! $resolved) {
+            return false;
+        }
+
+        $this->handle(
+            $order,
+            $approve ? 'processing' : 'cancelled',
+            $note ?: ($approve ? 'Approved after the courier check held it' : 'Rejected after the courier check held it'),
+            $by,
+        );
+
+        if ($approve) {
+            \App\Jobs\SendOrderPlacedEffects::dispatch(
+                $order->fresh(),
+                (array) ($order->hold_meta['context'] ?? []),
+            );
+        }
+
+        return true;
+    }
+
     /** handle()'s work, on a freshly locked order. */
     protected function transition(Order $order, string $status, ?string $note, string $by): bool
     {
-        $from = $order->status;
+        // The stored value: on a storefront request a held order reads "processing".
+        $from = $order->getRawOriginal('status') ?? $order->status;
 
         $order->update(['status' => $status]);
         $order->history()->create([

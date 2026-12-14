@@ -23,7 +23,125 @@ class Order extends Model
      * in practice the customer refuses the piece and pays only the delivery
      * charge.
      */
-    public const NOT_SALES = ['cancelled', 'returned', 'partially_delivered'];
+    public const NOT_SALES = ['cancelled', 'returned', 'partially_delivered', self::HELD];
+
+    /**
+     * Waiting for an administrator to approve it (App\Support\OrderScreening,
+     * owner 2026-12-14): the number failed the BDCourier check at checkout.
+     * Not in STATUSES on purpose, so nobody can pick it from a dropdown; it is
+     * in NOT_SALES so the reports that join the orders table by hand leave it
+     * out as well. Approved, it becomes "processing"; rejected, "cancelled".
+     */
+    public const HELD = 'held';
+
+    /**
+     * True for a request from the storefront (App\Http\Middleware\ShopperSeesHeldOrders).
+     *
+     * A held order is hidden from the back office and shown, unchanged, to the
+     * customer who placed it ("Customer won't know anything at their end"). So
+     * the "recorded" scope below is lifted for her pages, and on them the order
+     * reads "processing" like any other new order. False everywhere else:
+     * admin, queue, schedule, webhooks, the MCP server.
+     */
+    public static bool $shopperView = false;
+
+    protected static function booted(): void
+    {
+        // An order that is held is not an order yet: no list, no count, no
+        // report, no customer total. Lifted with withHeld() by the approval
+        // screen and the code that resolves a hold.
+        static::addGlobalScope('recorded', function (\Illuminate\Database\Eloquent\Builder $query) {
+            if (! static::$shopperView && static::hasHoldColumns()) {
+                $query->where($query->qualifyColumn('is_held'), false);
+            }
+        });
+    }
+
+    /**
+     * False only between a deploy's code landing and its migration running,
+     * and inside older migrations that read orders on a fresh database: the
+     * scope must not name a column that is not there yet. Remembered once
+     * true; a "no" is asked again, so it cannot stick.
+     */
+    protected static bool $holdColumns = false;
+
+    protected static function hasHoldColumns(): bool
+    {
+        if (static::$holdColumns) {
+            return true;
+        }
+
+        // The cache saves asking the schema on every request; with the cache
+        // down (Redis, 2026-10-15) the schema is still asked, so held orders
+        // do not surface in the back office on a bad day.
+        try {
+            if (\Illuminate\Support\Facades\Cache::get('orders.hold_columns') === true) {
+                return static::$holdColumns = true;
+            }
+        } catch (\Throwable $e) {
+            // fall through to the schema
+        }
+
+        try {
+            if (! \Illuminate\Support\Facades\Schema::hasColumn('orders', 'is_held')) {
+                return false;
+            }
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        try {
+            \Illuminate\Support\Facades\Cache::forever('orders.hold_columns', true);
+        } catch (\Throwable $e) {
+            // remembered for this process only
+        }
+
+        return static::$holdColumns = true;
+    }
+
+    /**
+     * The status trail as the customer may see it: a held order's first entry
+     * reads "processing", and the approval that follows it (a second
+     * "processing") is folded into the first.
+     *
+     * @return \Illuminate\Support\Collection<int, \App\Models\OrderStatusHistory>
+     */
+    public function customerTimeline(): \Illuminate\Support\Collection
+    {
+        $last = null;
+
+        return $this->history->sortBy('id')->filter(function ($h) use (&$last) {
+            $h->status = $h->status === self::HELD ? 'processing' : $h->status;
+            $repeat = $h->status === $last && $h->status === 'processing';
+            $last = $h->status;
+
+            return ! $repeat;
+        })->values();
+    }
+
+    /** Every order, the held ones included. */
+    public static function withHeld(): \Illuminate\Database\Eloquent\Builder
+    {
+        return static::withoutGlobalScope('recorded');
+    }
+
+    /** The approval queue: held, and nobody has decided yet. */
+    public static function awaitingApproval(): \Illuminate\Database\Eloquent\Builder
+    {
+        return static::withHeld()->where('is_held', true)->where('status', self::HELD);
+    }
+
+    /** Held now, or was until an administrator rejected it. */
+    public function isAwaitingApproval(): bool
+    {
+        return (bool) $this->is_held && $this->getRawOriginal('status') === self::HELD;
+    }
+
+    /** What the customer is shown: a held order is "processing" to her. */
+    public function getStatusAttribute($value)
+    {
+        return static::$shopperView && $value === self::HELD ? 'processing' : $value;
+    }
 
     public const STATUSES = [
         'pending' => 'Pending',
@@ -54,6 +172,7 @@ class Order extends Model
         'notes', 'admin_notes', 'card_message', 'is_gift', 'source', 'stock_restored',
         'source_channel', 'source_campaign', 'source_content', 'source_referrer', 'first_touch_channel', 'landing_path',
         'abandoned_cart_id', 'device', 'browser',
+        'is_held', 'held_at', 'hold_reason', 'hold_meta', 'hold_resolved_at', 'hold_resolved_by', 'hold_outcome',
     ];
 
     protected $casts = [
@@ -74,6 +193,10 @@ class Order extends Model
         'wallet_amount' => 'decimal:2',
         'wallet_refunded_at' => 'datetime',
         'review_request_sent_at' => 'datetime',
+        'is_held' => 'boolean',
+        'held_at' => 'datetime',
+        'hold_meta' => 'array',
+        'hold_resolved_at' => 'datetime',
     ];
 
     /** Same canonical 01XXXXXXXXX form as Customer::phone, so the two always join. */
@@ -381,7 +504,8 @@ class Order extends Model
      */
     public static function generateNumber(int $attempt = 0): string
     {
-        $last = static::withTrashed()
+        // Every row counts, held and deleted ones too: a number is never reused.
+        $last = static::withoutGlobalScopes()
             ->where('order_number', 'not like', '%-%')
             // Longest first, then highest: with zero-padded numbers this is the
             // true maximum, and it works the same on MySQL and SQLite (CAST

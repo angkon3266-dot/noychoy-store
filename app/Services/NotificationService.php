@@ -162,6 +162,40 @@ class NotificationService
      *
      * @return int staff devices the alert was queued to
      */
+    /**
+     * Push "an order is waiting for approval" to the administrators' devices
+     * (App\Support\OrderScreening). Administrators only: they are the ones who
+     * can approve it, and to everyone else it is not an order yet.
+     */
+    public function alertAdminsOrderHeld(\App\Models\Order $order): int
+    {
+        if (! \App\Models\Setting::get('admin_order_alerts', true)) {
+            return 0;
+        }
+
+        $push = app(\App\Services\WebPushService::class);
+        if (! $push->ready()) {
+            return 0;
+        }
+
+        $admins = \App\Models\User::where('role', 'admin')->pluck('id');
+        $ids = \App\Models\PushSubscription::admins()->whereIn('user_id', $admins)->pluck('id');
+        if ($ids->isEmpty()) {
+            return 0;
+        }
+
+        \App\Jobs\SendWebPush::dispatch($ids->all(), [
+            'title' => '⏳ Order '.$order->order_number.' needs your approval',
+            'body' => $order->customer_name.' · '.money($order->total)."\n"
+                .app(\App\Support\OrderScreening::class)->describe($order->hold_reason, (array) $order->hold_meta),
+            'url' => route('admin.orders.held'),
+            'icon' => theme_asset(theme('logo')) ?: asset('favicon.ico'),
+            'tag' => 'held-'.$order->id,
+        ]);
+
+        return $ids->count();
+    }
+
     public function alertAdminsNewOrder(\App\Models\Order $order): int
     {
         if (! \App\Models\Setting::get('admin_order_alerts', true)) {

@@ -338,6 +338,12 @@
                     'count' => \App\Models\Order::where('status', 'processing')->count(),
                     'title' => 'order(s) being processed',
                 ],
+                // Held by the BDCourier check (App\Support\OrderScreening);
+                // the link itself is the administrator's alone.
+                'orders.held' => [
+                    'count' => auth()->user()?->isAdmin() ? \App\Models\Order::awaitingApproval()->count() : 0,
+                    'title' => 'order(s) waiting for your approval',
+                ],
                 // Leads nobody has chased yet. Covered by the (recovered,
                 // contacted) index so this stays a cheap count on every render.
                 'abandoned.index' => [

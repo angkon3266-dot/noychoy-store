@@ -14,8 +14,11 @@ export default function Confirmation({ order, purchase, trackUrl, estimate, stor
     // The fourth argument is Google's alone: the Pixel never sees it. It
     // carries the per-line breakdown so GA4 can report revenue per product
     // rather than one lump sum against the order.
+    // No event at all when the server sends none: an order that is not
+    // counted yet (App\Support\OrderScreening) must not reach Meta or Google
+    // from the browser either.
     useEffect(() => {
-        if (window.track) {
+        if (window.track && purchase) {
             window.track('Purchase', {
                 value: purchase.value,
                 currency: 'BDT',
@@ -24,7 +27,7 @@ export default function Confirmation({ order, purchase, trackUrl, estimate, stor
                 num_items: purchase.numItems,
             }, { eventID: purchase.eventId }, { items: purchase.items });
         }
-    }, [purchase.eventId]);
+    }, [purchase?.eventId]);
 
     return (
         <div className="mx-auto max-w-2xl px-4 py-12">

@@ -411,7 +411,11 @@ class CheckoutController extends Controller
             ],
             // Purchase Pixel event — eventID is the order number, so Meta dedups
             // against the server CAPI Purchase and against page refreshes alike.
-            'purchase' => [
+            //
+            // Null while the order is held for approval, and for good if it is
+            // rejected (owner, 2026-12-14: "don't let Meta count them as
+            // order"). An approved one is reported by the server alone.
+            'purchase' => $order->is_held ? null : [
                 'value' => (float) $order->total,
                 'contentIds' => $order->items->map(fn ($i) => $i->variant_id
                     ? "prod-{$i->product_id}-var-{$i->variant_id}"
@@ -564,7 +568,7 @@ class CheckoutController extends Controller
                 // Deliberately no `note`: history notes are written by staff
                 // for staff ("customer unreachable, retry Sunday") and this
                 // page is reachable with an order number and a phone number.
-                'history' => $order->history->map(fn ($h) => [
+                'history' => $order->customerTimeline()->map(fn ($h) => [
                     'status' => $h->status,
                     'date' => store_time($h->created_at)->format('d M Y, g:i a'),
                 ])->values(),

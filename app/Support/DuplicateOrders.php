@@ -34,7 +34,9 @@ final class DuplicateOrders
     public const WINDOW_MINUTES = 10;
 
     /** An order in these states is over; ordering the same again is a new order. */
-    private const CLOSED = Order::NOT_SALES;
+    // Not Order::NOT_SALES: an order held for approval (Order::HELD) is not a
+    // sale yet, but it is very much open, and a second press must find it.
+    private const CLOSED = ['cancelled', 'returned', 'partially_delivered'];
 
     public static function enabled(): bool
     {

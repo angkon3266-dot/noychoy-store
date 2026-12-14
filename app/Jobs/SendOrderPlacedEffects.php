@@ -58,13 +58,16 @@ class SendOrderPlacedEffects implements ShouldQueue
     {
         $order = $this->order->fresh('items') ?? $this->order;
 
-        $late = $order->created_at?->lt(now()->subMinutes(self::MESSAGES_STALE_AFTER_MINUTES));
+        // An order held for approval starts its clock when it is approved: an
+        // order approved the next morning is new to everyone that morning.
+        $since = $order->hold_resolved_at ?? $order->created_at;
+        $late = $since?->lt(now()->subMinutes(self::MESSAGES_STALE_AFTER_MINUTES));
         if ($late) {
             // Error level: production keeps nothing below it, and a late run
             // means the queue was stuck.
             Log::error('Order confirmation ran late; customer SMS/email and staff alert skipped.', [
                 'order' => $order->order_number,
-                'minutes_late' => (int) $order->created_at->diffInMinutes(now()),
+                'minutes_late' => (int) $since->diffInMinutes(now()),
             ]);
         } else {
             $this->sendMessages($order, $sms);

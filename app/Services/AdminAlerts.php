@@ -53,6 +53,8 @@ class AdminAlerts
             ->pluck('alert_key')->flip();
 
         return $this->all()
+            // An order held for approval is the administrator's alone to see.
+            ->reject(fn ($a) => $a['type'] === 'held' && ! $user->isAdmin())
             ->map(fn ($a) => $a + ['read' => $read->has($a['key'])])
             ->sortBy([
                 // Unread first. In this array form the second element is the
@@ -95,6 +97,7 @@ class AdminAlerts
             ...$this->lowStock(),
             ...$this->pendingReviews(),
             ...$this->abandonedCarts(),
+            ...$this->heldOrders(),
             ...$this->newOrders(),
             ...$this->stuckOrders(),
             ...$this->failedDeliveries(),
@@ -280,6 +283,24 @@ class AdminAlerts
     }
 
     // ── Orders ───────────────────────────────────────────────────────────────
+
+    /**
+     * Orders the BDCourier check held (App\Support\OrderScreening). Each one
+     * is a customer waiting on a decision only an administrator can make, so
+     * each gets its own line until it is approved or rejected.
+     */
+    protected function heldOrders(): array
+    {
+        return $this->guard(fn () => Order::awaitingApproval()
+            ->oldest('held_at')->limit(self::PER_SOURCE)
+            ->get(['id', 'order_number', 'customer_name', 'total', 'held_at', 'hold_reason', 'hold_meta'])
+            ->map(fn ($o) => $this->alert(
+                "order.held.{$o->order_number}", 'held', 'urgent',
+                "Order {$o->order_number} needs your approval · ".money($o->total),
+                $o->customer_name.': '.app(\App\Support\OrderScreening::class)->describe($o->hold_reason, (array) $o->hold_meta).'.',
+                route('admin.orders.held'), $o->held_at,
+            ))->all());
+    }
 
     protected function newOrders(): array
     {
