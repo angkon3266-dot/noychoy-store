@@ -22,6 +22,7 @@ class AccountController extends Controller
     {
         $customer = $this->customer();
         $orders = $customer->orders()->with('shipment')->latest()->take(5)->get();
+        $waiting = $customer->orders()->where('is_held', true)->where('status', \App\Models\Order::HELD);
 
         $memberPercent = member_pricing()->basePercent();
         $memberSaved = (float) $customer->orders()->sum('member_discount');
@@ -33,8 +34,11 @@ class AccountController extends Controller
             'pageTitle' => 'My Account',
             'customer' => [
                 'name' => $customer->name,
-                'totalOrders' => $customer->total_orders,
-                'totalSpentText' => money($customer->total_spent),
+                // Plus any order of hers held for approval (OrderScreening):
+                // it is in her list below, and the rollups leave it out until
+                // it is approved — "0 orders" above one order gave it away.
+                'totalOrders' => $customer->total_orders + (clone $waiting)->count(),
+                'totalSpentText' => money($customer->total_spent + (float) (clone $waiting)->sum('total')),
             ],
             'stats' => [
                 'loved' => $customer->loves()->count(),

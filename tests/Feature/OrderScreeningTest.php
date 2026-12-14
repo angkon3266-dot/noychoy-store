@@ -214,6 +214,20 @@ class OrderScreeningTest extends TestCase
         Queue::assertPushed(RecheckHeldOrder::class, 1);
     }
 
+    public function test_a_slow_lookup_is_described_by_the_wait_checkout_really_gave_it(): void
+    {
+        $service = new class extends \App\Services\BdCourierService
+        {
+            public function say(float $elapsed, ?int $timeout): string
+            {
+                return $this->transportError($elapsed, $timeout);
+            }
+        };
+
+        $this->assertStringContainsString('within 12 seconds', $service->say(11.5, OrderScreening::CHECKOUT_TIMEOUT_SECONDS));
+        $this->assertStringContainsString('within 60 seconds', $service->say(59.0, null));
+    }
+
     public function test_the_second_try_records_the_order_when_the_number_passes(): void
     {
         Http::fake(['api.bdcourier.com/*' => Http::response('', 500)]);
@@ -308,10 +322,114 @@ class OrderScreeningTest extends TestCase
         $this->assertSame(5, (int) $product->fresh()->stock_quantity);
         Queue::assertNotPushed(SendOrderPlacedEffects::class);
 
-        // Deciding twice does nothing.
+        // Deciding twice does nothing — and says so, rather than a 404.
         $this->actingAs($this->admin())
             ->post(route('admin.orders.held.approve', $held->id))
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertSame('cancelled', Order::withHeld()->firstOrFail()->status);
+        $this->assertSame(5, (int) $product->fresh()->stock_quantity);
+
+        // An order that was never held is not this screen's to decide.
+        $plain = Order::create([
+            'order_number' => '29002', 'customer_name' => 'A', 'customer_phone' => '01711111111',
+            'shipping_address' => 'X', 'subtotal' => 100, 'shipping_cost' => 0, 'discount' => 0,
+            'total' => 100, 'payment_method' => 'cod', 'payment_status' => 'unpaid',
+            'status' => 'processing', 'source' => 'web',
+        ]);
+        $this->actingAs($this->admin())
+            ->post(route('admin.orders.held.reject', $plain->id))
             ->assertNotFound();
+    }
+
+    public function test_rejecting_gives_back_the_wallet_credit_the_order_spent(): void
+    {
+        Queue::fake();
+        $this->fakeApi(12, 58.3);
+        $wallets = app(\App\Services\WalletService::class);
+        $wallets->adjust('01870620635', 300, 'Gift');
+
+        $this->post('/cart/add/'.$this->product()->slug, ['qty' => 1])->assertRedirect();
+        $this->post('/checkout', [
+            'name' => 'Kazi Rahat', 'phone' => '01870620635',
+            'address' => '123 Road, Dhaka', 'is_inside_dhaka' => 1, 'use_wallet' => 1,
+        ])->assertRedirect();
+
+        $held = Order::awaitingApproval()->firstOrFail();
+        $this->assertSame(300.0, (float) $held->wallet_amount);
+        $this->assertSame(0.0, $wallets->balanceFor('01870620635'));
+
+        $this->actingAs($this->admin())->post(route('admin.orders.held.reject', $held->id))->assertRedirect();
+
+        $this->assertSame(300.0, $wallets->balanceFor('01870620635'));
+        $this->assertNotNull(Order::withHeld()->firstOrFail()->wallet_refunded_at);
+    }
+
+    public function test_approving_dates_the_customers_last_order(): void
+    {
+        Queue::fake();
+        $this->fakeApi(12, 58.3);
+        $this->checkout();
+        $held = Order::awaitingApproval()->firstOrFail();
+        $this->assertNull(Customer::where('phone', '01870620635')->value('last_order_at'));
+
+        $this->actingAs($this->admin())->post(route('admin.orders.held.approve', $held->id))->assertRedirect();
+
+        $customer = Customer::where('phone', '01870620635')->firstOrFail();
+        $this->assertSame(1, (int) $customer->total_orders);
+        $this->assertTrue($customer->last_order_at->equalTo($held->created_at));
+    }
+
+    public function test_rejecting_takes_away_the_customer_row_the_checkout_made(): void
+    {
+        Queue::fake();
+        $this->fakeApi(12, 58.3);
+
+        // A number the shop has never seen: the row exists only for this order.
+        $this->checkout('01870620635');
+        $new = Order::awaitingApproval()->firstOrFail();
+        $this->assertTrue(Customer::where('phone', '01870620635')->exists());
+        $this->actingAs($this->admin())->post(route('admin.orders.held.reject', $new->id))->assertRedirect();
+        $this->assertFalse(Customer::where('phone', '01870620635')->exists());
+        $this->assertNull(Order::withHeld()->findOrFail($new->id)->customer_id);
+
+        // A customer who was here before keeps her row, whatever is rejected.
+        $known = Customer::create(['name' => 'Old Friend', 'phone' => '01712345678']);
+        $this->checkout('01712345678');
+        $again = Order::awaitingApproval()->firstOrFail();
+        $this->actingAs($this->admin())->post(route('admin.orders.held.reject', $again->id))->assertRedirect();
+        $this->assertTrue($known->fresh()->exists);
+    }
+
+    public function test_a_waiting_order_goes_on_naming_the_rule_it_was_held_under(): void
+    {
+        Queue::fake();
+        $this->fakeApi(60, 95);
+        $this->checkout();
+        $held = Order::awaitingApproval()->firstOrFail();
+        $this->assertSame(['min_parcels' => 70, 'min_success' => 80], array_map('intval', $held->hold_meta['rule']));
+
+        // The owner lowers the number afterwards; this order was held at 70.
+        Setting::put(OrderScreening::SETTING, ['enabled' => true, 'min_parcels' => 50, 'min_success' => 80]);
+
+        $this->actingAs($this->admin())->get(route('admin.orders.held'))
+            ->assertOk()
+            ->assertSee('60 parcels on record (needs more than 70)');
+    }
+
+    public function test_a_signed_in_shopper_sees_her_waiting_order_in_her_own_figures(): void
+    {
+        Queue::fake();
+        $this->fakeApi(12, 58.3);
+        $customer = Customer::create(['name' => 'Kazi Rahat', 'phone' => '01870620635', 'password' => 'secret-pass']);
+
+        $this->actingAs($customer, 'customer');
+        $this->checkout('01870620635');
+        $this->assertSame(0, (int) $customer->fresh()->total_orders);
+
+        $this->get(route('account'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('customer.totalOrders', 1));
     }
 
     public function test_only_an_administrator_can_see_or_decide_held_orders(): void

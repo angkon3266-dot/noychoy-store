@@ -70,4 +70,16 @@ class MiniCartQuantityTest extends TestCase
         // A pre-order sells past zero on purpose.
         $this->assertNull($items[1]['max_qty']);
     }
+
+    public function test_a_line_that_sold_out_since_says_so(): void
+    {
+        $ring = $this->product(['slug' => 'last-one', 'stock_quantity' => 1]);
+        $this->postJson('/cart/add/'.$ring->slug, ['qty' => 1])->assertOk()->assertJsonPath('items.0.max_qty', 1);
+
+        // Someone else bought it while it sat in this bag.
+        $ring->update(['stock_quantity' => 0]);
+
+        // Not "Only 1 in stock": there are none.
+        $this->getJson('/cart/mini')->assertOk()->assertJsonPath('items.0.max_qty', 0);
+    }
 }

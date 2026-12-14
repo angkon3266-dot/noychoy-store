@@ -114,6 +114,7 @@ class OrderScreening
                 'reason' => self::UNCHECKED,
                 'summary' => null,
                 'error' => (string) ($result['error'] ?? 'BDCourier did not answer.'),
+                'rule' => $this->rule(),
             ];
         }
 
@@ -139,13 +140,28 @@ class OrderScreening
             default => null,
         };
 
-        return ['hold' => $reason !== null, 'reason' => $reason, 'summary' => $summary, 'error' => null];
+        return ['hold' => $reason !== null, 'reason' => $reason, 'summary' => $summary, 'error' => null, 'rule' => $this->rule()];
+    }
+
+    /**
+     * The numbers an order was judged by, kept on the order (hold_meta.rule):
+     * the approval screen must go on saying "needs more than 70" for an order
+     * held at 70 after the owner has moved the number to 50.
+     *
+     * @return array{min_parcels: int, min_success: float}
+     */
+    public function rule(): array
+    {
+        $settings = $this->settings();
+
+        return ['min_parcels' => $settings['min_parcels'], 'min_success' => $settings['min_success']];
     }
 
     /** The reason, as the approval screen says it. */
     public function describe(?string $reason, array $meta = []): string
     {
-        $settings = $this->settings();
+        // The rule the order was held under, when it was kept; today's otherwise.
+        $settings = array_merge($this->rule(), array_filter((array) ($meta['rule'] ?? []), 'is_numeric'));
         $summary = (array) ($meta['summary'] ?? []);
         $parcels = (int) ($summary['total_parcel'] ?? 0);
         $ratio = rtrim(rtrim(number_format((float) ($summary['success_ratio'] ?? 0), 1), '0'), '.');
@@ -153,7 +169,7 @@ class OrderScreening
         return match ($reason) {
             self::NO_HISTORY => 'No courier history on this number',
             self::FEW_PARCELS => $parcels.' parcel'.($parcels === 1 ? '' : 's').' on record (needs more than '.$settings['min_parcels'].')',
-            self::LOW_SUCCESS => $ratio.'% of '.$parcels.' parcels accepted (needs '.rtrim(rtrim(number_format($settings['min_success'], 1), '0'), '.').'%)',
+            self::LOW_SUCCESS => $ratio.'% of '.$parcels.' parcels accepted (needs '.rtrim(rtrim(number_format((float) $settings['min_success'], 1), '0'), '.').'%)',
             self::UNCHECKED => 'BDCourier could not be asked'.(filled($meta['error'] ?? null) ? ': '.$meta['error'] : ''),
             default => 'Held for review',
         };

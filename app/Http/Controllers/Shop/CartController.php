@@ -256,7 +256,8 @@ class CartController extends Controller
      * drawer's quantity buttons (owner, 2026-12-14: quantities are changed in
      * the drawer now). The rules are checkout's own (PlaceOrder::validateLines):
      * a variant is limited by its stock, a product by its stock when stock is
-     * tracked, and a pre-order by nothing. A line with no limit is left out.
+     * tracked, and a pre-order by nothing. A line with no limit is left out;
+     * 0 is a line that has sold out since it went in the bag.
      *
      * @return array<string, int>
      */
@@ -281,9 +282,9 @@ class CartController extends Controller
             $variant = $item['variant_id'] ? $variants->get($item['variant_id']) : null;
 
             if ($variant) {
-                $ceilings[$item['key']] = max(1, min(99, (int) $variant->stock_quantity));
+                $ceilings[$item['key']] = max(0, min(99, (int) $variant->stock_quantity));
             } elseif ($product->manage_stock) {
-                $ceilings[$item['key']] = max(1, min(99, (int) $product->stock_quantity));
+                $ceilings[$item['key']] = max(0, min(99, (int) $product->stock_quantity));
             }
         }
 

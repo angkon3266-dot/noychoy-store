@@ -261,7 +261,7 @@ class BdCourierService
     protected function transportError(float $elapsed, ?int $timeout = null): string
     {
         return $elapsed >= ($timeout ?? self::TIMEOUT_SECONDS) - 2
-            ? 'BDCourier did not answer within '.self::TIMEOUT_SECONDS.' seconds. It is being slow rather than down — try that number again.'
+            ? 'BDCourier did not answer within '.($timeout ?? self::TIMEOUT_SECONDS).' seconds. It is being slow rather than down — try that number again.'
             : 'Could not reach BDCourier. Please try again.';
     }
 

@@ -8,7 +8,6 @@ import LadderRow from '../Shared/LadderRow';
 import OfferCountdown from '../Shared/OfferCountdown';
 import SizeFinder from '../Shared/SizeFinder';
 import PieceCard from '../Shared/PieceGuide';
-import StyleGuide from '../Shared/StyleGuide';
 import { useCart } from '../Shared/CartContext';
 import { csrf, fetchJson, money, newEventId } from '../Shared/format';
 import { ordinal, rewardLabel, rewardPhrase, t } from '../Shared/i18n';
@@ -80,14 +79,15 @@ export default function Product(props) {
                 </div>
             </div>
 
-            {/* Order (owner, 2026-12-14): this piece's own design line and
-                "How to style it" — the Details moved up into the card beside
-                the buy button — then any story rows the owner gave their own
-                picture, then Description / Care instructions / Reviews as
-                tabs, then more to look at. The product video is a gallery
-                card. "Frequently bought together" lives in the bag
-                (MiniCart's "Pairs beautifully with"). */}
-            <StyleGuide style={product.style} story={product.guide?.story} />
+            {/* Order (owner, 2026-12-14): this piece's own design line — the
+                Details moved up into the card beside the buy button — then
+                any story rows the owner gave their own picture, then
+                Description / Care instructions / Reviews as tabs, then more
+                to look at. The product video is a gallery card. "Frequently
+                bought together" lives in the bag (MiniCart's "Pairs
+                beautifully with"). "How to style it" stood here for a day and
+                the owner took it off every product the same evening. */}
+            <DesignLine story={product.guide?.story} />
             <StorySections sections={product.sections} name={product.name} />
             <InfoTabs {...props} tab={tab} setTab={setTab} writeOpen={writeOpen} setWriteOpen={setWriteOpen} />
             <CardStrip title="You may also like" products={props.related} cols="grid-cols-2 md:grid-cols-3 lg:grid-cols-5" />
@@ -677,13 +677,9 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 2026). They were a row of three words under the stars — Love,
                 Share, Drop a hint — and the owner found it busy; Share went,
                 and the hint got words that say what it is for. */}
-            {/* With "আরও জানুন" added (Dec 2026) a phone has no room left for
-                the category beside the buttons — it shrank to "BR…" — so on a
-                phone it steps aside; the breadcrumb above already names it. */}
             <div className="mb-4 flex items-center justify-between gap-3">
-                {product.category ? <p className={`eyebrow min-w-0 truncate ${product.style ? 'hidden sm:block' : ''}`}>{product.category.name}</p> : <span />}
-                <div className={`-my-2 flex shrink-0 items-center gap-1 ${product.style ? '-ml-0.5 sm:ml-0 -mr-2' : '-mr-2'}`}>
-                    {product.style && <MoreAbout lang={lang} />}
+                {product.category ? <p className="eyebrow min-w-0 truncate">{product.category.name}</p> : <span />}
+                <div className="-my-2 -mr-2 flex shrink-0 items-center gap-1">
                     <GiftAsk product={product} storeName={chrome?.storeName} lang={lang} />
                     <LoveButton url={product.love_url} loved={loved} count={lovesCount} />
                 </div>
@@ -1027,33 +1023,18 @@ const RulerGlyph = ({ className }) => (
  * ours is involved and nothing is sent until they press send.
  */
 /**
- * "Style tips" beside "Ask for it as a gift": one tap down to "How to style
- * it". It was "আরও জানুন" / "Learn more" (owner, 2026-12-01), leading to the
- * stone, metal and finish tiles; those are the card in the buy box since
- * 2026-12-14, and the styling notes took their place under the gallery.
+ * The piece's own design line, large, under the gallery — always English
+ * (owner, 2026-12-01: "keep this part english everywhere"). Nothing when the
+ * piece has none.
  */
-function MoreAbout({ lang }) {
-    const bn = lang === 'bn';
-    const go = () => {
-        const target = document.getElementById('style-it');
-        if (!target) return;
-        const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-        target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
-        // Focus follows, for keyboard and screen-reader users, without a second jump.
-        document.getElementById('style-title')?.focus({ preventScroll: true });
-    };
-
+function DesignLine({ story }) {
+    if (!story) return null;
     return (
-        <button
-            type="button"
-            onClick={go}
-            lang={bn ? 'bn' : undefined}
-            title={bn ? 'কীভাবে পরবেন, কীসের সাথে মানাবে' : 'See how to style it'}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink-900/10 px-3 text-xs font-medium text-ink-800 hover:border-ink-900/30 hover:text-ink-900 transition"
-        >
-            <Icon name="sparkle" className="w-4 h-4" strokeWidth={1.6} />
-            <span>{bn ? 'স্টাইল টিপস' : 'Style tips'}</span>
-        </button>
+        <section className="mt-14 sm:mt-20 max-w-3xl" aria-label={story.heading || 'The design'}>
+            <p className="eyebrow">Know your piece</p>
+            <h2 lang="en" className="display text-[2rem] sm:text-[2.6rem] leading-[1.15] mt-2">{story.heading || 'The design'}</h2>
+            {story.body && <p lang="en" className="mt-3 text-base leading-[1.75] text-ink-900/75 whitespace-pre-line">{story.body}</p>}
+        </section>
     );
 }
 

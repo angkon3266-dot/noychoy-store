@@ -290,6 +290,10 @@ class PlaceOrder
                 'hold_meta' => $screen['hold'] ? [
                     'summary' => $screen['summary'],
                     'error' => $screen['error'],
+                    'rule' => $screen['rule'] ?? null,
+                    // This checkout made the customer row: a rejection takes
+                    // it away again (TransitionOrderStatus::resolveHold).
+                    'new_customer' => (bool) $customer->wasRecentlyCreated,
                     'context' => $context,
                 ] : null,
                 'coupon_code' => $coupon?->code,

@@ -85,10 +85,6 @@ class ProductPageData
                 // details card, PieceCard), plus the
                 // piece's own design line (PieceGuide). Null when it has neither.
                 'guide' => $guide,
-                // "How to style it" under the gallery: outfit, pairing, colour
-                // and occasion notes worked out from the piece's type, stone
-                // and finish (StyleGuide). Null when the type is not known.
-                'style' => StyleGuide::for($product),
                 'available' => $product->isAvailable(),
                 'preorder' => $preorder ? [
                     'note' => $product->preorder_note ?: 'Reserve yours now — booked items ship within about 2 weeks.',

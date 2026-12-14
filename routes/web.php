@@ -214,8 +214,11 @@ Route::get('/cart/ladder-quote', LadderQuoteController::class)
 // carrier NAT full of them, gets near it, while a script flooding fake
 // cash-on-delivery orders still stops. The lock above stops a double order.
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
+// 40 s: placing an order now asks BDCourier first and waits up to twelve
+// seconds for it (OrderScreening). At 15 the lock could lapse mid-order and
+// let a second press through beside the first.
 Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store')
-    ->middleware('throttle:120,1')->block(15, 20);
+    ->middleware('throttle:120,1')->block(40, 45);
 Route::post('/checkout/lead', [LeadController::class, 'capture'])->name('checkout.lead')
     ->middleware('throttle:120,1')->block(15, 20);
 // The spin wheel holds the session like the two above: a double tap must

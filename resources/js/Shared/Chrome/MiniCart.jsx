@@ -116,7 +116,11 @@ export default function MiniCart() {
                                         Remove
                                     </button>
                                 </div>
-                                {item.max_qty != null && item.qty >= item.max_qty && <p className="mt-1 text-[11px] text-ink-700/70">Only {item.max_qty} in stock</p>}
+                                {item.max_qty != null && item.qty >= item.max_qty && (
+                                    <p className={`mt-1 text-[11px] ${item.max_qty === 0 ? 'font-medium text-danger-600' : 'text-ink-700/70'}`}>
+                                        {item.max_qty === 0 ? 'Sold out — please remove it' : `Only ${item.max_qty} in stock`}
+                                    </p>
+                                )}
                             </div>
                         </div>
                     ))}

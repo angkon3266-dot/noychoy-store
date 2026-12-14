@@ -147,7 +147,9 @@ class SendOrderPlacedEffects implements ShouldQueue
                 // still get through, and say so out loud.
                 if (! ($result['ok'] ?? false)) {
                     Cache::forget($key);
-                    Log::warning('Meta CAPI Purchase did not land; guard released so it can be resent.', [
+                    // error, not warning: production logs nothing lower, and
+                    // this is a sale Meta never heard about.
+                    Log::error('Meta CAPI Purchase did not land; guard released so it can be resent.', [
                         'order' => $order->order_number,
                         'status' => $result['status'] ?? null,
                         'error' => $result['error'] ?? null,

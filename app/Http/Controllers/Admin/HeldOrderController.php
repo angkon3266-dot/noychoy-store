@@ -74,7 +74,9 @@ class HeldOrderController extends Controller
     {
         $this->authorizeAdmin($request);
 
-        $order = Order::awaitingApproval()->findOrFail($held);
+        // Any order that was ever held: one already decided (a second click,
+        // another tab) is answered below rather than with a 404.
+        $order = Order::withHeld()->whereNotNull('held_at')->findOrFail($held);
         $done = $transition->resolveHold($order, $approve, $request->user()->name);
         Cache::forget('admin.alerts.v1');
 

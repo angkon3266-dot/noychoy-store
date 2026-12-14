@@ -58,7 +58,7 @@ class RecheckHeldOrder implements ShouldQueue
         if ($verdict['hold']) {
             $order->update([
                 'hold_reason' => $verdict['reason'],
-                'hold_meta' => ['summary' => $verdict['summary'], 'error' => null] + (array) $order->hold_meta,
+                'hold_meta' => ['summary' => $verdict['summary'], 'error' => null, 'rule' => $verdict['rule']] + (array) $order->hold_meta,
             ]);
             \Illuminate\Support\Facades\Cache::forget('admin.alerts.v1');
 

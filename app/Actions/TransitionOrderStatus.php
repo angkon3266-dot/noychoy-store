@@ -106,13 +106,66 @@ class TransitionOrderStatus
         );
 
         if ($approve) {
-            \App\Jobs\SendOrderPlacedEffects::dispatch(
-                $order->fresh(),
-                (array) ($order->hold_meta['context'] ?? []),
-            );
+            // A held order never stamped the customer's last order (PlaceOrder
+            // skips the rollups), and the recount on the way out of "held"
+            // only does the two totals: without this a first-time buyer had
+            // one order and no last-order date, so she fell out of every
+            // recency segment and straight into "lapsed" coupons.
+            $customer = $order->customer()->first();
+            if ($customer && $order->created_at && ($customer->last_order_at === null || $customer->last_order_at->lt($order->created_at))) {
+                $customer->forceFill(['last_order_at' => $order->created_at])->saveQuietly();
+            }
+
+            // Meta refuses an event dated more than seven days back. The
+            // checkout's own moment is the honest one, so it is kept while it
+            // is still accepted; an approval later than that is dated now
+            // rather than lost.
+            $context = (array) ($order->hold_meta['context'] ?? []);
+            if (isset($context['time']) && (int) $context['time'] < now()->subDays(6)->getTimestamp()) {
+                $context['time'] = now()->getTimestamp();
+            }
+
+            \App\Jobs\SendOrderPlacedEffects::dispatch($order->fresh(), $context);
+        } else {
+            $this->forgetCustomerOfRejectedHold($order);
         }
 
         return true;
+    }
+
+    /**
+     * A rejected held order was the only thing its customer row existed for:
+     * the checkout made the row (hold_meta.new_customer), and the order is now
+     * hidden for good. Left behind, the number sat in Admin → Customers with
+     * no orders, in the "new customers" count and in every "has not ordered
+     * yet" segment — a fake buyer, on the marketing lists.
+     *
+     * Only ever a row with nothing else to its name: no account, no points,
+     * no other order of any kind. Anything in doubt is left alone.
+     */
+    protected function forgetCustomerOfRejectedHold(Order $order): void
+    {
+        try {
+            if (! ($order->hold_meta['new_customer'] ?? false)) {
+                return;
+            }
+
+            $customer = $order->customer()->first();
+            if (! $customer
+                || filled($customer->getRawOriginal('password')) || filled($customer->google_id)
+                || (int) $customer->points !== 0 || (int) $customer->points_lifetime !== 0
+                || Order::withoutGlobalScopes()->where('customer_id', $customer->id)->whereKeyNot($order->getKey())->exists()) {
+                return;
+            }
+
+            // Not through the foreign key alone: SQLite only nulls it when
+            // foreign keys are switched on.
+            Order::withoutGlobalScopes()->whereKey($order->getKey())->update(['customer_id' => null]);
+            $order->setAttribute('customer_id', null)->syncOriginalAttribute('customer_id');
+            $customer->delete();
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** handle()'s work, on a freshly locked order. */

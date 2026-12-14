@@ -160,7 +160,10 @@ class WalletService
     public function refundForOrder(Order $order): ?WalletTransaction
     {
         return DB::transaction(function () use ($order) {
-            $order = Order::whereKey($order->id)->lockForUpdate()->first();
+            // withHeld(): a rejected held order stays hidden (Order's
+            // "recorded" scope), and the plain query found nothing here — so
+            // the credit it had spent was never given back.
+            $order = Order::withHeld()->whereKey($order->id)->lockForUpdate()->first();
             $amount = round((float) ($order?->wallet_amount ?? 0), 2);
 
             if (! $order || $amount <= 0 || $order->wallet_refunded_at !== null) {

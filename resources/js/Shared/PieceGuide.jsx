@@ -12,9 +12,8 @@ import { trapTab } from './focusTrap';
  * the product's Details became a row of tap-to-explain tiles under the gallery
  * ("Know your piece"). On 2026-12-14 the moissanite pieces got a compact card
  * in the buy box, the owner liked it ("do this for all the product listed in
- * the store and for future products too"), and the tiles gave way to "How to
- * style it" (Shared/StyleGuide.jsx). So the card is where the Details live
- * now, and a row whose material has a note (config/jewelry_guide.php) is a
+ * the store and for future products too"), and the tiles went. So the card is
+ * where the Details live now, and a row whose material has a note (config/jewelry_guide.php) is a
  * button that opens the same explainer the tiles did: what it is, why
  * jewellers use it, how hard the stone is beside diamond and glass, how to
  * look after it.

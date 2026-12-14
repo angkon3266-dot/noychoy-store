@@ -158,17 +158,31 @@ export function CartProvider({ children }) {
         }
     }, [apply, showToast, props]);
 
+    /**
+     * Changes made in the drawer go to the server one after another. Each one
+     * reads the session's cart, changes it and writes it back, and nothing
+     * holds the session between them: "+" on one line and "+" on the next,
+     * sent side by side, each wrote back the cart it had read and one of the
+     * two taps was lost. A failed change does not stop the ones behind it.
+     */
+    const cartQueue = useRef(Promise.resolve());
+    const inTurn = useCallback((work) => {
+        const run = cartQueue.current.then(work, work);
+        cartQueue.current = run.catch(() => {});
+        return run;
+    }, []);
+
     const remove = useCallback(async (key) => {
         try {
-            apply(await fetchJson('/cart/remove', {
+            apply(await inTurn(() => fetchJson('/cart/remove', {
                 method: 'DELETE',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ key }),
-            }));
+            })));
         } catch (e) {
             refresh();
         }
-    }, [apply, refresh]);
+    }, [apply, refresh, inTurn]);
 
     /**
      * Change a line's quantity from the drawer (owner, 2026-12-14: "when I
@@ -184,18 +198,18 @@ export function CartProvider({ children }) {
         // Show it at once; the server's answer replaces it a moment later.
         setItems((list) => (qty <= 0 ? list.filter((i) => i.key !== key) : list.map((i) => (i.key === key ? { ...i, qty, pending: true } : i))));
         try {
-            apply(await fetchJson('/cart/update', {
+            apply(await inTurn(() => fetchJson('/cart/update', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ key, qty: Math.max(0, Math.min(99, qty)) }),
-            }));
+            })));
         } catch (e) {
             showToast('Could not update the bag — please try again.');
             refresh();
         } finally {
             qtyBusy.current.delete(key);
         }
-    }, [apply, refresh, showToast]);
+    }, [apply, refresh, showToast, inTurn]);
 
     const openDrawer = useCallback(() => {
         cartTrigger.current = document.activeElement;
