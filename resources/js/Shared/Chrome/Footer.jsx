@@ -73,6 +73,7 @@ export default function Footer({ minimal = false }) {
                             <ul className="flex flex-col gap-[9px]">
                                 {urls.shop && <li><SmartLink href={urls.shop} className={link}>All jewelry</SmartLink></li>}
                                 {urls.bestSellers && <li><SmartLink href={urls.bestSellers} className={link}>Best sellers</SmartLink></li>}
+                                {urls.shop && <li><SmartLink href={`${urls.shop}?sort=new`} className={link}>New arrivals</SmartLink></li>}
                                 {(footer.categories || []).map((cat) => (
                                     <li key={cat.url}><SmartLink href={cat.url} className={link}>{cat.name}</SmartLink></li>
                                 ))}

@@ -164,6 +164,44 @@ class HomeSignatureDesignTest extends TestCase
         $this->assertSame('NoyChoy.Com', Setting::get('theme')['footer_brand']);
     }
 
+    public function test_new_arrivals_move_after_best_sellers_and_reach_the_page(): void
+    {
+        $this->seedStore();
+        Setting::put('theme', ['homepage_template' => 'signature']);
+        Setting::put('home_content', [
+            'show_new_arrivals' => true,
+            'new_arrivals_title' => 'New Arrival Products',
+            'section_order' => ['ribbon', 'categories', 'best', 'spotlight', 'reviews', 'new'],
+        ]);
+        $migration = require database_path('migrations/2026_12_14_100300_put_new_arrivals_after_best_sellers.php');
+
+        $migration->up();
+        $home = Setting::get('home_content');
+        $this->assertSame(['ribbon', 'categories', 'best', 'new', 'spotlight', 'reviews'], $home['section_order']);
+        $this->assertSame('New arrivals', $home['new_arrivals_title']);
+        Cache::flush();
+        $this->get('/')->assertInertia(fn (Assert $page) => $page
+            ->where('newArrivals.show', true)
+            ->where('newArrivals.title', 'New arrivals')
+            ->has('newArrivals.cards', 4)
+        );
+
+        $migration->up();   // running twice changes nothing
+        $this->assertSame(['ribbon', 'categories', 'best', 'new', 'spotlight', 'reviews'], Setting::get('home_content')['section_order']);
+
+        $migration->down();
+        $home = Setting::get('home_content');
+        $this->assertSame('new', last($home['section_order']));
+        $this->assertSame('New Arrival Products', $home['new_arrivals_title']);
+    }
+
+    public function test_an_owner_title_for_new_arrivals_is_kept(): void
+    {
+        Setting::put('home_content', ['new_arrivals_title' => 'Fresh in', 'section_order' => ['best', 'new']]);
+        (require database_path('migrations/2026_12_14_100300_put_new_arrivals_after_best_sellers.php'))->up();
+        $this->assertSame('Fresh in', Setting::get('home_content')['new_arrivals_title']);
+    }
+
     public function test_the_migration_leaves_a_store_on_another_design_alone(): void
     {
         Setting::put('theme', ['homepage_template' => 'editorial']);

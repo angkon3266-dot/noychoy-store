@@ -254,10 +254,10 @@ function SgCard({ p }) {
     );
 }
 
-export function SgProducts({ section, num, tint = true }) {
+export function SgProducts({ section, num, tint = true, id }) {
     const cards = (section.cards || []).slice(0, 4);
     return (
-        <section className={`${tint ? 'bg-[#f2eadf]' : 'bg-[#fcfaf6]'} pt-10 pb-11 lg:pt-[61px] lg:pb-[66px]`}>
+        <section id={id} className={`scroll-mt-24 ${tint ? 'bg-[#f2eadf]' : 'bg-[#fcfaf6]'} pt-10 pb-11 lg:pt-[61px] lg:pb-[66px]`}>
             <div className={`${wrap} flex flex-col gap-6 lg:gap-[30px]`}>
                 <Heading num={num} eyebrow={section.eyebrow} title={section.title} link={section.link} linkLabel={section.linkLabel || 'View all'} />
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
@@ -377,15 +377,16 @@ export function SgReviews({ reviews, section = {} }) {
 }
 
 /* ── The page ─────────────────────────────────────────────────────────────── */
-const NUMBERED = ['categories', 'best', 'spotlight', 'occasions'];
+const NUMBERED = ['categories', 'best', 'new', 'spotlight', 'occasions'];
 
 export default function SignatureHome({ props, keys, blockById }) {
-    const { hero, occasions, bestSellers, categoriesSection, reviews, reviewsSection, pickedForYou, recentlyViewed, spotlight } = props;
+    const { hero, occasions, bestSellers, newArrivals, categoriesSection, reviews, reviewsSection, pickedForYou, recentlyViewed, spotlight } = props;
 
     // Which sections actually have something to show.
     const visible = {
         categories: !!(categoriesSection?.show && categoriesSection.items?.length),
         best: !!(bestSellers?.show && bestSellers.cards?.length),
+        new: !!(newArrivals?.show && newArrivals.cards?.length),
         spotlight: !!(spotlight?.show && (spotlight.image || spotlight.video)),
         occasions: !!(occasions?.show && occasions.items?.some((o) => o.label)),
         reviews: reviewsSection?.show !== false && reviews?.length > 0,
@@ -396,10 +397,11 @@ export default function SignatureHome({ props, keys, blockById }) {
     const numbers = {};
     keys.filter((k) => NUMBERED.includes(k) && visible[k]).forEach((k, n) => { numbers[k] = n + 1; });
 
-    // The three links under the hero: best sellers, the spotlit collection
-    // and the gift guide — each only when it has somewhere to go.
+    // The links under the hero: best sellers, new arrivals, the spotlit
+    // collection and the gift guide — each only when it has somewhere to go.
     const shortcuts = [
         visible.best || bestSellers?.link ? { label: 'Best sellers', href: bestSellers?.link || '/best-sellers' } : null,
+        visible.new ? { label: 'New arrivals', href: '#sg-new' } : null,
         visible.spotlight ? { label: 'Collections', href: '#sg-collection' } : null,
         visible.occasions ? { label: 'Gifts', href: '#sg-gifts' } : null,
     ].filter(Boolean);
@@ -407,6 +409,8 @@ export default function SignatureHome({ props, keys, blockById }) {
     const sections = {
         categories: () => <SgCategories section={categoriesSection} num={numbers.categories} />,
         best: () => <SgProducts section={bestSellers} num={numbers.best} />,
+        // Cream, so it doesn't run into the sand best-sellers band above it.
+        new: () => <SgProducts id="sg-new" section={newArrivals} num={numbers.new} tint={false} />,
         spotlight: () => <SgSpotlight spot={spotlight} num={numbers.spotlight} />,
         occasions: () => <SgGifting section={occasions} num={numbers.occasions} />,
         reviews: () => <SgReviews reviews={reviews} section={reviewsSection} />,
