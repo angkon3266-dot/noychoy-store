@@ -147,6 +147,23 @@ class HomeSignatureDesignTest extends TestCase
         $this->assertSame([['image' => 'hero/old.webp', 'link' => '/shop']], Setting::get('home_content')['hero_slides']);
     }
 
+    public function test_the_header_and_footer_settings_take_the_figma_values_only_where_unchanged(): void
+    {
+        Setting::put('theme', ['homepage_template' => 'signature', 'announcement_bg' => '#B08768', 'announcement_color' => '#123456', 'footer_brand' => 'NoyChoy.Com']);
+        $migration = require database_path('migrations/2026_12_14_100200_apply_figma_header_footer_settings.php');
+
+        $migration->up();
+        $theme = Setting::get('theme');
+        $this->assertSame('#17283d', $theme['announcement_bg']);
+        $this->assertSame('#123456', $theme['announcement_color']);   // the owner's own colour stays
+        $this->assertSame('NoyChoy', $theme['footer_brand']);
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->where('chrome.footer.brand', 'NoyChoy'));
+
+        $migration->down();
+        $this->assertSame('#b08768', Setting::get('theme')['announcement_bg']);
+        $this->assertSame('NoyChoy.Com', Setting::get('theme')['footer_brand']);
+    }
+
     public function test_the_migration_leaves_a_store_on_another_design_alone(): void
     {
         Setting::put('theme', ['homepage_template' => 'editorial']);

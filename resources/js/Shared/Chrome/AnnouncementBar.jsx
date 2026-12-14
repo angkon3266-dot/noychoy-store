@@ -12,15 +12,15 @@ export default function AnnouncementBar({ config }) {
                     <span className="announce-item">
                         {config.link ? <a href={config.link} className="hover:underline">{m}</a> : m}
                     </span>
-                    <span className="announce-sep" aria-hidden="true">✦</span>
+                    <span className="announce-sep" aria-hidden="true">·</span>
                 </span>
             ))}
         </div>
     );
 
     return (
-        <div className="announce-bar relative text-xs" style={{ background: config.bg, color: config.color }}>
-            <div className="announce-marquee py-2">
+        <div className="announce-bar relative font-sans text-[12px] leading-[17px] tracking-[0.02em]" style={{ background: config.bg, color: config.color }}>
+            <div className="announce-marquee py-[7px]">
                 {track(false)}
                 {track(true)}
             </div>
