@@ -25,9 +25,10 @@ class HomePage
     /**
      * Every design the React homepage renders. They share one data payload and
      * one builder (Admin → Appearance → Homepage) and differ only in how
-     * Home.jsx lays the sections out ("editorial" since 2026-10-28).
+     * Home.jsx lays the sections out ("editorial" since 2026-10-28,
+     * "signature" — the owner's Figma design — since 2026-12-14).
      */
-    public const REACT_TEMPLATES = ['couture', 'editorial'];
+    public const REACT_TEMPLATES = ['couture', 'editorial', 'signature'];
 
     public static function isReact(?string $templateKey = null): bool
     {

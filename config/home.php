@@ -126,6 +126,7 @@ return [
         'show_occasions' => true,
         'occasions_title' => 'Shop by occasion',
         'occasions_subtitle' => 'Who is it for, and what are they celebrating?',
+        'occasions_image' => null,              // Signature design's gift-guide photo; falls back to the first occasion's
         'occasions' => [
             ['label' => 'Eid Gifts', 'tagline' => 'The year’s biggest gifting season', 'link' => null, 'image' => null],
             ['label' => 'Pohela Boishakh', 'tagline' => 'Boishakhi red, white and gold', 'link' => null, 'image' => null],

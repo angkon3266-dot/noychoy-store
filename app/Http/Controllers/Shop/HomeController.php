@@ -165,7 +165,12 @@ class HomeController extends Controller
             // Product cards in the band: the first card's photo instead, at
             // the srcset and sizes HeroProductCard asks for. (The Editorial
             // design keeps its slides.)
-            if (($data['hero']['mode'] ?? null) === 'products' && $key !== 'editorial' && ($card = $data['hero']['cards'][0] ?? null)) {
+            // Signature shows the first slide in its photo panel: half the
+            // width on a computer, the full width on a phone.
+            if ($key === 'signature') {
+                $lcpSizes = '(min-width: 1024px) 50vw, 100vw';
+            }
+            if (($data['hero']['mode'] ?? null) === 'products' && ! in_array($key, ['editorial', 'signature'], true) && ($card = $data['hero']['cards'][0] ?? null)) {
                 $lcpImage = $card['thumb450'] ?: $card['thumb'];
                 $lcpSrcset = $card['srcset'];
                 $lcpSizes = '(min-width: 1536px) 470px, (min-width: 1024px) 420px, (min-width: 640px) 360px, 300px';

@@ -139,6 +139,11 @@ class HomePageData
                 'title' => home_content('occasions_title') ?: 'Shop by occasion',
                 'eyebrow' => home_content('occasions_eyebrow'),
                 'subtitle' => home_content('occasions_subtitle'),
+                // The gift-guide photo of the Signature design: its own
+                // picture, else the first occasion tile's.
+                'image' => ($occasionsImg = theme_asset(home_content('occasions_image'))
+                    ?: theme_asset(collect(home_content('occasions') ?? [])->first(fn ($o) => filled($o['label'] ?? null) && filled($o['image'] ?? null))['image'] ?? null)),
+                'imageSrcset' => image_srcset($occasionsImg),
                 'items' => collect(home_content('occasions') ?? [])
                     ->filter(fn ($o) => filled($o['label'] ?? null))->take(8)->values()
                     ->map(function ($o) {

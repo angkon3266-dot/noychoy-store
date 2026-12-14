@@ -30,6 +30,7 @@
         $designBlurbs = [
             'couture' => 'Split hero with a story-style slideshow, rounded tiles and soft panels.',
             'editorial' => 'A magazine cover hero, giant outlined type, a category index, an editor’s spread and one pull-quote at a time.',
+            'signature' => 'Your Figma design: a navy hero with three shortcuts, category tiles, best sellers, the collection spotlight, a gift guide and two reviews. It shows only those sections (plus Picked for you, Recently viewed and your own sections) — the other bands belong to the other designs.',
         ];
     @endphp
     <x-admin.home-panel title="Design" hint="How the homepage is laid out — the sections below fill it" :home="$home" fixed :open="true" focus="hero">

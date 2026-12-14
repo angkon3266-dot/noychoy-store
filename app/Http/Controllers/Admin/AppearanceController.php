@@ -165,6 +165,7 @@ class AppearanceController extends Controller
             'hero_image' => ['nullable', 'image', 'max:4096'],
             'promise_image' => ['nullable', 'image', 'max:4096'],
             'spotlight_image' => ['nullable', 'image', 'max:4096'],
+            'occasions_image' => ['nullable', 'image', 'max:4096'],
             'spotlight_video' => ['nullable', 'file', 'mimes:mp4,webm,mov,m4v', 'max:51200'],
             'spotlight_stats' => ['nullable', 'array', 'max:8'],
             'spotlight_stats.*.value' => ['nullable', 'string', 'max:16'],
@@ -621,6 +622,18 @@ class AppearanceController extends Controller
             $home['spotlight_image'] = public_url_to_path($spotPick) ?: $fetch($spotPick, 'branding', 1600, 85);
         } elseif ($request->boolean('spotlight_image_cleared')) {
             $home['spotlight_image'] = null;
+        }
+        // The Signature design's gift-guide photo (same upload/library/clear flow).
+        $occPick = trim((string) $request->input('occasions_image_url', ''));
+        if ($request->hasFile('occasions_image')) {
+            if (! empty($home['occasions_image']) && ! str_starts_with($home['occasions_image'], 'http')) {
+                $delete($home['occasions_image']);
+            }
+            $home['occasions_image'] = $dryRun ? null : $optimizer->storeWebp($request->file('occasions_image'), 'branding', 1600, 85);
+        } elseif ($occPick !== '') {
+            $home['occasions_image'] = public_url_to_path($occPick) ?: $fetch($occPick, 'branding', 1600, 85);
+        } elseif ($request->boolean('occasions_image_cleared')) {
+            $home['occasions_image'] = null;
         }
         // The video field works like the picture field: a file from the
         // device, a pick from the media library (or a pasted link), or Remove.

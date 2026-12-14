@@ -59,6 +59,8 @@
             @include('admin.appearance.home._texts', ['fields' => [
                 'occasions_eyebrow' => 'Small label', 'occasions_title' => 'Heading', 'occasions_subtitle' => 'Line under the heading',
             ]])
+            <x-media-field name="occasions_image" :value="theme_asset($home['occasions_image'] ?? null) ?: ''" folder="branding"
+                label="Gift guide picture (Signature design)" help="Landscape, e.g. 1400×950. Shown beside the occasion links. Leave empty to use the first occasion's picture." />
             @php
                 $occasions = collect($home['occasions'] ?? config('home.defaults.occasions', []))->values();
                 // Two spare rows so a new occasion can be added without a code change.

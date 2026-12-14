@@ -6,6 +6,7 @@ import Carousel from '../Shared/Carousel';
 import { HomeBlock } from '../Shared/HomeBlocks';
 import { Arrow, Heading, ViewAll, shell } from '../Shared/HomeKit';
 import { EdCategories, EdFeatured, EdGiftFinder, EdHero, EdOccasions, EdPromise, EdRail, EdRanked, EdReviews, EdRibbon } from '../Shared/HomeEditorial';
+import SignatureHome from '../Shared/HomeSignature';
 import SmartLink from '../Shared/SmartLink';
 import useCountdown from '../Shared/useCountdown';
 import Icon, { IconOrGlyph, Star } from '../Shared/Icons';
@@ -52,6 +53,9 @@ export default function Home(props) {
     };
     const blockById = Object.fromEntries(blocks.map((b) => [String(b.id), b]));
     const keys = order?.length ? order : [...DEFAULT_ORDER, ...blocks.map((b) => `block:${b.id}`)];
+
+    // Signature (2026-12-14, from the owner's Figma) lays out its own page.
+    if (template === 'signature') return <SignatureHome props={props} keys={keys} blockById={blockById} />;
 
     return (
         <>
