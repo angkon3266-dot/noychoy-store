@@ -1,4 +1,4 @@
-import Icon from './Icons';
+import StyleArt, { hasStyleArt } from './StyleArt';
 
 /**
  * "How to style it" — under the gallery, where the "Know your piece" tiles
@@ -8,7 +8,10 @@ import Icon from './Icons';
  *
  *   - the piece's own design line, large, when it has one — always English
  *     (owner, 2026-12-01: "keep this part english everywhere");
- *   - four short notes: Wear it with, Pair it with, Colours, Where to wear it.
+ *   - four short notes: Wear it with, Pair it with, Colours, Where to wear it;
+ *   - a picture on each (owner, 2026-12-14: "can add some visuals?"): a small
+ *     drawing in the piece's own metal and stone colours (Shared/StyleArt.jsx),
+ *     and on Colours the outfit colours the note names, as swatches.
  *
  * The notes are worked out on the server from the piece's name, colours and
  * Details (App\Support\Storefront\StyleGuide, wording in
@@ -45,19 +48,39 @@ export default function StyleGuide({ style, story }) {
 
                     <ul className="mt-5 sm:mt-7 grid gap-2.5 sm:gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
                         {tips.map((tip) => (
-                            <li key={tip.key} className="rounded-[20px] bg-mist-50 border border-ink-900/[0.07] p-4 sm:p-5">
-                                <div className="flex items-center gap-3">
-                                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink-900 text-white">
-                                        <Icon name={tip.icon} className="w-[18px] h-[18px]" />
-                                    </span>
+                            <li key={tip.key} className="flex flex-col overflow-hidden rounded-[20px] bg-mist-50 border border-ink-900/[0.07]">
+                                {/* The picture: phones get it beside the words, so four
+                                    notes do not become four screens. */}
+                                {(tip.swatches?.length > 0 || hasStyleArt(tip)) && (
+                                    <div className="mx-3 mt-3 sm:mx-3.5 sm:mt-3.5 rounded-2xl bg-white border border-ink-900/[0.05] h-[132px] sm:h-[150px] grid place-items-center overflow-hidden">
+                                        {tip.swatches?.length > 0
+                                            ? <Swatches swatches={tip.swatches} />
+                                            : <StyleArt tip={tip} metal={style.metal} stones={style.stones} />}
+                                    </div>
+                                )}
+                                <div className="p-4 sm:p-5">
                                     <p className="text-[11px] uppercase tracking-[0.14em] text-ink-700/70">{tip.title}</p>
+                                    <p className="mt-2 text-[14.5px] leading-[1.65] text-ink-900/85">{tip.text}</p>
                                 </div>
-                                <p className="mt-3 text-[14.5px] leading-[1.65] text-ink-900/85">{tip.text}</p>
                             </li>
                         ))}
                     </ul>
                 </div>
             )}
         </section>
+    );
+}
+
+/** The outfit colours the Colours note names, as round fabric swatches. */
+function Swatches({ swatches }) {
+    return (
+        <ul className="flex flex-wrap items-start justify-center gap-x-3 gap-y-2.5 px-3" aria-label="Outfit colours that suit it">
+            {swatches.map((sw) => (
+                <li key={sw.name} className="flex w-[46px] flex-col items-center gap-1.5">
+                    <span className="h-9 w-9 rounded-full border border-ink-900/15 shadow-[inset_0_-6px_10px_-6px_rgb(0_0_0/0.25)]" style={{ backgroundColor: sw.hex }} />
+                    <span className="text-[10.5px] leading-tight text-ink-700/80 text-center">{sw.name}</span>
+                </li>
+            ))}
+        </ul>
     );
 }

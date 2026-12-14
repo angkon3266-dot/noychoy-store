@@ -170,6 +170,33 @@ export function CartProvider({ children }) {
         }
     }, [apply, refresh]);
 
+    /**
+     * Change a line's quantity from the drawer (owner, 2026-12-14: "when I
+     * press cart I need to be able to add, delete, adjust qty there too").
+     * Zero removes the line, as on the cart page. One change at a time per
+     * line: the server answers with the whole cart, so a second tap sent
+     * before the first came back would be worked out from a stale quantity.
+     */
+    const qtyBusy = useRef(new Set());
+    const setQty = useCallback(async (key, qty) => {
+        if (qtyBusy.current.has(key)) return;
+        qtyBusy.current.add(key);
+        // Show it at once; the server's answer replaces it a moment later.
+        setItems((list) => (qty <= 0 ? list.filter((i) => i.key !== key) : list.map((i) => (i.key === key ? { ...i, qty, pending: true } : i))));
+        try {
+            apply(await fetchJson('/cart/update', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key, qty: Math.max(0, Math.min(99, qty)) }),
+            }));
+        } catch (e) {
+            showToast('Could not update the bag — please try again.');
+            refresh();
+        } finally {
+            qtyBusy.current.delete(key);
+        }
+    }, [apply, refresh, showToast]);
+
     const openDrawer = useCallback(() => {
         cartTrigger.current = document.activeElement;
         refresh();
@@ -179,7 +206,7 @@ export function CartProvider({ children }) {
     return (
         <CartContext.Provider value={{
             count, savedText, items, subtotalText, discountLines, hints, gift, couponNotice, freeShipping, deliverySavedText, pairs,
-            drawer, setDrawer, openDrawer, cartTrigger, toast, showToast, add, addSet, remove, refresh,
+            drawer, setDrawer, openDrawer, cartTrigger, toast, showToast, add, addSet, remove, setQty, refresh,
         }}>
             {children}
         </CartContext.Provider>

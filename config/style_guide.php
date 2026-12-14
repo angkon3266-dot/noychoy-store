@@ -238,6 +238,36 @@ return [
     'bridal_match' => '\b(bridal|bride|wedding)\b',
     'bridal_types' => ['set', 'necklace', 'choker', 'drop', 'earring'],
 
+    /*
+    |--------------------------------------------------------------------------
+    | The visuals (owner, 2026-12-14: "on how to style — can add some visuals?")
+    |--------------------------------------------------------------------------
+    | Each note carries a small drawing (resources/js/Shared/StyleArt.jsx),
+    | drawn in the piece's own metal tone and stone colours, and the Colours
+    | note shows the outfit colours its text names as swatches.
+    |
+    | `palettes` is keyed like `colours` and `families` above, plus `default`
+    | for a colour no rule knows. `stone` is the colour the drawing's stones
+    | take; `swatches` are the outfit colours, in the order the text gives
+    | them. Keep the swatches to colours the text actually names.
+    */
+    'palettes' => [
+        'multi' => ['stone' => '#C2577E', 'swatches' => ['White' => '#FFFFFF', 'Ivory' => '#F3ECDD', 'Grey' => '#A5A9B0', 'Black' => '#1C1C1E']],
+        'blue' => ['stone' => '#3F7FBF', 'swatches' => ['White' => '#FFFFFF', 'Ivory' => '#F3ECDD', 'Black' => '#1C1C1E', 'Grey' => '#A5A9B0', 'Yellow' => '#E2B93B', 'Orange' => '#D27A3C']],
+        'red' => ['stone' => '#B3202F', 'swatches' => ['Black' => '#1C1C1E', 'White' => '#FFFFFF', 'Ivory' => '#F3ECDD', 'Soft red' => '#D9646E']],
+        'green' => ['stone' => '#1F7A54', 'swatches' => ['White' => '#FFFFFF', 'Ivory' => '#F3ECDD', 'Black' => '#1C1C1E', 'Camel' => '#C19A6B', 'Sage' => '#9DBF9E']],
+        'purple' => ['stone' => '#7B4FA3', 'swatches' => ['White' => '#FFFFFF', 'Ivory' => '#F3ECDD', 'Grey' => '#A5A9B0', 'Black' => '#1C1C1E', 'Yellow' => '#E2B93B', 'Lilac' => '#C9B6E4']],
+        'yellow' => ['stone' => '#E0B93B', 'swatches' => ['White' => '#FFFFFF', 'Ivory' => '#F3ECDD', 'Black' => '#1C1C1E', 'Grey' => '#A5A9B0', 'Purple' => '#6F4A9A', 'Blue' => '#3D6FB0']],
+        'pink' => ['stone' => '#E08AA8', 'swatches' => ['White' => '#FFFFFF', 'Ivory' => '#F3ECDD', 'Grey' => '#A5A9B0', 'Black' => '#1C1C1E', 'Blush' => '#F3C9D3']],
+        'default' => ['stone' => '#C9A14A', 'swatches' => ['White' => '#FFFFFF', 'Ivory' => '#F3ECDD', 'Grey' => '#A5A9B0', 'Black' => '#1C1C1E']],
+        'pearl' => ['stone' => '#F4EEE1', 'swatches' => ['Black' => '#1C1C1E', 'Navy' => '#1F2A44', 'Maroon' => '#6E1F2B', 'Emerald' => '#1F6F54']],
+        'neutral' => ['stone' => '#E7E4F2', 'swatches' => ['White' => '#FFFFFF', 'Ivory' => '#F3ECDD', 'Grey' => '#A5A9B0', 'Black' => '#1C1C1E']],
+        'clear' => ['stone' => '#EEF4F8', 'swatches' => ['Black' => '#1C1C1E', 'Navy' => '#1F2A44', 'Maroon' => '#6E1F2B', 'Emerald' => '#1F6F54']],
+    ],
+
+    /* The metal the drawing's settings and chains take, keyed like `tones`. */
+    'tone_hex' => ['rose' => '#C98F7A', 'gold' => '#B8902F', 'silver' => '#8E97A1'],
+
     'occasions' => [
         'everyday' => 'Easy for every day and the office, with a kurti, a cotton saree or a shirt. For an evening out, add one bolder piece beside it.',
         'party' => 'Made for evenings: parties, dinners, dawats and festive days. On a plain saree, kameez or dress it can be as bold as you like; with heavy embroidery or zari, let it be the one statement piece.',

@@ -123,6 +123,52 @@ class StyleGuideTest extends TestCase
                 ->where('product.style.tips.0.icon', 'user'));
     }
 
+    public function test_each_note_names_its_picture_and_the_piece_colours_it(): void
+    {
+        // Owner, 2026-12-14: "on how to style — can add some visuals?"
+        $set = $this->piece('Aqua Radiance Bridal Necklace Set', ['Stone' => 'Cubic Zirconia', 'Finish' => 'Gold Plated'], ['colors' => ['Blue', 'Pink', 'Gold']]);
+        $style = StyleGuide::for($set);
+        $tips = collect($style['tips'])->keyBy('key');
+
+        // The drawing is the piece's kind, and the occasion's outfit.
+        $this->assertSame('set', $tips['wear']['art']);
+        $this->assertSame('set', $tips['pair']['art']);
+        $this->assertSame('bridal', $tips['occasion']['art']);
+
+        // Drawn in its own metal and one colour per stone family it names.
+        $this->assertSame(config('style_guide.tone_hex.gold'), $style['metal']);
+        $this->assertSame([config('style_guide.palettes.blue.stone'), config('style_guide.palettes.pink.stone')], $style['stones']);
+
+        // The Colours note shows the outfit colours its text names.
+        $this->assertSame(['White', 'Ivory', 'Grey', 'Black'], array_column($tips['colour']['swatches'], 'name'));
+        $this->assertMatchesRegularExpression('/^#[0-9A-F]{6}$/i', $tips['colour']['swatches'][0]['hex']);
+
+        // No colours on the product: the Stone line decides what the stones look like.
+        $pearl = StyleGuide::for($this->piece('Luminous Pearl Drop Earrings', ['Stone' => 'Cubic Zirconia & Pearl', 'Finish' => 'Rhodium Plated']));
+        $this->assertSame([config('style_guide.palettes.pearl.stone')], $pearl['stones']);
+        $this->assertSame(config('style_guide.tone_hex.silver'), $pearl['metal']);
+    }
+
+    public function test_every_swatch_is_a_colour_its_note_names(): void
+    {
+        $guide = config('style_guide');
+        $texts = collect($guide['colours'])->map->text->all() + collect($guide['families'])->map->text->all()
+            + ['default' => $guide['colour_default']];
+
+        foreach ($guide['palettes'] as $key => $palette) {
+            $this->assertArrayHasKey($key, $texts, "palette {$key} has no rule");
+            $this->assertMatchesRegularExpression('/^#[0-9A-F]{6}$/i', $palette['stone']);
+            $this->assertGreaterThanOrEqual(3, count($palette['swatches']), $key);
+        }
+        // Every colour rule and stone family has a palette to draw from.
+        foreach (array_keys($texts) as $key) {
+            $this->assertArrayHasKey($key, $guide['palettes']);
+        }
+        foreach (array_keys($guide['tones']) as $tone) {
+            $this->assertArrayHasKey($tone, $guide['tone_hex']);
+        }
+    }
+
     public function test_every_rule_is_complete(): void
     {
         $guide = config('style_guide');

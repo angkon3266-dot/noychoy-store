@@ -105,11 +105,51 @@ class MoissaniteSpecsTest extends TestCase
                 ->has('pieceCard.items', 3)
                 ->where('pieceCard.items.0.label', 'Stone')
                 ->where('pieceCard.items.0.value', 'Cubic Zirconia & Pearl')
-                ->where('pieceCard.items.0.notes', ['cz'])
+                // "Pearl" opens the pearl note (owner, 2026-12-14: no "imitation").
+                ->where('pieceCard.items.0.notes', ['cz', 'imitation-pearl'])
+                ->where('product.guide.notes.imitation-pearl.title', 'Pearl')
                 ->where('pieceCard.items.2.notes', ['rhodium'])
                 // The explainers those rows open travel with the page.
                 ->has('product.guide.notes.cz')
                 ->has('product.guide.notes.rhodium'));
+    }
+
+    public function test_the_stone_line_says_pearl_and_names_the_zirconia(): void
+    {
+        $migration = require database_path('migrations/2026_12_14_110000_say_pearl_in_product_details.php');
+
+        $stones = [
+            'Imitation Pearl' => 'Cubic Zirconia, Pearl',
+            'Cubic Zirconia & Imitation Pearl' => 'Cubic Zirconia & Pearl',
+            'Cubic Zirconia, Simulated Pearl' => 'Cubic Zirconia, Pearl',
+            'Cubic Zirconia, Imitation (Simulated) Pearl' => 'Cubic Zirconia, Pearl',
+            'Cubic Zirconia (micro pavé), Imitation Pearl' => 'Cubic Zirconia (micro pavé), Pearl',
+            // The turquoise keeps its word: the owner asked about pearls.
+            'Cubic Zirconia, Imitation Pearl & Turquoise' => 'Cubic Zirconia, Pearl & Imitation Turquoise',
+            'Cubic Zirconia, Imitation Turquoise' => 'Cubic Zirconia, Imitation Turquoise',
+            'Pearl & Cubic Zirconia' => 'Pearl & Cubic Zirconia',
+            'Cubic Zirconia' => 'Cubic Zirconia',
+            'Moissanite (D colour, VVS1)' => 'Moissanite (D colour, VVS1)',
+        ];
+        foreach ($stones as $before => $after) {
+            $this->assertSame($after, $migration::stone($before));
+        }
+
+        $this->assertSame('Lustrous white pearls with pearl accents.', $migration::wording('Lustrous white imitation pearls with imitation-pearl accents.'));
+        $this->assertSame('Pearls, with lustrous pearls.', $migration::wording('Simulated pearls, with imitation pearls convincing to the eye.'));
+
+        $piece = $this->piece('Parisian Pearl Cascade Earrings', ['Stone' => 'Imitation Pearl', 'Metal' => 'Brass']);
+        $piece->forceFill(['description' => '<p>Premium-quality imitation pearls in a soft pink lustre.</p>'])->saveQuietly();
+
+        $migration->up();
+
+        $piece->refresh();
+        $this->assertSame('Cubic Zirconia, Pearl', $piece->customFieldList()[0]['value']);
+        $this->assertSame('Brass', $piece->customFieldList()[1]['value']);
+        $this->assertSame('<p>Premium-quality pearls in a soft pink lustre.</p>', $piece->description);
+
+        $migration->down();
+        $this->assertSame('Imitation Pearl', $piece->refresh()->customFieldList()[0]['value']);
     }
 
     public function test_a_piece_with_no_details_keeps_the_why_buy_list(): void

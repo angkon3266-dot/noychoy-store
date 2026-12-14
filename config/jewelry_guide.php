@@ -87,9 +87,12 @@ return [
             'care' => 'Keep it out of strong sunlight for long periods, which can slowly fade the pink.',
             'hardness' => 7.0,
         ],
+        // Shown as "Pearl" (owner, 2026-12-14: "don't mention imitation pearl,
+        // just say Pearl"). The key and the wording below still say what it is:
+        // a coated bead, not a farmed pearl. Not "mother of pearl", which is shell.
         'imitation-pearl' => [
-            'match' => 'imitation pearl',
-            'title' => 'Imitation Pearl',
+            'match' => '(?<!mother of )(?<!mother-of-)pearl',
+            'title' => 'Pearl',
             'kicker' => 'Pearl lustre, evenly matched',
             'summary' => 'A bead coated in layers of pearl-like lustre. It gives the look of a pearl with a perfectly even shape and colour, at a price that suits fashion jewellery.',
             'points' => [

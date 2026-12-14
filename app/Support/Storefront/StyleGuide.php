@@ -20,7 +20,15 @@ use App\Models\Product;
  */
 class StyleGuide
 {
-    /** @return array{heading: string, type: string, tips: array<int, array{key: string, icon: string, title: string, text: string}>}|null */
+    /**
+     * `art` on each tip names its drawing (resources/js/Shared/StyleArt.jsx):
+     * the piece's kind for Wear and Pair, the occasion for Where to wear it.
+     * `stones` and `metal` colour those drawings like the piece itself, and
+     * the Colours tip carries the outfit colours its text names as swatches
+     * (owner, 2026-12-14: "can add some visuals?").
+     *
+     * @return array{heading: string, type: string, metal: string, stones: array<int, string>, tips: array<int, array<string, mixed>>}|null
+     */
     public static function for(Product $product): ?array
     {
         $guide = (array) config('style_guide');
@@ -30,21 +38,32 @@ class StyleGuide
         }
 
         $rules = $guide['types'][$type];
+        $colour = static::colours($product, $guide);
+        $occasion = static::occasion($product, $type, $guide);
+        $palette = $guide['palettes'][$colour['palette'] ?? 'default'] ?? $guide['palettes']['default'];
+
         $notes = [
-            'wear' => $rules['wear'] ?? null,
-            'pair' => $rules['pair'] ?? null,
-            'colour' => static::colours($product, $guide),
-            'occasion' => $guide['occasions'][static::occasion($product, $type, $guide)] ?? null,
+            'wear' => ['text' => $rules['wear'] ?? null, 'art' => $type],
+            'pair' => ['text' => $rules['pair'] ?? null, 'art' => $type],
+            'colour' => ['text' => $colour['text'], 'swatches' => collect($palette['swatches'])
+                ->map(fn ($hex, $name) => ['name' => $name, 'hex' => $hex])->values()->all()],
+            'occasion' => ['text' => $guide['occasions'][$occasion] ?? null, 'art' => $occasion],
         ];
 
         $tips = [];
-        foreach ($notes as $key => $text) {
-            if (filled($text)) {
-                $tips[] = ['key' => $key] + $guide['titles'][$key] + ['text' => $text];
+        foreach ($notes as $key => $note) {
+            if (filled($note['text'])) {
+                $tips[] = ['key' => $key] + $guide['titles'][$key] + $note;
             }
         }
 
-        return $tips ? ['heading' => $guide['heading'], 'type' => $type, 'tips' => $tips] : null;
+        return $tips ? [
+            'heading' => $guide['heading'],
+            'type' => $type,
+            'metal' => $guide['tone_hex'][$colour['tone'] ?? ''] ?? $guide['tone_hex']['silver'],
+            'stones' => $colour['stones'] ?: [$palette['stone']],
+            'tips' => $tips,
+        ] : null;
     }
 
     /** The kind of piece: by its name first, then by the categories it is filed under. */
@@ -73,8 +92,15 @@ class StyleGuide
         return null;
     }
 
-    /** The Colours note: the stone's colour (or its family), then the metal tone. */
-    private static function colours(Product $product, array $guide): ?string
+    /**
+     * The Colours note: the stone's colour (or its family), then the metal tone.
+     *
+     * @return array{text: ?string, palette: ?string, tone: ?string, stones: array<int, string>}
+     *   `palette` is the config('style_guide.palettes') key the text came
+     *   from, `tone` the metal, `stones` the colour of each stone family the
+     *   product's own Colours name (empty when it names none).
+     */
+    private static function colours(Product $product, array $guide): array
     {
         $details = collect($product->customFieldList())
             ->mapWithKeys(fn ($f) => [mb_strtolower($f['label']) => $f['value']]);
@@ -88,14 +114,18 @@ class StyleGuide
             ->map(fn ($c) => static::firstKey($guide['colours'], $c) ?? 'other')
             ->unique()->values();
 
+        $palette = null;
         if ($families->contains('multi') || $families->count() > 1) {
+            $palette = 'multi';
             $stone = $guide['colours']['multi']['text'];
         } elseif ($families->count() === 1) {
+            $palette = isset($guide['colours'][$families[0]]) ? $families[0] : 'default';
             $stone = $guide['colours'][$families[0]]['text'] ?? $guide['colour_default'];
         } else {
             // No colours recorded: the name, then what the Stone line says.
             $key = static::firstKey($guide['colours'], $product->name);
             $family = static::firstKey($guide['families'], $details->get('stone').' '.$product->name);
+            $palette = $key ?? $family;
             $stone = $key ? $guide['colours'][$key]['text'] : ($family ? $guide['families'][$family]['text'] : null);
         }
 
@@ -103,6 +133,7 @@ class StyleGuide
         // (["White", "Silver"]): pearl, pale or clear, by its Stone line.
         if (! $stone && $colours->isNotEmpty()) {
             $family = static::firstKey($guide['families'], $details->get('stone').' '.$product->name);
+            $palette = $family;
             $stone = $family ? $guide['families'][$family]['text'] : null;
         }
 
@@ -110,7 +141,15 @@ class StyleGuide
             ?? static::firstKey($guide['tones'], (string) $details->get('metal'))
             ?? static::firstKey($guide['tones'], $colours->implode(' '));
 
-        return collect([$stone, $tone ? $guide['tones'][$tone]['text'] : null])->filter()->implode(' ') ?: null;
+        return [
+            'text' => collect([$stone, $tone ? $guide['tones'][$tone]['text'] : null])->filter()->implode(' ') ?: null,
+            'palette' => $palette,
+            'tone' => $tone,
+            // One colour per stone family the product names: a pink-and-blue
+            // piece is drawn with pink and blue stones.
+            'stones' => $families->reject(fn ($f) => in_array($f, ['multi', 'other'], true))
+                ->map(fn ($f) => $guide['palettes'][$f]['stone'] ?? null)->filter()->values()->all(),
+        ];
     }
 
     private static function occasion(Product $product, string $type, array $guide): string

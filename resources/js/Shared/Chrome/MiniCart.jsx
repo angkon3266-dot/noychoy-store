@@ -15,7 +15,7 @@ import { openQuickPick } from '../QuickPick';
 export default function MiniCart() {
     const { props } = usePage();
     const urls = props.chrome?.urls || {};
-    const { drawer, setDrawer, count, items, subtotalText, discountLines, hints, gift, couponNotice, freeShipping, deliverySavedText, remove, cartTrigger, pairs } = useCart();
+    const { drawer, setDrawer, count, items, subtotalText, discountLines, hints, gift, couponNotice, freeShipping, deliverySavedText, remove, setQty, cartTrigger, pairs } = useCart();
     const panelRef = useRef(null);
 
     useEffect(() => {
@@ -66,33 +66,58 @@ export default function MiniCart() {
                             <SmartLink href={urls.shop || '/shop'} onClick={() => setDrawer(false)} className="btn-primary mt-6">Start shopping</SmartLink>
                         </div>
                     )}
+                    {/* Each line can be changed here (owner, 2026-12-14): − and +
+                        for the quantity, the bin to take it out. It used to say
+                        "Qty 2" and nothing else, and the only way to change it
+                        was the full cart page. */}
                     {items.map((item) => (
-                        <div key={item.key} className="relative flex gap-3 group/ci">
-                            <SmartLink href={item.url} onClick={() => setDrawer(false)} className="flex gap-3 flex-1 min-w-0 pr-6">
-                                <span className="w-20 h-24 rounded-xl bg-mist-100 overflow-hidden shrink-0">
-                                    {item.image && <img src={item.image} className="w-full h-full object-cover" alt="" />}
-                                </span>
-                                <span className="flex-1 min-w-0">
-                                    <span className="block text-[14px] leading-snug text-ink-900 line-clamp-2">{item.name}</span>
-                                    <span className="block text-xs text-ink-700/70 mt-1">Qty {item.qty}</span>
-                                    <span className="block text-[14px] font-semibold text-ink-900 mt-1">{item.price_text}</span>
-                                    {item.promo && (
-                                        <span className="block text-[11px] text-success-700">
-                                            {item.promo.label} · you save {item.promo.saving_text}
-                                            {item.promo.ends && <OfferCountdown ends={item.promo.ends} className="ml-1 font-semibold text-danger-600" />}
-                                        </span>
-                                    )}
-                                </span>
+                        <div key={item.key} className="flex gap-3">
+                            <SmartLink href={item.url} onClick={() => setDrawer(false)} className="w-20 h-24 rounded-xl bg-mist-100 overflow-hidden shrink-0" aria-label={item.name}>
+                                {item.image && <img src={item.image} className="w-full h-full object-cover" alt="" />}
                             </SmartLink>
-                            <button
-                                type="button"
-                                onClick={() => remove(item.key)}
-                                className="absolute top-0 right-0 p-1 text-ink-700/40 hover:text-danger-600 transition"
-                                title={`Remove ${item.name}`}
-                                aria-label={`Remove ${item.name}`}
-                            >
-                                <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                            </button>
+                            <div className="flex-1 min-w-0">
+                                <SmartLink href={item.url} onClick={() => setDrawer(false)} className="block text-[14px] leading-snug text-ink-900 line-clamp-2 hover:underline">{item.name}</SmartLink>
+                                {item.options && <p className="text-xs text-ink-700/70 mt-0.5">{item.options}</p>}
+                                <p className={`text-[14px] font-semibold text-ink-900 mt-1 transition-opacity ${item.pending ? 'opacity-40' : ''}`}>{item.price_text}</p>
+                                {item.promo && (
+                                    <p className="text-[11px] text-success-700">
+                                        {item.promo.label} · you save {item.promo.saving_text}
+                                        {item.promo.ends && <OfferCountdown ends={item.promo.ends} className="ml-1 font-semibold text-danger-600" />}
+                                    </p>
+                                )}
+                                <div className="mt-2 flex items-center justify-between gap-2">
+                                    <div className="inline-flex items-center rounded-full border border-ink-900/15 bg-white" role="group" aria-label={`Quantity of ${item.name}`}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setQty(item.key, item.qty - 1)}
+                                            className="grid place-items-center w-9 h-9 rounded-full text-ink-900 hover:bg-mist-100 transition-colors"
+                                            aria-label={item.qty > 1 ? `One fewer ${item.name}` : `Remove ${item.name}`}
+                                        >
+                                            <svg aria-hidden="true" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M5 12h14" /></svg>
+                                        </button>
+                                        <span className="w-7 text-center text-sm font-medium tabular-nums text-ink-900" aria-live="polite">{item.qty}</span>
+                                        <button
+                                            type="button"
+                                            onClick={() => setQty(item.key, item.qty + 1)}
+                                            disabled={item.qty >= (item.max_qty ?? 99)}
+                                            className="grid place-items-center w-9 h-9 rounded-full text-ink-900 hover:bg-mist-100 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                                            aria-label={`One more ${item.name}`}
+                                        >
+                                            <svg aria-hidden="true" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>
+                                        </button>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => remove(item.key)}
+                                        className="inline-flex items-center gap-1 h-9 px-2 -mr-2 text-xs text-ink-700/70 hover:text-danger-600 transition-colors"
+                                        aria-label={`Remove ${item.name}`}
+                                    >
+                                        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 001 1h8a1 1 0 001-1l1-12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2" /></svg>
+                                        Remove
+                                    </button>
+                                </div>
+                                {item.max_qty != null && item.qty >= item.max_qty && <p className="mt-1 text-[11px] text-ink-700/70">Only {item.max_qty} in stock</p>}
+                            </div>
                         </div>
                     ))}
 
