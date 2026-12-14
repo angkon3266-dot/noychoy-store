@@ -51,6 +51,7 @@ class ProductPageData
         $fbtProducts = collect([$product])->merge($crossSells)->take(4);
 
         $story = StorySections::for($product);
+        $guide = PieceGuide::for($product);
 
         return [
             'product' => [
@@ -80,9 +81,14 @@ class ProductPageData
                 'sections' => $story,
                 'specs' => collect($product->customFieldList())->where('show', true)->values()
                     ->map(fn ($s) => ['label' => $s['label'], 'value' => $s['value']]),
-                // The same lines as tiles with tap-to-explain notes, plus the
+                // The same lines with their tap-to-explain notes (shown in the
+                // details card, PieceCard), plus the
                 // piece's own design line (PieceGuide). Null when it has neither.
-                'guide' => PieceGuide::for($product),
+                'guide' => $guide,
+                // "How to style it" under the gallery: outfit, pairing, colour
+                // and occasion notes worked out from the piece's type, stone
+                // and finish (StyleGuide). Null when the type is not known.
+                'style' => StyleGuide::for($product),
                 'available' => $product->isAvailable(),
                 'preorder' => $preorder ? [
                     'note' => $product->preorder_note ?: 'Reserve yours now — booked items ship within about 2 weeks.',
@@ -135,9 +141,9 @@ class ProductPageData
             // own, else its category's, else the store-wide one. The footer
             // strip still reads theme.trust_badges in HandleInertiaRequests.
             'pdpPoints' => PdpPoints::for($product),
-            // A moissanite piece shows its carat / metal / weight card in
-            // that spot instead (MoissaniteSpecs). Null on everything else.
-            'moissaniteSpecs' => MoissaniteSpecs::for($product),
+            // Every piece with Details shows them as a card in that spot
+            // instead (PieceCard); null falls back to the list above.
+            'pieceCard' => PieceCard::for($product, $guide),
             // "Find my size" beside the size options of a ring or bangle
             // (Nov 2026). Null on everything else.
             'sizeGuide' => SizeGuide::for($product),

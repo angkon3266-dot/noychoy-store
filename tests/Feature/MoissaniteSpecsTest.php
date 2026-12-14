@@ -44,17 +44,23 @@ class MoissaniteSpecsTest extends TestCase
 
         $this->get(route('product.show', $studs))->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('moissaniteSpecs.heading', 'Moissanite details')
-                ->where('moissaniteSpecs.items', [
-                    ['key' => 'carat', 'label' => 'Carat', 'value' => '0.4 ct each'],
-                    ['key' => 'size', 'label' => 'Stone size', 'value' => '4 mm'],
-                    ['key' => 'grade', 'label' => 'Colour & clarity', 'value' => 'D · VVS1'],
-                    ['key' => 'metal', 'label' => 'Metal', 'value' => '925 Sterling Silver'],
-                    ['key' => 'weight', 'label' => 'Weight', 'value' => '1.25 g'],
-                    ['key' => 'finish', 'label' => 'Finish', 'value' => 'Rhodium Plated'],
-                    ['key' => 'fit', 'label' => 'Earring Size', 'value' => '1cm'],
-                    ['key' => 'certificate', 'label' => 'Certificate', 'value' => 'GRA certificate included'],
-                ]));
+                ->where('pieceCard.heading', 'Moissanite details')
+                // "What is it?" beside the heading opens the moissanite note.
+                ->where('pieceCard.about.notes', ['moissanite'])
+                ->where('pieceCard.items', fn ($items) => collect($items)->map(fn ($i) => [$i['key'], $i['label'], $i['value']])->all() === [
+                    ['carat', 'Carat', '0.4 ct each'],
+                    ['size', 'Stone size', '4 mm'],
+                    ['grade', 'Colour & clarity', 'D · VVS1'],
+                    ['metal', 'Metal', '925 Sterling Silver'],
+                    ['weight', 'Weight', '1.25 g'],
+                    ['finish', 'Finish', 'Rhodium Plated'],
+                    ['fit', 'Earring Size', '1cm'],
+                    ['certificate', 'Certificate', 'GRA certificate included'],
+                ])
+                // Metal and Finish keep their explainers; parsed rows have none.
+                ->where('pieceCard.items.3.notes', ['silver-925'])
+                ->where('pieceCard.items.5.notes', ['rhodium'])
+                ->where('pieceCard.items.0.notes', []));
     }
 
     public function test_the_stone_size_forms_the_live_pieces_use(): void
@@ -86,12 +92,32 @@ class MoissaniteSpecsTest extends TestCase
         $this->assertSame('Ring Size', $specs['items'][3]['label']);
     }
 
-    public function test_other_pieces_keep_the_why_buy_list(): void
+    public function test_every_other_piece_shows_its_details_as_the_card(): void
     {
-        $cz = $this->piece('Pearl Scallop CZ Stud Earrings', ['Stone' => 'Cubic Zirconia', 'Metal' => 'Brass']);
+        $cz = $this->piece('Pearl Scallop CZ Stud Earrings', [
+            'Stone' => 'Cubic Zirconia & Pearl', 'Metal' => 'Brass', 'Finish' => 'Rhodium Plated',
+        ]);
 
         $this->get(route('product.show', $cz))->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('moissaniteSpecs', null)->has('pdpPoints.items', 1));
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('pieceCard.heading', 'Product details')
+                ->where('pieceCard.about', null)
+                ->has('pieceCard.items', 3)
+                ->where('pieceCard.items.0.label', 'Stone')
+                ->where('pieceCard.items.0.value', 'Cubic Zirconia & Pearl')
+                ->where('pieceCard.items.0.notes', ['cz'])
+                ->where('pieceCard.items.2.notes', ['rhodium'])
+                // The explainers those rows open travel with the page.
+                ->has('product.guide.notes.cz')
+                ->has('product.guide.notes.rhodium'));
+    }
+
+    public function test_a_piece_with_no_details_keeps_the_why_buy_list(): void
+    {
+        $bare = $this->piece('Blooming Garden Ring', []);
+
+        $this->get(route('product.show', $bare))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('pieceCard', null)->has('pdpPoints.items', 1));
     }
 
     public function test_the_migration_splits_moissanite_and_fixes_the_menu(): void

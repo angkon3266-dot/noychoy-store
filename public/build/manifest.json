@@ -629,7 +629,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-op9O5qw8.css",
+    "file": "assets/app-D6tXfjwK.css",
     "name": "app",
     "names": [
       "app.css"
@@ -890,7 +890,7 @@
     ]
   },
   "resources/js/Pages/Product.jsx": {
-    "file": "assets/Product-N9QNoLQb.js",
+    "file": "assets/Product-CXulyCX4.js",
     "name": "Product",
     "src": "resources/js/Pages/Product.jsx",
     "isDynamicEntry": true,
@@ -968,7 +968,7 @@
     "isEntry": true
   },
   "resources/js/inertia.jsx": {
-    "file": "assets/inertia-BLKUPHEW.js",
+    "file": "assets/inertia-RZwM9q4O.js",
     "name": "inertia",
     "src": "resources/js/inertia.jsx",
     "isEntry": true,

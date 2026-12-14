@@ -4,29 +4,29 @@ import Icon from './Icons';
 import { trapTab } from './focusTrap';
 
 /**
- * "Know your piece" — the product page's Details, made worth reading (owner,
- * 2026-12-01: "an option to see more which will show what is Rhodium finish,
- * CZ stones and why they are superior. Also what makes this piece unique";
- * "the long, big dull descriptions nobody sees").
+ * The details card beside the buy button, and the "what is it?" explainers
+ * behind it.
  *
- *   - the piece's own design line, large — what makes this one different;
- *   - every Details line (Stone, Finish, Metal, sizes…) as a tile;
- *   - a tile whose material has a note (config/jewelry_guide.php) is a button:
- *     it opens a short explainer — what it is, why jewellers use it, how hard
- *     the stone is beside diamond and glass, how to look after it.
+ * History: on 2026-12-01 the owner asked for "an option to see more which
+ * will show what is Rhodium finish, CZ stones and why they are superior", and
+ * the product's Details became a row of tap-to-explain tiles under the gallery
+ * ("Know your piece"). On 2026-12-14 the moissanite pieces got a compact card
+ * in the buy box, the owner liked it ("do this for all the product listed in
+ * the store and for future products too"), and the tiles gave way to "How to
+ * style it" (Shared/StyleGuide.jsx). So the card is where the Details live
+ * now, and a row whose material has a note (config/jewelry_guide.php) is a
+ * button that opens the same explainer the tiles did: what it is, why
+ * jewellers use it, how hard the stone is beside diamond and glass, how to
+ * look after it.
  *
- * The tiles and explainers come in Bangla too (owner, same day: "make the
- * explainer in bangla for easy understanding"), one tap away. English is the
- * default since 2026-12-04 (owner: "make the default to english").
- * The design line itself is always English, at the owner's word.
+ * The explainers come in Bangla too (owner, 2026-12-01), one tap away inside
+ * the sheet; English is the default since 2026-12-04.
  *
- * Payload from App\Support\Storefront\PieceGuide. The long description stays
- * on the page, folded, below.
+ * Payloads: `card` from App\Support\Storefront\PieceCard, `guide` (notes +
+ * hardness scale) from App\Support\Storefront\PieceGuide.
  */
 const TEXT = {
     bn: {
-        eyebrow: 'আপনার গয়নাটি চিনে নিন',
-        fallback: 'কী দিয়ে তৈরি',
         what: 'এটা কী?',
         why: 'আমরা কেন ব্যবহার করি',
         hard: 'কতটা শক্ত?',
@@ -37,8 +37,6 @@ const TEXT = {
         close: 'বন্ধ করুন',
     },
     en: {
-        eyebrow: 'Know your piece',
-        fallback: 'What it is made of',
         what: 'What is it?',
         why: 'Why we use it',
         hard: 'How hard is it?',
@@ -56,84 +54,64 @@ const digits = (n, lang) => (lang === 'bn' ? String(n).replace(/\d/g, (d) => BN_
 /** Bangla where there is some, English where there is not. */
 export const pick = (lang, bn, en) => (lang === 'bn' && bn ? bn : en);
 
-export default function PieceGuide({ guide, lang = 'en', setLang }) {
-    const [open, setOpen] = useState(null);   // the spec whose notes are showing
+/**
+ * The card. Two columns of label over value; a value with a note is
+ * underlined and opens the explainer. `card.about` (a moissanite card) puts
+ * "What is it?" beside the heading, for the stone the whole card is about.
+ */
+export default function PieceCard({ card, guide, lang = 'en', setLang }) {
+    const [open, setOpen] = useState(null);   // the row whose notes are showing
     const close = useCallback(() => setOpen(null), []);
 
-    if (!guide || (!guide.story && !guide.specs?.length)) return null;
-    const { story, specs = [], notes = {}, scale = [] } = guide;
-    const t = TEXT[lang] || TEXT.en;
+    if (!card?.items?.length) return null;
+    const notes = guide?.notes || {};
+    const explains = (row) => (row?.notes || []).some((k) => notes[k]);
 
     return (
-        // id + scroll margin: the buy box's "আরও জানুন" lands here, clear of the sticky header.
-        <section id="know-your-piece" className="mt-14 sm:mt-20 scroll-mt-24" aria-labelledby="piece-guide-title" lang={lang}>
-            <div className="max-w-3xl">
-                <div className="flex items-center justify-between gap-3">
-                    <p className="eyebrow">{t.eyebrow}</p>
-                    {setLang && <LangSwitch lang={lang} setLang={setLang} />}
-                </div>
-                {/* The piece's own design line stays English in both languages
-                    (owner, 2026-12-01: "keep this part english everywhere"). */}
-                <h2 id="piece-guide-title" tabIndex={-1} lang={story?.heading ? 'en' : lang} className="outline-none display text-[2rem] sm:text-[2.6rem] leading-[1.15] mt-2">
-                    {story?.heading || t.fallback}
-                </h2>
-                {story?.body && <p lang="en" className="mt-3 text-base leading-[1.75] text-ink-900/75 whitespace-pre-line">{story.body}</p>}
+        <div className="mt-7 rounded-[20px] border border-ink-900/10 bg-mist-50 p-4 sm:p-5">
+            <div className="mb-3.5 flex items-center justify-between gap-3">
+                <p className="eyebrow flex items-center gap-2">
+                    <Icon name="diamond" className="w-4 h-4 text-ink-900" />
+                    {card.heading}
+                </p>
+                {explains(card.about) && (
+                    <button type="button" onClick={() => setOpen(card.about)} aria-haspopup="dialog" className="shrink-0 text-[12px] font-medium text-ink-900 underline decoration-ink-900/30 underline-offset-4 hover:decoration-ink-900">
+                        What is it?
+                    </button>
+                )}
             </div>
-
-            {specs.length > 0 && (
-                <ul className="mt-6 sm:mt-8 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-                    {specs.map((spec, i) => {
-                        const explained = spec.notes?.length > 0;
-                        const label = pick(lang, spec.label_bn, spec.label);
-                        const value = pick(lang, spec.value_bn, spec.value);
-                        const body = (
-                            <>
-                                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${explained ? 'bg-ink-900 text-white' : 'bg-white text-ink-900 border border-ink-900/[0.08]'}`}>
-                                    <KindGlyph kind={spec.kind} />
-                                </span>
-                                <span className={`mt-3 block text-ink-700/60 ${lang === 'bn' ? 'text-[13px]' : 'text-[11px] uppercase tracking-[0.14em]'}`}>{label}</span>
-                                <span className="mt-0.5 block text-[15px] font-medium leading-snug text-ink-900">{value}</span>
-                                {explained && (
-                                    <span className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] font-medium text-ink-900 underline decoration-ink-900/30 underline-offset-4">
-                                        {t.what}
-                                        <Icon name="chevronRight" className="w-3 h-3" strokeWidth={2} />
-                                    </span>
-                                )}
-                            </>
-                        );
-
-                        return (
-                            <li key={i}>
-                                {explained ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => setOpen(spec)}
-                                        aria-haspopup="dialog"
-                                        aria-label={`${label}: ${value}. ${t.what}`}
-                                        className="flex h-full w-full flex-col items-start rounded-[20px] bg-mist-50 border border-ink-900/[0.07] p-4 text-left transition duration-300 hover:border-ink-900/25 hover:shadow-[0_14px_30px_-20px_rgb(0_0_0/0.35)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900"
-                                    >
-                                        {body}
-                                    </button>
-                                ) : (
-                                    <div className="h-full rounded-[20px] bg-mist-50 border border-ink-900/[0.07] p-4">{body}</div>
-                                )}
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
+            <dl className="grid grid-cols-2 gap-x-5 gap-y-3.5">
+                {card.items.map((row) => (
+                    <div key={row.key} className={`min-w-0 ${row.key === 'certificate' ? 'col-span-2' : ''}`}>
+                        <dt className="text-[11px] uppercase tracking-[0.08em] text-ink-700/70">{row.label}</dt>
+                        <dd className="mt-0.5 text-sm font-semibold leading-snug text-ink-900">
+                            {explains(row) ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setOpen(row)}
+                                    aria-haspopup="dialog"
+                                    aria-label={`${row.label}: ${row.value}. What is it?`}
+                                    className="text-left font-semibold underline decoration-ink-900/25 decoration-dotted underline-offset-4 hover:decoration-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900 rounded-sm"
+                                >
+                                    {row.value}
+                                </button>
+                            ) : row.value}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
 
             {open && (
                 <NoteSheet
                     spec={open}
                     notes={open.notes.map((k) => notes[k]).filter(Boolean)}
-                    scale={scale}
+                    scale={guide?.scale || []}
                     lang={lang}
                     setLang={setLang}
                     onClose={close}
                 />
             )}
-        </section>
+        </div>
     );
 }
 
@@ -154,27 +132,6 @@ function LangSwitch({ lang, setLang }) {
                 </button>
             ))}
         </div>
-    );
-}
-
-/* One small picture per kind of detail, drawn to the icon set's 24px box. */
-function KindGlyph({ kind }) {
-    if (kind === 'stone') return <Icon name="diamond" className="w-[18px] h-[18px]" />;
-    if (kind === 'finish') return <Icon name="sparkle" className="w-[18px] h-[18px]" />;
-    const info = 'M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z';
-    const d = {
-        // Two stacked bars: the metal under the finish.
-        metal: 'M4.5 9.75l7.5-4.5 7.5 4.5-7.5 4.5-7.5-4.5zM4.5 14.25l7.5 4.5 7.5-4.5',
-        // A cut stone seen from above.
-        cut: 'M12 3l7.5 5.25v7.5L12 21l-7.5-5.25v-7.5L12 3zM12 3v18M4.5 8.25l15 7.5M19.5 8.25l-15 7.5',
-        // A ruler.
-        size: 'M3.75 15.75L15.75 3.75l4.5 4.5-12 12-4.5-4.5zM7.5 12l1.5 1.5M10.5 9l1.5 1.5M13.5 6l1.5 1.5',
-    }[kind] || info;
-
-    return (
-        <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d={d} />
-        </svg>
     );
 }
 

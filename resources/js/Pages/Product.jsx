@@ -7,7 +7,8 @@ import Icon, { IconOrGlyph, Star, WhatsApp } from '../Shared/Icons';
 import LadderRow from '../Shared/LadderRow';
 import OfferCountdown from '../Shared/OfferCountdown';
 import SizeFinder from '../Shared/SizeFinder';
-import PieceGuide from '../Shared/PieceGuide';
+import PieceCard from '../Shared/PieceGuide';
+import StyleGuide from '../Shared/StyleGuide';
 import { useCart } from '../Shared/CartContext';
 import { csrf, fetchJson, money, newEventId } from '../Shared/format';
 import { ordinal, rewardLabel, rewardPhrase, t } from '../Shared/i18n';
@@ -40,23 +41,27 @@ export default function Product(props) {
     const { gift } = useCart();
     const ladder = useLadderQuote(props, gift);
 
-    // Customer reviews start FOLDED, after the care notes (owner, 2026-11-27;
-    // they had been open under the story row since 2026-10-24, and folded
-    // before that since 2026-09-17). The state lives up here so the buy-box
-    // star link, "Be the first to review" and any #reviews URL all (re)open
-    // it; "Be the first to review" also unfolds the write-a-review form,
-    // since writing is what that link offers.
-    const [reviewsOpen, setReviewsOpen] = useState(false);
-    // "Know your piece" opens in English (owner, 2026-12-04, reversing the
-    // Bangla-first default of 12-01); the switch inside flips it to Bangla.
+    // Description, Care instructions and Reviews are tabs side by side
+    // (owner, 2026-12-14: "show the Review, Care instruction, Description
+    // paralelly rather than vertically"). They had been three folds stacked
+    // down the page — reviews folded since 2026-11-27, the description since
+    // 2026-09-17. `tab` is null until something picks one (InfoTabs then
+    // shows the first it has). The state lives up here so the buy-box star
+    // link, "Be the first to review" and any #reviews URL all switch to the
+    // Reviews tab; "Be the first to review" also unfolds the write-a-review
+    // form, since writing is what that link offers.
+    const [tab, setTab] = useState(null);
+    // The "what is it?" explainers behind the details card open in English
+    // (owner, 2026-12-04, reversing the Bangla-first default of 12-01); the
+    // switch inside the sheet flips them to Bangla.
     const [guideLang, setGuideLang] = useState('en');
     const [writeOpen, setWriteOpen] = useState(false);
     const openReviews = useCallback((write = false) => {
-        setReviewsOpen(true);
+        setTab('reviews');
         if (write) setWriteOpen(true);
     }, []);
     useEffect(() => {
-        const onHash = () => { if (window.location.hash === '#reviews') setReviewsOpen(true); };
+        const onHash = () => { if (window.location.hash === '#reviews') setTab('reviews'); };
         onHash();
         window.addEventListener('hashchange', onHash);
         return () => window.removeEventListener('hashchange', onHash);
@@ -71,23 +76,20 @@ export default function Product(props) {
                     <Gallery product={product} img={purchase.img} setImg={purchase.setImg} variantId={purchase.variantId} />
                 </div>
                 <div className="lg:col-span-5 lg:sticky lg:top-28">
-                    <BuyBox {...props} ladderQuote={ladder.quote} purchase={purchase} onOpenReviews={openReviews} />
+                    <BuyBox {...props} ladderQuote={ladder.quote} purchase={purchase} onOpenReviews={openReviews} guideLang={guideLang} setGuideLang={setGuideLang} />
                 </div>
             </div>
 
-            {/* Order (owner, 2026-12-01): "Know your piece" — this piece's own
-                design line and its Details as tap-to-explain tiles — then any
-                story rows the owner gave their own picture, the long
-                description (folded), care notes and reviews (folded), then
-                more to look at. The product video is a gallery card now.
-                "Frequently bought together" lives in the bag (MiniCart's
-                "Pairs beautifully with"). */}
-            <PieceGuide guide={product.guide} lang={guideLang} setLang={setGuideLang} />
+            {/* Order (owner, 2026-12-14): this piece's own design line and
+                "How to style it" — the Details moved up into the card beside
+                the buy button — then any story rows the owner gave their own
+                picture, then Description / Care instructions / Reviews as
+                tabs, then more to look at. The product video is a gallery
+                card. "Frequently bought together" lives in the bag
+                (MiniCart's "Pairs beautifully with"). */}
+            <StyleGuide style={product.style} story={product.guide?.story} />
             <StorySections sections={product.sections} name={product.name} />
-            <Description text={product.description} />
-            {!product.guide && <Details specs={product.specs} />}
-            <Care text={props.care} />
-            <Reviews {...props} reviewsOpen={reviewsOpen} setReviewsOpen={setReviewsOpen} writeOpen={writeOpen} setWriteOpen={setWriteOpen} />
+            <InfoTabs {...props} tab={tab} setTab={setTab} writeOpen={writeOpen} setWriteOpen={setWriteOpen} />
             <CardStrip title="You may also like" products={props.related} cols="grid-cols-2 md:grid-cols-3 lg:grid-cols-5" />
             <CardStrip title="Recently viewed" products={props.recentlyViewed} cols="grid-cols-2 md:grid-cols-4" />
             <StickyBar {...props} purchase={purchase} />
@@ -632,7 +634,7 @@ const GalleryVideo = forwardRef(function GalleryVideo({ src, poster, on, label }
 });
 
 /* ── Buy box ──────────────────────────────────────────────────────────────── */
-function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints, moissaniteSpecs, sizeGuide, reviews, loved, lovesCount, ui, chrome, ladderQuote, onOpenReviews }) {
+function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints, pieceCard, guideLang, setGuideLang, sizeGuide, reviews, loved, lovesCount, ui, chrome, ladderQuote, onOpenReviews }) {
     const { add, gift } = useCart();
     const preorder = product.preorder;
     const lang = chrome?.lang || 'en';
@@ -679,9 +681,9 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 the category beside the buttons — it shrank to "BR…" — so on a
                 phone it steps aside; the breadcrumb above already names it. */}
             <div className="mb-4 flex items-center justify-between gap-3">
-                {product.category ? <p className={`eyebrow min-w-0 truncate ${product.guide ? 'hidden sm:block' : ''}`}>{product.category.name}</p> : <span />}
-                <div className={`-my-2 flex shrink-0 items-center gap-1 ${product.guide ? '-ml-0.5 sm:ml-0 -mr-2' : '-mr-2'}`}>
-                    {product.guide && <MoreAbout lang={lang} />}
+                {product.category ? <p className={`eyebrow min-w-0 truncate ${product.style ? 'hidden sm:block' : ''}`}>{product.category.name}</p> : <span />}
+                <div className={`-my-2 flex shrink-0 items-center gap-1 ${product.style ? '-ml-0.5 sm:ml-0 -mr-2' : '-mr-2'}`}>
+                    {product.style && <MoreAbout lang={lang} />}
                     <GiftAsk product={product} storeName={chrome?.storeName} lang={lang} />
                     <LoveButton url={product.love_url} loved={loved} count={lovesCount} />
                 </div>
@@ -832,27 +834,14 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
             )}
             {sizing && sizeGuide && <SizeFinder guide={sizeGuide} purchase={purchase} onClose={closeSizing} />}
 
-            {/* A moissanite piece: its carat / metal / weight card in place of
-                "why buy from us" (MoissaniteSpecs, owner 2026-12-14). */}
-            {moissaniteSpecs?.items?.length > 0 && (
-                <div className="mt-7 rounded-[20px] border border-ink-900/10 bg-mist-50 p-4 sm:p-5">
-                    <p className="mb-3.5 eyebrow flex items-center gap-2">
-                        <Icon name="diamond" className="w-4 h-4 text-ink-900" />
-                        {moissaniteSpecs.heading}
-                    </p>
-                    <dl className="grid grid-cols-2 gap-x-5 gap-y-3.5">
-                        {moissaniteSpecs.items.map((s) => (
-                            <div key={s.key} className={`min-w-0 ${s.key === 'certificate' ? 'col-span-2' : ''}`}>
-                                <dt className="text-[11px] uppercase tracking-[0.08em] text-ink-700/70">{s.label}</dt>
-                                <dd className="mt-0.5 text-sm font-semibold leading-snug text-ink-900">{s.value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                </div>
-            )}
+            {/* The details card, on every piece that has Details (PieceCard;
+                owner 2026-12-14). Rows with a material note open its
+                "what is it?" explainer. */}
+            <PieceCard card={pieceCard} guide={product.guide} lang={guideLang} setLang={setGuideLang} />
 
-            {/* "Why buy from us" — product, else category, else store-wide list */}
-            {!(moissaniteSpecs?.items?.length > 0) && pdpPoints?.items?.length > 0 && (
+            {/* "Why buy from us" — only where a piece has no Details to show:
+                product, else category, else store-wide list. */}
+            {!(pieceCard?.items?.length > 0) && pdpPoints?.items?.length > 0 && (
                 <div className="mt-7">
                     {pdpPoints.heading && <p className="mb-3 eyebrow" lang={/[ঀ-৿]/.test(pdpPoints.heading) ? 'bn' : undefined}>{pdpPoints.heading}</p>}
                     <ul className="grid gap-2.5">
@@ -1038,19 +1027,20 @@ const RulerGlyph = ({ className }) => (
  * ours is involved and nothing is sent until they press send.
  */
 /**
- * "আরও জানুন" beside "উপহার হিসেবে চাই" (owner, 2026-12-01): one tap down to
- * "Know your piece" — the stone, metal and finish tiles and their explainers —
- * for the shopper who wants to know what it is made of before she buys.
+ * "Style tips" beside "Ask for it as a gift": one tap down to "How to style
+ * it". It was "আরও জানুন" / "Learn more" (owner, 2026-12-01), leading to the
+ * stone, metal and finish tiles; those are the card in the buy box since
+ * 2026-12-14, and the styling notes took their place under the gallery.
  */
 function MoreAbout({ lang }) {
     const bn = lang === 'bn';
     const go = () => {
-        const target = document.getElementById('know-your-piece');
+        const target = document.getElementById('style-it');
         if (!target) return;
         const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
         target.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
         // Focus follows, for keyboard and screen-reader users, without a second jump.
-        target.querySelector('h2')?.focus({ preventScroll: true });
+        document.getElementById('style-title')?.focus({ preventScroll: true });
     };
 
     return (
@@ -1058,11 +1048,11 @@ function MoreAbout({ lang }) {
             type="button"
             onClick={go}
             lang={bn ? 'bn' : undefined}
-            title={bn ? 'পাথর, ধাতু ও ফিনিশের বিস্তারিত দেখুন' : 'See the stone, metal and finish'}
+            title={bn ? 'কীভাবে পরবেন, কীসের সাথে মানাবে' : 'See how to style it'}
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink-900/10 px-3 text-xs font-medium text-ink-800 hover:border-ink-900/30 hover:text-ink-900 transition"
         >
-            <Icon name="diamond" className="w-4 h-4" strokeWidth={1.6} />
-            <span>{bn ? 'আরও জানুন' : 'Learn more'}</span>
+            <Icon name="sparkle" className="w-4 h-4" strokeWidth={1.6} />
+            <span>{bn ? 'স্টাইল টিপস' : 'Style tips'}</span>
         </button>
     );
 }
@@ -1300,71 +1290,98 @@ function StoryVideo({ media, alt }) {
     );
 }
 
-function Description({ text }) {
-    // Collapsed by default, at the owner's request (2026-09-17). This has
-    // gone back and forth, so read the history before flipping it again:
-    // collapsed on 2026-09-10 (3b873f3) because several paragraphs of copy
-    // pushed the Details table, the reviews and the bundle far below the fold
-    // on a phone; reopened on 2026-09-14 (8cd1139) when shoppers scrolled past
-    // the heading instead of tapping it; collapsed again on 2026-09-17, with
-    // the customer reviews, when the owner asked for both to start folded.
-    // The copy stays in the DOM behind the `hidden` class either way, so
-    // search engines still index it and the tap fetches nothing.
-    const [open, setOpen] = useState(false);
-    if (!text) return null;
-    return (
-        <section className="mt-16 max-w-3xl border-t border-ink-900/[0.08] pt-8">
-            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="w-full flex items-center justify-between gap-4 text-left">
-                <h2 className="display text-3xl">Description</h2>
-                <Icon name="chevronDown" className={`w-6 h-6 shrink-0 text-ink-700/50 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} strokeWidth={2} />
-            </button>
-            {/* Always in the DOM (collapsed via CSS) so search engines index the copy. */}
-            <RichText text={text} className={`text-[15px] text-ink-700/85 mt-3 ${open ? '' : 'hidden'}`} />
-        </section>
-    );
-}
-
-/** The Metal / Stone / Cut / Finish table — the spec chips, grown up. */
-function Details({ specs }) {
-    if (!specs?.length) return null;
-    return (
-        <section className="mt-10 max-w-3xl">
-            <h2 className="eyebrow mb-2">Details</h2>
-            <dl>
-                {specs.map((spec, i) => (
-                    <div key={i} className="grid grid-cols-[8rem_1fr] sm:grid-cols-[10rem_1fr] gap-4 py-3.5 border-b border-ink-900/[0.08] text-sm">
-                        <dt className="text-ink-700/70">{spec.label}</dt>
-                        <dd className="text-ink-900">{spec.value}</dd>
-                    </div>
-                ))}
-            </dl>
-        </section>
-    );
-}
-
 /**
- * How to look after the piece — one store-wide text from Appearance, on every
- * product page. Folded shut on arrival (owner, 2026-09-22), built like the
- * Description fold: the copy stays in the DOM behind `hidden`, so the tap
- * fetches nothing and crawlers still read it.
+ * Description · Care instructions · Reviews, as tabs side by side (owner,
+ * 2026-12-14: "show the Review, Care instruction, Description paralelly
+ * rather than vertically"). Until then they were three folds stacked down the
+ * page, each shut on arrival: the description since 2026-09-17 (it had gone
+ * back and forth: shut 09-10, open 09-14, shut 09-17), care since 09-22,
+ * reviews since 11-27.
+ *
+ *   - The first tab the product has is the one showing; a tap switches.
+ *   - Every panel stays in the DOM behind `hidden`, as the folds did, so
+ *     search engines still read the description and a tap fetches nothing.
+ *   - `#reviews` is this section: the buy box's star link and "Be the first
+ *     to review" land on the tab bar with Reviews selected (Product's `tab`).
+ *   - Left / Right / Home / End move between tabs, as a tablist should.
  */
-function Care({ text }) {
-    const [open, setOpen] = useState(false);
-    if (!text) return null;
+function InfoTabs(props) {
+    const { product, reviews, care, tab, setTab } = props;
+    const tabs = [
+        product.description && { key: 'description', label: 'Description' },
+        care && { key: 'care', label: 'Care instructions', short: 'Care' },
+        { key: 'reviews', label: 'Reviews' },
+    ].filter(Boolean);
+    const active = tabs.some((t) => t.key === tab) ? tab : tabs[0].key;
+
+    const onKey = (e) => {
+        const i = tabs.findIndex((t) => t.key === active);
+        const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        const to = tabs[(next + tabs.length) % tabs.length].key;
+        setTab(to);
+        document.getElementById(`tab-${to}`)?.focus();
+    };
+
+    const panel = (key) => ({
+        role: 'tabpanel',
+        id: `panel-${key}`,
+        'aria-labelledby': `tab-${key}`,
+        className: `pt-6 sm:pt-8 ${active === key ? '' : 'hidden'}`,
+    });
+
     return (
-        <section className="mt-10 max-w-3xl border-t border-ink-900/[0.08] pt-8">
-            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="w-full flex items-center justify-between gap-4 text-left">
-                <h2 className="display text-3xl">Care instructions</h2>
-                <Icon name="chevronDown" className={`w-6 h-6 shrink-0 text-ink-700/50 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} strokeWidth={2} />
-            </button>
-            <RichText text={text} className={`text-[15px] text-ink-700/85 mt-3 ${open ? '' : 'hidden'}`} />
+        <section id="reviews" className="mt-14 sm:mt-20 scroll-mt-28">
+            <div role="tablist" aria-label="About this piece" onKeyDown={onKey} className="flex gap-6 sm:gap-10 border-b border-ink-900/10 overflow-x-auto [scrollbar-width:none]">
+                {tabs.map((t) => (
+                    <button
+                        key={t.key}
+                        type="button"
+                        role="tab"
+                        id={`tab-${t.key}`}
+                        aria-selected={active === t.key}
+                        aria-controls={`panel-${t.key}`}
+                        tabIndex={active === t.key ? 0 : -1}
+                        onClick={() => setTab(t.key)}
+                        className={`relative shrink-0 flex items-baseline gap-2 pb-3 display text-[1.2rem] sm:text-3xl whitespace-nowrap transition-colors duration-300
+                            after:content-[''] after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-ink-900 after:origin-left after:transition-transform after:duration-300
+                            ${active === t.key ? 'text-ink-900 after:scale-x-100' : 'text-ink-700/55 hover:text-ink-900 after:scale-x-0'}`}
+                    >
+                        {t.short ? <><span className="sm:hidden">{t.short}</span><span className="hidden sm:inline">{t.label}</span></> : t.label}
+                        {t.key === 'reviews' && reviews.count > 0 && (
+                            <span className="font-sans text-[12px] sm:text-sm font-normal text-ink-700/70 flex items-center gap-1">
+                                <Star className="w-3.5 h-3.5 text-gold-500" />
+                                {Number(reviews.avg).toFixed(1)} · {reviews.count}
+                            </span>
+                        )}
+                    </button>
+                ))}
+            </div>
+
+            {product.description && (
+                <div {...panel('description')}>
+                    <h2 className="sr-only">Description</h2>
+                    <RichText text={product.description} className="max-w-3xl text-[15px] text-ink-700/85" />
+                </div>
+            )}
+            {care && (
+                <div {...panel('care')}>
+                    <h2 className="sr-only">Care instructions</h2>
+                    <RichText text={care} className="max-w-3xl text-[15px] text-ink-700/85" />
+                </div>
+            )}
+            <div {...panel('reviews')}>
+                <h2 className="sr-only">Customer reviews</h2>
+                <Reviews {...props} onSubmitted={() => setTab('reviews')} />
+            </div>
         </section>
     );
 }
 
-function Reviews({ product, reviews, storeReviews = [], ui, flash, reviewsOpen: open, setReviewsOpen: setOpen, writeOpen, setWriteOpen }) {
-    // Folded by default (owner, 2026-11-27); the open state lives in Product so
-    // the buy-box star link and "Be the first to review" can open it.
+function Reviews({ product, reviews, storeReviews = [], ui, flash, onSubmitted, writeOpen, setWriteOpen }) {
+    // The Reviews tab's panel (InfoTabs). Which tab shows lives in Product, so
+    // the buy-box star link and "Be the first to review" can switch to it.
     const [rating, setRating] = useState(0);
     const [hover, setHover] = useState(0);
     const { props } = usePage();
@@ -1376,26 +1393,12 @@ function Reviews({ product, reviews, storeReviews = [], ui, flash, reviewsOpen: 
         router.post(product.review_url, new FormData(e.target), {
             forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => setOpen(true),
+            onSuccess: () => onSubmitted?.(),
         });
     };
 
     return (
-        <section className="mt-10 border-t border-ink-900/[0.08] pt-8 scroll-mt-28" id="reviews">
-            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="w-full flex items-center justify-between gap-4 text-left">
-                <h2 className="display text-3xl sm:text-4xl flex flex-wrap items-center gap-x-4 gap-y-1">
-                    Customer reviews
-                    {reviews.count > 0 && (
-                        <span className="text-sm font-normal text-ink-700/70 flex items-center gap-1">
-                            <Star className="w-4 h-4 text-gold-500" />
-                            {Number(reviews.avg).toFixed(1)} · {reviews.count} review{reviews.count > 1 ? 's' : ''}
-                        </span>
-                    )}
-                </h2>
-                <Icon name="chevronDown" className={`w-6 h-6 shrink-0 text-ink-700/50 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} strokeWidth={2} />
-            </button>
-
-            <div className={`grid md:grid-cols-3 gap-8 mt-6 ${open ? '' : 'hidden'}`}>
+        <div className="grid md:grid-cols-3 gap-8">
                 {reviews.perk > 0 && (
                     <div className="md:col-span-3">
                         {ui.isMember ? (
@@ -1526,7 +1529,6 @@ function Reviews({ product, reviews, storeReviews = [], ui, flash, reviewsOpen: 
                     </details>
                 </div>
             </div>
-        </section>
     );
 }
 
