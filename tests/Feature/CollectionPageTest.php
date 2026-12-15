@@ -124,7 +124,7 @@ class CollectionPageTest extends TestCase
             'is_active' => '1',
             'show_in_menu' => '1',
             'rules' => [['field' => 'tag', 'operator' => 'is', 'value' => 'gift']],
-        ])->assertRedirect(route('admin.collections.index'));
+        ])->assertRedirect(route('admin.collections.edit', Collection::firstWhere('name', 'Eid Gifts') ?? 0));
 
         $c = Collection::firstWhere('name', 'Eid Gifts');
         $this->assertNotNull($c);

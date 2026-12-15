@@ -1691,6 +1691,7 @@ document.addEventListener('alpine:init', () => {
         count: cfg.count || 0,
         ignored: 0,
         previewUrl: cfg.previewUrl,
+        collectionId: cfg.collectionId || null,
 
         firstField() { return Object.keys(this.fields)[0] || 'tag'; },
 
@@ -1704,13 +1705,13 @@ document.addEventListener('alpine:init', () => {
         onFieldChange(r) {
             const ops = this.fields[r.field]?.operators || [];
             if (!ops.includes(r.operator)) r.operator = ops[0];
-            if (this.fields[r.field]?.type === 'boolean') r.value = '';
+            if (['boolean', 'collection'].includes(this.fields[r.field]?.type)) r.value = '';
             this.preview();
         },
 
         needsTypedValue(r) {
             const type = this.fields[r.field]?.type;
-            return type !== 'boolean' && type !== 'select';
+            return type !== 'boolean' && type !== 'select' && type !== 'collection';
         },
 
         placeholderFor(r) {
@@ -1732,7 +1733,7 @@ document.addEventListener('alpine:init', () => {
                             'X-CSRF-TOKEN': document.querySelector('meta[name=\"csrf-token\"]')?.content || '',
                             'Accept': 'application/json',
                         },
-                        body: JSON.stringify({ rules: this.rules, match: this.match }),
+                        body: JSON.stringify({ rules: this.rules, match: this.match, collection_id: this.collectionId }),
                     });
                     if (!res.ok) return;
                     const data = await res.json();

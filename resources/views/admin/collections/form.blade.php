@@ -16,7 +16,8 @@
           match: '{{ old('match', $collection->match ?? 'all') }}',
           type: '{{ old('type', $collection->type ?? 'smart') }}',
           count: {{ $matchCount }},
-          previewUrl: '{{ route('admin.collections.preview') }}'
+          previewUrl: '{{ route('admin.collections.preview') }}',
+          collectionId: {{ $collection->id ?? 'null' }}
       })">
     @csrf
     @if($collection->exists) @method('PUT') @endif
@@ -84,6 +85,15 @@
                                 x-model="r.value" @change="preview()" class="input py-1.5 w-44">
                             @foreach($categories as $cat)
                                 <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                            @endforeach
+                        </select>
+
+                        <select x-show="fields[r.field]?.type === 'collection'"
+                                :name="fields[r.field]?.type === 'collection' ? `rules[${i}][value]` : ''"
+                                x-model="r.value" @change="preview()" class="input py-1.5 w-44">
+                            <option value="">Pick a collection…</option>
+                            @foreach($otherCollections as $oc)
+                                <option value="{{ $oc->id }}" :selected="String(r.value) === @js((string) $oc->id)">{{ $oc->name }}{{ $oc->is_active ? '' : ' (hidden)' }}</option>
                             @endforeach
                         </select>
 

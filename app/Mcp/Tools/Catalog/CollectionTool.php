@@ -23,7 +23,7 @@ abstract class CollectionTool extends StoreTool
             'description' => $schema->string(),
             'type' => $schema->string()->enum(['smart', 'manual'])->description('smart = products picked by rules; manual = the products you list.'),
             'match' => $schema->string()->enum(['all', 'any'])->description('Smart: product must match all rules, or any one.'),
-            'rules' => $schema->array()->description('Smart collection rules. Fields and operators: '.$ruleFields.'. For category the value is the category id. Boolean operators take no value.')
+            'rules' => $schema->array()->description('Smart collection rules. Fields and operators: '.$ruleFields.'. For category the value is the category id; for collection, the id of another collection (its products as they are now). Boolean operators take no value.')
                 ->items($schema->object([
                     'field' => $schema->string()->required(),
                     'operator' => $schema->string()->required(),

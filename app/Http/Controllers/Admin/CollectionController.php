@@ -69,6 +69,9 @@ class CollectionController extends Controller
             'fields' => CollectionRules::fields(),
             'operatorLabels' => CollectionRules::operatorLabels(),
             'categories' => Category::orderBy('name')->get(['id', 'name']),
+            // For "Collection is …" — every other collection, active or not.
+            'otherCollections' => Collection::when($collection->exists, fn ($q) => $q->whereKeyNot($collection->id))
+                ->orderBy('name')->get(['id', 'name', 'is_active']),
             'pinned' => $collection->exists ? $collection->products()->pluck('products.id')->all() : [],
             'allProducts' => Product::orderBy('name')->get(['id', 'name', 'sku']),
             'matchCount' => $collection->exists ? $this->collections->count($collection) : 0,
@@ -123,6 +126,7 @@ class CollectionController extends Controller
         $collection->updated_at = now();
         $collection->save();
         SyncCollectionToMeta::dispatchAfterResponse($collection->id);
+        $this->collections->touchDependents($collection);
     }
 
     public function store(Request $request)
@@ -131,7 +135,8 @@ class CollectionController extends Controller
         $this->syncPinned($collection, $request);
         SyncCollectionToMeta::dispatchAfterResponse($collection->id);
 
-        return redirect()->route('admin.collections.index')->with('success', 'Collection created.');
+        // Stay on it: the product list and Remove buttons only exist once saved.
+        return redirect()->route('admin.collections.edit', $collection)->with('success', 'Collection created.');
     }
 
     public function update(Request $request, Collection $collection)
@@ -143,7 +148,10 @@ class CollectionController extends Controller
         $collection->touch();
         SyncCollectionToMeta::dispatchAfterResponse($collection->id);
 
-        return redirect()->route('admin.collections.index')->with('success', 'Collection updated.');
+        $this->collections->touchDependents($collection);
+
+        // Owner, 2026-12-15: stay on the open collection after saving.
+        return redirect()->route('admin.collections.edit', $collection)->with('success', 'Collection saved.');
     }
 
     /** Live match count for the rule builder — nothing is saved. */
@@ -154,7 +162,7 @@ class CollectionController extends Controller
         $match = $request->input('match') === 'any' ? 'any' : 'all';
 
         return response()->json([
-            'count' => $this->collections->previewCount($rules, $match),
+            'count' => $this->collections->previewCount($rules, $match, $request->integer('collection_id') ?: null),
             'usable_rules' => count($rules),
             'submitted_rules' => count($submitted),
         ]);
@@ -180,6 +188,8 @@ class CollectionController extends Controller
 
     public function destroy(Collection $collection)
     {
+        // Collections built from this one lose its products: refresh them.
+        $this->collections->touchDependents($collection);
         $setId = $collection->meta_product_set_id;
         $collection->delete();
         if ($setId) {
@@ -244,6 +254,12 @@ class CollectionController extends Controller
         // Drop malformed rows here rather than at query time, so what the admin
         // sees saved is exactly what the storefront will run.
         $data['rules'] = CollectionRules::sanitise((array) ($data['rules'] ?? []));
+
+        // A collection cannot be built from itself.
+        if ($collection?->exists) {
+            $data['rules'] = array_values(array_filter($data['rules'],
+                fn ($r) => ! ($r['field'] === 'collection' && (int) $r['value'] === $collection->id)));
+        }
 
         // Same contract as CategoryController: `image` is validated as an upload
         // but stripped from the mass-assign array; the resolved path is set below.

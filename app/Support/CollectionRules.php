@@ -69,6 +69,8 @@ class CollectionRules
             'stock' => ['label' => 'Stock quantity', 'type' => 'number', 'operators' => self::NUMBER_OPS],
             'weight' => ['label' => 'Weight', 'type' => 'number', 'operators' => self::NUMBER_OPS],
             'category' => ['label' => 'Category', 'type' => 'select', 'operators' => self::SELECT_OPS, 'hint' => 'Matches the primary category or any it is also filed under.'],
+            // Owner, 2026-12-15: build a collection out of other collections.
+            'collection' => ['label' => 'Collection', 'type' => 'collection', 'operators' => self::SELECT_OPS, 'hint' => 'Every product in that collection right now, and it follows that collection as it changes.'],
             'in_stock' => ['label' => 'In stock', 'type' => 'boolean', 'operators' => self::BOOL_OPS],
             'on_sale' => ['label' => 'On sale', 'type' => 'boolean', 'operators' => self::BOOL_OPS, 'hint' => 'Compare-at price is set and higher than the price.'],
             'featured' => ['label' => 'Featured', 'type' => 'boolean', 'operators' => self::BOOL_OPS],

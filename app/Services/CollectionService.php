@@ -16,8 +16,30 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class CollectionService
 {
+    /**
+     * Ids of the collections being compiled right now, outermost first. A
+     * "Collection is X" rule compiles X inside its parent, so this is what
+     * stops A → B → A from looping: a collection already on the stack
+     * contributes nothing.
+     *
+     * @var array<int, int>
+     */
+    protected array $compiling = [];
+
     /** @return Builder<Product> */
     public function query(Collection $collection): Builder
+    {
+        $this->compiling[] = (int) $collection->id;
+
+        try {
+            return $this->compile($collection);
+        } finally {
+            array_pop($this->compiling);
+        }
+    }
+
+    /** @return Builder<Product> */
+    protected function compile(Collection $collection): Builder
     {
         $pinned = $collection->products()->pluck('products.id')->all();
 
@@ -89,6 +111,7 @@ class CollectionService
             'weight' => $this->applyNumber($q, 'products.weight', $operator, (float) $value),
 
             'category' => $this->applyCategory($q, $operator, (string) $value),
+            'collection' => $this->applyCollection($q, $operator, (int) $value),
 
             'in_stock' => $q->where('products.in_stock', $operator === 'is_true'),
             'featured' => $q->where('products.is_featured', $operator === 'is_true'),
@@ -199,13 +222,69 @@ class CollectionService
         $operator === 'is' ? $q->where($in) : $q->whereNot($in);
     }
 
+    /**
+     * Another collection's products, as they are now. A missing collection, or
+     * one that would loop back to a collection being compiled, holds nothing:
+     * "is" then matches nothing and "is not" excludes nothing.
+     */
+    protected function applyCollection(Builder $q, string $operator, int $id): void
+    {
+        $other = in_array($id, $this->compiling, true) ? null : Collection::find($id);
+        $ids = $other ? $this->query($other)->pluck('products.id')->all() : [];
+
+        $operator === 'is'
+            ? $q->whereIn('products.id', $ids ?: [0])
+            : ($ids ? $q->whereNotIn('products.id', $ids) : null);
+    }
+
+    /**
+     * Collections built from this one with a "Collection is / is not" rule,
+     * however far up, so a change here refreshes them too.
+     *
+     * @return \Illuminate\Support\Collection<int, Collection>
+     */
+    public function dependents(Collection $collection): \Illuminate\Support\Collection
+    {
+        $all = Collection::where('type', '!=', 'manual')->get();
+        $found = collect();
+        $queue = [(int) $collection->id];
+
+        while ($queue) {
+            $id = array_shift($queue);
+            foreach ($all as $c) {
+                if ($found->has($c->id) || $c->id === $collection->id) {
+                    continue;
+                }
+                $refs = collect((array) $c->rules)->contains(fn ($r) => ($r['field'] ?? null) === 'collection' && (int) ($r['value'] ?? 0) === $id);
+                if ($refs) {
+                    $found->put($c->id, $c);
+                    $queue[] = $c->id;
+                }
+            }
+        }
+
+        return $found->values();
+    }
+
+    /**
+     * Bump the collections built from this one: their members are cached by
+     * their own last change, and their Meta product sets need the new list.
+     */
+    public function touchDependents(Collection $collection): void
+    {
+        foreach ($this->dependents($collection) as $dependent) {
+            $dependent->touch();
+            \App\Jobs\Meta\SyncCollectionToMeta::dispatchAfterResponse($dependent->id);
+        }
+    }
+
     public function count(Collection $collection): int
     {
         return $this->query($collection)->count();
     }
 
     /** Live match count for the admin rule builder, before anything is saved. */
-    public function previewCount(array $rules, string $match = 'all'): int
+    public function previewCount(array $rules, string $match = 'all', ?int $selfId = null): int
     {
         $rules = CollectionRules::sanitise($rules);
 
@@ -213,6 +292,14 @@ class CollectionService
             return 0;
         }
 
-        return $this->applyRules(Product::published(), $rules, $match)->count();
+        // The collection being edited counts as "being compiled", so a rule
+        // pointing back at it (directly or through another) adds nothing.
+        $this->compiling = $selfId ? [$selfId] : [];
+
+        try {
+            return $this->applyRules(Product::published(), $rules, $match)->count();
+        } finally {
+            $this->compiling = [];
+        }
     }
 }
