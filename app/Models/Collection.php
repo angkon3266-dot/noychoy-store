@@ -21,6 +21,8 @@ class Collection extends Model
         'position', 'is_active', 'show_in_menu', 'meta_title', 'meta_description',
         // Its own shopper filter sidebar (App\Services\CollectionFilters); null = the store-wide one.
         'filters',
+        // Pieces taken out by hand: left out even while they still match the rules.
+        'excluded_product_ids',
         // The Meta product set this collection is mirrored to (MetaProductSetSync).
         'meta_sync', 'meta_product_set_id', 'meta_set_hash', 'meta_set_count', 'meta_synced_at', 'meta_sync_error',
     ];
@@ -28,6 +30,7 @@ class Collection extends Model
     protected $casts = [
         'rules' => 'array',
         'filters' => 'array',
+        'excluded_product_ids' => 'array',
         'is_active' => 'boolean',
         'show_in_menu' => 'boolean',
         'position' => 'integer',
@@ -73,6 +76,12 @@ class Collection extends Model
     public function scopeInMenu($query)
     {
         return $query->where('is_active', true)->where('show_in_menu', true);
+    }
+
+    /** @return array<int, int> Products taken out of this collection by hand. */
+    public function excludedIds(): array
+    {
+        return array_values(array_unique(array_map('intval', (array) ($this->excluded_product_ids ?? []))));
     }
 
     public function isSmart(): bool

@@ -5,7 +5,7 @@
 @section('content')
 @if($errors->any())<div class="mb-4 rounded-md bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 text-sm">{{ $errors->first() }}</div>@endif
 
-<form method="POST"
+<form method="POST" id="collection-form"
       action="{{ $collection->exists ? route('admin.collections.update', $collection) : route('admin.collections.store') }}"
       enctype="multipart/form-data"
       class="grid lg:grid-cols-3 gap-6 max-w-6xl pb-24"
@@ -135,6 +135,80 @@
             </div>
         </div>
 
+        @if($collection->exists)
+            {{-- What the collection holds right now. Remove buttons post the
+                 small form below this one (forms cannot nest), via form=. --}}
+            <div class="card p-6" x-data="{ q: '' }">
+                <div class="flex items-center justify-between gap-3 mb-1">
+                    <h2 class="font-semibold">Products in this collection ({{ $members->count() }})</h2>
+                    @if($members->count() > 8)
+                        <input type="search" x-model="q" data-no-dirty @keydown.enter.prevent placeholder="Find a product…" class="input py-1.5 w-48 text-sm">
+                    @endif
+                </div>
+                <p class="text-xs text-ink-700/60 mb-3">
+                    What shoppers see on the page as of your last save.
+                    @if($collection->isSmart())
+                        Remove takes a piece out and keeps it out, even while it still matches the conditions.
+                    @else
+                        Remove unticks it from the hand-picked list.
+                    @endif
+                </p>
+
+                @if($members->isEmpty())
+                    <p class="text-sm text-ink-700/60 rounded-md bg-ink-50 px-4 py-3">Nothing in it yet. Set the conditions or pick products above, then save.</p>
+                @else
+                    <ul class="divide-y divide-ink-100 border border-ink-100 rounded-md max-h-[32rem] overflow-y-auto">
+                        @foreach($members as $m)
+                            @php $thumb = $m->primaryImage?->url; @endphp
+                            <li class="flex items-center gap-3 px-3 py-2" x-show="!q || @js(mb_strtolower($m->name.' '.$m->sku)).includes(q.toLowerCase())">
+                                @if($thumb)
+                                    <img src="{{ image_variant($thumb) ?: $thumb }}" alt="" class="w-10 h-10 rounded object-cover bg-mist-100 shrink-0" loading="lazy">
+                                @else
+                                    <span class="w-10 h-10 rounded bg-ink-100 shrink-0"></span>
+                                @endif
+                                <div class="min-w-0 flex-1">
+                                    <a href="{{ route('admin.products.edit', $m) }}" class="text-sm font-medium hover:underline block truncate">{{ $m->name }}</a>
+                                    <p class="text-xs text-ink-700/50">
+                                        @if($m->sku){{ $m->sku }} · @endif{{ money($m->price) }}
+                                        @if(! $m->in_stock) · <span class="text-red-600">Sold out</span>@endif
+                                        @if(in_array($m->id, $pinned)) · <span class="text-gold-700">{{ $collection->isSmart() ? 'Pinned' : 'Picked' }}</span>@endif
+                                    </p>
+                                </div>
+                                <button type="submit" form="collection-product-action"
+                                        formaction="{{ route('admin.collections.products.remove', [$collection, $m->id]) }}"
+                                        onclick="return collectionProductAction(@js('Take “'.$m->name.'” out of this collection?'))"
+                                        class="text-xs font-medium text-red-600 border border-red-200 rounded-md px-2.5 py-1 hover:bg-red-50 shrink-0">Remove</button>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+
+                @if($excludedProducts->isNotEmpty())
+                    <details class="mt-4 rounded-md border border-ink-100 p-3">
+                        <summary class="text-sm font-medium cursor-pointer">Removed from this collection ({{ $excludedProducts->count() }})</summary>
+                        <p class="text-xs text-ink-700/60 mt-2">These match the conditions but stay out because you removed them.</p>
+                        <ul class="mt-2 divide-y divide-ink-100">
+                            @foreach($excludedProducts as $x)
+                                @php $thumb = $x->primaryImage?->url; @endphp
+                                <li class="flex items-center gap-3 py-2">
+                                    @if($thumb)
+                                        <img src="{{ image_variant($thumb) ?: $thumb }}" alt="" class="w-8 h-8 rounded object-cover bg-mist-100 shrink-0 opacity-60" loading="lazy">
+                                    @else
+                                        <span class="w-8 h-8 rounded bg-ink-100 shrink-0"></span>
+                                    @endif
+                                    <span class="text-sm text-ink-700/70 flex-1 truncate">{{ $x->name }}</span>
+                                    <button type="submit" form="collection-product-action"
+                                            formaction="{{ route('admin.collections.products.restore', [$collection, $x->id]) }}"
+                                            onclick="return collectionProductAction(null)"
+                                            class="text-xs font-medium text-gold-700 border border-gold-200 rounded-md px-2.5 py-1 hover:bg-gold-50 shrink-0">Put back</button>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </details>
+                @endif
+            </div>
+        @endif
+
         @include('admin.partials.shopper-filters', ['ownerWord' => 'collection', 'pageUrl' => $filterPageUrl])
     </div>
 
@@ -193,4 +267,22 @@
         </div>
     </div>
 </form>
+
+@if($collection->exists)
+    {{-- Target of the Remove / Put back buttons above. --}}
+    <form id="collection-product-action" method="POST" class="hidden">@csrf</form>
+    <script>
+        (function () {
+            // Those buttons reload the page, so say so when edits above are unsaved.
+            let dirty = false;
+            const main = document.getElementById('collection-form');
+            main?.addEventListener('input', (e) => { if (! e.target.closest('[data-no-dirty]')) dirty = true; });
+            main?.addEventListener('change', (e) => { if (! e.target.closest('[data-no-dirty]')) dirty = true; });
+            window.collectionProductAction = function (question) {
+                if (dirty && ! confirm('You have unsaved changes above. They will be lost. Carry on?')) return false;
+                return question ? confirm(question) : true;
+            };
+        })();
+    </script>
+@endif
 @endsection

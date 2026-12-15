@@ -72,7 +72,57 @@ class CollectionController extends Controller
             'pinned' => $collection->exists ? $collection->products()->pluck('products.id')->all() : [],
             'allProducts' => Product::orderBy('name')->get(['id', 'name', 'sku']),
             'matchCount' => $collection->exists ? $this->collections->count($collection) : 0,
+            // What a shopper sees on the page today, each with a Remove button.
+            'members' => $collection->exists
+                ? $this->collections->query($collection)->with('primaryImage')->orderBy('products.name')
+                    ->get(['products.id', 'products.name', 'products.slug', 'products.sku', 'products.price', 'products.stock_quantity', 'products.manage_stock', 'products.in_stock'])
+                : collect(),
+            // Taken out by hand, so they can be put back.
+            'excludedProducts' => $collection->exists && $collection->excludedIds()
+                ? Product::whereIn('id', $collection->excludedIds())->with('primaryImage')->orderBy('name')->get(['id', 'name', 'slug', 'sku', 'status'])
+                : collect(),
         ]);
+    }
+
+    /**
+     * Take one piece out. A hand-picked (or pinned) piece is unpicked; in an
+     * automatic collection it is also remembered as removed, or the conditions
+     * would bring it straight back.
+     */
+    public function removeProduct(Collection $collection, int $productId)
+    {
+        $collection->products()->detach($productId);
+
+        if ($collection->isSmart()) {
+            $collection->excluded_product_ids = array_values(array_unique([...$collection->excludedIds(), $productId]));
+        }
+
+        $this->afterMembershipChange($collection);
+        $name = Product::withTrashed()->whereKey($productId)->value('name') ?? 'The product';
+
+        return redirect()->route('admin.collections.edit', $collection)
+            ->with('success', "{$name} was taken out of this collection.");
+    }
+
+    /** Undo a removal: the conditions decide again whether it belongs. */
+    public function restoreProduct(Collection $collection, int $productId)
+    {
+        $collection->excluded_product_ids = array_values(array_diff($collection->excludedIds(), [$productId])) ?: null;
+
+        $this->afterMembershipChange($collection);
+        $name = Product::withTrashed()->whereKey($productId)->value('name') ?? 'The product';
+
+        return redirect()->route('admin.collections.edit', $collection)
+            ->with('success', "{$name} was put back. It shows again whenever it matches the conditions.");
+    }
+
+    protected function afterMembershipChange(Collection $collection): void
+    {
+        // Saves the exclusions and, like update(), bumps updated_at: other
+        // pages' "Collection" filters cache members by the last change.
+        $collection->updated_at = now();
+        $collection->save();
+        SyncCollectionToMeta::dispatchAfterResponse($collection->id);
     }
 
     public function store(Request $request)
@@ -146,6 +196,11 @@ class CollectionController extends Controller
         $collection->products()->sync(
             collect($ids)->mapWithKeys(fn ($id, $i) => [$id => ['position' => $i]])->all()
         );
+
+        // Ticking a removed piece is putting it back.
+        if ($collection->excludedIds() && array_intersect($collection->excludedIds(), $ids)) {
+            $collection->update(['excluded_product_ids' => array_values(array_diff($collection->excludedIds(), $ids)) ?: null]);
+        }
     }
 
     protected function validateData(Request $request, ?Collection $collection = null): array

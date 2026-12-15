@@ -78,6 +78,8 @@ abstract class CollectionTool extends StoreTool
             'match' => $c->match,
             'rules' => $c->rules ?: [],
             'pinned_product_ids' => $c->products()->pluck('products.id')->all(),
+            // Taken out by hand on the admin edit page; left out even when they match.
+            'excluded_product_ids' => $c->excludedIds(),
             'sort' => $c->sort,
             'is_active' => (bool) $c->is_active,
             'show_in_menu' => (bool) $c->show_in_menu,

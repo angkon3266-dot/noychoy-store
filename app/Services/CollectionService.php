@@ -38,13 +38,21 @@ class CollectionService
             return Product::published()->whereIn('products.id', $pinned ?: [0]);
         }
 
-        return Product::published()->where(function (Builder $outer) use ($rules, $collection, $pinned) {
+        $query = Product::published()->where(function (Builder $outer) use ($rules, $collection, $pinned) {
             $outer->where(fn (Builder $w) => $this->applyRules($w, $rules, $collection->match ?? 'all'));
 
             if ($pinned) {
                 $outer->orWhereIn('products.id', $pinned);
             }
         });
+
+        // Taken out by hand on the edit page: left out even while they still
+        // match. A pin always wins, so ticking a removed piece brings it back.
+        if ($excluded = array_values(array_diff($collection->excludedIds(), $pinned))) {
+            $query->whereNotIn('products.id', $excluded);
+        }
+
+        return $query;
     }
 
     /**

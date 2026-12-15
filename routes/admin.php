@@ -140,6 +140,9 @@ Route::middleware('admin')->group(function () {
     Route::get('collections/{collection}/edit', [CollectionController::class, 'edit'])->name('collections.edit');
     Route::put('collections/{collection}', [CollectionController::class, 'update'])->name('collections.update');
     Route::post('collections/{collection}/move', [CollectionController::class, 'move'])->name('collections.move');
+    // Take one piece out of a collection (or put it back) from its edit page.
+    Route::post('collections/{collection}/products/{productId}/remove', [CollectionController::class, 'removeProduct'])->whereNumber('productId')->name('collections.products.remove');
+    Route::post('collections/{collection}/products/{productId}/restore', [CollectionController::class, 'restoreProduct'])->whereNumber('productId')->name('collections.products.restore');
     Route::delete('collections/{collection}', [CollectionController::class, 'destroy'])->name('collections.destroy');
 
     // Orders
