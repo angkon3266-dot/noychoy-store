@@ -45,6 +45,18 @@ class HeldOrderController extends Controller
             ->whereIn('customer_phone', $phones)
             ->selectRaw('customer_phone, count(*) as n')->groupBy('customer_phone')->pluck('n', 'customer_phone');
 
+        // Owner, 2026-12-15: "I need to be able to see customer's courier
+        // history here". The full BDCourier answer (per courier, fraud reports)
+        // stored when the number was checked — never a fresh lookup, a page
+        // view must not spend a credit — and the number's last few orders here.
+        $bdCourier = app(BdCourierService::class);
+        $courier = $bdCourier->storedMany($phones);
+        $pastOrders = Order::whereIn('customer_phone', $phones)
+            ->latest()->limit(200)
+            ->get(['id', 'order_number', 'customer_phone', 'status', 'total', 'created_at'])
+            ->groupBy('customer_phone')
+            ->map(fn ($orders) => $orders->take(5));
+
         $decided = Order::withHeld()->whereNotNull('hold_outcome')
             ->latest('hold_resolved_at')->limit(25)
             ->get(['id', 'order_number', 'customer_name', 'customer_phone', 'total', 'hold_reason', 'hold_meta', 'hold_outcome', 'hold_resolved_at', 'hold_resolved_by', 'is_held']);
@@ -56,7 +68,13 @@ class HeldOrderController extends Controller
             'decided' => $decided,
             'settings' => $this->screening->settings(),
             'screening' => $this->screening,
-            'configured' => app(BdCourierService::class)->isConfigured(),
+            'configured' => $bdCourier->isConfigured(),
+            'bdCourier' => $bdCourier,
+            'courier' => $courier,
+            'pastOrders' => $pastOrders,
+            // The same message the order page's WhatsApp button fills in.
+            'waTemplate' => Setting::get('whatsapp_order_template')
+                ?: 'Hello {name}, this is {store} regarding your order {order_number}.',
         ]);
     }
 

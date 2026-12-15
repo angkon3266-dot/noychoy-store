@@ -454,6 +454,24 @@ class OrderScreeningTest extends TestCase
             ->assertSee('12 parcels on record (needs more than 70)');
     }
 
+    public function test_the_approval_screen_shows_the_courier_breakdown_and_a_whatsapp_button(): void
+    {
+        // Owner, 2026-12-15: courier history and WhatsApp on the approval screen.
+        Queue::fake();
+        $this->fakeApi(204, 74.5);
+        $this->checkout();
+        $held = Order::awaitingApproval()->firstOrFail();
+
+        $this->actingAs($this->admin())->get(route('admin.orders.held'))
+            ->assertOk()
+            ->assertSee('74.5% of 204 parcels accepted (needs 80%)')
+            ->assertSee('Courier history')
+            ->assertSee('Pathao')
+            ->assertSee('https://wa.me/8801870620635?text=', false)
+            ->assertSee('tel:+8801870620635', false)
+            ->assertSee(route('admin.orders.held.approve', $held->id), false);
+    }
+
     public function test_the_bell_tells_administrators_and_only_them(): void
     {
         Queue::fake();
