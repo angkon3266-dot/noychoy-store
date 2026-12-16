@@ -362,9 +362,14 @@ class CatalogController extends Controller
         // A product taken down — drafted or archived — still has links out
         // there: ad site links, old posts, shared chats. In the first week of
         // Oct 2026 shoppers followed them into an error page 150+ times, most
-        // from paid Facebook ads. Send them to the whole shop instead, keeping
-        // the ad's tracking so the visit is still credited to it. Temporary
-        // (302): a draft can come back.
+        // from paid Facebook ads. Send them on, keeping the ad's tracking so
+        // the visit is still credited to it. Temporary (302): a draft can come
+        // back.
+        //
+        // To pieces like it (owner, 17 Dec 2026): its own category, with a
+        // line saying why — someone who tapped an ad for a ring wants rings,
+        // and the whole shop was a page of everything. The whole shop only
+        // when its categories have nothing on sale.
         if ($product->trashed() || $product->status !== 'published') {
             $tracking = array_filter(
                 $request->query(),
@@ -372,7 +377,17 @@ class CatalogController extends Controller
                 ARRAY_FILTER_USE_BOTH,
             );
 
-            return redirect()->route('shop', $tracking);
+            $similar = collect([$product->category])->merge($product->categories)
+                ->filter(fn ($c) => $c && $c->is_active)
+                ->unique('id')
+                ->first(fn (Category $c) => $c->shopQuery()->exists());
+
+            if (! $similar) {
+                return redirect()->route('shop', $tracking);
+            }
+
+            return redirect()->route('category.show', ['category' => $similar->slug] + $tracking)
+                ->with('success', "That piece isn't available right now. Here are more {$similar->name} you may like.");
         }
 
         $product->load(['images', 'variants' => fn ($q) => $q->where('is_active', true), 'category', 'categories', 'approvedReviews']);

@@ -72,7 +72,10 @@ export default function Product(props) {
 
             <div className="grid lg:grid-cols-12 gap-8 lg:gap-14 xl:gap-20 items-start">
                 <div className="lg:col-span-7">
-                    <Gallery product={product} img={purchase.img} setImg={purchase.setImg} variantId={purchase.variantId} />
+                    <Gallery
+                        product={product} img={purchase.img} setImg={purchase.setImg} variantId={purchase.variantId}
+                        discountPct={purchase.discountPct} reviews={props.reviews} onOpenReviews={openReviews}
+                    />
                 </div>
                 <div className="lg:col-span-5 lg:sticky lg:top-28">
                     <BuyBox {...props} ladderQuote={ladder.quote} purchase={purchase} onOpenReviews={openReviews} guideLang={guideLang} setGuideLang={setGuideLang} />
@@ -92,7 +95,7 @@ export default function Product(props) {
             <InfoTabs {...props} tab={tab} setTab={setTab} writeOpen={writeOpen} setWriteOpen={setWriteOpen} />
             <CardStrip title="You may also like" products={props.related} cols="grid-cols-2 md:grid-cols-3 lg:grid-cols-5" />
             <CardStrip title="Recently viewed" products={props.recentlyViewed} cols="grid-cols-2 md:grid-cols-4" />
-            <StickyBar {...props} purchase={purchase} />
+            <StickyBar {...props} purchase={purchase} ladderQuote={ladder.quote} />
         </div>
     );
 }
@@ -339,7 +342,7 @@ const PlayGlyph = ({ className }) => (
     <svg aria-hidden="true" className={className} fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
 );
 
-function Gallery({ product, img, setImg, variantId }) {
+function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = null, onOpenReviews }) {
     const images = product.images;
     const videos = product.videos;
     // One scroll-snap slide per media item. The video is the second slide,
@@ -461,7 +464,9 @@ function Gallery({ product, img, setImg, variantId }) {
                                     className="h-full w-full object-cover cursor-zoom-in"
                                     onClick={() => setZoom(s.url)}
                                 />
-                                <span className="absolute bottom-4 right-4 grid place-items-center w-10 h-10 rounded-full glass text-ink-900 opacity-0 group-hover:opacity-100 transition pointer-events-none">
+                                {/* Always there on a phone (no hover to reveal it):
+                                    shoppers tapped the photos expecting a zoom. */}
+                                <span className="absolute bottom-4 right-4 grid place-items-center w-10 h-10 rounded-full glass text-ink-900 opacity-90 lg:opacity-0 lg:group-hover:opacity-100 transition pointer-events-none">
                                     <Icon name="zoomIn" className="w-4 h-4" />
                                 </span>
                             </div>
@@ -504,13 +509,38 @@ function Gallery({ product, img, setImg, variantId }) {
                         {active + 1} / {total}
                     </span>
                 )}
+
+                {/* The first phone screen (owner, 17 Dec 2026): Facebook
+                    shoppers gave a product page a median 15 seconds, and the
+                    rating and the discount sat below the photo where few
+                    scrolled. On the photo they are seen with it. Phones only:
+                    on a wide screen the buy box beside the photo says both. */}
+                {discountPct > 0 && (
+                    <span className="lg:hidden absolute top-3 left-3 z-10 rounded-full bg-gold-500 px-3 py-1 text-[12px] font-semibold text-ink-900 shadow-sm pointer-events-none">
+                        {discountPct}% OFF
+                    </span>
+                )}
+                {reviews?.count > 0 && (
+                    <a
+                        href="#reviews"
+                        onClick={() => onOpenReviews?.()}
+                        aria-label={`Rated ${reviews.avg} out of 5 from ${reviews.count} review${reviews.count > 1 ? 's' : ''}`}
+                        className="lg:hidden absolute top-3 right-3 z-10 inline-flex items-center gap-1 rounded-full glass px-2.5 py-1 text-[12px] font-semibold text-ink-900 shadow-sm"
+                    >
+                        <span className="text-gold-500" aria-hidden="true"><Star className="w-3.5 h-3.5" /></span>
+                        {reviews.avg}
+                        <span className="font-normal text-ink-700/80">({reviews.count})</span>
+                    </a>
+                )}
             </div>
 
             {zoom && (
-                <div className="fixed inset-0 z-[80] bg-ink-900/90 backdrop-blur-md flex items-center justify-center p-4 pop-in" onClick={() => setZoom(null)}>
-                    <img src={zoom} alt={product.name} className="max-h-[90vh] max-w-[92vw] rounded-[20px] object-contain" />
-                    <button type="button" aria-label="Close image" className="absolute top-5 right-5 grid place-items-center w-11 h-11 rounded-full bg-white/10 text-white hover:bg-white hover:text-ink-900 transition-colors"><Icon name="close" className="w-5 h-5" strokeWidth={1.8} /></button>
-                </div>
+                <ZoomViewer
+                    photos={images}
+                    start={Math.max(0, images.findIndex((im) => im.url === zoom))}
+                    alt={product.name}
+                    onClose={() => setZoom(null)}
+                />
             )}
 
             {total > 1 && (
@@ -547,6 +577,219 @@ function Gallery({ product, img, setImg, variantId }) {
                     ))}
                 </div>
             )}
+        </div>
+    );
+}
+
+/**
+ * The photos full screen, with a real zoom (owner, 17 Dec 2026). The old
+ * lightbox showed a phone the same square it already had and closed on any
+ * tap, so the zoom shoppers tapped for never came — the photo taps were most
+ * of the rage clicks in the session recordings.
+ *
+ * Swipe between photos (native scroll-snap); double-tap zooms in where you
+ * tapped and out again; two fingers pinch; one finger drags a zoomed photo.
+ * On a computer a click zooms at the pointer and the photo follows the mouse.
+ * While a photo is zoomed the strip stops swiping, so dragging looks around
+ * the piece instead of turning the page.
+ */
+function ZoomViewer({ photos, start = 0, alt, onClose }) {
+    const track = useRef(null);
+    const [index, setIndex] = useState(start);
+    const [zoomed, setZoomed] = useState(false);
+
+    useEffect(() => {
+        const el = track.current;
+        if (el) el.scrollLeft = start * el.clientWidth;
+        const html = document.documentElement;
+        const before = html.style.overflow;
+        html.style.overflow = 'hidden';
+        const onKey = (e) => {
+            if (e.key === 'Escape') onClose();
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                const t = track.current;
+                if (t) t.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * t.clientWidth, behavior: 'smooth' });
+            }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => { html.style.overflow = before; window.removeEventListener('keydown', onKey); };
+    }, []);
+
+    const onScroll = () => {
+        const t = track.current;
+        if (t && t.clientWidth) setIndex(Math.round(t.scrollLeft / t.clientWidth));
+    };
+
+    return (
+        <div className="fixed inset-0 z-[80] bg-ink-900 pop-in" role="dialog" aria-modal="true" aria-label={`${alt} photos`}>
+            <div
+                ref={track}
+                onScroll={onScroll}
+                className={`flex h-full w-full snap-x snap-mandatory overscroll-contain ${zoomed ? 'overflow-hidden' : 'overflow-x-auto'}`}
+                style={{ scrollbarWidth: 'none' }}
+            >
+                {photos.map((p, i) => (
+                    <ZoomPhoto key={p.id ?? i} src={p.url} alt={p.alt || alt} active={i === index} onZoomChange={setZoomed} />
+                ))}
+            </div>
+            {photos.length > 1 && (
+                <span className="absolute top-6 left-5 rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium tabular-nums text-white pointer-events-none">
+                    {index + 1} / {photos.length}
+                </span>
+            )}
+            <p className={`absolute bottom-6 inset-x-0 text-center text-[12px] text-white/70 pointer-events-none transition-opacity ${zoomed ? 'opacity-0' : 'opacity-100'}`}>
+                Double-tap or pinch to zoom
+            </p>
+            <button type="button" onClick={onClose} aria-label="Close photos" className="absolute top-4 right-4 grid place-items-center w-11 h-11 rounded-full bg-white/10 text-white hover:bg-white hover:text-ink-900 transition-colors">
+                <Icon name="close" className="w-5 h-5" strokeWidth={1.8} />
+            </button>
+        </div>
+    );
+}
+
+const MAX_ZOOM = 4;
+const TAP_ZOOM = 2.5;
+
+function ZoomPhoto({ src, alt, active, onZoomChange }) {
+    const box = useRef(null);
+    const [view, setView] = useState({ s: 1, x: 0, y: 0 });
+    const viewRef = useRef(view);
+    viewRef.current = view;
+    const gesture = useRef(null);
+    const lastTap = useRef({ t: 0, x: 0, y: 0 });
+
+    // Leaving the photo (or a fresh one) starts it at full view.
+    useEffect(() => { if (!active) setView({ s: 1, x: 0, y: 0 }); }, [active]);
+    useEffect(() => { if (active) onZoomChange(view.s > 1.01); }, [view.s > 1.01, active]);
+
+    // A point relative to the box's centre, and the view kept inside the box.
+    const local = (cx, cy) => {
+        const r = box.current.getBoundingClientRect();
+        return { px: cx - r.left - r.width / 2, py: cy - r.top - r.height / 2, w: r.width, h: r.height };
+    };
+    const clamp = (s, x, y, w, h) => {
+        const mx = ((s - 1) * w) / 2;
+        const my = ((s - 1) * h) / 2;
+        return { s, x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
+    };
+    // Zoom to `s` keeping the content under (px, py) where it is.
+    const zoomAt = (from, s, px, py, w, h) => {
+        const k = s / from.s;
+        return clamp(s, px - (px - from.x) * k, py - (py - from.y) * k, w, h);
+    };
+    const toggleAt = (cx, cy) => {
+        const { px, py, w, h } = local(cx, cy);
+        const v = viewRef.current;
+        setView(v.s > 1.01 ? { s: 1, x: 0, y: 0 } : zoomAt(v, TAP_ZOOM, px, py, w, h));
+    };
+
+    // Touch: listeners of our own, not passive, so a pinch or a drag of a
+    // zoomed photo can keep the page and the strip still.
+    useEffect(() => {
+        const el = box.current;
+        if (!el) return undefined;
+        const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+
+        const onStart = (e) => {
+            const v = viewRef.current;
+            if (e.touches.length === 2) {
+                const [a, b] = e.touches;
+                const mid = local((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+                gesture.current = { kind: 'pinch', d0: dist(a, b), v0: v, cx: (mid.px - v.x) / v.s, cy: (mid.py - v.y) / v.s };
+            } else if (e.touches.length === 1) {
+                const t = e.touches[0];
+                gesture.current = { kind: v.s > 1.01 ? 'pan' : 'tap', x0: t.clientX, y0: t.clientY, v0: v, t0: Date.now(), moved: false };
+            }
+        };
+        const onMove = (e) => {
+            const g = gesture.current;
+            if (!g) return;
+            if (g.kind === 'pinch' && e.touches.length === 2) {
+                e.preventDefault();
+                const [a, b] = e.touches;
+                const mid = local((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+                const s = Math.max(1, Math.min(MAX_ZOOM, g.v0.s * (dist(a, b) / g.d0)));
+                setView(clamp(s, mid.px - s * g.cx, mid.py - s * g.cy, mid.w, mid.h));
+            } else if (g.kind === 'pan' && e.touches.length === 1) {
+                e.preventDefault();
+                const t = e.touches[0];
+                const { w, h } = local(t.clientX, t.clientY);
+                setView(clamp(g.v0.s, g.v0.x + t.clientX - g.x0, g.v0.y + t.clientY - g.y0, w, h));
+                g.moved = true;
+            } else if (g.kind === 'tap') {
+                const t = e.touches[0];
+                if (t && Math.hypot(t.clientX - g.x0, t.clientY - g.y0) > 10) g.moved = true;
+            }
+        };
+        const onEnd = (e) => {
+            const g = gesture.current;
+            if (!g) return;
+            if (g.kind === 'pinch') {
+                // One finger still down: carry on as a drag from here.
+                if (e.touches.length === 1) {
+                    const t = e.touches[0];
+                    gesture.current = { kind: 'pan', x0: t.clientX, y0: t.clientY, v0: viewRef.current, t0: Date.now(), moved: true };
+                    return;
+                }
+                if (viewRef.current.s < 1.05) setView({ s: 1, x: 0, y: 0 });
+            } else if (!g.moved && Date.now() - g.t0 < 300) {
+                const t = e.changedTouches[0];
+                const last = lastTap.current;
+                if (Date.now() - last.t < 320 && Math.hypot(t.clientX - last.x, t.clientY - last.y) < 30) {
+                    e.preventDefault();   // no synthetic click, no browser zoom
+                    toggleAt(t.clientX, t.clientY);
+                    lastTap.current = { t: 0, x: 0, y: 0 };
+                } else {
+                    lastTap.current = { t: Date.now(), x: t.clientX, y: t.clientY };
+                }
+            }
+            if (e.touches.length === 0) gesture.current = null;
+        };
+
+        el.addEventListener('touchstart', onStart, { passive: true });
+        el.addEventListener('touchmove', onMove, { passive: false });
+        el.addEventListener('touchend', onEnd, { passive: false });
+        el.addEventListener('touchcancel', onEnd, { passive: false });
+        return () => {
+            el.removeEventListener('touchstart', onStart);
+            el.removeEventListener('touchmove', onMove);
+            el.removeEventListener('touchend', onEnd);
+            el.removeEventListener('touchcancel', onEnd);
+        };
+    }, []);
+
+    // Mouse: a click zooms at the pointer; zoomed, the photo follows it.
+    const isMouse = (e) => e.nativeEvent?.pointerType === 'mouse' || !('ontouchstart' in window);
+    const onClick = (e) => { if (isMouse(e)) toggleAt(e.clientX, e.clientY); };
+    const onMouseMove = (e) => {
+        const v = viewRef.current;
+        if (v.s <= 1.01) return;
+        const { px, py, w, h } = local(e.clientX, e.clientY);
+        // Pointer at the box's edge shows the photo's edge.
+        setView(clamp(v.s, (-px / (w / 2)) * ((v.s - 1) * w) / 2, (-py / (h / 2)) * ((v.s - 1) * h) / 2, w, h));
+    };
+
+    const zoomedIn = view.s > 1.01;
+    return (
+        <div
+            ref={box}
+            onClick={onClick}
+            onMouseMove={onMouseMove}
+            className={`relative h-full w-full shrink-0 snap-center overflow-hidden grid place-items-center select-none ${zoomedIn ? 'cursor-zoom-out' : 'cursor-zoom-in'}`}
+            style={{ touchAction: zoomedIn ? 'none' : 'pan-x' }}
+        >
+            <img
+                src={src}
+                alt={alt}
+                draggable={false}
+                loading={active ? 'eager' : 'lazy'}
+                decoding="async"
+                className="max-h-full max-w-full object-contain will-change-transform"
+                style={{
+                    transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.s})`,
+                    transition: gesture.current ? 'none' : 'transform 220ms ease-out',
+                }}
+            />
         </div>
     );
 }
@@ -929,6 +1172,23 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
  *   bought, or this many pieces would earn nothing.
  */
 function ladderPriceLine(quote, purchase, product, lang) {
+    const ls = ladderSaving(quote, purchase, product);
+    if (!ls) return null;
+    const { row, qty, extra, saving } = ls;
+    const perks = [
+        row.free_delivery_unlocked && rewardPhrase(lang, 'Free delivery'),
+        row.gift_unlocked && rewardPhrase(lang, 'Free gift'),
+    ].filter(Boolean);
+    return ladderWords(row, qty, extra, saving, perks, purchase, lang);
+}
+
+/**
+ * What the reward ladder takes off this choice, from the quote for this
+ * browser's bag. The buy box's "you pay" line and the sticky bar's total both
+ * read it, so the two cannot disagree (17 Dec 2026: the bar said "Total
+ * ৳1,450" under a line saying "you pay ৳1,400").
+ */
+function ladderSaving(quote, purchase, product) {
     if (!quote?.by_price || !(product.available || product.preorder)) return null;
     if (purchase.matched && !purchase.variantInStock) return null;
 
@@ -946,10 +1206,11 @@ function ladderPriceLine(quote, purchase, product, lang) {
         ? Math.round(beyond * (Number(purchase.unitPrice) || 0) * (Number(quote.percent) || 0)) / 100
         : 0;
     const saving = Math.round((Math.max(0, Number(row.saving) || 0) + Math.max(0, extra)) * 100) / 100;
-    const perks = [
-        row.free_delivery_unlocked && rewardPhrase(lang, 'Free delivery'),
-        row.gift_unlocked && rewardPhrase(lang, 'Free gift'),
-    ].filter(Boolean);
+
+    return { row, qty, extra, saving };
+}
+
+function ladderWords(row, qty, extra, saving, perks, purchase, lang) {
     if (saving <= 0 && perks.length === 0) return null;
 
     const one = qty === 1;
@@ -1525,8 +1786,13 @@ function CardStrip({ title, products, cols }) {
     );
 }
 
-function StickyBar({ product, purchase, ui }) {
+function StickyBar({ product, purchase, ui, ladderQuote }) {
     const { add } = useCart();
+    // What she pays for this choice — the buy box's "you pay" figure, ladder
+    // reward off — with the plain total struck beside it when they differ.
+    const full = purchase.price * purchase.qty;
+    const ls = (!purchase.hasVariants || purchase.matched) ? ladderSaving(ladderQuote, purchase, product) : null;
+    const pay = ls && ls.saving > 0 ? Math.max(0, full - ls.saving) : full;
     const [scrolled, setScrolled] = useState(false);
     // The buy box's guard, which this bar never had: a double tap sent two
     // posts (the server keeps a repeat to one piece either way).
@@ -1573,8 +1839,11 @@ function StickyBar({ product, purchase, ui }) {
                         <div className="font-medium text-sm truncate max-w-[14rem]">{product.name}</div>
                     </div>
                     <div className="shrink-0">
-                        <div className="text-xs text-ink-700/70">Total</div>
-                        <div className="font-semibold text-ink-900">{money(purchase.price * purchase.qty)}</div>
+                        <div className="text-xs text-ink-700/70">{pay < full ? 'You pay' : 'Total'}</div>
+                        <div className="font-semibold text-ink-900">
+                            {money(pay)}
+                            {pay < full && <span className="ml-1.5 text-xs font-normal text-ink-500 line-through">{money(full)}</span>}
+                        </div>
                     </div>
                     <button type="button" onClick={addToCart} disabled={!purchase.canBuy} className="btn-outline whitespace-nowrap hidden sm:inline-flex">Add to cart</button>
                     <button

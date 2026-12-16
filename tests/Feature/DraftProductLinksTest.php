@@ -44,6 +44,25 @@ class DraftProductLinksTest extends TestCase
         $this->get('/product/baguette-crystal-drop-bracelet')->assertRedirect(route('shop'));
     }
 
+    public function test_a_draft_with_a_category_on_sale_opens_that_category_with_a_note(): void
+    {
+        $bracelets = \App\Models\Category::create(['name' => 'Bracelets', 'slug' => 'bracelets', 'is_active' => true]);
+        $this->product(['status' => 'draft', 'category_id' => $bracelets->id]);
+        $this->product(['name' => 'Tennis Bracelet', 'slug' => 'tennis-bracelet', 'category_id' => $bracelets->id, 'stock_quantity' => 3, 'in_stock' => true]);
+
+        $this->get('/product/baguette-crystal-drop-bracelet?utm_source=fb&fbclid=abc')
+            ->assertRedirect(route('category.show', ['category' => 'bracelets', 'utm_source' => 'fb', 'fbclid' => 'abc']))
+            ->assertSessionHas('success', "That piece isn't available right now. Here are more Bracelets you may like.");
+    }
+
+    public function test_a_draft_whose_category_has_nothing_on_sale_opens_the_shop(): void
+    {
+        $empty = \App\Models\Category::create(['name' => 'Anklets', 'slug' => 'anklets', 'is_active' => true]);
+        $this->product(['status' => 'draft', 'category_id' => $empty->id]);
+
+        $this->get('/product/baguette-crystal-drop-bracelet')->assertRedirect(route('shop'));
+    }
+
     public function test_a_published_product_still_opens_and_an_unknown_one_is_still_not_found(): void
     {
         $this->product();

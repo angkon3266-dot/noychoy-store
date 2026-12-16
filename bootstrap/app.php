@@ -79,6 +79,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // the Inertia share so the register page can name the inviter.
             \App\Http\Middleware\CaptureReferral::class,
             HandleInertiaRequests::class,
+            // Link headers for Cloudflare Early Hints, read off the rendered page.
+            \App\Http\Middleware\EarlyHintLinks::class,
         ]);
 
         // External webhooks post without a CSRF token.
