@@ -629,9 +629,12 @@ class GrowthInsights extends DashboardInsights
             $web = fn () => $range->constrain(Order::query())
                 ->where(fn ($q) => $q->whereNull('source_channel')->orWhere('source_channel', '!=', 'admin'))
                 ->where(fn ($q) => $q->whereNull('source')->orWhereNotIn('source', ['chat', 'admin']));
-            $placed = (int) $web()->count();
-            $delivered = (int) $web()->where('status', 'delivered')->count();
-            $orderPhones = $web()->pluck('customer_phone')->map($key)->filter();
+            // People here too, so every step is the same kind of number: one
+            // shopper with two orders is one person who placed an order.
+            $orderRows = $web()->get(['customer_phone', 'status']);
+            $orderPhones = $orderRows->map(fn ($o) => $key($o->customer_phone))->filter();
+            $placed = $orderPhones->unique()->count();
+            $delivered = $orderRows->where('status', 'delivered')->map(fn ($o) => $key($o->customer_phone))->filter()->unique()->count();
 
             $phone = $leadPhones->merge($orderPhones)->unique()->count();
             $address = $leadAddressPhones->merge($orderPhones)->unique()->count();
@@ -641,8 +644,8 @@ class GrowthInsights extends DashboardInsights
                 ['key' => 'checkout', 'label' => 'Opened checkout', 'n' => $checkout, 'unit' => 'visitors'],
                 ['key' => 'phone', 'label' => 'Typed a phone number', 'n' => $phone, 'unit' => 'people'],
                 ['key' => 'address', 'label' => 'Typed an address', 'n' => $address, 'unit' => 'people'],
-                ['key' => 'placed', 'label' => 'Placed the order', 'n' => $placed, 'unit' => 'orders'],
-                ['key' => 'delivered', 'label' => 'Delivered so far', 'n' => $delivered, 'unit' => 'orders'],
+                ['key' => 'placed', 'label' => 'Placed the order', 'n' => $placed, 'unit' => 'people'],
+                ['key' => 'delivered', 'label' => 'Delivered so far', 'n' => $delivered, 'unit' => 'people'],
             ];
 
             $top = max(1, $carted ?: $checkout ?: $phone);

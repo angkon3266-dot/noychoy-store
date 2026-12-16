@@ -451,6 +451,8 @@ class GrowthInsightsTest extends TestCase
         $again = AbandonedCart::create(['phone' => '+8801810000001', 'subtotal' => 1000, 'item_count' => 1, 'last_step' => 'checkout', 'items' => [], 'address' => 'Mirpur 10']);
         $this->at($again, now()->subDay());
         $this->order(['status' => 'processing', 'customer_phone' => '01810000001', 'abandoned_cart_id' => AbandonedCart::first()->id]);
+        // And a second order from that number: still one person who ordered.
+        $this->order(['status' => 'processing', 'customer_phone' => '+8801810000001']);
         // Typed in by staff, or taken by the chat assistant: not a website checkout.
         $this->order(['status' => 'delivered', 'source_channel' => 'admin']);
         $this->order(['status' => 'delivered', 'source' => 'chat']);

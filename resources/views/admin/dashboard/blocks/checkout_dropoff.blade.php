@@ -1,8 +1,8 @@
 @if(is_array($deep['checkoutDropoff'] ?? null))
     @php $cd = $deep['checkoutDropoff']; @endphp
     {{-- From cart to delivered, step by step (owner, 2026-12-17). The first
-         two steps count browsers, the rest people and orders, so the bars are
-         a shape, not exact hand-offs. A typed phone is a lead (Abandoned
+         two steps count browsers, the rest people (distinct phone numbers), so
+         the bars are a shape, not exact hand-offs. A typed phone is a lead (Abandoned
          carts) or an order that came without one. --}}
     <div class="card p-3 sm:p-5">
         <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
