@@ -9,6 +9,8 @@
     {{-- Installable admin app — iOS only delivers push to a Home-Screen install. --}}
     <link rel="manifest" href="{{ url('/site.webmanifest?admin=1') }}">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    {{-- A white status bar over the white app header, as in the Facebook app. --}}
+    <meta name="theme-color" content="#ffffff">
     <meta name="apple-mobile-web-app-title" content="{{ store_name() }} Admin">
     @if($appleIcon = theme_asset(theme('favicon')))
         <link rel="apple-touch-icon" href="{{ $appleIcon }}">
@@ -240,6 +242,20 @@
         }
     </style>
     @include('layouts._admin-motion')
+    @php
+        // The app tabs (layouts/_admin-app + _admin-tabs): [route, label, icon,
+        // route prefixes that light it]. A tab the user may not open is left out.
+        $appTabs = collect([
+            ['dashboard', 'Home', 'M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25', ['dashboard']],
+            ['orders.index', 'Orders', 'M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007zM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z', ['orders']],
+            ['products.index', 'Products', 'M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9', ['products', 'categories', 'collections']],
+            ['customers.index', 'Customers', 'M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z', ['customers']],
+        ])->filter(fn ($t) => \App\Support\AdminNav::allowed(auth()->user(), $t[0]))->values()->all();
+        $appTabIndex = collect($appTabs)->search(fn ($t) => collect($t[3])
+            ->contains(fn ($p) => request()->routeIs('admin.'.$p, 'admin.'.$p.'.*')));
+        $appTabIndex = $appTabIndex === false ? -1 : $appTabIndex;
+    @endphp
+    @include('layouts._admin-app')
     {{-- The next page is fetched while the pointer rests on its sidebar link,
          so a click opens it almost at once. Prefetch only — never prerender:
          a prerendered admin page would run its scripts (the bell's poll, the
@@ -268,7 +284,9 @@
           closeDrawer() {
               if (! this.sidebar) return;
               this.sidebar = false;
-              if (this.$refs.sidebar?.contains(document.activeElement)) this.$refs.menuButton?.focus({ preventScroll: true });
+              // The Menu tab lives inside the header's own component, so it is
+              // found by attribute rather than by an x-ref of this one.
+              if (this.$refs.sidebar?.contains(document.activeElement)) document.querySelector('[data-menu-button]')?.focus({ preventScroll: true });
           },
           setRail(on) {
               this.rail = on;
@@ -423,17 +441,26 @@
              z-[35]: above in-page sticky strips and popovers (z-30), which used
              to paint over the bell and its panel, but under the phone drawer
              and its backdrop (z-40), which come earlier in the page. --}}
-        <header class="sb-header h-16 bg-white border-b border-ink-100 flex items-center justify-between gap-3 px-4 sticky top-0 z-[35]">
-            <div class="flex min-w-0 items-center gap-2">
-                <button type="button" x-ref="menuButton" @click="openDrawer()"
-                        class="sb-needs-js md:hidden p-2 rounded-lg hover:bg-ink-50"
-                        aria-label="Open menu" aria-controls="admin-sidebar" aria-expanded="false" :aria-expanded="sidebar">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h16.5"/></svg>
-                </button>
-                {{-- Desktop fold/unfold, in the same corner as the phone's menu
-                     button, so the control is in one place on every screen. The
-                     icon's direction comes from the <html> class, so it is right
-                     from the first paint; the label follows once Alpine is up. --}}
+        @php
+            $alertList = app(\App\Services\AdminAlerts::class)->for(auth()->user());
+            $alertUnread = $alertList->reject(fn ($a) => $a['read'])->count();
+        @endphp
+        {{-- The header is the bell's component (adminAlerts) as a whole, so the
+             phone's Notifications tab and the desktop's bell button open the
+             same single panel — one instance only, a second would poll the feed
+             twice. The app tabs are layouts/_admin-tabs, the look and the
+             scroll behaviour layouts/_admin-app. --}}
+        <header class="sb-header app-header sticky top-0 z-[35]"
+                x-data="adminAlerts({ feed: '{{ route('admin.alerts.feed') }}', read: '{{ route('admin.alerts.read') }}', readAll: '{{ route('admin.alerts.read-all') }}', unread: {{ $alertUnread }}, items: @js(\App\Services\AdminAlerts::present($alertList)), latestOrderId: {{ (int) \App\Models\Order::max('id') }} })"
+                x-init="start()"
+                x-effect="document.body.classList.toggle('app-sheet-open', bell)"
+                @click.outside="bell = false" @keydown.escape.window="bell = false">
+          <div class="app-bar">
+            <div class="app-bar-start">
+                {{-- Desktop fold/unfold. The icon's direction comes from the
+                     <html> class, so it is right from the first paint; the label
+                     follows once Alpine is up. On a phone the Menu tab opens
+                     the drawer instead. --}}
                 <button type="button" data-sidebar-toggle @click="toggleRail()"
                         class="sb-needs-js hidden md:grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-700/60 hover:text-ink-900 hover:bg-ink-50 transition"
                         aria-controls="admin-sidebar"
@@ -441,43 +468,41 @@
                         title="Collapse sidebar" :title="rail ? 'Expand sidebar' : 'Collapse sidebar'">
                     <svg class="sb-toggle-icon w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18.75 19.5l-7.5-7.5 7.5-7.5m-6 15L5.25 12l7.5-7.5"/></svg>
                 </button>
-                <h1 id="admin-title" class="min-w-0 truncate font-display text-lg font-semibold">@yield('heading', '')</h1>
+                <h1 id="admin-title" class="min-w-0 truncate text-lg">@yield('heading', '')</h1>
             </div>
 
-            <div class="flex shrink-0 items-center gap-3">
-                @php
-                    $alertList = app(\App\Services\AdminAlerts::class)->for(auth()->user());
-                    $alertUnread = $alertList->reject(fn ($a) => $a['read'])->count();
-                @endphp
+            @include('layouts._admin-tabs')
+
+            <div class="app-bar-end">
+                @if(\App\Support\AdminNav::allowed(auth()->user(), 'orders.create'))
+                    <a href="{{ route('admin.orders.create') }}" class="app-circle" aria-label="New order" title="New order">
+                        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                    </a>
+                @endif
+                <button type="button" @click="bell = false; $dispatch('admin-search')" class="app-circle sb-needs-js" aria-label="Search pages and settings" title="Search (Ctrl+K)">
+                    <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
+                </button>
+
                 {{-- Everything wanting attention, in one place. Alerts are derived
                      from live data, so one disappears by itself once it's dealt
-                     with — the read state only silences things you can't fix now.
-
-                     It moved here from the sidebar's head on 2026-09-17, with the
-                     fold: a 4rem rail has no room for it, a phone had to open the
-                     drawer to reach it, and the new-order toast used to appear
-                     inside a drawer that was off the screen. One instance only —
-                     a second would poll the feed twice. --}}
-                <div class="relative shrink-0"
-                     x-data="adminAlerts({ feed: '{{ route('admin.alerts.feed') }}', read: '{{ route('admin.alerts.read') }}', readAll: '{{ route('admin.alerts.read-all') }}', unread: {{ $alertUnread }}, items: @js(\App\Services\AdminAlerts::present($alertList)), latestOrderId: {{ (int) \App\Models\Order::max('id') }} })"
-                     x-init="start()"
-                     @click.outside="bell = false" @keydown.escape.window="bell = false">
+                     with — the read state only silences things you can't fix now. --}}
+                <div class="app-bell-wrap relative shrink-0">
                     <button type="button" @click="bell = !bell"
-                            class="relative grid h-9 w-9 place-items-center rounded-lg text-ink-700/60 hover:text-ink-900 hover:bg-ink-50 transition"
+                            class="app-bell-btn app-circle relative" :class="bell && 'is-open'"
                             :aria-expanded="bell" aria-label="Notifications">
-                        <svg class="w-5 h-5" :class="pulse && 'mx-ring'" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
+                        <svg :class="pulse && 'mx-ring'" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
                         </svg>
                         <span x-show="unread > 0" x-cloak
-                              class="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold inline-flex items-center justify-center"
+                              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold inline-flex items-center justify-center"
                               :class="pulse && 'animate-ping-once'"
                               x-text="unread > 9 ? '9+' : unread"></span>
                     </button>
 
                     <div x-show="bell" x-cloak x-transition:enter="mx-pop-enter" x-transition:enter-start="mx-pop-from" x-transition:enter-end="mx-pop-to" x-transition:leave="mx-pop-leave" x-transition:leave-start="mx-pop-to" x-transition:leave-end="mx-pop-from"
-                         class="sb-pop absolute right-0 top-11 z-50 w-[22rem] max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-ink-100 bg-white text-ink-900 shadow-2xl">
+                         class="sb-pop app-sheet absolute right-0 top-12 z-50 w-[22rem] max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-ink-100 bg-white text-ink-900 shadow-2xl">
                         <div class="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-ink-100 sticky top-0 bg-white z-10">
-                            <span class="text-sm font-semibold">Notifications</span>
+                            <span class="app-sheet-title">Notifications</span>
                             <div class="flex items-center gap-3">
                                 {{-- New orders chime unless this is switched off
                                      (kept per browser). --}}
@@ -485,7 +510,7 @@
                                         :title="sound ? 'New-order sound is on' : 'New-order sound is off'"
                                         x-text="sound ? '🔔 Sound on' : '🔕 Sound off'"></button>
                                 <button type="button" x-show="unread > 0" x-cloak @click="readAll()"
-                                        class="text-xs text-gold-700 hover:underline">Mark all read</button>
+                                        class="app-link text-xs font-semibold hover:underline">Mark all read</button>
                             </div>
                         </div>
 
@@ -497,7 +522,7 @@
                         </button>
 
                         <template x-for="a in items" :key="a.key">
-                            <div class="border-b border-ink-50 last:border-0" :class="a.read && 'opacity-45'">
+                            <div class="border-b border-ink-50 last:border-0" :class="a.read ? 'app-read' : 'app-unread'">
                                 <button type="button" @click="open(a)" class="w-full text-left px-4 pt-3 hover:bg-ink-50 transition flex gap-3"
                                         :class="a.actions && a.actions.length ? 'pb-1' : 'pb-3'">
                                     <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
@@ -532,7 +557,7 @@
                          higher than the one this page was rendered with. Also
                          says how an answer given in the bell went. --}}
                     <div x-show="toast" x-cloak x-transition:enter="mx-pop-enter" x-transition:enter-start="mx-pop-from" x-transition:enter-end="mx-pop-to" x-transition:leave="mx-pop-leave" x-transition:leave-start="mx-pop-to" x-transition:leave-end="mx-pop-from"
-                         class="sb-pop absolute right-0 top-11 z-[60] w-72 rounded-xl bg-ink-900 text-white shadow-2xl px-4 py-3 flex items-start gap-3">
+                         class="sb-pop app-toast absolute right-0 top-12 z-[60] w-72 rounded-xl bg-ink-900 text-white shadow-2xl px-4 py-3 flex items-start gap-3">
                         <span class="text-xl leading-none" x-text="toastOrder ? '🛎️' : '✓'"></span>
                         <div class="min-w-0 flex-1">
                             <p class="text-sm font-semibold" x-text="toast"></p>
@@ -542,9 +567,9 @@
                     </div>
                 </div>
 
-                {{-- On a phone the heading needs the room more than the name does. --}}
-                <div class="hidden sm:block text-sm text-ink-700/60">{{ auth()->user()->name ?? '' }}</div>
+                <a href="{{ route('admin.profile') }}" class="app-avatar app-desktop-only" title="{{ auth()->user()->name ?? 'My profile' }}" aria-label="My profile">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr(auth()->user()->name ?? 'A', 0, 1)) }}</a>
             </div>
+          </div>
         </header>
 
         {{-- Wrapped so admin-ajax.js can swap it after a background submit

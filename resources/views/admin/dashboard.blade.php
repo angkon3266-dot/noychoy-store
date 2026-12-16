@@ -53,7 +53,7 @@
             @foreach(\App\Support\DateRange::PRESETS as $key => $label)
                 <a href="{{ route('admin.dashboard', ['period' => $key]) }}"
                    @if($range->key === $key) aria-current="page" data-current data-range-current @endif
-                   class="shrink-0 whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-medium border transition
+                   class="app-chip shrink-0 whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-medium border transition
                           {{ $range->key === $key
                                 ? 'bg-ink-900 text-white border-ink-900'
                                 : 'bg-white text-ink-700/70 border-ink-100 hover:border-ink-300' }}">{{ $label }}</a>
@@ -61,7 +61,7 @@
 
             <button type="button" @click="custom = !custom" :aria-expanded="custom"
                     @if($range->isCustom()) data-current data-range-current @endif
-                    class="shrink-0 whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-medium border transition
+                    class="app-chip shrink-0 whitespace-nowrap rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-medium border transition
                            {{ $range->isCustom()
                                 ? 'bg-ink-900 text-white border-ink-900'
                                 : 'bg-white text-ink-700/70 border-ink-100 hover:border-ink-300' }}">

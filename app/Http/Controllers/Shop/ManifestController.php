@@ -57,8 +57,10 @@ class ManifestController extends Controller
             'display' => 'standalone',
             // Follow the store's own palette rather than hardcoding the gold —
             // these fall back to the compiled defaults (gold-50 / gold-600).
-            'background_color' => theme('background') ?: '#fbf8f1',
-            'theme_color' => theme('primary') ?: '#9a6c2e',
+            // The installed admin app is white-and-grey like the Facebook app
+            // (layouts/_admin-app), so its status bar and splash follow that.
+            'background_color' => $admin ? '#f0f2f5' : (theme('background') ?: '#fbf8f1'),
+            'theme_color' => $admin ? '#ffffff' : (theme('primary') ?: '#9a6c2e'),
             'icons' => $icons,
         ], 200, [
             'Content-Type' => 'application/manifest+json',
