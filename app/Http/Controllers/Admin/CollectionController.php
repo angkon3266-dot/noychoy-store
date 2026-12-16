@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Services\CollectionFilters;
 use App\Services\CollectionService;
 use App\Support\CollectionRules;
+use App\Support\ShowFirstPicker;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -61,6 +62,12 @@ class CollectionController extends Controller
             ? $filterEngine->settings($collection, $filterEngine->index($this->collections->query($collection)))
             : [];
 
+        // What a shopper sees on the page today, each with a Remove button.
+        $members = $collection->exists
+            ? $this->collections->query($collection)->with('primaryImage')->orderBy('products.name')
+                ->get(['products.id', 'products.name', 'products.slug', 'products.sku', 'products.price', 'products.stock_quantity', 'products.manage_stock', 'products.in_stock'])
+            : collect();
+
         return view('admin.collections.form', [
             'filterFacets' => $filterFacets,
             'filtersEnabled' => $filterEngine->active($collection),
@@ -75,11 +82,9 @@ class CollectionController extends Controller
             'pinned' => $collection->exists ? $collection->products()->pluck('products.id')->all() : [],
             'allProducts' => Product::orderBy('name')->get(['id', 'name', 'sku']),
             'matchCount' => $collection->exists ? $this->collections->count($collection) : 0,
-            // What a shopper sees on the page today, each with a Remove button.
-            'members' => $collection->exists
-                ? $this->collections->query($collection)->with('primaryImage')->orderBy('products.name')
-                    ->get(['products.id', 'products.name', 'products.slug', 'products.sku', 'products.price', 'products.stock_quantity', 'products.manage_stock', 'products.in_stock'])
-                : collect(),
+            'members' => $members,
+            // "Show these first": picked from what is on the page.
+            'showFirst' => $collection->exists ? ShowFirstPicker::props($collection, $members) : null,
             // Taken out by hand, so they can be put back.
             'excludedProducts' => $collection->exists && $collection->excludedIds()
                 ? Product::whereIn('id', $collection->excludedIds())->with('primaryImage')->orderBy('name')->get(['id', 'name', 'slug', 'sku', 'status'])
@@ -244,6 +249,12 @@ class CollectionController extends Controller
             $data['filters'] = app(CollectionFilters::class)->sanitise($filters);
         }
         unset($data['filters_json']);
+
+        // "Show these first" card: only when it arrived intact.
+        $first = ShowFirstPicker::fromRequest($request, Collection::class);
+        if ($first['present']) {
+            $data['first_product_ids'] = $first['ids'];
+        }
 
         $data['is_active'] = $request->boolean('is_active');
         $data['show_in_menu'] = $request->boolean('show_in_menu');

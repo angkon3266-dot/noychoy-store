@@ -21,7 +21,7 @@ const PARTIAL = {
 // filter some category pages carry — App\Services\CollectionFilters).
 const FILTER_KEYS = ['attr', 'cf', 'tags', 'colors', 'price_range', 'price_min', 'price_max', 'in_stock', 'on_sale', 'category', 'collection'];
 
-export default function Catalog({ title, description = null, products, filters, sort, searchQuery, noResults = null }) {
+export default function Catalog({ title, description = null, products, filters, sort, canFeature = false, searchQuery, noResults = null }) {
     const { props, url } = usePage();
     const urls = props.chrome?.urls || {};
     const [showFilters, setShowFilters] = useState(false);
@@ -98,6 +98,8 @@ export default function Catalog({ title, description = null, products, filters, 
         <label className="relative inline-flex items-center">
             <span className="sr-only">Sort products</span>
             <select value={sort} onChange={(e) => applySort(e.target.value)} aria-label="Sort products" className="appearance-none rounded-full border border-ink-900/15 bg-transparent pl-4 pr-10 h-11 text-[13px] text-ink-900 hover:border-ink-900 focus:border-ink-900 focus:outline-none focus:ring-4 focus:ring-ink-900/5 transition-colors cursor-pointer">
+                {/* The owner's "Show these first" picks, then the page's own order. */}
+                {canFeature && <option value="featured">Featured</option>}
                 <option value="new">Newest</option>
                 <option value="popular">Most popular</option>
                 <option value="best_selling">Best selling</option>

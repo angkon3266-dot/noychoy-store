@@ -63,10 +63,11 @@ class CatalogController extends Controller
         ?string $seoTitle = null,
         ?array $ownFilters = null,
         ?string $defaultSort = null,
+        ?\Illuminate\Database\Eloquent\Model $showFirst = null,
     ) {
         $description ??= $category?->description;
 
-        $products = $this->paginate($base, $request, $ownFilters, $defaultSort);
+        $products = $this->paginate($base, $request, $ownFilters, $defaultSort, $showFirst);
         $cards = \App\Support\Storefront\ProductCardData::collection($products->items());
 
         // The search-facing title, shared with the React layout so an SPA
@@ -85,7 +86,10 @@ class CatalogController extends Controller
                 'current_page' => $products->currentPage(),
             ],
             'filters' => $ownFilters['groups'] ?? $this->filters->groups($request, clone $base, $filterKey),
-            'sort' => $request->query('sort') ?: $this->defaultSort($defaultSort),
+            'sort' => $this->sortProp($request, $defaultSort),
+            // The page has "Show these first" picks, so its sort menu offers
+            // "Featured" — the way back to them after trying another sort.
+            'canFeature' => (bool) $showFirst?->firstIds(),
             'searchQuery' => $request->query('q') ?: null,
             // A search that found nothing used to be the end of the visit: one
             // generic line and a "browse all" button. Give it somewhere to go.
@@ -124,7 +128,7 @@ class CatalogController extends Controller
      * own sidebar has already worked out which pieces match (CollectionFilters);
      * everything else runs the store-wide filters.
      */
-    protected function paginate(Builder $base, Request $request, ?array $ownFilters = null, ?string $defaultSort = null)
+    protected function paginate(Builder $base, Request $request, ?array $ownFilters = null, ?string $defaultSort = null, ?\Illuminate\Database\Eloquent\Model $showFirst = null)
     {
         $query = (clone $base)->with('images', 'approvedReviews', 'category');
         if ($ownFilters !== null) {
@@ -134,7 +138,7 @@ class CatalogController extends Controller
         } else {
             $this->filters->apply($query, $request);
         }
-        $this->applySort($query, $request, $defaultSort);
+        $this->applySort($query, $request, $defaultSort, $showFirst);
 
         // Fixed by the admin (Appearance → Catalog). No visitor override.
         $perPage = (int) theme('products_per_page', 20);
@@ -155,10 +159,46 @@ class CatalogController extends Controller
         return $own ?: theme('default_sort', 'new');
     }
 
-    protected function applySort($query, Request $request, ?string $defaultSort = null): void
+    /**
+     * Whether this request opens on the owner's "Show these first" picks
+     * (Collections / Categories → edit). Only while the shopper has not picked
+     * a sort of their own, or has picked "Featured": someone who asked for
+     * "Price: low to high" gets exactly that. A search opens on best match.
+     */
+    protected bool $featuredOn = false;
+
+    /** The sort the page's dropdown shows as chosen. */
+    protected function sortProp(Request $request, ?string $defaultSort = null): string
     {
+        if ($this->featuredOn) {
+            return 'featured';
+        }
+
+        $sort = $request->query('sort') ?: $this->defaultSort($defaultSort);
+
+        return $sort === 'featured' ? $this->defaultSort($defaultSort) : $sort;
+    }
+
+    protected function applySort($query, Request $request, ?string $defaultSort = null, ?\Illuminate\Database\Eloquent\Model $showFirst = null): void
+    {
+        $this->featuredOn = false;
+
         // Visitor's choice wins; otherwise the page's own default, then the store's.
         $sort = $request->query('sort') ?: $this->defaultSort($defaultSort);
+
+        // "Featured" = the owner's picks first, then the page's own default
+        // order. One ordered query, so pagination stays honest: the picks land
+        // on page 1, never repeat on page 2, and a filter that rules one out
+        // simply leaves it out.
+        if ($sort === 'featured' || ! $request->query('sort')) {
+            $searching = filled($request->query('q')) && ! $request->query('sort');
+            if (! $searching && $showFirst && method_exists($showFirst, 'orderShowFirst')) {
+                $this->featuredOn = $showFirst->orderShowFirst($query);
+            }
+            if ($sort === 'featured') {
+                $sort = $this->defaultSort($defaultSort);
+            }
+        }
 
         // While searching, "best match" is the only sensible default — results
         // used to fall through to "newest", so someone searching "ring" got
@@ -190,7 +230,7 @@ class CatalogController extends Controller
         };
 
         // Let the catalog view reflect the effective sort in its dropdown.
-        view()->share('shopSort', $sort);
+        view()->share('shopSort', $this->featuredOn ? 'featured' : $sort);
     }
 
     /**
@@ -283,6 +323,8 @@ class CatalogController extends Controller
         return $this->renderCatalog(
             $request, $base, 'category:'.$category->id, $category->name, $category,
             ownFilters: $own->active($category) ? $own->resolve($category, $base, $request) : null,
+            // Categories → edit → Show these first.
+            showFirst: $category,
         );
     }
 
@@ -310,6 +352,8 @@ class CatalogController extends Controller
             ownFilters: $own->active($collection) ? $own->resolve($collection, $base, $request) : null,
             // Collections → edit → Default sort (Premium opens best-selling first).
             defaultSort: $collection->sort,
+            // Collections → edit → Show these first.
+            showFirst: $collection,
         );
     }
 

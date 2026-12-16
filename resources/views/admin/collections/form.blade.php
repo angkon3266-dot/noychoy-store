@@ -219,6 +219,8 @@
             </div>
         @endif
 
+        @include('admin.partials.show-first', ['ownerWord' => 'collection', 'pageUrl' => $filterPageUrl])
+
         @include('admin.partials.shopper-filters', ['ownerWord' => 'collection', 'pageUrl' => $filterPageUrl])
     </div>
 

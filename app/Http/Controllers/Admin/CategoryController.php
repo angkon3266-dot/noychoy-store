@@ -55,6 +55,11 @@ class CategoryController extends Controller
             'filterFacets' => $filters->settings($category, $filters->index($category->shopQuery())),
             'filtersEnabled' => $filters->active($category),
             'filterPageUrl' => route('category.show', $category->slug),
+            // "Show these first": picked from the pieces on its page.
+            'showFirst' => \App\Support\ShowFirstPicker::props(
+                $category,
+                $category->shopQuery()->with('primaryImage')->orderBy('products.name')->get(['products.id', 'products.name', 'products.sku']),
+            ),
         ]);
     }
 
@@ -160,6 +165,11 @@ class CategoryController extends Controller
         unset($data['filters_json']);
         if (is_array($filters)) {
             $data['filters'] = app(\App\Services\CollectionFilters::class)->sanitise($filters);
+        }
+        // The "Show these first" card (edit page only), read the same way.
+        $first = \App\Support\ShowFirstPicker::fromRequest($request, Category::class);
+        if ($first['present']) {
+            $data['first_product_ids'] = $first['ids'];
         }
         $data['is_active'] = $request->boolean('is_active');
         $data['is_preorder'] = $request->boolean('is_preorder');

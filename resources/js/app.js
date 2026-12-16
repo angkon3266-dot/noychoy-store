@@ -1785,6 +1785,80 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
+    // ── Admin: "Show these first" on a collection / category ─────────────────
+    // The owner's picks, in order, posted whole as first_products_json
+    // (App\Support\ShowFirstPicker). Drag to reorder, or ▲▼ on a phone.
+    window.Alpine.data('showFirstPicker', (cfg) => ({
+        options: cfg.options || [],
+        chosen: cfg.chosen || [],
+        max: cfg.max || 20,
+        q: '',
+        dragging: null,
+        over: null,
+
+        matches() {
+            const q = this.q.trim().toLowerCase();
+            if (!q) return [];
+            const taken = new Set(this.chosen.map((p) => p.id));
+            return this.options
+                .filter((p) => !taken.has(p.id) && `${p.name} ${p.sku || ''}`.toLowerCase().includes(q))
+                .slice(0, 10);
+        },
+
+        // The collection form warns before its Remove buttons reload the page
+        // with unsaved edits; it listens for change events, which clicks here
+        // would not otherwise send.
+        changed() {
+            this.$root.dispatchEvent(new Event('change', { bubbles: true }));
+        },
+
+        add(p) {
+            if (this.chosen.length >= this.max || this.chosen.some((c) => c.id === p.id)) return;
+            this.chosen = [...this.chosen, p];
+            this.q = '';
+            this.changed();
+        },
+
+        remove(i) {
+            this.chosen = this.chosen.filter((_, n) => n !== i);
+            this.changed();
+        },
+
+        move(i, delta) {
+            const j = i + delta;
+            if (j < 0 || j >= this.chosen.length) return;
+            const list = [...this.chosen];
+            [list[i], list[j]] = [list[j], list[i]];
+            this.chosen = list;
+            this.changed();
+        },
+
+        dragStart(i, e) {
+            this.dragging = i;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(i));
+        },
+
+        drop(i) {
+            if (this.dragging === null || this.dragging === i) {
+                this.dragging = null;
+                this.over = null;
+                return;
+            }
+            const list = [...this.chosen];
+            const [row] = list.splice(this.dragging, 1);
+            list.splice(i, 0, row);
+            this.chosen = list;
+            this.dragging = null;
+            this.over = null;
+            this.changed();
+        },
+
+        json() {
+            return JSON.stringify(this.chosen.map((p) => p.id));
+        },
+    }));
+
     // ── Admin: mega-menu builder ─────────────────────────────────────────────
     window.Alpine.data('menuBuilder', (initial, collections) => ({
         items: initial || [],

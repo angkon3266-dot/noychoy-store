@@ -80,6 +80,9 @@
 
     @if($category->exists)
         <div class="mt-6">
+            @include('admin.partials.show-first', ['ownerWord' => 'category', 'pageUrl' => $filterPageUrl])
+        </div>
+        <div class="mt-6">
             @include('admin.partials.shopper-filters', ['ownerWord' => 'category', 'pageUrl' => $filterPageUrl])
         </div>
     @endif

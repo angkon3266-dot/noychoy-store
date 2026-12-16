@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasShowFirst;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,9 @@ use Illuminate\Support\Str;
 
 class Category extends Model
 {
+    // "Show these first" on its shop page (first_product_ids).
+    use HasShowFirst;
+
     protected $fillable = [
         'name', 'slug', 'parent_id', 'description', 'image', 'product_template', 'google_category',
         'position', 'is_active', 'is_preorder', 'meta_title', 'meta_description', 'pdp_points',

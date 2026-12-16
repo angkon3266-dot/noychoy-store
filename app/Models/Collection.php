@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasShowFirst;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Str;
@@ -16,6 +17,9 @@ use Illuminate\Support\Str;
  */
 class Collection extends Model
 {
+    // "Show these first" on its shop page (first_product_ids).
+    use HasShowFirst;
+
     protected $fillable = [
         'name', 'slug', 'description', 'image', 'type', 'match', 'rules', 'sort',
         'position', 'is_active', 'show_in_menu', 'meta_title', 'meta_description',
