@@ -43,6 +43,9 @@ class SyncMetaAdSpend extends Command
         foreach ((array) ($state['accounts'] ?? []) as $account => $n) {
             $this->line("  {$account}: {$n} rows");
         }
+        foreach ((array) ($state['skipped'] ?? []) as $account) {
+            $this->line("  {$account}: skipped — none of its ads brought an order here");
+        }
         foreach ((array) ($state['errors'] ?? []) as $account => $error) {
             $this->line("  {$account}: could not read — {$error}");
         }

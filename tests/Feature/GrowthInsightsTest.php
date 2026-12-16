@@ -6,10 +6,10 @@ use App\Models\AbandonedCart;
 use App\Models\AdSpendDay;
 use App\Models\Order;
 use App\Models\Product;
-use App\Models\SessionRecording;
 use App\Models\Setting;
 use App\Models\Shipment;
 use App\Models\User;
+use App\Modules\Meta\Services\MetaTokenManager;
 use App\Services\GrowthInsights;
 use App\Services\Meta\MetaAdSpendSync;
 use App\Services\Meta\MetaSettings;
@@ -21,7 +21,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -164,7 +163,7 @@ class GrowthInsightsTest extends TestCase
     public function test_the_spend_sync_reads_meta_insights_into_daily_rows(): void
     {
         app(MetaSettings::class)->setToken('test-token');
-        app(MetaSettings::class)->update(['ad_account_id' => '2028816364558792']);
+        app(MetaSettings::class)->update(['ad_spend_accounts' => '2028816364558792']);
 
         Http::fake([
             '*/act_2028816364558792/insights*' => Http::response(['data' => [
@@ -197,9 +196,10 @@ class GrowthInsightsTest extends TestCase
         // 2026-12-17 on production: login stored act_2104… first, but the ads
         // ran on act_2028…, so reading only the first account found nothing.
         app(MetaSettings::class)->setToken('test-token');
-        $tokens = app(\App\Modules\Meta\Services\MetaTokenManager::class);
+        $tokens = app(MetaTokenManager::class);
         $tokens->putAsset('ad_account', 'act_2104210767015144', 'Old account');
         $tokens->putAsset('ad_account', 'act_2028816364558792', 'NoyChoy ads');
+        $this->order(['source_content' => '120251715826060682']);
 
         Http::fake([
             '*/me/adaccounts*' => Http::response(['data' => [['id' => 'act_2104210767015144', 'account_status' => 1], ['id' => 'act_2028816364558792', 'account_status' => 1]]]),
@@ -218,12 +218,75 @@ class GrowthInsightsTest extends TestCase
         Http::assertSent(fn ($r) => str_contains(urldecode($r->url()), '"since":"2026-08-20"'));
     }
 
+    public function test_the_account_the_first_version_saved_by_itself_is_ignored(): void
+    {
+        app(MetaSettings::class)->setToken('test-token');
+        app(MetaSettings::class)->update(['ad_account_id' => 'act_2104210767015144']);
+        $this->order(['source_content' => '7']);
+
+        Http::fake([
+            '*/me/adaccounts*' => Http::response(['data' => [['id' => 'act_2104210767015144'], ['id' => 'act_2028816364558792']]]),
+            '*/act_2104210767015144/insights*' => Http::response(['data' => []]),
+            '*/act_2028816364558792/insights*' => Http::response(['data' => [['date_start' => '2026-12-17', 'ad_id' => '7', 'spend' => '5']]]),
+        ]);
+
+        $this->artisan('meta:sync-ad-spend')->assertSuccessful();
+
+        $this->assertSame(['act_2104210767015144', 'act_2028816364558792'], app(MetaAdSpendSync::class)->adAccountIds());
+        $this->assertSame(1, AdSpendDay::count());
+    }
+
+    public function test_another_business_ad_account_is_not_counted_as_this_stores_spend(): void
+    {
+        // The token also sees the owner's other shops (Meridian Eclat, Navira).
+        app(MetaSettings::class)->setToken('test-token');
+        $this->order(['source_content' => '120251715826060682']);
+
+        $day = 1;
+        Http::fake(function ($request) use (&$day) {
+            $url = $request->url();
+            if (str_contains($url, 'me/adaccounts')) {
+                return Http::response(['data' => [['id' => 'act_2028816364558792'], ['id' => 'act_1796645194695131']]]);
+            }
+            if (str_contains($url, 'act_1796645194695131/insights')) {
+                return Http::response(['data' => [['date_start' => '2026-12-17', 'ad_id' => '555', 'ad_name' => 'US sale', 'spend' => '80', 'account_currency' => 'USD']]]);
+            }
+
+            // Day 2: a new ad that has brought no order yet.
+            return Http::response(['data' => [$day === 1
+                ? ['date_start' => '2026-12-17', 'ad_id' => '120251715826060682', 'ad_name' => 'Turquoise reel', 'spend' => '450']
+                : ['date_start' => '2026-12-17', 'ad_id' => '999', 'ad_name' => 'New ad', 'spend' => '20']]]);
+        });
+
+        $this->artisan('meta:sync-ad-spend')
+            ->expectsOutputToContain('act_1796645194695131: skipped')
+            ->assertSuccessful();
+        $this->assertSame(['120251715826060682'], AdSpendDay::pluck('ad_id')->all());
+
+        // Once proven, an account stays this store's on a day without orders.
+        $day = 2;
+        $this->artisan('meta:sync-ad-spend', ['--days' => 1])->assertSuccessful();
+        $this->assertEqualsCanonicalizing(['120251715826060682', '999'], AdSpendDay::pluck('ad_id')->all());
+    }
+
+    public function test_the_owners_own_account_list_is_trusted_without_an_order(): void
+    {
+        app(MetaSettings::class)->setToken('test-token');
+        app(MetaSettings::class)->update(['ad_spend_accounts' => '2028816364558792']);
+
+        Http::fake(['*/act_2028816364558792/insights*' => Http::response(['data' => [['date_start' => '2026-12-17', 'ad_id' => '1', 'spend' => '5']]])]);
+
+        $this->artisan('meta:sync-ad-spend')->assertSuccessful();
+        $this->assertSame(1, AdSpendDay::count());
+    }
+
     public function test_one_unreadable_account_does_not_fail_the_sync(): void
     {
         app(MetaSettings::class)->setToken('test-token');
-        $tokens = app(\App\Modules\Meta\Services\MetaTokenManager::class);
+        $tokens = app(MetaTokenManager::class);
         $tokens->putAsset('ad_account', 'act_1', 'Client account');
         $tokens->putAsset('ad_account', 'act_2', 'Ours');
+        $this->order(['source_content' => '9']);
 
         Http::fake([
             '*/me/adaccounts*' => Http::response(['data' => []]),
