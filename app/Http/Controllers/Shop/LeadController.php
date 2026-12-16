@@ -27,9 +27,26 @@ class LeadController extends Controller
             'address' => ['nullable', 'string', 'max:1000'],
             'area' => ['nullable', 'string', 'max:120'],
             'is_inside_dhaka' => ['nullable', 'boolean'],
+            // The lines the checkout page is showing her: "productId:variantId"
+            // and a quantity. Used only when this request's session has no
+            // cart — see linesFromCheckout().
+            'lines' => ['nullable', 'array', 'max:50'],
+            'lines.*.key' => ['required', 'string', 'max:40', 'regex:/^\d{1,10}:\d{1,10}$/'],
+            'lines.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
         ]);
 
-        if ($this->cart->isEmpty()) {
+        // The session's cart is the truth when it has one. When it has none,
+        // the checkout page she is looking at still does: in Facebook's in-app
+        // browser the save reached a session without the cart while the
+        // checkout itself showed one (16 Dec 2026, 8 of 56 recorded checkouts
+        // with a phone typed, all left with no lead). Answering "empty cart"
+        // there threw away a phone number the follow-up desk exists to chase.
+        $fromSession = ! $this->cart->isEmpty();
+        $snapshot = $fromSession
+            ? $this->cart->items()->values()->all()
+            : $this->linesFromCheckout($data['lines'] ?? []);
+
+        if ($snapshot === []) {
             return response()->json(['ok' => false], 200);
         }
 
@@ -43,7 +60,7 @@ class LeadController extends Controller
         // product_id / variant_id are what make the snapshot actionable: the
         // recovery SMS links to a route that rebuilds this cart, and a list of
         // names and prices cannot be turned back into a cart.
-        $items = $this->cart->items()->map(fn ($i) => [
+        $items = collect($snapshot)->map(fn ($i) => [
             'product_id' => $i['product_id'] ?? null,
             'variant_id' => $i['variant_id'] ?? null,
             'name' => $i['name'], 'qty' => $i['qty'], 'price' => $i['price'],
@@ -58,8 +75,8 @@ class LeadController extends Controller
             // storing it here is what lets a lead say where she came from.
             'visitor_token' => $request->cookie('visitor_token'),
             'items' => $items,
-            'subtotal' => $this->cart->subtotal(),
-            'item_count' => $this->cart->count(),
+            'subtotal' => collect($items)->sum(fn ($i) => $i['price'] * $i['qty']),
+            'item_count' => (int) collect($items)->sum('qty'),
             'last_step' => 'checkout',
         ];
 
@@ -95,8 +112,9 @@ class LeadController extends Controller
             'ok' => true,
             // The totals *after* the assigned coupon, so the checkout can show
             // the discount the moment she finishes typing rather than springing
-            // it on her at the end.
-            'summary' => $this->summary(),
+            // it on her at the end. Not from a session without the cart: its
+            // totals are all zero, and the page would show them.
+            'summary' => $fromSession ? $this->summary() : null,
             // Credit on this number, offered on the checkout the moment the
             // number is known (WalletService). Null when it holds nothing.
             'wallet' => app(\App\Services\WalletService::class)->checkoutCard($data['phone']),
@@ -105,6 +123,46 @@ class LeadController extends Controller
             // other (ReturningCustomer). Null for a first-time number.
             'returning' => app(\App\Support\ReturningCustomer::class)->lookup($request, $data['phone']),
         ]);
+    }
+
+    /**
+     * A cart snapshot rebuilt from the checkout page's own lines, for a save
+     * whose session holds no cart.
+     *
+     * Only the ids and quantities come from the browser. Names and prices are
+     * read from the catalogue, the way CartService builds a line, so a tampered
+     * request can name a piece but never its price. Anything not on sale, or a
+     * variable product without a live variant, is left out.
+     */
+    protected function linesFromCheckout(array $lines): array
+    {
+        $wanted = collect($lines)->map(function ($l) {
+            [$productId, $variantId] = array_map('intval', explode(':', $l['key']));
+
+            return ['product_id' => $productId, 'variant_id' => $variantId ?: null, 'qty' => (int) $l['qty']];
+        })->unique(fn ($l) => $l['product_id'].':'.$l['variant_id']);
+
+        $products = \App\Models\Product::with('variants')
+            ->where('status', 'published')
+            ->whereIn('id', $wanted->pluck('product_id')->unique()->all())
+            ->get()->keyBy('id');
+
+        return $wanted->map(function ($l) use ($products) {
+            $product = $products->get($l['product_id']);
+            if (! $product) {
+                return null;
+            }
+
+            $variant = $l['variant_id'] ? $product->variants->firstWhere('id', $l['variant_id']) : null;
+            if ($l['variant_id'] && ! $variant?->is_active) {
+                return null;
+            }
+            if (! $variant && $product->has_variants) {
+                return null;
+            }
+
+            return CartService::lineFor($product, $variant, $l['qty']);
+        })->filter()->values()->all();
     }
 
     /** The subset of checkout totals a recalculation can change. */

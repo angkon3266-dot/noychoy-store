@@ -62,6 +62,8 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     // materially different number must re-send. Identical ones do not.
     const leadSent = useRef('');
     const leadBusy = useRef(false);
+    const leadRetries = useRef(0);
+    const captureRef = useRef(null);
     // Totals recomputed by the server once it knows who is checking out: a
     // coupon assigned to her phone applies the moment she finishes typing it,
     // rather than appearing out of nowhere on the confirmation screen. Null
@@ -286,17 +288,31 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                 address: address || null,
                 area: area || null,
                 is_inside_dhaka: address || area ? inDhaka : null,
+                // What this page is showing her. The server prefers its own
+                // cart and reads these only when the save lands in a session
+                // that has none (LeadController::linesFromCheckout).
+                lines: items.map((i) => ({ key: i.key, qty: i.qty })),
             }),
         })
             .then((res) => {
                 leadSent.current = key;
+                leadRetries.current = 0;
                 if (res?.summary) setLive(res.summary);
                 if (res && 'wallet' in res) setWalletCard(res.wallet || null);
                 if (res && 'returning' in res) onReturning(res.returning);
             })
-            .catch(() => {})
+            .catch(() => {
+                // An autofilled form is never blurred, so "the next blur
+                // retries" may never come: try again shortly, twice at most.
+                if (leadRetries.current < 2) {
+                    leadRetries.current += 1;
+                    setTimeout(() => captureRef.current?.(), 4000 * leadRetries.current);
+                }
+            })
             .finally(() => { leadBusy.current = false; });
     };
+    // The retry runs the latest captureLead, with the form as it is by then.
+    captureRef.current = captureLead;
 
     // The number is captured the moment it is whole, not only when she leaves
     // the field: a returning customer's details then appear as she finishes

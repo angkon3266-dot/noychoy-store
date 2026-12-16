@@ -8,19 +8,67 @@ export function csrf() {
     return document.querySelector('meta[name="csrf-token"]')?.content || '';
 }
 
-/** fetch() wrapper matching what the Alpine cart store sent. */
-export async function fetchJson(url, options = {}) {
-    const res = await fetch(url, {
-        ...options,
-        headers: {
-            Accept: 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-CSRF-TOKEN': csrf(),
-            ...(options.headers || {}),
-        },
+function cookie(name) {
+    const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : null;
+}
+
+/**
+ * A JSON request sent exactly the way Inertia sends its own: XMLHttpRequest,
+ * with the token read from the XSRF-TOKEN cookie at the moment of sending.
+ *
+ * It used to be fetch() carrying the page's <meta name="csrf-token">. In
+ * Facebook's in-app browser the two were seen to disagree (session recording
+ * 3290, 15 Dec 2026): the mini-cart, fetched, said "Your bag (0)" on a
+ * checkout holding an item, and three seconds later Inertia's own request for
+ * the checkout found the item still there. The checkout's lead save, also
+ * fetched, found the same empty cart and stored nothing. Sending these the
+ * way Inertia sends its own keeps them on whatever session Inertia is on.
+ *
+ * Same contract as before: resolves to the parsed JSON, throws Error(status)
+ * on any non-2xx (callers rely on that to retry), and on a network failure.
+ */
+export function fetchJson(url, options = {}) {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open((options.method || 'GET').toUpperCase(), url, true);
+
+        const headers = { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+        // The cookie is the session's live token; the meta tag is the token of
+        // whichever session rendered the page, which may not be this one. Only
+        // without the cookie (cookies refused) is the meta tag the best there is.
+        // Never both: Laravel checks X-CSRF-TOKEN first, so a stale one would
+        // fail the request even beside a good X-XSRF-TOKEN.
+        const xsrf = cookie('XSRF-TOKEN');
+        if (xsrf) headers['X-XSRF-TOKEN'] = xsrf;
+        else headers['X-CSRF-TOKEN'] = csrf();
+
+        Object.entries({ ...headers, ...(options.headers || {}) }).forEach(([k, v]) => {
+            // FormData sets its own multipart boundary.
+            if (k.toLowerCase() === 'content-type' && options.body instanceof FormData) return;
+            xhr.setRequestHeader(k, String(v));
+        });
+
+        xhr.onload = () => {
+            if (xhr.status < 200 || xhr.status >= 300) {
+                reject(new Error(String(xhr.status)));
+                return;
+            }
+            try {
+                resolve(xhr.responseText ? JSON.parse(xhr.responseText) : null);
+            } catch (e) {
+                reject(e);
+            }
+        };
+        xhr.onerror = () => reject(new Error('network'));
+        xhr.onabort = () => reject(new Error('aborted'));
+        if (options.signal) {
+            if (options.signal.aborted) { xhr.abort(); return; }
+            options.signal.addEventListener('abort', () => xhr.abort());
+        }
+
+        xhr.send(options.body ?? null);
     });
-    if (!res.ok) throw new Error(String(res.status));
-    return res.json();
 }
 
 // One id shared by the browser Pixel and the server CAPI call, so Meta collapses
