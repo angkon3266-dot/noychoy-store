@@ -143,8 +143,11 @@ class CheckoutController extends Controller
                 'rawSubtotal' => (float) $this->cart->subtotal(),
                 // Markdowns off the compare-at prices: part of "You're saving".
                 'compareSaving' => $this->cart->compareAtSaving(),
-                'shipInside' => (float) Setting::get('shipping_inside', config('store.shipping.inside_dhaka')),
-                'shipOutside' => (float) Setting::get('shipping_outside', config('store.shipping.outside_dhaka')),
+                // Zone picker off → both rates are the one flat charge, so
+                // the client maths needs no special case.
+                'shipInside' => \App\Support\DeliveryZone::rate(true),
+                'shipOutside' => \App\Support\DeliveryZone::rate(false),
+                'zonePicker' => \App\Support\DeliveryZone::enabled(),
                 'freeThreshold' => free_shipping_threshold(),
             ],
             'prefill' => [

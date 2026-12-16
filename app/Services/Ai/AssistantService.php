@@ -616,8 +616,8 @@ class AssistantService
         $phone = Setting::get('store_phone', config('store.phone'));
         $email = Setting::get('store_email', config('store.email'));
         $whatsapp = theme('whatsapp_number');
-        $inside = money((int) Setting::get('shipping_inside', config('store.shipping.inside_dhaka')));
-        $outside = money((int) Setting::get('shipping_outside', config('store.shipping.outside_dhaka')));
+        $inside = money((int) \App\Support\DeliveryZone::rate(true));
+        $outside = money((int) \App\Support\DeliveryZone::rate(false));
         $free = free_shipping_threshold();
         $daysIn = [(int) theme('delivery_days_inside_min', 1), (int) theme('delivery_days_inside_max', 2)];
         $daysOut = [(int) theme('delivery_days_min', 2), (int) theme('delivery_days_max', 4)];

@@ -77,14 +77,8 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
 
             {freeBar && (
                 <div className="card p-4 mb-6">
-                    {freeBar.unlocked ? (
-                        <p className="text-sm text-center mb-2 text-success-700 font-medium inline-flex items-center justify-center gap-1.5 w-full"><Icon name="truck" className="w-4 h-4" /> You've unlocked free delivery!</p>
-                    ) : (
-                        <p className="text-sm text-center mb-2">Add <strong>{freeBar.remaining_text}</strong> more to unlock <strong>free delivery!</strong></p>
-                    )}
-                    <div className="h-1.5 rounded-full bg-mist-200 overflow-hidden">
-                        <div className="h-full bg-accent transition-all" style={{ width: `${freeBar.pct}%` }} />
-                    </div>
+                    {/* Shown only once won — no "add ৳X more" chase. */}
+                    <p className="text-sm text-center text-success-700 font-medium inline-flex items-center justify-center gap-1.5 w-full"><Icon name="truck" className="w-4 h-4" /> You've unlocked free delivery!</p>
                 </div>
             )}
 
@@ -171,7 +165,9 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                             <dd className="text-ink-700/70 text-right">
                                 {summary.free_shipping
                                     ? <span className="text-success-700 font-medium">Free{summary.delivery_saved_text ? <span className="font-normal"> — {summary.delivery_saved_text}+ saved</span> : ''}</span>
-                                    : <>{summary.ship_inside_text} inside Dhaka<br /><span className="text-xs">{summary.ship_outside_text} outside</span></>}
+                                    : summary.ship_flat_text
+                                        ? summary.ship_flat_text
+                                        : <>{summary.ship_inside_text} inside Dhaka<br /><span className="text-xs">{summary.ship_outside_text} outside</span></>}
                             </dd>
                         </div>
                         <div className="flex justify-between font-semibold text-base border-t border-ink-100 pt-3">

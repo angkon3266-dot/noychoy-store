@@ -21,6 +21,21 @@
                 <div><label class="label">Shipping inside Dhaka (৳)</label><input name="shipping_inside" type="number" value="{{ $general['shipping_inside'] }}" class="input"></div>
                 <div><label class="label">Shipping outside Dhaka (৳)</label><input name="shipping_outside" type="number" value="{{ $general['shipping_outside'] }}" class="input"></div>
             </div>
+            <div class="rounded-md border border-ink-100 p-4 space-y-3">
+                {{-- The hidden twin sends 0 when the box is unticked. --}}
+                <input type="hidden" name="shipping_zone_picker" value="0">
+                <label class="flex items-start gap-2 text-sm">
+                    <input type="checkbox" name="shipping_zone_picker" value="1" class="mt-0.5" @checked($general['shipping_zone_picker'])>
+                    <span>
+                        <strong>Show the delivery zone at checkout</strong>
+                        <span class="block text-xs text-ink-700/60 mt-0.5">On: the customer picks Inside / Outside Dhaka and pays that rate. Off: the picker is hidden and the delivery charge below is simply added to every order.</span>
+                    </span>
+                </label>
+                <div>
+                    <label class="label">Delivery charge when the zone is hidden (৳)</label>
+                    <input name="shipping_flat" type="number" min="0" step="1" value="{{ $general['shipping_flat'] }}" class="input" placeholder="Blank = the inside-Dhaka rate">
+                </div>
+            </div>
             <div>
                 <label class="label">Free delivery over (৳)</label>
                 <input name="free_shipping_threshold" type="number" min="0" step="1" value="{{ $general['free_shipping_threshold'] }}" class="input" placeholder="Leave blank to charge delivery on every order">

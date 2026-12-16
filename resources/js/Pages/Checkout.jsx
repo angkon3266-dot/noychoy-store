@@ -454,10 +454,12 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                         {err('address') && <p id="co-address-error" className="text-xs text-danger-600 mt-1">{err('address')}</p>}
                     </div>
                     )}
-                    {/* Free delivery leaves nothing to choose between: the zone
+                    {/* Free delivery leaves nothing to choose between, and the
+                        owner can switch the picker off (Admin → Settings) so
+                        one flat charge is simply added. Either way the zone
                         still travels with the order, inferred from the address
                         above. */}
-                    {!freeShip && (
+                    {!freeShip && view.zonePicker !== false && (
                     <div data-field="is_inside_dhaka">
                         <span className="label">Delivery zone</span>
                         <div className="flex gap-3" role="radiogroup" aria-label="Delivery zone">

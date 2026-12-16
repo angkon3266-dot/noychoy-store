@@ -27,7 +27,8 @@ class CartController extends Controller
         $matchedIds = $matched->pluck('id')->all();
         $sub = $cart->subtotal() - $cart->offerDiscount();
         $nearly = $allOffers->reject(fn ($o) => in_array($o->id, $matchedIds))
-            ->filter(fn ($o) => $o->min_subtotal && $o->remainingToUnlock($sub) > 0 && (! $o->members_only || auth('customer')->check()))
+            // Free delivery is never chased with "add ৳X more" (owner, 2026-12-16).
+            ->filter(fn ($o) => $o->type !== 'free_shipping' && $o->min_subtotal && $o->remainingToUnlock($sub) > 0 && (! $o->members_only || auth('customer')->check()))
             ->sortBy(fn ($o) => $o->remainingToUnlock($sub))
             ->first();
 
@@ -94,8 +95,10 @@ class CartController extends Controller
                 // Shown on the cart, not held back until checkout: an
                 // unexplained delivery charge appearing on the final screen is
                 // a classic cash-on-delivery abandonment trigger.
-                'ship_inside_text' => money((int) \App\Models\Setting::get('shipping_inside', config('store.shipping.inside_dhaka'))),
-                'ship_outside_text' => money((int) \App\Models\Setting::get('shipping_outside', config('store.shipping.outside_dhaka'))),
+                'ship_inside_text' => money((int) \App\Support\DeliveryZone::rate(true)),
+                'ship_outside_text' => money((int) \App\Support\DeliveryZone::rate(false)),
+                // Zone picker off: one flat charge, shown as one line.
+                'ship_flat_text' => \App\Support\DeliveryZone::enabled() ? null : money((int) \App\Support\DeliveryZone::flat()),
                 'free_shipping' => $cart->hasFreeShipping(),
                 // Free delivery is a saving, so say how much it is worth
                 // rather than only that it is free.
@@ -109,7 +112,9 @@ class CartController extends Controller
             ],
             'coupon' => ($c = $cart->coupon()) ? ['code' => $c->code] : null,
             'giftBar' => $cart->giftProgress(),
-            'freeBar' => (theme('free_shipping_bar') && $freeThreshold > 0) ? [
+            // Only once it is won: no "add ৳X more to unlock free delivery"
+            // progress bar (owner, 2026-12-16).
+            'freeBar' => (theme('free_shipping_bar') && $freeThreshold > 0 && $cart->subtotal() >= $freeThreshold) ? [
                 'remaining_text' => money(max(0, $freeThreshold - $cart->subtotal())),
                 'unlocked' => $cart->subtotal() >= $freeThreshold,
                 'pct' => min(100, (int) ($cart->subtotal() / $freeThreshold * 100)),

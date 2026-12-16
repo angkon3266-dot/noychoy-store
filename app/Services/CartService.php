@@ -1059,8 +1059,8 @@ class CartService
         }
 
         // The zone is unknown in the cart, so value it at the rate most
-        // customers pay.
-        return (float) Setting::get('shipping_outside', config('store.shipping.outside_dhaka'));
+        // customers pay (the one flat charge while the zone picker is off).
+        return \App\Support\DeliveryZone::rate(false);
     }
 
     /**
@@ -1256,6 +1256,11 @@ class CartService
             if ($offer->matches($this, $member)) {
                 continue; // already applied
             }
+            // No "Add ৳X more to unlock free delivery" (owner, 2026-12-16):
+            // free delivery is still given when earned, just not chased.
+            if ($offer->type === 'free_shipping') {
+                continue;
+            }
             if ($offer->min_subtotal !== null) {
                 $base = $offer->applies_to === 'all' ? $subtotal : $offer->eligibleSubtotal($this);
                 $remaining = $offer->remainingToUnlock($base);
@@ -1283,9 +1288,9 @@ class CartService
 
         // Rates come from Admin → Settings (so they always match what the
         // checkout page shows), with config/.env as the fallback default.
-        return (float) ($insideDhaka
-            ? Setting::get('shipping_inside', config('store.shipping.inside_dhaka'))
-            : Setting::get('shipping_outside', config('store.shipping.outside_dhaka')));
+        // With the zone picker off (Admin → Settings) every order pays the
+        // one flat charge instead.
+        return \App\Support\DeliveryZone::rate($insideDhaka);
     }
 
     public function total(bool $insideDhaka = false): float
@@ -1303,8 +1308,8 @@ class CartService
      */
     public function deliveryRate(): float
     {
-        $inside = (float) Setting::get('shipping_inside', config('store.shipping.inside_dhaka'));
-        $outside = (float) Setting::get('shipping_outside', config('store.shipping.outside_dhaka'));
+        $inside = \App\Support\DeliveryZone::rate(true);
+        $outside = \App\Support\DeliveryZone::rate(false);
 
         return round(max(0.0, min($inside, $outside)), 2);
     }

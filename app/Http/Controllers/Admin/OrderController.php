@@ -658,8 +658,8 @@ class OrderController extends Controller
             'products' => \App\Models\Product::where('status', 'published')
                 ->orderBy('name')
                 ->get(['id', 'name', 'sku', 'price', 'has_variants', 'manage_stock', 'stock_quantity']),
-            'shipInside' => (float) \App\Models\Setting::get('shipping_inside', config('store.shipping.inside_dhaka')),
-            'shipOutside' => (float) \App\Models\Setting::get('shipping_outside', config('store.shipping.outside_dhaka')),
+            'shipInside' => \App\Support\DeliveryZone::rate(true),
+            'shipOutside' => \App\Support\DeliveryZone::rate(false),
             'cart' => $cart,
             'customer' => $customer,
             'prefill' => $cart ? $this->cartPrefill($cart) : ($customer ? $this->customerPrefill($customer) : null),

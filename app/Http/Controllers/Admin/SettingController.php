@@ -28,6 +28,8 @@ class SettingController extends Controller
                 'store_email' => Setting::get('store_email', config('store.email')),
                 'shipping_inside' => Setting::get('shipping_inside', config('store.shipping.inside_dhaka')),
                 'shipping_outside' => Setting::get('shipping_outside', config('store.shipping.outside_dhaka')),
+                'shipping_zone_picker' => \App\Support\DeliveryZone::enabled(),
+                'shipping_flat' => Setting::get(\App\Support\DeliveryZone::FLAT_SETTING),
                 'free_shipping_threshold' => free_shipping_threshold(),
                 'prevent_duplicate_orders' => DuplicateOrders::enabled(),
             ],
@@ -105,6 +107,7 @@ class SettingController extends Controller
             'store_email' => ['nullable', 'email', 'max:160'],
             'shipping_inside' => ['nullable', 'numeric', 'min:0'],
             'shipping_outside' => ['nullable', 'numeric', 'min:0'],
+            'shipping_flat' => ['nullable', 'numeric', 'min:0'],
             'free_shipping_threshold' => ['nullable', 'numeric', 'min:0'],
         ]);
 
@@ -115,6 +118,10 @@ class SettingController extends Controller
         // A checkbox, sent as 0 or 1 by the form's hidden twin. Only this form
         // carries it, so a request without the field leaves the switch alone
         // rather than reading its absence as "off".
+        if ($request->has(\App\Support\DeliveryZone::SETTING)) {
+            Setting::put(\App\Support\DeliveryZone::SETTING, $request->boolean(\App\Support\DeliveryZone::SETTING));
+        }
+
         if ($request->has(DuplicateOrders::SETTING)) {
             Setting::put(DuplicateOrders::SETTING, $request->boolean(DuplicateOrders::SETTING));
         }
