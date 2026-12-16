@@ -100,11 +100,18 @@ final class DashboardBlocks
         'funnel' => ['title' => 'Conversion funnel', 'span' => 'two_thirds', 'needs' => 'funnel', 'legacy_panel' => 'funnel'],
         'sources' => ['title' => 'Where visitors come from', 'span' => 'third', 'needs' => 'sources,channelEconomics', 'legacy_panel' => 'funnel'],
         'traffic_over_time' => ['title' => 'Traffic & conversion over time', 'span' => 'full', 'needs' => 'series', 'legacy_panel' => 'funnel'],
+        // Growth panels (owner, 2026-12-17), App\Services\GrowthInsights: the
+        // checkout steps, ad spend against delivered orders, page conversion,
+        // repeat buying, refusals, areas and pairs.
+        'checkout_dropoff' => ['title' => 'Where checkout loses people', 'span' => 'full', 'needs' => 'checkoutDropoff'],
         // Polled after the page loads (DashboardController::live), so it needs
         // nothing computed up front.
         'live_visitors' => ['title' => 'On the site right now', 'span' => 'half', 'legacy_panel' => 'funnel'],
         'viewed_not_sold' => ['title' => 'Viewed but never bought', 'span' => 'half', 'needs' => 'viewedNotSold', 'legacy_panel' => 'funnel'],
         'ads' => ['title' => 'Ads & campaigns', 'span' => 'full', 'needs' => 'ads', 'legacy_panel' => 'funnel'],
+        'ad_returns' => ['title' => 'Ad spend & real return', 'span' => 'full', 'needs' => 'adReturns'],
+        'product_conversion' => ['title' => 'Product page conversion', 'span' => 'full', 'needs' => 'productConversion'],
+        'cohorts' => ['title' => 'Do customers come back?', 'span' => 'full', 'needs' => 'cohorts'],
         'retention' => ['title' => 'Customers & retention', 'span' => 'full', 'needs' => 'retention', 'legacy_panel' => 'retention'],
         'lead_recovery' => ['title' => 'Leads & recovery', 'span' => 'third', 'needs' => 'leadRecovery'],
         'order_clock' => ['title' => 'When customers buy', 'span' => 'third', 'needs' => 'orderClock'],
@@ -114,6 +121,9 @@ final class DashboardBlocks
         // Phone / tablet / computer, browsers and apps (owner, 2026-10-06).
         // Last, so it fills the third the two stock cards leave in their row.
         'devices' => ['title' => 'Devices & browsers', 'span' => 'third', 'needs' => 'devices'],
+        'refusals' => ['title' => 'What gets refused', 'span' => 'half', 'needs' => 'refusals'],
+        'areas' => ['title' => 'Orders by area', 'span' => 'half', 'needs' => 'areas'],
+        'bought_together' => ['title' => 'Bought together', 'span' => 'full', 'needs' => 'boughtTogether'],
     ];
 
     /** @return array<string, array{title:string, span:string, needs?:string, legacy_panel?:string}> */

@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\Visit;
 use App\Services\DashboardAnalytics;
 use App\Services\DashboardInsights;
+use App\Services\GrowthInsights;
 use App\Services\LoyaltyService;
 use App\Support\DashboardLayout;
 use App\Support\DateRange;
@@ -307,6 +308,18 @@ class DashboardController extends Controller
             // Last 7 days vs the 7 before (owner, 2026-12-01). The low-stock
             // card reads its per-product units too.
             'topSellers' => $want('topSellers') ? $safe(fn () => $insights->topSellers()) : null,
+
+            // The growth layer (owner, 2026-12-17): App\Services\GrowthInsights.
+            // Ad spend and profit after ads are the owner's figures, so the
+            // ad panel follows the same rule as net profit.
+            'adReturns' => $want('adReturns') && $request->user()?->canAccess('expenses')
+                ? $safe(fn () => app(GrowthInsights::class)->adReturns($range)) : null,
+            'refusals' => $want('refusals') ? $safe(fn () => app(GrowthInsights::class)->refusals($range)) : null,
+            'productConversion' => $want('productConversion') ? $safe(fn () => app(GrowthInsights::class)->productConversion($range)) : null,
+            'boughtTogether' => $want('boughtTogether') ? $safe(fn () => app(GrowthInsights::class)->boughtTogether()) : null,
+            'cohorts' => $want('cohorts') ? $safe(fn () => app(GrowthInsights::class)->cohorts()) : null,
+            'checkoutDropoff' => $want('checkoutDropoff') ? $safe(fn () => app(GrowthInsights::class)->checkoutDropoff($range)) : null,
+            'areas' => $want('areas') ? $safe(fn () => app(GrowthInsights::class)->areas($range)) : null,
         ];
 
         // Low stock, the fast sellers first (owner, 2026-12-01): units sold in
