@@ -477,6 +477,15 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                         {err('is_inside_dhaka') && <p id="co-is_inside_dhaka-error" className="text-xs text-danger-600 mt-1">{err('is_inside_dhaka')}</p>}
                     </div>
                     )}
+                    {/* Zone picker off: say what the one flat charge is, right
+                        where the zones were, so the jump in the Place order
+                        total is explained before she reaches the button. */}
+                    {!freeShip && view.zonePicker === false && ship > 0 && (
+                    <div className="flex items-center justify-between rounded-2xl border border-ink-900/15 bg-mist-50 px-4 py-3.5 text-sm">
+                        <span className="inline-flex items-center gap-2 text-ink-800"><Icon name="truck" className="w-4 h-4 shrink-0" />Delivery charge</span>
+                        <span className="font-semibold text-ink-900">{money(ship)}</span>
+                    </div>
+                    )}
 
                     {/* The summary sits below the form, so the button carries
                         the total — nobody should have to scroll or open
