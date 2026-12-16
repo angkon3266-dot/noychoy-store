@@ -27,7 +27,7 @@ class Product extends Model
         'quantity_offers', 'upsell_ids', 'cross_sell_ids',
         'is_preorder', 'preorder_release_date', 'preorder_note', 'tags', 'colors',
         'custom_label', 'custom_value', 'custom_show', 'custom_fields', 'loves_count',
-        'is_bestseller', 'video_urls', 'content_sections', 'pdp_points', 'warranty',
+        'is_bestseller', 'video_urls', 'meta_video', 'content_sections', 'pdp_points', 'warranty',
     ];
 
     /** The supplier listing is for the admin only; keep it out of any JSON. */
@@ -57,6 +57,7 @@ class Product extends Model
         'loves_count' => 'integer',
         'is_bestseller' => 'boolean',
         'video_urls' => 'array',
+        'meta_video' => 'boolean',
         'content_sections' => 'array',
         'pdp_points' => 'array',
         'announced_at' => 'datetime',
@@ -75,6 +76,27 @@ class Product extends Model
             ->filter(fn ($u) => filled($u))
             ->map(fn ($u) => video_meta((string) $u))
             ->filter()
+            ->values()->all();
+    }
+
+    /**
+     * Gallery videos Meta can take: uploaded files only, and only while the
+     * product's "Send videos to Meta" switch is on (owner, 2026-12-16). Meta
+     * downloads and re-hosts the file, so a YouTube or Vimeo watch page — a
+     * player, not a file — is never sent. Shared by the hourly CSV feed and
+     * the API sync so the two can't disagree.
+     *
+     * @return array<int, string> video URLs as stored (may be site-relative)
+     */
+    public function metaVideoUrls(): array
+    {
+        if ($this->meta_video === false) {
+            return [];
+        }
+
+        return collect($this->galleryVideos())
+            ->filter(fn ($v) => ($v['type'] ?? null) === 'file' && filled($v['src'] ?? null))
+            ->map(fn ($v) => (string) $v['src'])
             ->values()->all();
     }
 

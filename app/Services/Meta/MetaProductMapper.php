@@ -241,16 +241,23 @@ class MetaProductMapper
             return null;
         }
 
-        $videos = collect($product->galleryVideos())
-            ->filter(fn ($v) => ($v['type'] ?? null) === 'file' && filled($v['src'] ?? null))
+        // The owner turned Meta video off for this product: send an explicit
+        // empty list. The payload filter keeps `[]` (it drops only null and
+        // ''), and Meta reads `"video": []` as "delete the videos on this
+        // item" — so a clip already in the catalogue is taken out of the ads.
+        if ($product->meta_video === false) {
+            return [];
+        }
+
+        $videos = collect($product->metaVideoUrls())
             // Meta accepts up to 20 videos per item.
             ->take(20)
-            ->map(fn ($v) => ['url' => $v['src']])
+            ->map(fn ($url) => ['url' => $url])
             ->values()
             ->all();
 
-        // array_filter() on the payload drops nulls but keeps an empty array,
-        // and Meta reads `"video": []` as "delete the videos on this item".
+        // Nothing to send (no uploaded file): leave the key out rather than
+        // send `[]`, which would delete videos on an item we know nothing of.
         return $videos ?: null;
     }
 

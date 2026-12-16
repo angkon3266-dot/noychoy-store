@@ -1030,7 +1030,7 @@ class ProductController extends Controller
     public function bulk(Request $request)
     {
         $data = $request->validate([
-            'action' => ['required', 'in:publish,draft,feature,unfeature,bestseller,unbestseller,delete,category,generate_serials,tag_add,tag_remove,tag_replace'],
+            'action' => ['required', 'in:publish,draft,feature,unfeature,bestseller,unbestseller,meta_video_on,meta_video_off,delete,category,generate_serials,tag_add,tag_remove,tag_replace'],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
             'category_ids' => ['nullable', 'array', 'required_if:action,category'],
@@ -1064,6 +1064,11 @@ class ProductController extends Controller
             'unfeature' => $query->update(['is_featured' => false]),
             'bestseller' => $query->update(['is_bestseller' => true]),
             'unbestseller' => $query->update(['is_bestseller' => false]),
+            // One save per product so the Meta observer re-syncs each item:
+            // switching off has to send `"video": []` to take the clip out of
+            // the catalogue now, not at the next unrelated edit.
+            'meta_video_on' => $query->get()->each->update(['meta_video' => true]),
+            'meta_video_off' => $query->get()->each->update(['meta_video' => false]),
             'delete' => $query->get()->each->delete(),
             // Replace all: set the product's categories to exactly the chosen set,
             // primary = the first selected category.
@@ -1073,9 +1078,12 @@ class ProductController extends Controller
             }),
         };
 
-        $msg = $data['action'] === 'category'
-            ? "$count product(s) set to ".count($catIds).' selected category(ies).'
-            : "$count product(s) updated.";
+        $msg = match ($data['action']) {
+            'category' => "$count product(s) set to ".count($catIds).' selected category(ies).',
+            'meta_video_on' => "Videos of $count product(s) will be sent to Meta.",
+            'meta_video_off' => "Videos of $count product(s) will no longer be sent to Meta. They stay on the website.",
+            default => "$count product(s) updated.",
+        };
 
         return back()->with('success', $msg);
     }
@@ -1340,6 +1348,9 @@ class ProductController extends Controller
             'video_urls.*' => ['nullable', 'string', 'max:255'],
             'video_files' => ['nullable', 'array'],
             'video_files.*' => ['nullable', 'file', 'mimes:mp4,webm,mov,m4v,ogg', 'max:51200'],
+            // "Send videos to Meta" (hidden 0 + checkbox 1). Left alone when a
+            // request doesn't carry it, so other saves can't switch it off.
+            'meta_video' => ['nullable', 'boolean'],
             'meta_title' => ['nullable', 'string', 'max:200'],
             'meta_description' => ['nullable', 'string', 'max:300'],
             'quantity_offers' => ['nullable', 'array'],
@@ -1362,6 +1373,9 @@ class ProductController extends Controller
         $validated['is_bestseller'] = $request->boolean('is_bestseller');
         $validated['is_preorder'] = $request->boolean('is_preorder');
         $validated['custom_show'] = $request->boolean('custom_show');
+        if ($request->has('meta_video')) {
+            $validated['meta_video'] = $request->boolean('meta_video');
+        }
         $validated['stock_quantity'] = $validated['stock_quantity'] ?? 0;
 
         // Colours: comma-separated string → clean unique array (stored as JSON).

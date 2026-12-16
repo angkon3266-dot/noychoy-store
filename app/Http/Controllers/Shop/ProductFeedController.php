@@ -395,9 +395,11 @@ class ProductFeedController extends Controller
      */
     protected function videoColumns(Product $product): array
     {
-        $urls = collect($product->galleryVideos())
-            ->filter(fn ($v) => ($v['type'] ?? null) === 'file' && filled($v['src'] ?? null))
-            ->map(fn ($v) => $this->absUrl($v['src']))
+        // metaVideoUrls() is empty when the owner switched Meta video off for
+        // this product. The feed runs on a *replace* schedule, so blank cells
+        // take the videos off Meta's copy of the item at the next fetch.
+        $urls = collect($product->metaVideoUrls())
+            ->map(fn ($url) => $this->absUrl($url))
             ->take(self::MAX_VIDEOS)
             ->values();
 

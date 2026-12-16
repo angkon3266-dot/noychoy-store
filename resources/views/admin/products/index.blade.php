@@ -94,6 +94,8 @@
         <button type="button" @click="run('unfeature')" class="text-gold-700 hover:underline">Unfeature</button>
         <button type="button" @click="run('bestseller')" class="text-gold-700 hover:underline">Mark bestseller</button>
         <button type="button" @click="run('unbestseller')" class="text-gold-700 hover:underline">Unmark bestseller</button>
+        <button type="button" @click="run('meta_video_on')" class="text-gold-700 hover:underline" title="Send the uploaded videos of these products to the Meta catalogue">Meta video on</button>
+        <button type="button" @click="run('meta_video_off')" class="text-gold-700 hover:underline" title="Stop sending these products' videos to Meta and remove them from the catalogue. The website still shows them.">Meta video off</button>
         <button type="button" @click="run('generate_serials')" class="text-gold-700 hover:underline" title="Assign ID 1, 2, 3… to the selected products, oldest first">Generate IDs 1–N</button>
         <span class="text-ink-300">|</span>
         <select x-model="catIds" multiple size="1" class="input py-1 text-xs w-44 h-auto max-h-24" title="Ctrl/Cmd-click to pick several">
@@ -167,7 +169,8 @@
                                         {{ \App\Models\Product::sourceLabel($src['url']) }}@if($src['from_po'])<span class="text-ink-700/50">(PO)</span>@endif
                                     </a>
                                 @endif
-                                <div class="font-medium">{{ $product->name }} @if($product->is_featured)<span class="badge bg-gold-100 text-gold-700 text-[10px]">★</span>@endif</div>
+                                <div class="font-medium">{{ $product->name }} @if($product->is_featured)<span class="badge bg-gold-100 text-gold-700 text-[10px]">★</span>@endif
+                                    @if($product->meta_video === false)<span class="badge bg-ink-100 text-ink-600 text-[10px]" title="This product's videos are not sent to the Meta catalogue">No Meta video</span>@endif</div>
                                 <div class="text-xs text-ink-700/50 flex items-center gap-1.5 flex-wrap">
                                     {{-- Saves itself on blur / Enter — no button, no reload. --}}
                                     <span class="inline-flex items-center gap-1 text-[10px] text-ink-600"

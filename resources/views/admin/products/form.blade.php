@@ -741,6 +741,18 @@
                         </div>
                     </template>
                     <button type="button" @click="vids.push('')" class="btn-outline text-sm">+ Add video link</button>
+                    {{-- Owner, 2026-12-16: choose which products' videos Meta
+                         may use in catalogue ads. Hidden 0 so unticking saves. --}}
+                    <div class="mt-3 rounded-lg bg-ink-50 border border-ink-100 px-3 py-2.5">
+                        <input type="hidden" name="meta_video" value="0">
+                        <label class="flex items-start gap-2 text-sm">
+                            <input type="checkbox" name="meta_video" value="1" class="mt-0.5" @checked(old('meta_video', $product->meta_video ?? true))>
+                            <span>
+                                <span class="font-medium">Send this product's videos to Meta</span>
+                                <span class="block text-xs text-ink-700/50">Lets catalogue ads on Facebook &amp; Instagram show the uploaded videos. Untick to keep them on the website only — Meta removes its copy at the next sync. YouTube/Vimeo links are never sent.</span>
+                            </span>
+                        </label>
+                    </div>
                     <div class="mt-3">
                         <label class="label text-xs">Or upload MP4 / WebM / MOV</label>
                         <div x-data="fileDrop()"
