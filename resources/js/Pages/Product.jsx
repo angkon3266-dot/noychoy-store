@@ -822,7 +822,7 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
 
             {/* Variant picker */}
             {purchase.hasVariants && (
-                <div className="mt-6 space-y-4">
+                <div className="mt-6 space-y-4 scroll-mt-28 rounded-xl transition-shadow" data-option-pickers>
                     <AttributePickers purchase={purchase} sizeAttr={sizeGuide?.attribute} onFindSize={() => setSizing(true)} />
                     {!purchase.matched && <p className="text-xs text-ink-700/70">Select options to see price &amp; availability.</p>}
                     {purchase.matched && !purchase.variantInStock && <p className="text-xs text-danger-600 font-medium">This combination is sold out.</p>}
@@ -1580,7 +1580,20 @@ function StickyBar({ product, purchase, ui }) {
                     <button
                         type="button"
                         onClick={() => {
-                            if (!purchase.canBuy || buying) return;
+                            if (buying) return;
+                            // A size or colour still to choose: take her to it.
+                            // A disabled button here did nothing at all, and
+                            // the "choose an option" hint is off screen by the
+                            // time this bar shows (16 Dec 2026 review).
+                            if (!purchase.canBuy) {
+                                const pickers = document.querySelector('[data-option-pickers]');
+                                if (pickers) {
+                                    pickers.scrollIntoView({ block: 'center' });
+                                    pickers.classList.add('ring-2', 'ring-gold-400', 'ring-offset-4');
+                                    setTimeout(() => pickers.classList.remove('ring-2', 'ring-gold-400', 'ring-offset-4'), 1800);
+                                }
+                                return;
+                            }
                             setBuying(true);
                             // Same pairing as the buy box's Buy now: the id
                             // the Pixel used rides along for the server event.
@@ -1589,7 +1602,7 @@ function StickyBar({ product, purchase, ui }) {
                                 onFinish: () => setBuying(false),
                             });
                         }}
-                        disabled={!purchase.canBuy || buying}
+                        disabled={buying || (!purchase.canBuy && !purchase.hasVariants)}
                         className={`flex-1 ${preorder ? 'inline-flex items-center justify-center rounded-full bg-promo-600 px-4 min-h-11 font-medium text-white hover:bg-promo-700 transition disabled:opacity-50' : 'btn-primary'}`}
                     >
                         {preorder ? 'Book now' : 'Buy now'}

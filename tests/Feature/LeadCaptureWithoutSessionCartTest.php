@@ -92,6 +92,24 @@ class LeadCaptureWithoutSessionCartTest extends TestCase
         $this->assertNotNull($res->json('summary'));
     }
 
+    public function test_a_save_landing_after_her_order_does_not_put_a_buyer_on_the_desk(): void
+    {
+        $product = $this->product();
+        // Her order, moments ago; it emptied the cart this save now sees.
+        \Illuminate\Support\Facades\DB::table('orders')->insert([
+            'order_number' => 'NC-T1', 'customer_name' => 'Liza', 'customer_phone' => '01755000059',
+            'shipping_address' => 'Dhaka', 'subtotal' => 1150, 'total' => 1150, 'status' => 'pending',
+            'created_at' => now()->subMinute(), 'updated_at' => now()->subMinute(),
+        ]);
+
+        $this->postJson(route('checkout.lead'), [
+            'phone' => '01755000059',
+            'lines' => [['key' => $product->id.':0', 'qty' => 1]],
+        ])->assertOk()->assertJson(['ok' => false]);
+
+        $this->assertSame(0, AbandonedCart::count());
+    }
+
     public function test_malformed_lines_are_refused(): void
     {
         $this->postJson(route('checkout.lead'), [

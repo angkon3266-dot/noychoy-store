@@ -1579,8 +1579,14 @@ class ProductController extends Controller
     }
 
     /**
-     * Variants posted as variants[] = ['label' => 'Size 6 / Gold', 'sku', 'price', 'stock'].
-     * Stored fresh each save (simple + predictable for a small catalog).
+     * Variants posted as variants[] = ['attrs' => ['Size' => '7'], 'sku', 'price', 'stock'].
+     *
+     * Matched to the saved ones by their attributes and updated in place, so a
+     * variant keeps its id across saves. They used to be deleted and recreated
+     * on every save (16 Dec 2026 review): fixing a typo on a ring then made
+     * every "Size 7" in a shopper's bag "no longer available" at Place order,
+     * blanked variant_id on past order lines (a cancellation then restocked
+     * the parent, not the size), and gave Meta new prod-X-var-Y ids.
      */
     protected function syncVariants(Request $request, Product $product): void
     {
@@ -1594,11 +1600,18 @@ class ProductController extends Controller
         $rows = collect($request->input('variants', []))
             ->filter(fn ($row) => ! empty($row['attrs']) && is_array($row['attrs']));
 
-        // Rebuild fresh each save (small catalog, keeps it predictable).
-        $product->variants()->delete();
+        $key = function ($attrs): string {
+            $a = collect((array) $attrs)->map(fn ($v) => trim((string) $v))->filter(fn ($v) => $v !== '')->all();
+            ksort($a);
+
+            return json_encode($a, JSON_UNESCAPED_UNICODE);
+        };
+        // Saved variants by combination; a duplicate combination keeps its first.
+        $existing = $product->variants()->orderBy('id')->get()->groupBy(fn ($v) => $key($v->getAttribute('attributes')));
 
         // Per-variant images must belong to this product's gallery.
         $validImageIds = $product->images()->pluck('id')->flip();
+        $kept = [];
 
         foreach ($rows as $row) {
             $attrs = collect($row['attrs'])->map(fn ($v) => (string) $v)->filter(fn ($v) => $v !== '')->all();
@@ -1606,7 +1619,7 @@ class ProductController extends Controller
                 continue;
             }
             $imageId = (int) ($row['image_id'] ?? 0);
-            $product->variants()->create([
+            $values = [
                 'attributes' => $attrs,                                   // {"Size":"7","Color":"Gold"}
                 'sku' => $row['sku'] ?? null,
                 'price' => filled($row['price'] ?? null) ? (float) $row['price'] : null,
@@ -1614,7 +1627,18 @@ class ProductController extends Controller
                 'stock_quantity' => (int) ($row['stock'] ?? 0),
                 'image_id' => $validImageIds->has($imageId) ? $imageId : null,
                 'is_active' => true,
-            ]);
+            ];
+
+            $match = ($existing->get($key($attrs)) ?? collect())->first(fn ($v) => ! in_array($v->id, $kept, true));
+            if ($match) {
+                $match->update($values);
+                $kept[] = $match->id;
+            } else {
+                $kept[] = $product->variants()->create($values)->id;
+            }
         }
+
+        // Only the combinations taken off the form go.
+        $product->variants()->whereNotIn('id', $kept)->delete();
     }
 }

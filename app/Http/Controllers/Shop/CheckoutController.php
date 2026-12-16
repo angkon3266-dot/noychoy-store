@@ -45,10 +45,17 @@ class CheckoutController extends Controller
         // recording one would double the funnel step, and a fresh
         // InitiateCheckout with a new event id would reach Meta with no browser
         // twin, because the mounted page does not fire its Pixel again.
-        $refreshing = $request->hasHeader('X-Inertia-Partial-Data');
+        //
+        // So is the page Place order is sent back to when the form fails
+        // validation: a full render, but the same checkout. Until 16 Dec 2026
+        // every failed attempt counted a fresh checkout start and sent Meta a
+        // fresh InitiateCheckout, Pixel copy included.
+        $refreshing = $request->hasHeader('X-Inertia-Partial-Data')
+            || $request->session()->has('errors');
 
         $customer = auth('customer')->user();
         $address = $customer?->defaultAddress;
+        $draft = array_filter((array) $request->session()->get('checkout_draft', []), fn ($v) => $v !== '' && $v !== null);
         // A member with no saved address still has the one her last order
         // went to: the number is hers, so it fills in full (ReturningCustomer).
         $recent = ($customer && ! $address && $customer->phone)
@@ -150,16 +157,18 @@ class CheckoutController extends Controller
                 'zonePicker' => \App\Support\DeliveryZone::enabled(),
                 'freeThreshold' => free_shipping_threshold(),
             ],
+            // What she typed before an order was refused and sent her to the
+            // cart (store() keeps it): the form comes back filled, not blank.
             'prefill' => [
-                'name' => old('name', $customer->name ?? ''),
-                'phone' => old('phone', $customer->phone ?? ''),
-                'address' => old('address', $address->address ?? $recent['address'] ?? ''),
-                'area' => old('area', $address->area ?? $recent['area'] ?? ''),
+                'name' => old('name', $draft['name'] ?? $customer->name ?? ''),
+                'phone' => old('phone', $draft['phone'] ?? $customer->phone ?? ''),
+                'address' => old('address', $draft['address'] ?? $address->address ?? $recent['address'] ?? ''),
+                'area' => old('area', $draft['area'] ?? $address->area ?? $recent['area'] ?? ''),
                 // Inside Dhaka by default (owner, 2026-09-23): it is where most
                 // orders go, and the picker now sits above Place order, so the
                 // cheaper zone is the one already selected rather than a box
                 // the customer has to find. A saved address still wins.
-                'inside' => (bool) old('is_inside_dhaka', $address?->is_inside_dhaka ?? $recent['inside'] ?? true),
+                'inside' => (bool) old('is_inside_dhaka', $draft['inside'] ?? $address?->is_inside_dhaka ?? $recent['inside'] ?? true),
             ],
             'loyalty' => ($customer && $loyalty->enabled() && ($custPoints > 0 || $appliedPoints > 0)) ? [
                 'points' => $custPoints,
@@ -184,7 +193,9 @@ class CheckoutController extends Controller
                 'savingText' => money(round($regSaving, 2)),
             ] : null,
             'ic' => [
-                'eventId' => $icEventId,
+                // None on a refresh: the server sent no InitiateCheckout, so
+                // the Pixel must not send a copy without a twin.
+                'eventId' => $refreshing ? null : $icEventId,
                 'contentIds' => $icContentIds,
                 'value' => $icValue,
                 'numItems' => $icCount,
@@ -278,6 +289,11 @@ class CheckoutController extends Controller
             'phone.regex' => 'Please enter a valid Bangladeshi mobile number (e.g. 01XXXXXXXXX).',
         ]);
 
+        // One spelling from here on. BdPhone now accepts the number as it was
+        // pasted ("(017) 1234-5678"), and everything below — the block list,
+        // the duplicate check, closing her lead — matches on 01XXXXXXXXX.
+        $data['phone'] = bd_phone($data['phone']);
+
         // Said on the field she just typed: PlaceOrder refuses this too, but
         // that path bounces her to the cart, which reads as a basket problem.
         if (\App\Models\BlockedPhone::blocks($data['phone'])) {
@@ -301,8 +317,23 @@ class CheckoutController extends Controller
         } catch (CheckoutException $e) {
             // Stock ran out / a price changed / a product went away — the cart
             // has been corrected; send the customer back to review it.
+            // Her details wait in the session for the way back (show()): the
+            // cart page in between would use up a flashed old() copy, so
+            // "a price changed" used to mean typing it all again (16 Dec 2026).
+            // Never the details "Deliver here" filled in from the server's own
+            // copy: this browser was only ever shown them masked.
+            $request->session()->put('checkout_draft', [
+                'name' => $saved ? '' : (string) $request->input('name', ''),
+                'phone' => $data['phone'],
+                'address' => $saved ? '' : (string) $request->input('address', ''),
+                'area' => $saved ? '' : (string) $request->input('area', ''),
+                'inside' => $request->input('is_inside_dhaka') === null ? null : $request->boolean('is_inside_dhaka'),
+            ]);
+
             return redirect()->route('cart')->with('error', $e->getMessage());
         }
+
+        $request->session()->forget('checkout_draft');
 
         // Authorize this browser to view the confirmation page (kept to the
         // last few orders so the session doesn't grow unbounded).

@@ -89,9 +89,31 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     // it records no second checkout start and sends Meta no second
     // InitiateCheckout. Removing the last piece sends her back to the cart,
     // because the checkout redirects an empty basket there.
-    const { remove: removeFromCart } = useCart();
+    const { remove: removeFromCart, count: bagCount } = useCart();
     const [removing, setRemoving] = useState(null);
     const RELOAD_ONLY = ['items', 'summary', 'coupon', 'freeShipping', 'gift', 'loyalty', 'cart', 'ladder', 'flash', 'errors', 'spin', 'wallet', 'exitOffer'];
+    // Every change to the totals the server makes behind this page's back.
+    // Each one has to drop the lead capture's copy (`live`) as well: the
+    // spread below lets `live` win, so a stale copy kept the old discount on
+    // the button, and Place order sent that figure as shown_total — the server
+    // then refused the order as "a discount on it has ended" and sent her to
+    // the cart (16 Dec 2026 review).
+    const refreshTotals = (extra = {}) => router.reload({
+        only: RELOAD_ONLY,
+        preserveScroll: true,
+        ...extra,
+        onSuccess: (...a) => { setLive(null); extra.onSuccess?.(...a); },
+    });
+    // The bag drawer is open on this page too (header and bottom bar), and
+    // its +, − and "Pairs beautifully with" change the cart without telling
+    // the checkout. Re-read when the bag's count no longer matches the count
+    // this page was rendered with — not on every move of it: arriving from
+    // Buy now, the bag catches up with these same props a moment after mount.
+    const renderedCount = props.cart?.count;
+    useEffect(() => {
+        if (renderedCount === undefined || bagCount === renderedCount || removing) return;
+        refreshTotals();
+    }, [bagCount]);
     const removeItem = async (key) => {
         if (!key || removing) return;
         setRemoving(key);
@@ -122,7 +144,11 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     // back() → this page re-renders with the new totals + a flash message.
     const removeCoupon = () => {
         setCouponBusy(true);
-        router.delete(urls.couponRemove, { preserveScroll: true, onFinish: () => setCouponBusy(false) });
+        router.delete(urls.couponRemove, {
+            preserveScroll: true,
+            onSuccess: () => setLive(null),
+            onFinish: () => setCouponBusy(false),
+        });
     };
 
     const form = useForm({
@@ -139,6 +165,9 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
         // fills the name and address from its own copy (ReturningCustomer).
         use_saved: false,
     });
+    // The form as of the latest render, for callbacks of an older one.
+    const latestForm = useRef(form.data);
+    latestForm.current = form.data;
 
     // Returning customer (owner, 2026-12-10): the lead capture answers a
     // number that has ordered before with its last delivery details. In full
@@ -156,14 +185,23 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
         if (returning && returning.phone === r.phone) return;   // already answered
         setReturning(r);
         if (r.mode !== 'full') return;
-        // Only the boxes she has not typed in: her own words win.
+        // Only the boxes she has not typed in: her own words win. Read from
+        // the form as it is now, not as it was when the save was sent — she
+        // may have started on her name while the answer was on its way.
+        const now = latestForm.current;
         const fill = {};
-        if (!(form.data.name || '').trim() && r.name) fill.name = r.name;
-        if (!(form.data.address || '').trim() && r.address) fill.address = r.address;
-        if (!(form.data.area || '').trim() && r.area) fill.area = r.area;
+        if (!(now.name || '').trim() && r.name) fill.name = r.name;
+        if (!(now.address || '').trim() && r.address) fill.address = r.address;
+        if (!(now.area || '').trim() && r.area) fill.area = r.area;
         if (!zoneTouched.current && fill.address) fill.is_inside_dhaka = r.inside ? '1' : '0';
         if (Object.keys(fill).length) {
-            form.setData((d) => ({ ...d, ...fill }));
+            form.setData((d) => {
+                const next = { ...d };
+                for (const [k, v] of Object.entries(fill)) {
+                    if (k === 'is_inside_dhaka' || !(d[k] || '').trim()) next[k] = v;
+                }
+                return next;
+            });
             setFilled(fill);
         }
     };
@@ -193,7 +231,8 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     // Once per id: Back to the checkout remounts the page with its old props,
     // which used to send the Pixel's copy a second time.
     useEffect(() => {
-        if (firedCheckouts.has(ic.eventId)) return;
+        // No id: a re-render of the same checkout (CheckoutController::show).
+        if (!ic.eventId || firedCheckouts.has(ic.eventId)) return;
         firedCheckouts.add(ic.eventId);
         if (window.track) {
             window.track('InitiateCheckout', {
@@ -306,7 +345,7 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                 // retries" may never come: try again shortly, twice at most.
                 if (leadRetries.current < 2) {
                     leadRetries.current += 1;
-                    setTimeout(() => captureRef.current?.(), 4000 * leadRetries.current);
+                    setTimeout(() => { if (leadRetries.current < 99) captureRef.current?.(); }, 4000 * leadRetries.current);
                 }
             })
             .finally(() => { leadBusy.current = false; });
@@ -346,6 +385,8 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
             return;
         }
         setClientErrors({});
+        // A lead retry still waiting must not fire after she has ordered.
+        leadRetries.current = 99;
         // Only credit she was shown: a number changed since its card appeared
         // places the order without it rather than at a total nobody saw.
         // shown_total: what the summary said before wallet credit. The server
@@ -353,6 +394,8 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
         // offer that ran out while she typed sends her back to look first.
         form.transform((data) => ({
             ...data,
+            // The number exactly as the check above judged it.
+            phone: bdPhone(data.phone),
             use_wallet: walletUse > 0,
             shown_total: Math.round(total * 100) / 100,
             // Only for the number the preview was for.
@@ -364,6 +407,7 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
             // redirects to the confirmation, which must open at the top.
             preserveScroll: (page) => Object.keys(page.props.errors || {}).length > 0,
             onError: () => {
+                leadRetries.current = 0;
                 // By now the number may have been corrected — re-capture it.
                 captureLead();
                 setErrorNonce((n) => n + 1);
@@ -736,7 +780,7 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                     )}
                 </div>
 
-                {loyalty && <Points loyalty={loyalty} />}
+                {loyalty && <Points loyalty={loyalty} onChanged={refreshTotals} />}
 
                 {registerPct && (
                     /* The pill and ONE paragraph holding the whole sentence are
@@ -896,24 +940,33 @@ function WalletCard({ card, use, short, on, onChange }) {
     );
 }
 
-function Points({ loyalty }) {
+function Points({ loyalty, onChanged }) {
     const [busy, setBusy] = useState(false);
     const [pts, setPts] = useState(loyalty.defaultRedeem);
+    const [error, setError] = useState(null);
 
     const apply = async (remove) => {
         setBusy(true);
+        setError(null);
         try {
-            if (remove) {
-                await fetchJson(loyalty.pointsUrl, { method: 'DELETE' });
-            } else {
-                await fetchJson(loyalty.pointsUrl, {
+            const res = remove
+                ? await fetchJson(loyalty.pointsUrl, { method: 'DELETE' })
+                : await fetchJson(loyalty.pointsUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ points: pts }),
                 });
+            // "Not enough points…" comes back as ok:false with a reason.
+            if (res && res.ok === false) {
+                setError(res.message || 'Those points could not be applied.');
+                setBusy(false);
+                return;
             }
-            router.reload({ onFinish: () => setBusy(false) });
+            // A partial reload: a full one was a second checkout start, with
+            // a second InitiateCheckout sent to Meta.
+            onChanged({ onFinish: () => setBusy(false) });
         } catch (e) {
+            setError('Something went wrong — please try again.');
             setBusy(false);
         }
     };
@@ -943,6 +996,7 @@ function Points({ loyalty }) {
                     </div>
                 </>
             )}
+            {error && <p className="mt-2 text-xs text-danger-600" role="alert">{error}</p>}
         </div>
     );
 }

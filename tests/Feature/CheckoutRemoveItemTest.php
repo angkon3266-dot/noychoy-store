@@ -97,6 +97,26 @@ class CheckoutRemoveItemTest extends TestCase
         Http::assertNotSent(fn ($request) => str_contains($request->url(), 'graph.facebook.com'));
     }
 
+    public function test_the_page_a_failed_place_order_returns_to_is_not_a_second_checkout_start(): void
+    {
+        Setting::put('meta_integration', [
+            'enabled' => true, 'pixel_id' => '1234567890', 'pixel_enabled' => true, 'capi_enabled' => true,
+            'capi_token_encrypted' => Crypt::encryptString('test-token'),
+        ]);
+        app()->forgetInstance(MetaSettings::class);
+        Http::fake(['graph.facebook.com/*' => Http::response(['events_received' => 1], 200)]);
+
+        app(CartService::class)->add($this->product('ring', 1500), null, 1);
+
+        // What a validation failure leaves behind for the redirect back.
+        $this->withSession(['errors' => (new \Illuminate\Support\ViewErrorBag)->put('default', new \Illuminate\Support\MessageBag(['name' => 'required']))])
+            ->get('/checkout')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('ic.eventId', null));
+
+        $this->assertSame(0, Visit::where('event', 'checkout_start')->count());
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'graph.facebook.com'));
+    }
+
     public function test_removing_the_last_piece_sends_her_back_to_the_cart(): void
     {
         $ring = $this->product('ring', 1500);

@@ -117,7 +117,7 @@ Route::middleware('throttle:20,1')->group(function () {
     Route::post('/push/unsubscribe', [PushController::class, 'unsubscribe'])->name('push.unsubscribe');
     Route::post('/push/watch-stock', [PushController::class, 'watchStock'])->name('push.watch-stock');
 });
-Route::get('/search/suggest', [CatalogController::class, 'suggest'])->name('search.suggest');
+Route::get('/search/suggest', [CatalogController::class, 'suggest'])->middleware(ReadOnlySession::class)->name('search.suggest');
 
 // The browser's own IPv6 address, reported once an hour by the Pixel snippet
 // so server events can carry the address the Pixel's copy arrives from.
@@ -156,18 +156,26 @@ Route::get('/t/{ref}', \App\Http\Controllers\Shop\TrackLinkController::class)->n
 // Cart
 Route::controller(CartController::class)->group(function () {
     Route::get('/cart', 'index')->name('cart');
-    Route::get('/cart/mini', 'mini')->name('cart.mini');
+    // Read-only session: the bag drawer asks for this while a cart change may
+    // be in flight, and saving its older copy back would undo that change.
+    Route::get('/cart/mini', 'mini')->middleware(ReadOnlySession::class)->name('cart.mini');
     // Write endpoints are throttled generously (anti-spam, not anti-human).
+    //
+    // Each one rewrites the whole cart from the copy it read, so two at once —
+    // a quick double tap on + in the bag, an add while a remove is in flight —
+    // used to end with the slower one's stale copy saved over the faster one.
+    // The session lock makes them take turns (16 Dec 2026 review); checkout,
+    // lead capture, the wheel and the exit offer already held it.
     Route::middleware('throttle:60,1')->group(function () {
-        Route::post('/cart/add/{product:slug}', 'add')->name('cart.add');
-        Route::post('/cart/add-many', 'addMany')->name('cart.add-many');
-        Route::post('/cart/buy-now/{product:slug}', 'buyNow')->name('cart.buynow');
-        Route::patch('/cart/update', 'update')->name('cart.update');
-        Route::delete('/cart/remove', 'remove')->name('cart.remove');
-        Route::post('/cart/coupon', 'applyCoupon')->name('cart.coupon');
-        Route::delete('/cart/coupon', 'removeCoupon')->name('cart.coupon.remove');
-        Route::post('/cart/points', 'applyPoints')->name('cart.points');
-        Route::delete('/cart/points', 'removePoints')->name('cart.points.remove');
+        Route::post('/cart/add/{product:slug}', 'add')->name('cart.add')->block(10, 10);
+        Route::post('/cart/add-many', 'addMany')->name('cart.add-many')->block(10, 10);
+        Route::post('/cart/buy-now/{product:slug}', 'buyNow')->name('cart.buynow')->block(10, 10);
+        Route::patch('/cart/update', 'update')->name('cart.update')->block(10, 10);
+        Route::delete('/cart/remove', 'remove')->name('cart.remove')->block(10, 10);
+        Route::post('/cart/coupon', 'applyCoupon')->name('cart.coupon')->block(10, 10);
+        Route::delete('/cart/coupon', 'removeCoupon')->name('cart.coupon.remove')->block(10, 10);
+        Route::post('/cart/points', 'applyPoints')->name('cart.points')->block(10, 10);
+        Route::delete('/cart/points', 'removePoints')->name('cart.points.remove')->block(10, 10);
     });
 });
 // The product page's reward-ladder quote, refreshed after the cart changes
@@ -339,9 +347,9 @@ Route::post('/assistant/chat', [AssistantController::class, 'chat'])
 // Feeds the storefront chrome fetches after load: the mega-menu's pictures
 // and the "just purchased" pop-up (ChromeFeedController).
 Route::get('/menu/visuals', [\App\Http\Controllers\Shop\ChromeFeedController::class, 'menuVisuals'])
-    ->middleware('throttle:60,1')->name('menu.visuals');
+    ->middleware([ReadOnlySession::class, 'throttle:60,1'])->withoutMiddleware(SubstituteBindings::class)->name('menu.visuals');
 Route::get('/recent-purchases', [\App\Http\Controllers\Shop\ChromeFeedController::class, 'recentPurchases'])
-    ->middleware('throttle:60,1')->name('recent-purchases');
+    ->middleware([ReadOnlySession::class, 'throttle:60,1'])->withoutMiddleware(SubstituteBindings::class)->name('recent-purchases');
 
 // Catalog (slug routes last so they don't shadow the above)
 Route::get('/collection/{collection:slug}', [CatalogController::class, 'collection'])->name('collection.show');
@@ -351,4 +359,4 @@ Route::get('/product/{product:slug}', [CatalogController::class, 'show'])->withT
 // The "Choose" pop-up's options and prices (QuickPickData): a piece with sizes
 // goes in the bag from a card or the bag's pairs row without opening its page.
 Route::get('/product/{product:slug}/options', [CatalogController::class, 'options'])
-    ->middleware('throttle:120,1')->name('product.options');
+    ->middleware([ReadOnlySession::class, 'throttle:120,1'])->name('product.options');

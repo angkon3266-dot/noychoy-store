@@ -145,6 +145,7 @@ return [
                 'https://analytics.google.com',
                 'https://stats.g.doubleclick.net',
                 'https://www.google.com',          // Ads conversion ping
+                'https://google.com',              // the tag's consent-mode "ccm" conversion ping (bare host; blocked until 16 Dec 2026)
                 'https://googleads.g.doubleclick.net', // remarketing audiences
                 'https://ad.doubleclick.net',
                 'https://www.googleadservices.com',

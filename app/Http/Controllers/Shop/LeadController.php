@@ -42,6 +42,19 @@ class LeadController extends Controller
         // with a phone typed, all left with no lead). Answering "empty cart"
         // there threw away a phone number the follow-up desk exists to chase.
         $fromSession = ! $this->cart->isEmpty();
+
+        // An empty cart is also what a save sees when it lands after her order
+        // emptied it — the save fired by the blur that tapping Place order
+        // causes, or a retry. Rebuilding a lead then would put a customer who
+        // has just bought on the follow-up desk. Held orders count: to her it
+        // is an order like any other.
+        if (! $fromSession && \App\Models\Order::withoutGlobalScopes()
+            ->where('customer_phone', bd_phone($data['phone']))
+            ->where('created_at', '>=', now()->subMinutes(30))
+            ->exists()) {
+            return response()->json(['ok' => false], 200);
+        }
+
         $snapshot = $fromSession
             ? $this->cart->items()->values()->all()
             : $this->linesFromCheckout($data['lines'] ?? []);

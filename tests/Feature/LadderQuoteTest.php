@@ -569,8 +569,10 @@ class LadderQuoteTest extends TestCase
         $this->assertSame($ringOnly, $row->payload);
         $this->assertEquals($session->last_activity, $row->last_activity);
 
-        // The next request sees one piece, and an ordinary request does save.
+        // The next request sees one piece, and an ordinary request — the bag
+        // page; the drawer's /cart/mini is read-only too since 16 Dec — saves.
         $this->getJson(route('cart.mini'))->assertOk()->assertJsonPath('count', 1);
+        $this->get(route('cart'))->assertOk();
         $this->assertGreaterThan($session->last_activity, DB::table('sessions')->where('id', $session->id)->value('last_activity'));
     }
 

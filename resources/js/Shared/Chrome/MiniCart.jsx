@@ -58,7 +58,19 @@ export default function MiniCart() {
                     <button type="button" onClick={() => setDrawer(false)} aria-label="Close cart" className="grid place-items-center w-10 h-10 rounded-full bg-mist-100 text-ink-900 hover:bg-ink-900 hover:text-white transition-colors"><Icon name="close" className="w-4 h-4" strokeWidth={1.8} /></button>
                 </div>
                 <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-                    {!items.length && (
+                    {/* The bag's count comes with every page; its lines only
+                        once the drawer has asked for them. Until they come —
+                        or if asking failed — a bag holding pieces must not say
+                        it is empty (16 Dec 2026: "Your bag (1)" above "Your
+                        bag is empty" on a checkout with an item). */}
+                    {!items.length && count > 0 && (
+                        <div className="text-center py-16" aria-live="polite">
+                            <span className="mx-auto grid place-items-center w-16 h-16 rounded-full bg-mist-100 text-ink-900 motion-safe:animate-pulse"><Icon name="bag" className="w-6 h-6" strokeWidth={1.4} /></span>
+                            <p className="mt-5 text-sm text-ink-700/70">Loading your bag…</p>
+                            <SmartLink href={urls.cart || '/cart'} onClick={() => setDrawer(false)} className="btn-outline mt-6">Open the bag page</SmartLink>
+                        </div>
+                    )}
+                    {!items.length && count === 0 && (
                         <div className="text-center py-16">
                             <span className="mx-auto grid place-items-center w-16 h-16 rounded-full bg-mist-100 text-ink-900"><Icon name="bag" className="w-6 h-6" strokeWidth={1.4} /></span>
                             <p className="mt-5 font-display text-xl text-ink-900">Your bag is empty</p>

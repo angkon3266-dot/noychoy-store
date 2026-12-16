@@ -226,6 +226,7 @@ class GoogleTagTest extends TestCase
             'https://www.google-analytics.com',   // GA4 measurement
             'https://www.google.com',             // conversions + remarketing
             'https://www.google.com.bd',          // the visitor's country domain
+            'https://google.com',                 // the ccm conversion ping, bare host (16 Dec 2026)
             'https://ad.doubleclick.net',
             'https://googleads.g.doubleclick.net',
         ] as $host) {
