@@ -44,6 +44,8 @@ Schedule::command('meta:sync-collections')->hourlyAt(40)->name('meta-collection-
 // Hourly: each Meta ad's spend for the last 3 days (Meta revises recent days),
 // for the dashboard's "Ad spend & real return" panel. Read-only on Meta.
 Schedule::command('meta:sync-ad-spend')->hourlyAt(50)->name('meta-ad-spend')->withoutOverlapping();
+// Today only, every quarter hour, for the dashboard's "ad spend today".
+Schedule::command('meta:sync-ad-spend --days=1')->everyFifteenMinutes()->name('meta-ad-spend-today')->withoutOverlapping();
 
 // Daily: verify the whole catalog is in sync and re-queue anything stale.
 Schedule::job(new VerifyCatalogSync)->dailyAt('03:30')->name('meta-verify-catalog')->withoutOverlapping();

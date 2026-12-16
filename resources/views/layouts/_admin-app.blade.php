@@ -47,6 +47,38 @@
     .app-bar-end { flex: 0 0 auto; display: flex; align-items: center; justify-content: flex-end; gap: .5rem; }
     .app-header h1 { font-weight: 700; letter-spacing: -.02em; color: #050505; }
 
+    /* The phone's Menu button (beside the title). .app-circle would show it
+       everywhere — md:hidden loses to it — so it is hidden here and shown
+       in the phone block below. */
+    .app-circle.app-menu-btn { display: none; }
+
+    /* Visitors on the website now, beside the dashboard's title. */
+    .app-live-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: .375rem;
+        flex-shrink: 0;
+        height: 1.75rem;
+        padding: 0 .625rem;
+        border-radius: 999px;
+        background-color: var(--app-chip);
+        color: var(--app-muted);
+        font-size: .8125rem;
+        font-weight: 600;
+        transition: background-color 200ms ease, color 200ms ease;
+    }
+    .app-live-pill.is-live { background-color: #e6f4ea; color: #137333; }
+    .app-live-dot { position: relative; width: .5rem; height: .5rem; border-radius: 999px; background-color: currentColor; }
+    .app-live-pill.is-live .app-live-dot::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 999px;
+        background-color: currentColor;
+        animation: app-live-ping 1.8s cubic-bezier(0, 0, .2, 1) infinite;
+    }
+    @keyframes app-live-ping { to { transform: scale(2.6); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .app-live-pill.is-live .app-live-dot::after { animation: none; } }
     /* Round grey icon buttons, as in Facebook's top bar. */
     .app-circle {
         display: grid;
@@ -193,7 +225,7 @@
         .app-header { background-color: #fff; transition: transform 260ms cubic-bezier(.2, .8, .2, 1); }
         html.app-head-hidden .app-header { transform: translateY(-3.5rem); }
         .app-bar { flex-wrap: wrap; gap: 0; min-height: 0; padding: 0; }
-        .app-bar-start { height: 3.5rem; padding-left: 1rem; }
+        .app-bar-start { height: 3.5rem; padding-left: .75rem; }
         .app-bar-end { height: 3.5rem; padding-right: .75rem; }
         .app-header h1 { font-size: 1.5rem; line-height: 1.2; }
         .app-tabs {
@@ -204,6 +236,9 @@
             border-top: 1px solid rgb(0 0 0 / .06);
         }
         .app-tab { flex: 1 1 0; }
+        .app-tab-desktop { display: none; }
+        .app-circle.app-menu-btn { display: grid; position: relative; }
+        .app-menu-btn .app-tab-dot { top: .25rem; right: .25rem; }
 
         /* One bell for the whole page: the tab opens it, the corner button is
            the desktop's. The sheet hangs from the header, full width. */

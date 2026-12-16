@@ -2,15 +2,16 @@
      layout's <head>; $navBadges from the sidebar. Rendered inside the header's
      adminAlerts component, so the Notifications tab opens the one bell there
      is — it is labelled "Open notifications" because the bell's own button
-     keeps the name "Notifications". Notifications and Menu are phone-only:
-     from md up the bell sits in the corner and the sidebar is always open. --}}
+     keeps the name "Notifications". Notifications is phone-only (from md up the
+     bell sits in the corner); a tab marked 'desktop' is the reverse. The Menu
+     button sits beside the title (layouts/admin). --}}
 <nav class="app-tabs" aria-label="Sections">
     @foreach($appTabs as $i => $t)
         @php
             $on = $i === $appTabIndex;
             $count = $navBadges[$t[0]]['count'] ?? 0;
         @endphp
-        <a href="{{ route('admin.'.$t[0]) }}" class="app-tab{{ $on ? ' is-active' : '' }}"
+        <a href="{{ route('admin.'.$t[0]) }}" class="app-tab{{ $on ? ' is-active' : '' }}{{ ($t[4] ?? null) === 'desktop' ? ' app-tab-desktop' : '' }}"
            @if($on) aria-current="page" @endif aria-label="{{ $t[1] }}" title="{{ $t[1] }}">
             <span class="app-tab-icon">
                 <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $t[2] }}"/></svg>
@@ -28,15 +29,4 @@
         </span>
     </button>
 
-    @php
-        // Waiting with no tab of its own: orders held for the admin's approval.
-        $menuWaiting = $navBadges['orders.held']['count'] ?? 0;
-    @endphp
-    <button type="button" data-menu-button @click="bell = false; openDrawer()" class="app-tab app-tab-phone sb-needs-js"
-            aria-label="Open menu" title="Menu" aria-controls="admin-sidebar" aria-expanded="false" :aria-expanded="sidebar">
-        <span class="app-tab-icon">
-            <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
-            @if($menuWaiting > 0)<span class="app-tab-dot" aria-hidden="true"></span>@endif
-        </span>
-    </button>
 </nav>

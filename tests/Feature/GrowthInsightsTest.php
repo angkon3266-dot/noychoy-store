@@ -192,6 +192,53 @@ class GrowthInsightsTest extends TestCase
         Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
     }
 
+    public function test_the_spend_sync_reads_every_ad_account_not_just_the_first_one_login_stored(): void
+    {
+        // 2026-12-17 on production: login stored act_2104… first, but the ads
+        // ran on act_2028…, so reading only the first account found nothing.
+        app(MetaSettings::class)->setToken('test-token');
+        $tokens = app(\App\Modules\Meta\Services\MetaTokenManager::class);
+        $tokens->putAsset('ad_account', 'act_2104210767015144', 'Old account');
+        $tokens->putAsset('ad_account', 'act_2028816364558792', 'NoyChoy ads');
+
+        Http::fake([
+            '*/me/adaccounts*' => Http::response(['data' => [['id' => 'act_2104210767015144', 'account_status' => 1], ['id' => 'act_2028816364558792', 'account_status' => 1]]]),
+            '*/act_2104210767015144/insights*' => Http::response(['data' => []]),
+            '*/act_2028816364558792/insights*' => Http::response(['data' => [
+                ['date_start' => '2026-12-17', 'ad_id' => '120251715826060682', 'ad_name' => 'Turquoise reel', 'spend' => '450.10', 'impressions' => '9000', 'inline_link_clicks' => '120'],
+            ]]),
+        ]);
+
+        $this->artisan('meta:sync-ad-spend', ['--days' => 1])
+            ->expectsOutputToContain('act_2028816364558792: 1 rows')
+            ->assertSuccessful();
+
+        $this->assertSame(['120251715826060682'], AdSpendDay::pluck('ad_id')->all());
+        // An empty table backfills even when a short run was asked for.
+        Http::assertSent(fn ($r) => str_contains(urldecode($r->url()), '"since":"2026-08-20"'));
+    }
+
+    public function test_one_unreadable_account_does_not_fail_the_sync(): void
+    {
+        app(MetaSettings::class)->setToken('test-token');
+        $tokens = app(\App\Modules\Meta\Services\MetaTokenManager::class);
+        $tokens->putAsset('ad_account', 'act_1', 'Client account');
+        $tokens->putAsset('ad_account', 'act_2', 'Ours');
+
+        Http::fake([
+            '*/me/adaccounts*' => Http::response(['data' => []]),
+            '*/act_1/insights*' => Http::response(['error' => ['message' => 'Permissions error', 'code' => 200]], 403),
+            '*/act_2/insights*' => Http::response(['data' => [['date_start' => '2026-12-17', 'ad_id' => '9', 'spend' => '10']]]),
+        ]);
+
+        $this->artisan('meta:sync-ad-spend')->assertSuccessful();
+
+        $this->assertSame(1, AdSpendDay::count());
+        $state = MetaAdSpendSync::lastState();
+        $this->assertTrue($state['ok']);
+        $this->assertArrayHasKey('act_1', $state['errors']);
+    }
+
     public function test_the_spend_sync_fails_quietly_without_a_token(): void
     {
         $this->artisan('meta:sync-ad-spend')->assertSuccessful();
@@ -336,7 +383,11 @@ class GrowthInsightsTest extends TestCase
         }
         $this->order(['status' => 'delivered']);
         $this->order(['status' => 'processing']);
-        $this->order(['status' => 'processing', 'abandoned_cart_id' => AbandonedCart::first()->id]);
+        // The same shopper again: a second lead on another visit, then the
+        // order. Still one person at each step.
+        $again = AbandonedCart::create(['phone' => '+8801810000001', 'subtotal' => 1000, 'item_count' => 1, 'last_step' => 'checkout', 'items' => [], 'address' => 'Mirpur 10']);
+        $this->at($again, now()->subDay());
+        $this->order(['status' => 'processing', 'customer_phone' => '01810000001', 'abandoned_cart_id' => AbandonedCart::first()->id]);
         // Typed in by staff, or taken by the chat assistant: not a website checkout.
         $this->order(['status' => 'delivered', 'source_channel' => 'admin']);
         $this->order(['status' => 'delivered', 'source' => 'chat']);

@@ -33,36 +33,44 @@ class MetaAdSpendSync
         protected MetaTokenManager $tokens,
     ) {}
 
-    /** "act_…", or null when there is no token or no ad account to read. */
-    public function adAccountId(): ?string
+    /**
+     * Every ad account to read, as "act_…". One saved in the Meta settings
+     * as `ad_account_id` is used alone (the owner's override); otherwise all
+     * the ad accounts Meta login stored plus every one the token can see —
+     * the login keeps several and the first is not always the one running
+     * the ads (2026-12-17: it was act_2104…, the ads ran on act_2028…).
+     *
+     * @return list<string>
+     */
+    public function adAccountIds(): array
     {
         $saved = trim((string) $this->settings->get('ad_account_id', ''));
         if ($saved !== '') {
-            return self::normalise($saved);
+            return [self::normalise($saved)];
         }
 
-        $asset = $this->tokens->selectedAsset('ad_account') ?? ($this->tokens->assets('ad_account')[0] ?? null);
-        if ($asset && ! empty($asset['id'])) {
-            return self::normalise((string) $asset['id']);
+        $ids = [];
+        foreach ($this->tokens->assets('ad_account') as $asset) {
+            if (! empty($asset['id'])) {
+                $ids[] = self::normalise((string) $asset['id']);
+            }
         }
 
-        if (! $this->settings->token()) {
-            return null;
+        if ($this->settings->token()) {
+            try {
+                $accounts = $this->graph->request('GET', 'me/adaccounts', ['fields' => 'id,account_status', 'limit' => 50])['data'] ?? [];
+                foreach ($accounts as $a) {
+                    if (! empty($a['id'])) {
+                        $ids[] = self::normalise((string) $a['id']);
+                    }
+                }
+            } catch (\Throwable $e) {
+                // The stored assets are enough to go on.
+            }
         }
 
-        // account_status 1 = active.
-        $accounts = $this->graph->request('GET', 'me/adaccounts', ['fields' => 'id,name,account_status', 'limit' => 50])['data'] ?? [];
-        $active = collect($accounts)->firstWhere('account_status', 1) ?? ($accounts[0] ?? null);
-        if (! $active || empty($active['id'])) {
-            return null;
-        }
-
-        $id = self::normalise((string) $active['id']);
-        $this->settings->update(['ad_account_id' => $id]);
-
-        return $id;
+        return array_slice(array_values(array_unique($ids)), 0, 10);
     }
-
     public static function normalise(string $id): string
     {
         $id = trim($id);
@@ -77,18 +85,49 @@ class MetaAdSpendSync
      */
     public function sync(?int $days = null): int
     {
-        $account = $this->adAccountId();
-        if (! $account) {
+        $accounts = $this->adAccountIds();
+        if ($accounts === []) {
             $this->state(['ok' => false, 'error' => 'No Meta ad account is connected.']);
 
             return 0;
         }
 
-        $days ??= AdSpendDay::query()->exists() ? 3 : self::BACKFILL_DAYS;
+        // An empty table always backfills, whatever was asked: the quarter-
+        // hourly today-only run must not be the one that fills it first.
+        $days = AdSpendDay::query()->exists() ? ($days ?? 3) : self::BACKFILL_DAYS;
         $tz = DateRange::timezone();
         $until = Carbon::now($tz)->toDateString();
         $since = Carbon::now($tz)->subDays(max(1, $days) - 1)->toDateString();
 
+        $written = 0;
+        $perAccount = [];
+        $errors = [];
+        foreach ($accounts as $account) {
+            try {
+                $perAccount[$account] = $this->syncAccount($account, $since, $until);
+                $written += $perAccount[$account];
+            } catch (\Throwable $e) {
+                $errors[$account] = mb_substr($e->getMessage(), 0, 200);
+            }
+        }
+
+        // Every account failing is a failure; one account the token may not
+        // read (a client's, a closed one) is not.
+        if ($errors !== [] && count($errors) === count($accounts)) {
+            $this->state(['ok' => false, 'accounts' => $accounts, 'error' => reset($errors), 'errors' => $errors, 'since' => $since]);
+
+            throw new \RuntimeException('Meta ad spend: '.reset($errors));
+        }
+
+        $this->state(['ok' => true, 'account' => implode(', ', array_keys(array_filter($perAccount))) ?: $accounts[0],
+            'accounts' => $perAccount, 'errors' => $errors, 'rows' => $written, 'since' => $since]);
+
+        return $written;
+    }
+
+    /** One ad account's daily rows from $since to $until (Dhaka dates). */
+    protected function syncAccount(string $account, string $since, string $until): int
+    {
         $params = [
             'level' => 'ad',
             'time_increment' => 1,
@@ -99,12 +138,11 @@ class MetaAdSpendSync
         ];
 
         $written = 0;
-        $path = $account.'/insights';
         $after = null;
 
         // Follow the cursor; 40 pages × 500 rows is far past this shop's size.
         for ($page = 0; $page < 40; $page++) {
-            $body = $this->graph->request('GET', $path, $after ? $params + ['after' => $after] : $params);
+            $body = $this->graph->request('GET', $account.'/insights', $after ? $params + ['after' => $after] : $params);
 
             foreach ($body['data'] ?? [] as $row) {
                 if (empty($row['ad_id']) || empty($row['date_start'])) {
@@ -134,11 +172,8 @@ class MetaAdSpendSync
             }
         }
 
-        $this->state(['ok' => true, 'account' => $account, 'rows' => $written, 'since' => $since]);
-
         return $written;
     }
-
     /** Purchases Meta credited to the ad (pixel purchase, else the generic one). */
     public static function purchases(array $actions): int
     {

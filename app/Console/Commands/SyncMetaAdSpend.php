@@ -25,7 +25,9 @@ class SyncMetaAdSpend extends Command
         try {
             $rows = $sync->sync($days);
         } catch (\Throwable $e) {
-            $sync->state(['ok' => false, 'error' => $e->getMessage()]);
+            if ((MetaAdSpendSync::lastState()['ok'] ?? null) !== false) {
+                $sync->state(['ok' => false, 'error' => $e->getMessage()]);
+            }
             // Production keeps errors only (LOG_LEVEL=error); once in six hours
             // is enough for a failure that repeats every hour.
             if (Cache::add('meta.ad_spend.error_logged', true, now()->addHours(6))) {
@@ -37,6 +39,13 @@ class SyncMetaAdSpend extends Command
         }
 
         $this->info("Ad spend rows written: {$rows}");
+        $state = MetaAdSpendSync::lastState() ?? [];
+        foreach ((array) ($state['accounts'] ?? []) as $account => $n) {
+            $this->line("  {$account}: {$n} rows");
+        }
+        foreach ((array) ($state['errors'] ?? []) as $account => $error) {
+            $this->line("  {$account}: could not read — {$error}");
+        }
 
         return self::SUCCESS;
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdSpendDay;
 use App\Models\ContactMessage;
 use App\Models\Customer;
 use App\Models\Order;
@@ -12,6 +13,8 @@ use App\Models\Visit;
 use App\Services\DashboardAnalytics;
 use App\Services\DashboardInsights;
 use App\Services\GrowthInsights;
+use App\Services\Meta\MetaAdSpendSync;
+use App\Services\SteadfastService;
 use App\Services\LoyaltyService;
 use App\Support\DashboardLayout;
 use App\Support\DateRange;
@@ -116,7 +119,16 @@ class DashboardController extends Controller
     public function live(DashboardAnalytics $analytics)
     {
         try {
-            return response()->json($analytics->liveVisitors());
+            $live = $analytics->liveVisitors();
+
+            // The courier balance for the dashboard's summary row, here rather
+            // than in the page: Steadfast can be slow, and balance() keeps it
+            // cached for five minutes, so at most one poll in 25 waits on it.
+            if (request()->user()?->canAccess('orders') && request()->boolean('balance')) {
+                $live['courier_balance'] = app(SteadfastService::class)->balance();
+            }
+
+            return response()->json($live);
         } catch (\Throwable $e) {
             report($e);
 
@@ -359,10 +371,32 @@ class DashboardController extends Controller
         $stats['visitors_today'] = (int) $safe(fn () => $todayRange->constrain(Visit::query())->distinct()->count('visitor_token'), 0);
         $stats['visitors_period'] = (int) $safe(fn () => $range->constrain(Visit::query())->distinct()->count('visitor_token'), 0);
 
+        // The summary row above every block (owner, 2026-12-17): the period's
+        // add to cart → checkout → orders, the courier's money, and what the
+        // ads have spent today. Always computed — it is not a block. The
+        // courier balance is not here: Steadfast can take seconds to answer,
+        // so the live poll brings it after the page is up (live()).
+        $user = $request->user();
+        $pulse = $safe(function () use ($range, $user) {
+            $adsState = MetaAdSpendSync::lastState();
+
+            return app(GrowthInsights::class)->pulse($range, (bool) $user?->canAccess('orders')) + [
+                // Spend is the owner's figure, like net profit. Today is the
+                // Dhaka date Meta reports in; the quarter-hourly sync keeps it
+                // at most ~15 minutes behind.
+                'ads' => ! $user?->canAccess('expenses') ? null : [
+                    'today' => round((float) AdSpendDay::query()
+                        ->whereDate('date', Carbon::now(DateRange::timezone())->toDateString())->sum('spend'), 2),
+                    'synced' => (bool) ($adsState['ok'] ?? false),
+                    'at' => $adsState['at'] ?? null,
+                ],
+            ];
+        }, null);
+
         return view('admin.dashboard', compact(
             'stats', 'recentOrders', 'statusCounts', 'daily', 'dailyMax', 'lowStockProducts',
             'mostLoved', 'totalLoves', 'topCategories', 'catMax', 'topCustomers', 'pointsOutstanding', 'pointsLiability',
-            'unreadMessages', 'recentMessages', 'deep', 'layout', 'range', 'thumbs'
+            'unreadMessages', 'recentMessages', 'deep', 'layout', 'range', 'thumbs', 'pulse'
         ));
     }
 

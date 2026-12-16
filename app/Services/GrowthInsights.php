@@ -44,6 +44,43 @@ class GrowthInsights extends DashboardInsights
     /** Below this many settled orders a refusal rate is not printed. */
     protected const MIN_RESOLVED = 5;
 
+    // ── The summary row ─────────────────────────────────────────────────────
+
+    /**
+     * The dashboard's top row (owner, 2026-12-17): add to cart → checkout →
+     * orders for the window, with the funnel's definitions (distinct browsers;
+     * real orders), and the money with the courier right now. Its own small
+     * queries, so hiding the Conversion funnel card still spares the funnel;
+     * the courier figures are cashAtCourier()'s, from the same cache entry.
+     *
+     * @return array{carts:int, checkouts:int, orders:int, courier: ?array}
+     */
+    public function pulse(DateRange $range, bool $withCourier = true): array
+    {
+        $counts = $this->remember('gr.pulse.'.$range->cacheKey(), function () use ($range) {
+            $distinct = fn (string $event) => (int) $range->constrain(Visit::query())
+                ->where('event', $event)->distinct()->count('visitor_token');
+
+            return [
+                'carts' => $distinct('cart_add'),
+                'checkouts' => $distinct('checkout_start'),
+                'orders' => (int) $range->constrain($this->sold())->count(),
+            ];
+        }, $this->ttlFor($range, live: true));
+
+        $courier = null;
+        if ($withCourier) {
+            $cash = $this->cashAtCourier($range);
+            $courier = [
+                'amount' => $cash['live']['amount'],
+                'count' => $cash['live']['count'],
+                'balance' => $cash['balance'],
+                'balance_available' => $cash['balance_available'],
+            ];
+        }
+
+        return $counts + ['courier' => $courier];
+    }
     // ── 1. Ad spend & real return ───────────────────────────────────────────
 
     /**
@@ -64,7 +101,8 @@ class GrowthInsights extends DashboardInsights
         return $this->remember('gr.ads.'.$range->cacheKey(), function () use ($range) {
             $spendQuery = AdSpendDay::query();
             if (! $range->isAllTime()) {
-                $spendQuery->whereBetween('date', [$range->start->toDateString(), $range->end->toDateString()]);
+                $spendQuery->whereDate('date', '>=', $range->start->toDateString())
+                    ->whereDate('date', '<=', $range->end->toDateString());
             }
             $spend = $spendQuery
                 ->selectRaw('ad_id, MAX(ad_name) as ad_name, MAX(campaign_name) as campaign_name, MAX(adset_name) as adset_name, '
@@ -577,9 +615,14 @@ class GrowthInsights extends DashboardInsights
             $carted = $distinct('cart_add');
             $checkout = $distinct('checkout_start');
 
-            $leads = $range->constrain(AbandonedCart::query());
-            $leadCount = (int) (clone $leads)->count();
-            $leadWithAddress = (int) (clone $leads)->whereNotNull('address')->where('address', '!=', '')->count();
+            // People, not carts: one shopper leaves several leads (a cart per
+            // visit, per device), so both steps count distinct numbers —
+            // the leads' and the website orders' together (2026-12-17: 290
+            // "typed a phone" against 179 who opened checkout, counted by cart).
+            $key = fn ($phone) => substr(preg_replace('/\D+/', '', ascii_digits((string) $phone)), -10) ?: null;
+            $leadRows = $range->constrain(AbandonedCart::query())->get(['phone', 'address']);
+            $leadPhones = $leadRows->map(fn ($l) => $key($l->phone))->filter();
+            $leadAddressPhones = $leadRows->filter(fn ($l) => trim((string) $l->address) !== '')->map(fn ($l) => $key($l->phone))->filter();
 
             // Website checkouts only: an order typed in by staff or taken by
             // the chat assistant never passed through these steps.
@@ -587,11 +630,11 @@ class GrowthInsights extends DashboardInsights
                 ->where(fn ($q) => $q->whereNull('source_channel')->orWhere('source_channel', '!=', 'admin'))
                 ->where(fn ($q) => $q->whereNull('source')->orWhereNotIn('source', ['chat', 'admin']));
             $placed = (int) $web()->count();
-            $placedNoLead = (int) $web()->whereNull('abandoned_cart_id')->count();
             $delivered = (int) $web()->where('status', 'delivered')->count();
+            $orderPhones = $web()->pluck('customer_phone')->map($key)->filter();
 
-            $phone = $leadCount + $placedNoLead;
-            $address = $leadWithAddress + $placedNoLead;
+            $phone = $leadPhones->merge($orderPhones)->unique()->count();
+            $address = $leadAddressPhones->merge($orderPhones)->unique()->count();
 
             $steps = [
                 ['key' => 'carted', 'label' => 'Added to cart', 'n' => $carted, 'unit' => 'visitors'],

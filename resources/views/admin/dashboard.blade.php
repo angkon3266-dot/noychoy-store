@@ -1,6 +1,19 @@
 @extends('layouts.admin')
 @section('title', 'Dashboard')
 @section('heading', 'Dashboard')
+{{-- Who is on the website right now, beside the title (owner, 2026-12-17).
+     It shares one poll with the "On the site right now" card (liveVisitors in
+     app.js), and that poll also brings the courier balance for the summary
+     row — so it asks for it only for someone who may see orders. --}}
+@section('heading_after')
+    <a href="#block-live_visitors" x-data="liveVisitors({ url: @js(route('admin.dashboard.live', auth()->user()?->canAccess('orders') ? ['balance' => 1] : [])) })" x-init="start()"
+       class="sb-needs-js app-live-pill" :class="count > 0 && 'is-live'" title="Visitors on the website in the last few minutes"
+       aria-label="Visitors on the website now">
+        <span class="app-live-dot" aria-hidden="true"></span>
+        <span class="tabular-nums" x-text="loaded ? count : '…'">…</span>
+        <span class="app-live-word">live</span>
+    </a>
+@endsection
 
 @section('content')
 {{-- Owner's call, 17 Sep 2026: the dashboard is mostly read on a phone, and it
@@ -100,6 +113,8 @@
         ? 'all time'
         : ($range->isCustom() ? $range->label : strtolower($range->label));
 @endphp
+
+@include('admin.dashboard._pulse')
 
 {{-- The blocks. One grid for the whole page: six columns from md, twelve from
      lg, and a block's span (DashboardBlocks::spanClass) is the only layout it

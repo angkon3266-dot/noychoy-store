@@ -529,39 +529,44 @@ document.addEventListener('alpine:init', () => {
 
     // ── Admin: who is on the storefront right now ────────────────────────────
     // Polls, for the same reason the notification bell does: shared hosting
-    // gives us no websocket. Stops while the tab is hidden.
+    // gives us no websocket. Stops while the tab is hidden. Every instance on
+    // the page (the dashboard card, the count beside the title) shares ONE
+    // poll: the first to start runs it and each reading is broadcast as a
+    // `live-visitors` window event, so a second display costs no request.
+    let liveShared = null;
     window.Alpine.data('liveVisitors', (config) => ({
         count: 0,
         window: 5,
         rows: [],
         loaded: false,
-        _timer: null,
 
         start() {
-            this.poll();
-            this._timer = setInterval(() => {
-                if (!document.hidden) this.poll();
-            }, 12000);
-            document.addEventListener('visibilitychange', () => {
-                if (!document.hidden) this.poll();
-            });
-        },
-
-        async poll() {
-            try {
-                const res = await fetch(config.url, {
-                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-                });
-                if (!res.ok) return;
-                const data = await res.json();
+            const apply = (data) => {
                 this.count = data.count || 0;
                 this.window = data.window || 5;
                 this.rows = data.rows || [];
-            } catch (e) { /* offline or a blip — the next tick tries again */ } finally {
                 this.loaded = true;
+            };
+            window.addEventListener('live-visitors', (e) => apply(e.detail));
+            if (liveShared) {
+                if (liveShared.last) apply(liveShared.last);
+                return;
             }
+            liveShared = { last: null };
+            const poll = async () => {
+                try {
+                    const res = await fetch(config.url, {
+                        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    });
+                    if (!res.ok) return;
+                    liveShared.last = await res.json();
+                } catch (e) { /* offline or a blip — the next tick tries again */ }
+                window.dispatchEvent(new CustomEvent('live-visitors', { detail: liveShared.last || {} }));
+            };
+            poll();
+            setInterval(() => { if (!document.hidden) poll(); }, 12000);
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
         },
-
         ago(seconds) {
             const s = Number(seconds) || 0;
             return s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`;
