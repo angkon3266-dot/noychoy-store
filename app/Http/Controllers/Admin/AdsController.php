@@ -44,7 +44,7 @@ class AdsController extends Controller
             'type' => 'required|in:campaign,adset,ad',
             'id' => 'required|string|regex:/^\d{5,25}$/',
             'status' => 'required|in:ACTIVE,PAUSED',
-            'source' => 'nullable|in:manual,suggestion,ai',
+            'source' => 'nullable|in:manual,suggestion,ai,claude',
         ]);
 
         return $this->done(fn () => $ads->setStatus($data['type'], $data['id'], $data['status'], $request->user(), $data['source'] ?? 'manual'));
@@ -56,7 +56,7 @@ class AdsController extends Controller
             'type' => 'required|in:campaign,adset',
             'id' => 'required|string|regex:/^\d{5,25}$/',
             'amount' => 'required|numeric|min:1|max:10000000',
-            'source' => 'nullable|in:manual,suggestion,ai',
+            'source' => 'nullable|in:manual,suggestion,ai,claude',
         ]);
 
         return $this->done(fn () => $ads->setDailyBudget($data['type'], $data['id'], (float) $data['amount'], $request->user(), $data['source'] ?? 'manual'));

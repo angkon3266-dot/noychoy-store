@@ -276,7 +276,7 @@ class MetaAdsManager
     {
         $action = new AdAction($log + [
             'user_id' => $user?->id,
-            'source' => in_array($source, ['manual', 'suggestion', 'ai'], true) ? $source : 'manual',
+            'source' => in_array($source, ['manual', 'suggestion', 'ai', 'claude'], true) ? $source : 'manual',
         ]);
         try {
             $this->graph->request('POST', $log['object_id'], $params);

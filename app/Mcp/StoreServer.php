@@ -67,6 +67,9 @@ class StoreServer extends Server
         Tools\Reviews\DeleteReview::class,
 
         Tools\Reports\SalesSummary::class,
+
+        Tools\Ads\AdsReport::class,
+        Tools\Ads\PostAdsRecommendations::class,
     ];
 
     protected function boot(): void
@@ -78,6 +81,7 @@ class StoreServer extends Server
             .'New products start as drafts: create_product → upload_product_image → set_product_variants (sizes/colours) → publish_product. '
             .'Tools marked DESTRUCTIVE or CUSTOMER-FACING (deleting, changing an order status, texting a customer, replacing the menu) '
             .'need the owner\'s explicit go-ahead in this conversation before you call them, and take confirm=true. '
+            .'For Meta ads: ads_report reads them (with the real orders each ad brought), post_ads_recommendations puts your advice on the Ads page; nothing here pauses an ad or changes a budget — the owner confirms those on the page. '
             .'Nothing here books a courier. Every call is recorded in the store\'s audit log.';
     }
 }

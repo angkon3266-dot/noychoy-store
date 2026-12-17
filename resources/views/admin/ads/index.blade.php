@@ -133,11 +133,11 @@
                 <svg class="h-4 w-4 text-[var(--app-accent,#0866ff)]" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"/></svg>
                 AI read
             </h2>
-            @if($ai)<p class="text-[11px] text-ink-700/50">{{ \Illuminate\Support\Carbon::parse($ai['at'])->diffForHumans() }} · {{ strtolower($ai['period'] ?? '') }}</p>@endif
+            @if($ai)<p class="text-[11px] text-ink-700/50">@if(($ai['source'] ?? null) === 'claude')<span class="mr-1 rounded-full bg-[#f5ede6] px-1.5 py-0.5 font-semibold text-[#a3542b]">From Claude</span>@endif{{ \Illuminate\Support\Carbon::parse($ai['at'])->diffForHumans() }} · {{ strtolower($ai['period'] ?? '') }}</p>@endif
         </div>
 
         @if(! $aiEnabled)
-            <p class="mt-3 rounded-lg bg-ink-50 p-3 text-sm text-ink-700/70">Needs the OpenAI key the shop assistant uses (Settings → System config).</p>
+            <p class="mt-3 rounded-lg bg-ink-50 p-3 text-sm text-ink-700/70">The read here needs the OpenAI key the shop assistant uses (Settings → System config). Claude can still post one through the store connector.</p>
         @else
             <form method="POST" action="{{ route('admin.ads.ai', $q) }}" class="mt-3" @submit="busy = true">
                 @csrf
@@ -151,9 +151,10 @@
                         <span x-show="busy" x-cloak>Thinking… about 30 seconds</span>
                     </button>
                     <button type="button" class="text-xs text-[var(--app-accent,#0866ff)] hover:underline" x-show="! ask" @click="ask = true; $nextTick(() => $el.form.question.focus())">Ask a question</button>
-                    <span class="text-[11px] text-ink-700/50">Sends ad names and figures to OpenAI — no customer details.</span>
+                    <span class="text-[11px] text-ink-700/50">Sends ad names and figures to OpenAI — no customer details. Or ask Claude through the store connector: “read my ads and put your recommendations on the Ads page”.</span>
                 </div>
             </form>
+        @endif
 
             @if($ai)
                 @if($ai['question'] ?? null)<p class="mt-3 text-xs text-ink-700/60">You asked: “{{ $ai['question'] }}”</p>@endif
@@ -166,14 +167,13 @@
                                     <p class="text-sm font-medium text-ink-900 break-words">{{ $a['title'] }}</p>
                                     <p class="mt-0.5 text-xs text-ink-700/70">{{ $a['why'] }}</p>
                                 </div>
-                                @if($a['action'])@include('admin.ads._action', ['a' => $a['action'], 'source' => 'ai'])@endif
+                                @if($a['action'])@include('admin.ads._action', ['a' => $a['action'], 'source' => ($ai['source'] ?? null) === 'claude' ? 'claude' : 'ai'])@endif
                             </div>
                         </li>
                     @endforeach
                 </ol>
                 <p class="mt-2 text-[11px] text-ink-700/40">AI can be wrong — every button still asks before it changes anything on Meta.</p>
             @endif
-        @endif
     </section>
 </div>
 
@@ -370,7 +370,7 @@
             <span class="{{ $l->ok ? 'text-ink-900' : 'text-red-700' }} font-medium">{{ $l->describe() }}</span>
             <span class="text-ink-700/70 break-words">{{ $l->object_type === 'adset' ? 'ad set' : $l->object_type }} “{{ $l->object_name }}”</span>
             @unless($l->ok)<span class="text-red-700">— Meta refused: {{ \Illuminate\Support\Str::limit($l->error, 120) }}</span>@endunless
-            <span class="ml-auto text-ink-700/50 whitespace-nowrap">{{ $l->user?->name ?? 'someone' }}{{ $l->source !== 'manual' ? ' · from '.($l->source === 'ai' ? 'AI' : 'a suggestion') : '' }} · {{ $l->created_at->diffForHumans() }}</span>
+            <span class="ml-auto text-ink-700/50 whitespace-nowrap">{{ $l->user?->name ?? 'someone' }}{{ $l->source !== 'manual' ? ' · from '.match ($l->source) { 'ai' => 'AI', 'claude' => 'Claude', default => 'a suggestion' } : '' }} · {{ $l->created_at->diffForHumans() }}</span>
         </div>
     @empty
         <p class="mt-2 text-sm text-ink-700/60">Nothing yet. Every pause, switch-on and budget change made here is listed, with who made it.</p>

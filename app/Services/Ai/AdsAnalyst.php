@@ -110,13 +110,26 @@ class AdsAnalyst
             return ['ok' => false, 'error' => 'The answer came back in a shape the page can\'t read. Try again.'];
         }
 
+        return $this->save($report, $period, $json['summary'], (array) ($json['actions'] ?? []), $question, 'openai', $model);
+    }
+
+    /**
+     * Store a read for the Ads page's AI card — OpenAI's, or Claude's sent
+     * through the store connector (post_ads_recommendations). Moves are
+     * checked against the report: only a pause, resume or budget for
+     * something in this account gets a button.
+     */
+    public function save(array $report, string $period, string $summary, array $actions, ?string $question, string $source, string $model, ?string $by = null): array
+    {
         $result = [
             'ok' => true,
-            'summary' => Str::limit(trim($json['summary']), 2000),
-            'actions' => $this->actions((array) ($json['actions'] ?? []), $report),
+            'summary' => Str::limit(trim($summary), 3000),
+            'actions' => $this->actions($actions, $report),
             'question' => $question ? Str::limit(trim($question), 500) : null,
             'period' => $period,
+            'source' => $source,
             'model' => $model,
+            'by' => $by,
             'at' => now()->toIso8601String(),
         ];
         Setting::put(self::CACHE_KEY, $result);
@@ -163,7 +176,7 @@ TXT;
     }
 
     /** The page's numbers, trimmed to what a strategist needs. */
-    protected function context(array $r): array
+    public function context(array $r): array
     {
         $num = fn ($a) => collect($a)->only(['spend', 'impressions', 'reach', 'frequency', 'ctr', 'cpm', 'add_to_cart', 'checkouts', 'meta_purchases', 'orders', 'delivered', 'refused', 'open', 'refused_pct', 'cost_per_order', 'roas', 'profit_after_ads'])
             ->reject(fn ($v) => $v === null)->all();
