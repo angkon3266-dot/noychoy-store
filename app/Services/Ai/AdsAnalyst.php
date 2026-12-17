@@ -2,9 +2,9 @@
 
 namespace App\Services\Ai;
 
+use App\Models\Setting;
 use App\Services\Meta\MetaAdsManager;
 use Illuminate\Http\Client\RequestException;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -33,7 +33,8 @@ class AdsAnalyst
 
     public static function last(): ?array
     {
-        $last = Cache::get(self::CACHE_KEY);
+        // In settings, not the cache: every deploy clears the cache.
+        $last = Setting::get(self::CACHE_KEY);
 
         return is_array($last) ? $last : null;
     }
@@ -118,7 +119,7 @@ class AdsAnalyst
             'model' => $model,
             'at' => now()->toIso8601String(),
         ];
-        Cache::put(self::CACHE_KEY, $result, now()->addDays(7));
+        Setting::put(self::CACHE_KEY, $result);
 
         return $result;
     }

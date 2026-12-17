@@ -278,7 +278,7 @@ class AdsPageTest extends TestCase
 
         $ai = AdsAnalyst::last();
         $this->assertSame(['status', 'budget', null], array_map(fn ($a) => $a['action']['kind'] ?? null, $ai['actions']));
-        $this->assertSame(1900.0, $ai['actions'][1]['action']['amount']);
+        $this->assertEquals(1900, $ai['actions'][1]['action']['amount']);
         // The model changed nothing by itself.
         $this->assertSame([], $this->posts());
 
