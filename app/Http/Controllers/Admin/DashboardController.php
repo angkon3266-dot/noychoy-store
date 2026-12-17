@@ -385,8 +385,8 @@ class DashboardController extends Controller
                 // Dhaka date Meta reports in; the quarter-hourly sync keeps it
                 // at most ~15 minutes behind.
                 'ads' => ! $user?->canAccess('expenses') ? null : [
-                    'today' => round((float) AdSpendDay::query()
-                        ->whereDate('date', Carbon::now(DateRange::timezone())->toDateString())->sum('spend'), 2),
+                    'today' => \App\Support\AdVat::gross((float) AdSpendDay::query()
+                        ->whereDate('date', Carbon::now(DateRange::timezone())->toDateString())->sum('spend')),
                     'synced' => (bool) ($adsState['ok'] ?? false),
                     'at' => $adsState['at'] ?? null,
                 ],

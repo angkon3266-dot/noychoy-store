@@ -84,12 +84,14 @@
     $be = $econ['breakeven_cpo'];
     $cpoTone = $cpo === null || $be === null ? '' : ($cpo <= $econ['target_cpo'] ? 'text-green-700' : ($cpo <= $be ? 'text-amber-700' : 'text-red-700'));
     $tiles = [
-        ['Spent', money($t['spend']), number_format($t['impressions']).' views · CTR '.($t['ctr'] ?? '—').'%', ''],
+        ['Spent', money($t['spend']), 'Meta '.money($t['meta_spend']).' + '.rtrim(rtrim(number_format($r['vat_rate'] ?? 15, 2), '0'), '.').'% VAT · '.number_format($t['impressions']).' views · CTR '.($t['ctr'] ?? '—').'%', ''],
         ['Orders from ads', $t['orders'], $t['delivered'].' delivered · '.$t['refused'].' refused · '.$t['open'].' on the way', ''],
         ['Cost per order', $cpo === null ? '—' : money($cpo), $be ? 'break-even '.money($be) : 'break-even not known yet', $cpoTone],
         ['Return', $t['roas'] === null ? '—' : number_format($t['roas'], 2).'×', 'expected revenue per ৳1', ''],
         ['Profit after ads', $signed($t['profit_after_ads']), 'delivered orders only', $t['profit_after_ads'] < 0 ? 'text-red-700' : 'text-green-700'],
-        ['Meta says', $t['meta_purchases'], 'purchases Meta counts', 'text-ink-700/70'],
+        ['Meta says', $t['meta_purchases'], ($r['untagged_orders'] ?? 0) || ($r['deleted_ad_orders'] ?? 0)
+            ? 'purchases · '.($r['untagged_orders'] ?? 0).' orders here had no ad tag'.(($r['deleted_ad_orders'] ?? 0) ? ', '.$r['deleted_ad_orders'].' deleted' : '')
+            : 'purchases Meta counts', 'text-ink-700/70'],
     ];
 @endphp
 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3 mb-4 sm:mb-6">

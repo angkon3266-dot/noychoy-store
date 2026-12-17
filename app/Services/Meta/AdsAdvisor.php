@@ -5,6 +5,7 @@ namespace App\Services\Meta;
 use App\Models\AdSpendDay;
 use App\Models\Order;
 use App\Services\GrowthInsights;
+use App\Support\AdVat;
 use App\Support\DateRange;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -48,6 +49,12 @@ class AdsAdvisor
         $tree = $try('structure', fn () => $this->ads->structure(), ['campaigns' => [], 'adsets' => [], 'ads' => []]);
         $live = $try('insights', fn () => $this->ads->insights($range), []);
         $breakdowns = $try('breakdowns', fn () => $this->ads->breakdowns($range), ['audience' => [], 'placements' => []]);
+        // Breakdowns are Meta's spend too: put the VAT on, as everywhere else here.
+        $breakdowns = array_map(fn ($rows) => array_map(function ($r) {
+            $gross = AdVat::gross((float) $r['spend']);
+
+            return ['spend' => $gross, 'cost_per_purchase' => $r['meta_purchases'] > 0 ? round($gross / $r['meta_purchases']) : null] + $r;
+        }, (array) $rows), $breakdowns);
         $ours = $this->growth->adReport($range);
         $econ = $ours['economics'];
 
@@ -125,18 +132,23 @@ class AdsAdvisor
             'campaigns' => $busy,
             'quiet' => $quiet,
             'older' => array_slice($older, 0, 20),
-            'suggestions' => $this->suggest($range, $ads, $adsets, $tree, $totals, $econ, $account),
+            'suggestions' => $this->suggest($range, $ads, $adsets, $tree, $totals, $econ, $account, $ours),
             'trend' => $this->trend($range),
             'hours' => $this->hours(),
             'breakdowns' => $breakdowns,
             'sync' => MetaAdSpendSync::lastState(),
             'unmatched_orders' => $ours['unmatched_orders'] ?? 0,
+            'vat_rate' => AdVat::rate(),
+            'untagged_orders' => $ours['untagged_orders'] ?? 0,
+            'deleted_ad_orders' => $ours['deleted_ad_orders'] ?? 0,
         ];
     }
 
     protected function adRow(string $id, ?array $meta, ?array $live, ?array $ours): array
     {
-        $spend = $live['spend'] ?? $ours['spend'] ?? 0.0;
+        // Live spend is Meta's pre-VAT figure; ours already carries the VAT.
+        $metaSpend = (float) ($live['spend'] ?? $ours['meta_spend'] ?? 0.0);
+        $spend = isset($live['spend']) ? AdVat::gross((float) $live['spend']) : (float) ($ours['spend'] ?? 0.0);
         $impressions = $live['impressions'] ?? $ours['impressions'] ?? 0;
         $clicks = $live['clicks'] ?? $ours['clicks'] ?? 0;
 
@@ -151,6 +163,7 @@ class AdsAdvisor
             'running' => ($meta['effective_status'] ?? null) === 'ACTIVE',
             'thumb' => $meta['thumb'] ?? null,
             'spend' => (float) $spend,
+            'meta_spend' => round($metaSpend, 2),
             'impressions' => (int) $impressions,
             'reach' => $live['reach'] ?? null,
             'frequency' => $live['frequency'] ?? null,
@@ -176,13 +189,13 @@ class AdsAdvisor
 
     protected static function blank(): array
     {
-        return ['spend' => 0.0, 'impressions' => 0, 'clicks' => 0, 'meta_purchases' => 0, 'orders' => 0, 'delivered' => 0,
+        return ['spend' => 0.0, 'meta_spend' => 0.0, 'impressions' => 0, 'clicks' => 0, 'meta_purchases' => 0, 'orders' => 0, 'delivered' => 0,
             'refused' => 0, 'open' => 0, 'revenue' => 0.0, 'expected_revenue' => 0.0, 'gross_profit' => 0.0, 'running_ads' => 0, 'ads' => 0];
     }
 
     protected static function add(array $m, array $a): array
     {
-        foreach (['spend', 'impressions', 'clicks', 'meta_purchases', 'orders', 'delivered', 'refused', 'open', 'revenue', 'expected_revenue', 'gross_profit'] as $k) {
+        foreach (['spend', 'meta_spend', 'impressions', 'clicks', 'meta_purchases', 'orders', 'delivered', 'refused', 'open', 'revenue', 'expected_revenue', 'gross_profit'] as $k) {
             $m[$k] += $a[$k];
         }
         $m['running_ads'] += $a['running'] ? 1 : 0;
@@ -209,6 +222,7 @@ class AdsAdvisor
 
         return $node + [
             'spend' => $spend,
+            'meta_spend' => round($m['meta_spend'], 2),
             'impressions' => $m['impressions'],
             'clicks' => $m['clicks'],
             'ctr' => $m['impressions'] > 0 ? round($m['clicks'] / $m['impressions'] * 100, 2) : null,
@@ -232,7 +246,7 @@ class AdsAdvisor
      * The rules. Each suggestion says what to do, why in numbers, and — when
      * the page can do it — carries the action ready to confirm.
      */
-    protected function suggest(DateRange $range, array $ads, array $adsets, array $tree, array $totals, array $econ, ?array $account): array
+    protected function suggest(DateRange $range, array $ads, array $adsets, array $tree, array $totals, array $econ, ?array $account, array $ours = []): array
     {
         $out = [];
         $breakeven = $econ['breakeven_cpo'];
@@ -301,8 +315,24 @@ class AdsAdvisor
         }
 
         if ($totals['meta_purchases'] >= 5 && $totals['meta_purchases'] > $totals['orders'] * 1.3) {
+            $untagged = (int) ($ours['untagged_orders'] ?? 0);
+            $deleted = (int) ($ours['deleted_ad_orders'] ?? 0);
+            $gap = $totals['meta_purchases'] - $totals['orders'];
+            $why = 'Meta credits itself with '.$totals['meta_purchases'].' purchases; '.$totals['orders'].' orders here carry an ad\'s tag, '.$gap.' fewer.';
+            if ($untagged > 0 || $deleted > 0) {
+                $parts = [];
+                if ($untagged > 0) {
+                    $parts[] = $untagged.' website '.\Illuminate\Support\Str::plural('order', $untagged).' came in without an ad tag — Meta counts one when the buyer clicked an ad in the last 7 days or saw one yesterday, then came back through Facebook, a search or the address bar';
+                }
+                if ($deleted > 0) {
+                    $parts[] = $deleted.' ad '.\Illuminate\Support\Str::plural('order', $deleted).' were deleted here after Meta had been told';
+                }
+                $why .= ' The difference: '.implode('; ', $parts).'.';
+            } else {
+                $why .= ' Meta also counts people who saw an ad and bought later.';
+            }
             $out[] = ['severity' => 'info', 'title' => 'Meta counts more sales than really came from ads',
-                'why' => 'Meta credits itself with '.$totals['meta_purchases'].' purchases; '.$totals['orders'].' orders here carry an ad\'s tag. Meta also counts people who saw an ad and bought later. Judge ads on this page\'s numbers, not Ads Manager\'s ROAS.', 'action' => null];
+                'why' => $why.' Judge ads on this page\'s numbers, not Ads Manager\'s ROAS.', 'action' => null];
         }
         if ($account && ($account['spend_cap'] ?? null) && ($account['amount_spent'] ?? 0) >= $account['spend_cap'] * 0.9) {
             $out[] = ['severity' => 'high', 'title' => 'The account spending limit is nearly reached',
@@ -343,7 +373,7 @@ class AdsAdvisor
         $spend = AdSpendDay::query()
             ->whereDate('date', '>=', $start->toDateString())->whereDate('date', '<=', $end->toDateString())
             ->selectRaw('date, SUM(spend) as spend')->groupBy('date')->get()
-            ->mapWithKeys(fn ($r) => [Carbon::parse($r->date)->toDateString() => (float) $r->spend]);
+            ->mapWithKeys(fn ($r) => [Carbon::parse($r->date)->toDateString() => AdVat::gross((float) $r->spend)]);
 
         $orders = Order::query()
             ->whereNotNull('source_content')->where('source_content', '!=', '')

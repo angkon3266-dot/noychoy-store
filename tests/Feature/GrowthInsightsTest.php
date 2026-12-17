@@ -134,21 +134,24 @@ class GrowthInsightsTest extends TestCase
 
         $pearl = $rows[$ad];
         $this->assertSame('Pearl reel', $pearl['name']);
-        $this->assertSame(1000.0, $pearl['spend']);
+        // Spend carries the 15% VAT Meta bills on top (owner, 2026-12-17).
+        $this->assertSame(1150.0, $pearl['spend']);
+        $this->assertSame(1000.0, $pearl['meta_spend']);
         $this->assertSame(4, $pearl['orders']);
         $this->assertSame(2, $pearl['delivered']);
         $this->assertSame(1, $pearl['refused']);
         $this->assertSame(1, $pearl['open']);
         $this->assertSame(7, $pearl['meta_purchases']);
-        $this->assertEquals(3.0, $pearl['roas_delivered']);   // 3,000 delivered ÷ 1,000
-        $this->assertEquals(250, $pearl['cost_per_order']);
-        $this->assertEquals(500, $pearl['cost_per_delivered']);
-        // 2 × (1,500 − 500) gross profit, less 1,000 of ads.
-        $this->assertEquals(1000.0, $pearl['profit_after_ads']);
+        $this->assertEquals(2.61, $pearl['roas_delivered']);   // 3,000 delivered ÷ 1,150
+        $this->assertEquals(288, $pearl['cost_per_order']);
+        $this->assertEquals(575, $pearl['cost_per_delivered']);
+        // 2 × (1,500 − 500) gross profit, less 1,150 of ads with VAT.
+        $this->assertEquals(850.0, $pearl['profit_after_ads']);
 
         $this->assertSame(1, $rows['120200000000000002']['orders']);
         $this->assertSame(1, $out['unmatched_orders']);
-        $this->assertSame(1700.0, $out['totals']['spend']);
+        $this->assertSame(1955.0, $out['totals']['spend']);
+        $this->assertSame(1700.0, $out['totals']['meta_spend']);
         $this->assertTrue($out['has_spend']);
     }
 

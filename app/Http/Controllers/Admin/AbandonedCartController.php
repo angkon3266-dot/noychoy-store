@@ -11,9 +11,11 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Visit;
 use App\Services\AnonymousCartInsight;
+use App\Services\BdCourierService;
 use App\Services\CustomerInsight;
 use App\Services\SmsService;
 use App\Support\AbandonedCartOutreach;
+use App\Support\CourierTier;
 use App\Support\DateRange;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -75,7 +77,7 @@ class AbandonedCartController extends Controller
                 });
             })
             ->withCount('contacts')
-            ->with('recoveredOrder:id,order_number,abandoned_cart_id')
+            ->with('recoveredOrder:id,order_number,abandoned_cart_id', 'courierCheck')
             ->latest()
             ->paginate(25)
             ->withQueryString()
@@ -100,6 +102,7 @@ class AbandonedCartController extends Controller
             'atRisk' => (float) AbandonedCart::abandoned()->sum('subtotal'),
             'recoveredValue' => (float) AbandonedCart::where('recovered', true)
                 ->where('updated_at', '>=', now()->subDays(30))->sum('subtotal'),
+            'bdCourierOn' => app(BdCourierService::class)->isConfigured(),
             'smsReady' => app(SmsService::class)->isEnabled(),
         ]);
     }
@@ -142,6 +145,10 @@ class AbandonedCartController extends Controller
             // stored on the row — older leads simply have no source.
             'attribution' => $cart->visitor_token ? Visit::attributionFor($cart->visitor_token) : [],
             'smsReady' => app(SmsService::class)->isEnabled(),
+            // Courier history on every courier (owner, 2026-12-17): the stored
+            // lookup only — a fresh one is a credit, spent on the button.
+            'courierCheck' => bd_phone((string) $cart->phone) === '' ? null : $cart->courierCheck,
+            'bdCourierOn' => app(BdCourierService::class)->isConfigured(),
         ]);
     }
 
@@ -249,7 +256,7 @@ class AbandonedCartController extends Controller
             // Not "action": a field of that name shadows form.action in the
             // browser, and the admin's ajax layer then posts to
             // "[object HTMLInputElement]" — a 404 with no obvious cause.
-            'bulk_action' => ['required', 'string', 'in:sms,contacted,block,delete'],
+            'bulk_action' => ['required', 'string', 'in:sms,contacted,block,delete,courier'],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
         ]);
@@ -269,8 +276,74 @@ class AbandonedCartController extends Controller
             'sms' => $this->bulkSms($carts, $request->user()?->id),
             'contacted' => $this->bulkContacted($carts, $request->user()?->id),
             'block' => $this->bulkBlock($carts, $request->user()?->id),
+            'courier' => $this->bulkCourier($carts),
             default => $this->bulkDelete($carts),
         };
+    }
+
+    /**
+     * One BDCourier lookup for the lead's number (owner, 2026-12-17): how
+     * many parcels it has sent with every courier and how many arrived, before
+     * anyone spends time chasing the cart. Spends one credit.
+     */
+    public function courierCheck(AbandonedCart $cart, BdCourierService $bdCourier)
+    {
+        if (bd_phone((string) $cart->phone) === '') {
+            return back()->with('error', 'This lead has no phone number to check.');
+        }
+
+        $result = $bdCourier->check($cart->phone);
+
+        if (! ($result['ok'] ?? false)) {
+            return back()->with('error', $result['error'] ?? 'Courier check failed.');
+        }
+
+        $total = (int) ($result['summary']['total_parcel'] ?? 0);
+        $who = $cart->name ?: $cart->phone;
+
+        if ($total === 0) {
+            return back()->with('success', 'Courier history for '.$who.': no parcels with any courier yet.');
+        }
+
+        return back()->with('success', 'Courier history for '.$who.': '.number_format($total).' parcels ('
+            .CourierTier::forTotal($total)['label'].'), '
+            .CourierTier::delivery($result['summary']['success_ratio'] ?? 0, $total)['label'].'.');
+    }
+
+    /** Courier history for the selected leads — one credit per number not checked in the last 48 hours. */
+    protected function bulkCourier($carts)
+    {
+        $bdCourier = app(BdCourierService::class);
+        if (! $bdCourier->isConfigured()) {
+            return back()->with('error', 'BDCourier is not configured. Add the API key under Admin → Integrations.');
+        }
+
+        // Each lookup is a synchronous HTTP call; don't let a slow shared host
+        // abort part-way through a selection.
+        @set_time_limit(300);
+
+        $result = $bdCourier->checkMany($carts->pluck('phone'));
+
+        if ($result['error'] && $result['checked'] === 0) {
+            return back()->with('error', $result['error']);
+        }
+
+        $parts = [];
+        if ($result['checked']) {
+            $parts[] = $result['checked'].' number(s) checked';
+        }
+        if ($result['cached']) {
+            $parts[] = $result['cached'].' already up to date';
+        }
+        if ($result['failed']) {
+            $parts[] = $result['failed'].' failed';
+        }
+        if ($result['skipped']) {
+            $parts[] = $result['skipped'].' not reached — select those and run it again';
+        }
+
+        return back()->with($result['failed'] ? 'error' : 'success',
+            'Courier history: '.(implode(' · ', $parts) ?: 'nothing to check').'.');
     }
 
     protected function bulkSms($carts, ?int $userId)

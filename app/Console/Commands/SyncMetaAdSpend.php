@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Meta\MetaAdExpenses;
 use App\Services\Meta\MetaAdSpendSync;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -18,7 +19,7 @@ class SyncMetaAdSpend extends Command
 
     protected $description = 'Read each Meta ad\'s daily spend into ad_spend_days for the dashboard\'s return-on-ad-spend panel.';
 
-    public function handle(MetaAdSpendSync $sync): int
+    public function handle(MetaAdSpendSync $sync, MetaAdExpenses $expenses): int
     {
         $days = $this->option('days') !== null ? max(1, (int) $this->option('days')) : null;
 
@@ -48,6 +49,17 @@ class SyncMetaAdSpend extends Command
         }
         foreach ((array) ($state['errors'] ?? []) as $account => $error) {
             $this->line("  {$account}: could not read — {$error}");
+        }
+
+        // The day's spend, VAT on top, into Expenses (owner, 2026-12-17). A
+        // failure here must not fail the spend sync that already succeeded.
+        try {
+            $written = $expenses->sync(3)['written'];
+            $this->line("  Expenses: {$written} day(s) of Meta spend written");
+        } catch (\Throwable $e) {
+            if (Cache::add('meta.ad_expenses.error_logged', true, now()->addHours(6))) {
+                Log::error('Meta ad expenses sync failed: '.$e->getMessage());
+            }
         }
 
         return self::SUCCESS;

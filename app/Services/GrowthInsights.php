@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\SessionRecording;
 use App\Models\Visit;
 use App\Services\Meta\MetaAdSpendSync;
+use App\Support\AdVat;
 use App\Support\BdPlaces;
 use App\Support\DateRange;
 use App\Support\TrafficSource;
@@ -189,7 +190,9 @@ class GrowthInsights extends DashboardInsights
 
             foreach ($spend as $adId => $s) {
                 $rows[(string) $adId] ??= self::blankAdRow((string) $adId);
-                $rows[(string) $adId]['spend'] = round((float) $s->spend, 2);
+                // What the ad really cost: Meta's spend plus the VAT on its bill.
+                $rows[(string) $adId]['meta_spend'] = round((float) $s->spend, 2);
+                $rows[(string) $adId]['spend'] = AdVat::gross((float) $s->spend);
                 $rows[(string) $adId]['impressions'] = (int) $s->impressions;
                 $rows[(string) $adId]['clicks'] = (int) $s->clicks;
                 $rows[(string) $adId]['meta_purchases'] = (int) $s->meta_purchases;
@@ -218,7 +221,7 @@ class GrowthInsights extends DashboardInsights
 
             $t = self::blankAdRow('total');
             foreach ($out as $r) {
-                foreach (['orders', 'revenue', 'delivered', 'delivered_revenue', 'refused', 'open', 'open_revenue', 'gross_profit', 'spend', 'impressions', 'clicks', 'meta_purchases'] as $k) {
+                foreach (['orders', 'revenue', 'delivered', 'delivered_revenue', 'refused', 'open', 'open_revenue', 'gross_profit', 'spend', 'meta_spend', 'impressions', 'clicks', 'meta_purchases'] as $k) {
                     $t[$k] += $r[$k];
                 }
             }
@@ -232,6 +235,21 @@ class GrowthInsights extends DashboardInsights
                 'sync' => MetaAdSpendSync::lastState(),
                 'delivery_rate' => $rate === null ? null : round($rate * 100, 1),
                 'unmatched_orders' => $unmatched,
+                'vat_rate' => AdVat::rate(),
+                // Why Meta's purchase count runs ahead of ours (owner asked,
+                // 2026-12-17): Meta also credits website orders that arrived
+                // without an ad's tag — the buyer clicked an ad in the last 7
+                // days or saw one yesterday, then came back through Facebook,
+                // a search or the address bar — and it keeps counting ad orders
+                // deleted here after the Purchase had gone. 16 Dec: 4 tagged
+                // + 2 untagged + 1 deleted = Meta's 7.
+                'untagged_orders' => $range->constrain(Order::query())
+                    ->where(fn ($q) => $q->whereNull('source_content')->orWhere('source_content', ''))
+                    ->where(fn ($q) => $q->whereNull('source_channel')->orWhere('source_channel', '!=', 'admin'))
+                    ->count(),
+                'deleted_ad_orders' => $range->constrain(Order::onlyTrashed())
+                    ->whereNotNull('source_content')->where('source_content', '!=', '')
+                    ->count(),
             ];
         }, $this->ttlFor($range, live: true));
     }
@@ -274,7 +292,7 @@ class GrowthInsights extends DashboardInsights
         return [
             'ad_id' => $adId, 'orders' => 0, 'revenue' => 0.0, 'delivered' => 0, 'delivered_revenue' => 0.0,
             'refused' => 0, 'open' => 0, 'open_revenue' => 0.0, 'gross_profit' => 0.0,
-            'spend' => 0.0, 'impressions' => 0, 'clicks' => 0, 'meta_purchases' => 0,
+            'spend' => 0.0, 'meta_spend' => 0.0, 'impressions' => 0, 'clicks' => 0, 'meta_purchases' => 0,
         ];
     }
 
@@ -288,7 +306,10 @@ class GrowthInsights extends DashboardInsights
             'ad_id' => $r['ad_id'],
             'name' => $spendRow->ad_name ?? ($known['ad_name'] ?? null) ?? 'Ad '.$r['ad_id'],
             'campaign' => $spendRow->campaign_name ?? ($known['campaign_name'] ?? null),
+            // Spend includes the VAT Meta bills on top (AdVat); meta_spend is
+            // Meta's own pre-VAT figure, as Ads Manager shows it.
             'spend' => $spend,
+            'meta_spend' => round((float) $r['meta_spend'], 2),
             'impressions' => (int) $r['impressions'],
             'clicks' => (int) $r['clicks'],
             'meta_purchases' => (int) $r['meta_purchases'],

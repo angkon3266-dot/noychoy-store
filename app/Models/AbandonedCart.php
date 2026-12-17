@@ -28,6 +28,15 @@ class AbandonedCart extends Model
         'sms_reminded_at' => 'datetime',
     ];
 
+    /**
+     * The stored BDCourier lookup for this number, if one was ever bought.
+     * Phones are canonical on both tables, so they join directly.
+     */
+    public function courierCheck(): HasOne
+    {
+        return $this->hasOne(CourierCheck::class, 'phone', 'phone');
+    }
+
     public function contacts(): HasMany
     {
         return $this->hasMany(AbandonedCartContact::class)->latest('id');

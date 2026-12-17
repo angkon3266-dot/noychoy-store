@@ -29,7 +29,8 @@ class AdsReport extends StoreTool
     protected string $description = 'Meta (Facebook/Instagram) ads for a period, joined to the real orders each ad brought to this cash-on-delivery shop: '
         .'campaigns → ad sets → ads with id, status, daily budget, spend, CTR, frequency, Meta\'s own purchase count, and the shop\'s orders, delivered, refused, open, cost per order, expected return (roas) and profit after ads. '
         .'Also: economics.breakeven_cpo (the most an order can cost before it loses money), totals, day-by-day spend vs ad orders, ad orders by hour (Dhaka), age/gender and placement breakdowns, the page\'s own rule-based suggestions, and the last saved recommendation. '
-        .'Judge ads on orders/delivered/refused, not meta_purchases (Meta over-counts). Use the ids with post_ads_recommendations.';
+        .'spend includes the VAT Meta bills on top (vat_rate, 15%); meta_spend is the pre-VAT figure Ads Manager shows. '
+        .'Judge ads on orders/delivered/refused, not meta_purchases (Meta also counts untagged_orders and deleted_ad_orders). Use the ids with post_ads_recommendations.';
 
     public function schema(JsonSchema $schema): array
     {

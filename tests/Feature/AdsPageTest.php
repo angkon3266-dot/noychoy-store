@@ -167,7 +167,9 @@ class AdsPageTest extends TestCase
         $winner = collect($report['campaigns'][0]['adsets'][0]['ads'])->firstWhere('name', 'Winner reel');
         $this->assertSame(6, $winner['orders']);
         $this->assertSame(5, $winner['delivered']);
-        $this->assertEquals(333, $winner['cost_per_order']);
+        // 2,000 of spend + 15% VAT over 6 orders.
+        $this->assertEquals(383, $winner['cost_per_order']);
+        $this->assertSame(2000.0, $winner['meta_spend']);
         $this->assertSame(700.0, (float) $report['economics']['breakeven_cpo']);
 
         $titles = collect($report['suggestions'])->pluck('title')->all();

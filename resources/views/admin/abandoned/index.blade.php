@@ -80,6 +80,16 @@
             <button class="btn-outline py-2 text-sm">✓ Mark contacted</button>
         </form>
 
+        @if($bdCourierOn)
+            <form action="{{ route('admin.abandoned.bulk') }}" method="POST" class="inline"
+                  onsubmit="return confirm('Look up the courier history of the selected numbers? Each number not checked in the last 48 hours uses one BDCourier credit.')">
+                @csrf
+                <input type="hidden" name="bulk_action" value="courier">
+                <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
+                <button class="btn-outline py-2 text-sm">🔍 Courier history</button>
+            </form>
+        @endif
+
         @if($canBlock)
             <form action="{{ route('admin.abandoned.bulk') }}" method="POST" class="inline"
                   onsubmit="return confirm('Block the selected numbers? They will not be able to place an order — on the site, through the chat assistant, or typed in by staff.')">
@@ -129,6 +139,16 @@
                             <div class="text-xs text-ink-700/60">{{ $cart->phone }}</div>
                             @if(isset($blocked[$cart->phone]))
                                 <span class="badge mt-0.5 bg-red-100 text-red-700">🚫 Blocked</span>
+                            @endif
+                            @if($check = $cart->courierCheck)
+                                @php
+                                    $tier = \App\Support\CourierTier::forTotal((int) $check->total_parcel);
+                                    $delivery = \App\Support\CourierTier::delivery($check->success_ratio, (int) $check->total_parcel);
+                                @endphp
+                                <div class="mt-0.5 flex items-center gap-1" title="Courier history, checked {{ $check->checked_at?->diffForHumans() }}">
+                                    <span class="badge {{ $tier['badge'] }} text-[10px] tabular-nums">{{ number_format($check->total_parcel) }} parcels</span>
+                                    <span class="badge border bg-white {{ $delivery['classes'] }} text-[10px]">{{ $delivery['label'] }}</span>
+                                </div>
                             @endif
                             @if($cart->area || $cart->address)
                                 <div class="text-[11px] text-ink-700/45 truncate max-w-[16rem]">

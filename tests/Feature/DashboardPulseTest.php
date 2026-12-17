@@ -78,8 +78,10 @@ class DashboardPulseTest extends TestCase
         $this->assertStringContainsString('With courier', $row);
         $this->assertStringContainsString('15,251', $row);
         $this->assertStringContainsString('Ad spend today', $row);
-        $this->assertStringContainsString('712', $row);
-        $this->assertStringNotContainsString('1,711', $row);
+        // 712.40 of Meta spend + 15% VAT (owner, 2026-12-17).
+        $this->assertStringContainsString('819', $row);
+        $this->assertStringContainsString('incl. VAT', $row);
+        $this->assertStringNotContainsString('1,967', $row);
     }
 
     public function test_staff_see_the_counts_and_courier_but_not_ad_spend(): void

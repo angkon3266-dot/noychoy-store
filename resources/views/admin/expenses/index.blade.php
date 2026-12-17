@@ -221,6 +221,7 @@
                             <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                                 <span class="font-medium">{{ $e->category }}</span>
                                 @unless($e->isDeductible())<span class="badge bg-ink-100 text-ink-700 text-[10px]">not off profit</span>@endunless
+                                @if($e->isAuto())<span class="badge bg-violet-100 text-violet-700 text-[10px]" title="Written from the Meta ad account every hour. Edit it and it becomes yours — the sync leaves it alone from then on.">auto · Meta</span>@endif
                                 <span class="text-xs text-ink-700/50 tabular-nums">{{ $e->spent_on->format('j M Y') }}</span>
                             </div>
                             @if($e->description)<div class="text-ink-700/80 mt-0.5 [overflow-wrap:anywhere]">{{ $e->description }}</div>@endif

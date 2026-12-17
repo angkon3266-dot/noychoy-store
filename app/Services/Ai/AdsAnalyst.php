@@ -148,6 +148,7 @@ How this business works, which Ads Manager does not show:
 - "meta_purchases" is Meta's own count, which includes people who only saw an ad. Trust the shop's orders over Meta's count.
 - "breakeven_cpo" is the most one order can cost in ads before it loses money (profit of a delivered order × delivery rate). "target_cpo" is a comfortable cost per order.
 - "roas" is expected revenue (delivered + open orders likely to be delivered) per taka spent.
+- "spend" includes the 15% VAT Meta adds to its bill (Ads Manager shows spend before VAT, as "meta_spend"). Cost per order, roas and profit after ads are all on the VAT-inclusive spend.
 
 Rules:
 - Use only the numbers given. Never invent a figure. If the data is too thin to judge (few orders, little spend), say so.
@@ -178,7 +179,7 @@ TXT;
     /** The page's numbers, trimmed to what a strategist needs. */
     public function context(array $r): array
     {
-        $num = fn ($a) => collect($a)->only(['spend', 'impressions', 'reach', 'frequency', 'ctr', 'cpm', 'add_to_cart', 'checkouts', 'meta_purchases', 'orders', 'delivered', 'refused', 'open', 'refused_pct', 'cost_per_order', 'roas', 'profit_after_ads'])
+        $num = fn ($a) => collect($a)->only(['spend', 'meta_spend', 'impressions', 'reach', 'frequency', 'ctr', 'cpm', 'add_to_cart', 'checkouts', 'meta_purchases', 'orders', 'delivered', 'refused', 'open', 'refused_pct', 'cost_per_order', 'roas', 'profit_after_ads'])
             ->reject(fn ($v) => $v === null)->all();
 
         $campaigns = [];

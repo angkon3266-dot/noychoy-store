@@ -283,6 +283,15 @@
             @endif
         </div>
 
+        {{-- How this number's parcels went with every courier, before anyone
+             spends time chasing the cart (owner, 2026-12-17). --}}
+        @if(bd_phone((string) $cart->phone) !== '')
+            @include('admin.partials.courier-history', [
+                'phone' => $cart->phone,
+                'checkUrl' => route('admin.abandoned.courier-check', $cart),
+            ])
+        @endif
+
         <div class="card p-5 text-sm">
             <h2 class="font-semibold mb-2">Where she came from</h2>
             @php $channel = $attribution['source_channel'] ?? null; @endphp

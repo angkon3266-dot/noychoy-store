@@ -376,6 +376,7 @@ Route::middleware('admin')->group(function () {
     Route::get('abandoned-carts/{cart}', [AbandonedCartController::class, 'show'])->name('abandoned.show')->whereNumber('cart')->missing($leadIsGone);
     Route::post('abandoned-carts/{cart}/log', [AbandonedCartController::class, 'logContact'])->name('abandoned.log')->missing($leadIsGone);
     Route::post('abandoned-carts/{cart}/sms', [AbandonedCartController::class, 'sendSms'])->name('abandoned.sms')->missing($leadIsGone);
+    Route::post('abandoned-carts/{cart}/courier-check', [AbandonedCartController::class, 'courierCheck'])->middleware('throttle:20,1')->name('abandoned.courier-check')->missing($leadIsGone);
     Route::patch('abandoned-carts/{cart}/contacted', [AbandonedCartController::class, 'markContacted'])->name('abandoned.contacted')->missing($leadIsGone);
     Route::delete('abandoned-carts/{cart}', [AbandonedCartController::class, 'destroy'])->name('abandoned.destroy')->missing($leadIsGone);
 

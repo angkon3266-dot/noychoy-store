@@ -51,7 +51,7 @@
                 <div class="text-[11px] sm:text-xs text-ink-700/60 truncate">Ad spend today</div>
                 <div class="mt-0.5 text-xl sm:text-2xl font-semibold tabular-nums leading-tight whitespace-nowrap">{{ $ads['synced'] ? money($ads['today']) : '—' }}</div>
                 <div class="text-[10px] sm:text-[11px] text-ink-700/50 truncate">
-                    @if($ads['synced'] && $adsAt) Meta, {{ $adsAt->diffForHumans(short: true) }} @elseif($adsAt) Meta sync failed @else not synced yet @endif
+                    @if($ads['synced'] && $adsAt) incl. VAT · Meta, {{ $adsAt->diffForHumans(short: true) }} @elseif($adsAt) Meta sync failed @else not synced yet @endif
                 </div>
             </div>
         @endif

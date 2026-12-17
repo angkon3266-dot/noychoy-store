@@ -15,7 +15,16 @@
             @endforeach
         </select>
     </form>
-    <a href="{{ route('admin.purchase-orders.pdf', $order) }}" class="btn-outline text-sm py-1.5 ml-auto">⬇ Export PDF</a>
+    {{-- Share the PDF itself, as a file (owner, 2026-12-17): the phone's or
+         Windows' share sheet hands it to WhatsApp, WeChat, Gmail… as an
+         attachment. Where the browser can't share files it downloads instead. --}}
+    <div class="ml-auto" x-data="poShare(@js(route('admin.purchase-orders.pdf', $order)), @js($order->po_number.'.pdf'), @js('Purchase order '.$order->po_number.' from '.store_name()))">
+        <button type="button" class="btn-primary text-sm py-1.5" @click="share()" :disabled="busy">
+            <span x-show="!busy">📤 Share PDF</span><span x-show="busy" x-cloak>Preparing PDF…</span>
+        </button>
+        <p x-show="note" x-cloak x-text="note" class="mt-1 text-[11px] text-ink-700/60 max-w-xs"></p>
+    </div>
+    <a href="{{ route('admin.purchase-orders.pdf', $order) }}" class="btn-outline text-sm py-1.5">⬇ Export PDF</a>
     <a href="{{ route('admin.purchase-orders.export', $order) }}" class="btn-outline text-sm py-1.5">⬇ Export Excel</a>
     <a href="{{ route('admin.purchase-orders.edit', $order) }}" class="btn-outline text-sm py-1.5">Edit</a>
     <form action="{{ route('admin.purchase-orders.destroy', $order) }}" method="POST" onsubmit="return confirm('Delete this purchase order?')">
@@ -102,3 +111,61 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.addEventListener('alpine:init', () => {
+        Alpine.data('poShare', (url, filename, text) => ({
+            busy: false,
+            note: '',
+            file: null,
+            async share() {
+                this.busy = true;
+                this.note = '';
+                try {
+                    // Built once and kept: a second tap shares at once.
+                    if (!this.file) {
+                        const res = await fetch(url, { credentials: 'same-origin' });
+                        if (!res.ok) throw new Error('The PDF could not be made (' + res.status + ').');
+                        // A lapsed login answers 200 with the sign-in page, not a PDF.
+                        if (!(res.headers.get('content-type') || '').includes('pdf')) throw new Error('The PDF could not be made — reload the page (you may need to sign in again) and try once more.');
+                        this.file = new File([await res.blob()], filename, { type: 'application/pdf' });
+                    }
+                    const file = this.file, blob = file;
+
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        try {
+                            await navigator.share({ files: [file], title: filename, text });
+                        } catch (e) {
+                            // Closing the share sheet is not an error. A slow PDF can
+                            // outlast the tap that asked for it: the browser then wants
+                            // a fresh tap, and the file is ready for it.
+                            if (e.name === 'NotAllowedError') {
+                                this.note = 'The PDF is ready — tap Share PDF again.';
+                            } else if (e.name !== 'AbortError') {
+                                throw e;
+                            }
+                        }
+                    } else {
+                        // No file sharing here (e.g. Firefox): save it to attach by hand.
+                        const a = document.createElement('a');
+                        a.href = URL.createObjectURL(blob);
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+                        this.note = 'This browser can\'t hand a file to other apps, so the PDF was downloaded — attach it from your downloads.';
+                    }
+                } catch (e) {
+                    this.note = e instanceof TypeError
+                        ? 'Could not reach the store to make the PDF — check the connection and try again.'
+                        : (e.message || 'Sharing failed.');
+                } finally {
+                    this.busy = false;
+                }
+            },
+        }));
+    });
+</script>
+@endpush

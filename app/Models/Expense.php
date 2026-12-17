@@ -46,7 +46,7 @@ class Expense extends Model
     public const TOTAL_SQL = 'amount + vat_amount';
 
     protected $fillable = [
-        'spent_on', 'category', 'amount', 'vat_rate', 'vat_amount', 'description', 'paid_to', 'paid_via', 'receipt_path', 'user_id',
+        'spent_on', 'category', 'amount', 'vat_rate', 'vat_amount', 'description', 'paid_to', 'paid_via', 'receipt_path', 'user_id', 'auto_key',
     ];
 
     protected $casts = [
@@ -60,6 +60,12 @@ class Expense extends Model
     public function getTotalAttribute(): float
     {
         return round((float) $this->amount + (float) $this->vat_amount, 2);
+    }
+
+    /** Written by the store itself (MetaAdExpenses), not typed in. */
+    public function isAuto(): bool
+    {
+        return filled($this->auto_key);
     }
 
     public function hasVat(): bool

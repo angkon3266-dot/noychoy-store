@@ -73,6 +73,10 @@ class ExpenseController extends Controller
             $data['receipt_path'] = $this->storeReceipt($request);
         }
 
+        // An automatic row (the day's Meta spend) edited by hand is the owner's
+        // from now on: the sync leaves a day with a hand-made row alone.
+        $data['auto_key'] = null;
+
         $expense->update($data);
 
         return back()->with('success', 'Expense updated.');
