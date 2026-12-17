@@ -60,10 +60,13 @@ class AdsAnalyst
                 'model' => $model,
                 'messages' => $messages,
                 'response_format' => ['type' => 'json_object'],
-                'max_completion_tokens' => 4000,
+                // Reasoning tokens come out of this budget: at 4,000 with medium
+                // effort the model thought through all of it and sent back an
+                // empty answer (2026-12-17, ~4,300-token prompt).
+                'max_completion_tokens' => 16000,
             ];
             if (Str::startsWith($model, ['gpt-5', 'o1', 'o3', 'o4'])) {
-                $body['reasoning_effort'] = config('services.openai.ads_reasoning_effort', 'medium');
+                $body['reasoning_effort'] = config('services.openai.ads_reasoning_effort', 'low');
             }
 
             try {
@@ -93,6 +96,11 @@ class AdsAnalyst
             }];
         }
 
+        if ($res->json('choices.0.finish_reason') === 'length' && blank($res->json('choices.0.message.content'))) {
+            Log::error('[ads-ai] ran out of tokens', ['model' => $model, 'usage' => $res->json('usage')]);
+
+            return ['ok' => false, 'error' => 'The AI ran out of room before answering. Try a shorter period or a narrower question.'];
+        }
         $json = json_decode((string) $res->json('choices.0.message.content'), true);
         if (! is_array($json) || ! is_string($json['summary'] ?? null)) {
             return ['ok' => false, 'error' => 'The answer came back in a shape the page can\'t read. Try again.'];
