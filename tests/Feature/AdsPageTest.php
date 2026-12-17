@@ -43,7 +43,7 @@ class AdsPageTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-17 10:00:00', 'UTC'));
         Setting::flushMemo();
         app(MetaSettings::class)->setToken('test-token');
-        Cache::forever(MetaAdSpendSync::OURS_KEY, ['act_111']);
+        Setting::put(MetaAdSpendSync::OURS_KEY, ['act_111']);
 
         $this->objects = [
             '401' => ['account_id' => '111', 'name' => 'Winner reel', 'status' => 'ACTIVE'],
@@ -304,9 +304,17 @@ class AdsPageTest extends TestCase
         $this->assertStringContainsString('Orders from ads', $html);
     }
 
+    public function test_the_account_survives_a_cache_clear_like_a_deploys(): void
+    {
+        Cache::flush();
+        Setting::flushMemo();
+
+        $this->actingAs($this->admin())->get('/admin/ads')->assertOk()->assertDontSee('No ad account yet');
+    }
+
     public function test_no_account_yet_says_how_one_is_found(): void
     {
-        Cache::forget(MetaAdSpendSync::OURS_KEY);
+        Setting::put(MetaAdSpendSync::OURS_KEY, []);
 
         $this->actingAs($this->admin())->get('/admin/ads')->assertOk()->assertSee('No ad account yet');
         $this->assertSame([], $this->sent);

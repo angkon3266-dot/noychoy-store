@@ -48,7 +48,7 @@ class MetaAdsManager
         if ($saved !== []) {
             return MetaAdSpendSync::normalise((string) reset($saved));
         }
-        $ours = (array) Cache::get(MetaAdSpendSync::OURS_KEY, []);
+        $ours = MetaAdSpendSync::ours();
         if ($ours !== []) {
             return (string) reset($ours);
         }

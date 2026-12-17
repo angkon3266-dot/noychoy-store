@@ -4,6 +4,7 @@ namespace App\Services\Meta;
 
 use App\Models\AdSpendDay;
 use App\Models\Order;
+use App\Models\Setting;
 use App\Modules\Meta\Services\MetaTokenManager;
 use App\Services\Meta\Exceptions\MetaApiException;
 use App\Support\DateRange;
@@ -219,7 +220,7 @@ class MetaAdSpendSync
      */
     protected function isStoreAccount(string $account, array $rows): bool
     {
-        $ours = (array) Cache::get(self::OURS_KEY, []);
+        $ours = self::ours();
         if (in_array($account, $ours, true)) {
             return true;
         }
@@ -234,7 +235,7 @@ class MetaAdSpendSync
             || ($names !== [] && Order::withoutGlobalScopes()->whereIn(DB::raw('LOWER(source_content)'), $names)->exists());
 
         if ($hit) {
-            Cache::forever(self::OURS_KEY, array_values(array_unique([...$ours, $account])));
+            Setting::put(self::OURS_KEY, array_values(array_unique([...$ours, $account])));
         }
 
         return $hit;
@@ -255,15 +256,25 @@ class MetaAdSpendSync
     }
 
     /** @return array{ok:bool, at:?string, error:?string, account:?string, rows:?int}|null */
+    /**
+     * Ad accounts proven to be this store's. Kept in settings, not the cache:
+     * every deploy clears the cache (optimize:clear), and on 2026-12-17 that
+     * left the Ads page saying "No ad account yet" until the next sync.
+     */
+    public static function ours(): array
+    {
+        return array_values((array) Setting::get(self::OURS_KEY, []));
+    }
+
     public static function lastState(): ?array
     {
-        $state = Cache::get(self::STATE_KEY);
+        $state = Setting::get(self::STATE_KEY);
 
         return is_array($state) ? $state : null;
     }
 
     public function state(array $state): void
     {
-        Cache::forever(self::STATE_KEY, $state + ['at' => now()->toIso8601String(), 'error' => null]);
+        Setting::put(self::STATE_KEY, $state + ['at' => now()->toIso8601String(), 'error' => null]);
     }
 }
