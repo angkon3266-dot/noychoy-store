@@ -16,6 +16,7 @@
             <p class="text-[11px] text-ink-700/50">
                 {{ $per }}
                 @if($syncAt) · Meta synced {{ $syncAt->diffForHumans() }} @endif
+                @if(Route::has('admin.ads.index') && auth()->user()?->canAccess('ads')) · <a href="{{ route('admin.ads.index') }}" class="font-medium text-[var(--app-accent,#0866ff)] hover:underline">Open Ads →</a>@endif
             </p>
         </div>
 

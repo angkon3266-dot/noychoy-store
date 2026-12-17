@@ -240,9 +240,9 @@
         .app-circle.app-menu-btn { display: grid; position: relative; }
         .app-menu-btn .app-tab-dot { top: .25rem; right: .25rem; }
 
-        /* One bell for the whole page: the tab opens it, the corner button is
-           the desktop's. The sheet hangs from the header, full width. */
-        .app-bell-btn, .app-desktop-only { display: none !important; }
+        /* The bell stays in the corner on a phone too; its sheet hangs from
+           the header, full width. */
+        .app-desktop-only { display: none !important; }
         .app-bell-wrap { position: static; }
         .app-bell-wrap > .app-sheet {
             position: absolute;

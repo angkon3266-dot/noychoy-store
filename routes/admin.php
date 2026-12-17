@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AbandonedCartController;
 use App\Http\Controllers\Admin\AdminPushController;
+use App\Http\Controllers\Admin\AdsController;
 use App\Http\Controllers\Admin\AlertController;
 use App\Http\Controllers\Admin\ApiTokenController;
 use App\Http\Controllers\Admin\AppearanceController;
@@ -330,6 +331,13 @@ Route::middleware('admin')->group(function () {
     Route::get('purchase-orders/{purchaseOrder}/items', [PurchaseOrderController::class, 'items'])->name('purchase-orders.items');
     Route::post('purchase-orders-fetch-image', [PurchaseOrderController::class, 'fetchImage'])->name('purchase-orders.fetch-image');
     Route::delete('purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'destroy'])->name('purchase-orders.destroy');
+
+    // Meta ads (owner, 2026-12-18): numbers, suggestions, AI read, on/off and
+    // budgets. Admin-only: no preset role lists the `ads` section.
+    Route::get('ads', [AdsController::class, 'index'])->name('ads.index');
+    Route::post('ads/status', [AdsController::class, 'status'])->name('ads.status');
+    Route::post('ads/budget', [AdsController::class, 'budget'])->name('ads.budget');
+    Route::post('ads/ai', [AdsController::class, 'ai'])->name('ads.ai');
 
     // Expenses (owner, 2026-09-19). Admin-only: no preset role lists the
     // `expenses` section. `export` is declared before `{expense}` routes.

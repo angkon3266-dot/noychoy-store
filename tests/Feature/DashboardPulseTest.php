@@ -109,9 +109,8 @@ class DashboardPulseTest extends TestCase
 
         preg_match_all('/aria-label="([^"]+)"/', $nav, $m);
         array_shift($m[1]);   // the <nav>'s own "Sections"
-        $this->assertSame(['Orders', 'Products', 'Home', 'Customers', 'Abandoned carts', 'Open notifications'], $m[1]);
-        // A phone shows Notifications in the fifth place, a computer Abandoned carts.
-        $this->assertMatchesRegularExpression('/app-tab-desktop"[^>]*aria-label="Abandoned carts"/', $nav);
+        // Ads in the fifth place for an admin (2026-12-18); the bell is in the corner.
+        $this->assertSame(['Orders', 'Products', 'Home', 'Customers', 'Ads'], $m[1]);
         $this->assertStringNotContainsString('Open menu', $nav);
 
         // The menu moved beside the title; the live count follows the title.
@@ -119,6 +118,15 @@ class DashboardPulseTest extends TestCase
         $this->assertStringContainsString('aria-label="Open menu"', $head);
         $this->assertMatchesRegularExpression('/id="admin-title".*app-live-pill/s', $head);
         $this->assertStringContainsString('dashboard/live?balance=1', stripslashes(html_entity_decode($head)));
+    }
+
+    public function test_a_manager_gets_abandoned_carts_in_the_fifth_place(): void
+    {
+        $html = $this->actingAs($this->user('manager'))->get('/admin')->assertOk()->getContent();
+        preg_match_all('/aria-label="([^"]+)"/', $this->between($html, '<nav class="app-tabs"', '</nav>'), $m);
+        array_shift($m[1]);
+
+        $this->assertSame(['Orders', 'Products', 'Home', 'Customers', 'Abandoned carts'], $m[1]);
     }
 
     public function test_other_pages_have_no_live_count(): void

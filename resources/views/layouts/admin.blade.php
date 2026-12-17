@@ -251,11 +251,16 @@
             ['products.index', 'Products', 'M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9', ['products', 'categories', 'collections']],
             ['dashboard', 'Home', 'M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25', ['dashboard']],
             ['customers.index', 'Customers', 'M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z', ['customers']],
-            // Desktop only (owner, 2026-12-17: "move the home icon in the middle"):
-            // a fifth tab, so Home sits in the middle there too. A phone shows
-            // Notifications in that place instead.
-            ['abandoned.index', 'Abandoned carts', 'M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z', ['abandoned'], 'desktop'],
-        ])->filter(fn ($t) => \App\Support\AdminNav::allowed(auth()->user(), $t[0]))->values()->all();
+            // Fifth tab, so Home sits in the middle (owner, 2026-12-17). Ads for
+            // whoever may use it (owner, 2026-12-18); anyone else gets Abandoned
+            // carts there. Notifications is the bell in the header.
+            ['ads.index', 'Ads', 'M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 110-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.657.38c-.551.318-1.26.117-1.527-.461a20.845 20.845 0 01-1.44-4.282m3.102.069a18.03 18.03 0 01-.59-4.59c0-1.586.205-3.124.59-4.59m0 9.18a23.848 23.848 0 018.835 2.535M10.34 6.66a23.847 23.847 0 008.835-2.535m0 0A23.74 23.74 0 0018.795 3m.38 1.125a23.91 23.91 0 011.014 5.395m-1.014 8.855c-.118.38-.245.754-.38 1.125m.38-1.125a23.91 23.91 0 001.014-5.395m0-3.46c.495.413.811 1.035.811 1.73 0 .695-.316 1.317-.811 1.73m0-3.46a24.347 24.347 0 010 3.46', ['ads']],
+            ['abandoned.index', 'Abandoned carts', 'M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z', ['abandoned']],
+        ])->filter(fn ($t) => \App\Support\AdminNav::allowed(auth()->user(), $t[0]))->values();
+        if ($appTabs->contains(fn ($t) => $t[0] === 'ads.index')) {
+            $appTabs = $appTabs->reject(fn ($t) => $t[0] === 'abandoned.index')->values();
+        }
+        $appTabs = $appTabs->all();
         $appTabIndex = collect($appTabs)->search(fn ($t) => collect($t[3])
             ->contains(fn ($p) => request()->routeIs('admin.'.$p, 'admin.'.$p.'.*')));
         $appTabIndex = $appTabIndex === false ? -1 : $appTabIndex;

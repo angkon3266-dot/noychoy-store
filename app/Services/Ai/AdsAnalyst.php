@@ -1,0 +1,222 @@
+<?php
+
+namespace App\Services\Ai;
+
+use App\Services\Meta\MetaAdsManager;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+/**
+ * "Ask AI" on the Ads page (owner, 2026-12-18). Sends the page's own numbers —
+ * ad names and figures, never a customer — to the OpenAI key the shop
+ * assistant already uses, and gets back a short read of the account plus a
+ * ranked list of moves. A move that names one of this account's ads, ad sets
+ * or campaigns comes back with its button, but the owner still confirms it:
+ * the model never changes anything by itself.
+ */
+class AdsAnalyst
+{
+    public const CACHE_KEY = 'ads.ai.last';
+
+    protected const ENDPOINT = 'https://api.openai.com/v1/chat/completions';
+
+    public function enabled(): bool
+    {
+        return filled(config('services.openai.key'));
+    }
+
+    public static function last(): ?array
+    {
+        $last = Cache::get(self::CACHE_KEY);
+
+        return is_array($last) ? $last : null;
+    }
+
+    /**
+     * @param  array  $report  AdsAdvisor::report()
+     * @return array{ok: bool, error?: string, summary?: string, actions?: array, at?: string}
+     */
+    public function analyse(array $report, string $period, ?string $question = null): array
+    {
+        if (! $this->enabled()) {
+            return ['ok' => false, 'error' => 'No OpenAI key is set (Settings → System config → OpenAI).'];
+        }
+
+        $model = (string) (config('services.openai.ads_model') ?: config('services.openai.model') ?: 'gpt-5-mini');
+        $body = [
+            'model' => $model,
+            'messages' => [
+                ['role' => 'system', 'content' => $this->system()],
+                ['role' => 'user', 'content' => "Period: {$period}\n"
+                    .($question ? 'The owner asks: '.Str::limit(trim($question), 500)."\n" : "Give the owner your read of the account and what to do next.\n")
+                    ."Data (JSON):\n".json_encode($this->context($report), JSON_UNESCAPED_UNICODE)],
+            ],
+            'response_format' => ['type' => 'json_object'],
+            'max_completion_tokens' => 4000,
+        ];
+        if (Str::startsWith($model, ['gpt-5', 'o1', 'o3', 'o4'])) {
+            $body['reasoning_effort'] = config('services.openai.ads_reasoning_effort', 'medium');
+        }
+
+        try {
+            $res = Http::withToken((string) config('services.openai.key'))
+                ->acceptJson()->timeout(120)
+                ->post(self::ENDPOINT, $body);
+        } catch (\Throwable $e) {
+            Log::error('[ads-ai] OpenAI unreachable', ['error' => $e::class]);
+
+            return ['ok' => false, 'error' => 'OpenAI could not be reached. Try again in a minute.'];
+        }
+        if (! $res->successful()) {
+            Log::error('[ads-ai] OpenAI error', ['status' => $res->status(), 'code' => $res->json('error.code')]);
+
+            return ['ok' => false, 'error' => match ($res->status()) {
+                401 => 'OpenAI rejected the API key.',
+                429 => 'OpenAI\'s rate limit or quota is reached.',
+                default => 'OpenAI returned an error ('.$res->status().').',
+            }];
+        }
+
+        $json = json_decode((string) $res->json('choices.0.message.content'), true);
+        if (! is_array($json) || ! is_string($json['summary'] ?? null)) {
+            return ['ok' => false, 'error' => 'The answer came back in a shape the page can\'t read. Try again.'];
+        }
+
+        $result = [
+            'ok' => true,
+            'summary' => Str::limit(trim($json['summary']), 2000),
+            'actions' => $this->actions((array) ($json['actions'] ?? []), $report),
+            'question' => $question ? Str::limit(trim($question), 500) : null,
+            'period' => $period,
+            'model' => $model,
+            'at' => now()->toIso8601String(),
+        ];
+        Cache::put(self::CACHE_KEY, $result, now()->addDays(7));
+
+        return $result;
+    }
+
+    protected function system(): string
+    {
+        return <<<'TXT'
+You are a senior Meta (Facebook/Instagram) ads strategist advising the owner of NoyChoy, a jewellery shop in Bangladesh that sells cash on delivery. Prices are in taka (৳).
+
+How this business works, which Ads Manager does not show:
+- An order is not a sale until the courier delivers it. Some buyers refuse the parcel; refused orders earn nothing and still cost courier fees.
+- "orders" are real orders on the website that carried the ad's tag; "delivered" and "refused" are what happened to them; "open" are still on the way.
+- "meta_purchases" is Meta's own count, which includes people who only saw an ad. Trust the shop's orders over Meta's count.
+- "breakeven_cpo" is the most one order can cost in ads before it loses money (profit of a delivered order × delivery rate). "target_cpo" is a comfortable cost per order.
+- "roas" is expected revenue (delivered + open orders likely to be delivered) per taka spent.
+
+Rules:
+- Use only the numbers given. Never invent a figure. If the data is too thin to judge (few orders, little spend), say so.
+- Be concrete: name the ad, ad set or campaign and quote its numbers.
+- Budget advice: change budgets by 20–30% at a time, never more than double.
+- Think about creative fatigue (frequency), hooks (CTR), audiences (age/gender, placements), refusals, the hours buyers order, and how spend is split between winners and losers.
+- Write plain, short English a busy shop owner can act on. No jargon without a few words explaining it.
+
+Reply with JSON only:
+{
+  "summary": "3–6 sentences: how the ads are doing and the single most important thing to do",
+  "actions": [
+    {
+      "title": "short imperative, e.g. Pause the Pink bridal video",
+      "why": "1–2 sentences with the numbers",
+      "priority": "high" | "medium" | "low",
+      "kind": "pause" | "resume" | "budget" | "creative" | "audience" | "other",
+      "target_type": "ad" | "adset" | "campaign" | null,
+      "target_id": "the id from the data, or null",
+      "daily_budget": number or null   // only for kind=budget: the new daily budget in taka
+    }
+  ]
+}
+Give 3 to 7 actions, most important first.
+TXT;
+    }
+
+    /** The page's numbers, trimmed to what a strategist needs. */
+    protected function context(array $r): array
+    {
+        $num = fn ($a) => collect($a)->only(['spend', 'impressions', 'reach', 'frequency', 'ctr', 'cpm', 'add_to_cart', 'checkouts', 'meta_purchases', 'orders', 'delivered', 'refused', 'open', 'refused_pct', 'cost_per_order', 'roas', 'profit_after_ads'])
+            ->reject(fn ($v) => $v === null)->all();
+
+        $campaigns = [];
+        foreach ($r['campaigns'] as $c) {
+            $campaigns[] = ['id' => $c['id'], 'name' => $c['name'], 'status' => $c['effective_status'], 'daily_budget' => $c['daily_budget'] ?? null]
+                + $num($c)
+                + ['adsets' => collect($c['adsets'])->map(fn ($s) => ['id' => $s['id'], 'name' => $s['name'], 'status' => $s['effective_status'], 'daily_budget' => $s['daily_budget'] ?? null]
+                    + $num($s)
+                    + ['ads' => collect($s['ads'])->take(12)->map(fn ($a) => ['id' => $a['id'], 'name' => $a['name'], 'status' => $a['effective_status']] + $num($a))->values()->all()])
+                    ->values()->all()];
+        }
+
+        return [
+            'account' => $r['account'] ? collect($r['account'])->only(['name', 'currency', 'status', 'owed', 'spend_cap'])->all() : null,
+            'economics' => $r['economics'],
+            'totals' => $num($r['totals']),
+            'campaigns' => $campaigns,
+            'older_ads_still_bringing_orders' => collect($r['older'])->take(8)->map(fn ($a) => ['name' => $a['name']] + $num($a))->values()->all(),
+            'daily' => collect($r['trend'])->take(-30)->values()->all(),
+            'ad_orders_by_hour_last_30_days' => $r['hours'],
+            'audience_age_gender' => collect($r['breakdowns']['audience'] ?? [])->take(14)->values()->all(),
+            'placements' => collect($r['breakdowns']['placements'] ?? [])->take(10)->values()->all(),
+            'rule_based_suggestions_already_shown' => collect($r['suggestions'])->map(fn ($s) => $s['title'])->values()->all(),
+        ];
+    }
+
+    /**
+     * Keep the model's moves, and give a button only to a pause, resume or
+     * budget change that names something actually in this account.
+     */
+    protected function actions(array $raw, array $report): array
+    {
+        $known = [];
+        foreach ($report['campaigns'] as $c) {
+            $known['campaign'][$c['id']] = $c;
+            foreach ($c['adsets'] as $s) {
+                $known['adset'][$s['id']] = $s;
+                foreach ($s['ads'] as $a) {
+                    $known['ad'][$a['id']] = $a;
+                }
+            }
+        }
+        foreach ($report['quiet'] as $c) {
+            $known['campaign'][$c['id']] = $c;
+        }
+
+        $out = [];
+        foreach (array_slice($raw, 0, 8) as $a) {
+            if (! is_array($a) || ! is_string($a['title'] ?? null)) {
+                continue;
+            }
+            $kind = (string) ($a['kind'] ?? 'other');
+            $type = (string) ($a['target_type'] ?? '');
+            $id = (string) ($a['target_id'] ?? '');
+            $target = $known[$type][$id] ?? null;
+
+            $button = null;
+            if ($target && in_array($kind, ['pause', 'resume'], true)) {
+                $button = ['kind' => 'status', 'type' => $type, 'id' => $id, 'name' => $target['name'],
+                    'status' => $kind === 'pause' ? 'PAUSED' : 'ACTIVE', 'label' => $kind === 'pause' ? 'Pause' : 'Switch on'];
+            } elseif ($target && $kind === 'budget' && $type !== 'ad' && ($target['daily_budget'] ?? 0) > 0 && is_numeric($a['daily_budget'] ?? null)) {
+                $new = (float) round((float) $a['daily_budget']);
+                if ($new >= MetaAdsManager::MIN_DAILY && $new <= $target['daily_budget'] * MetaAdsManager::MAX_STEP) {
+                    $button = ['kind' => 'budget', 'type' => $type, 'id' => $id, 'name' => $target['name'], 'amount' => $new,
+                        'from' => $target['daily_budget'], 'label' => 'Set '.money($new).'/day'];
+                }
+            }
+
+            $out[] = [
+                'title' => Str::limit(trim($a['title']), 140),
+                'why' => Str::limit(trim((string) ($a['why'] ?? '')), 600),
+                'priority' => in_array($a['priority'] ?? null, ['high', 'medium', 'low'], true) ? $a['priority'] : 'medium',
+                'kind' => $kind,
+                'action' => $button,
+            ];
+        }
+
+        return $out;
+    }
+}

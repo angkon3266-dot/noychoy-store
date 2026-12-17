@@ -98,7 +98,21 @@ class GrowthInsights extends DashboardInsights
      */
     public function adReturns(DateRange $range): array
     {
-        return $this->remember('gr.ads.'.$range->cacheKey(), function () use ($range) {
+        $report = $this->adReport($range);
+        $report['more'] = max(0, count($report['rows']) - 15);
+        $report['rows'] = array_slice($report['rows'], 0, 15);
+
+        return $report;
+    }
+
+    /**
+     * Every ad's row for the window (the dashboard card shows the top 15; the
+     * Ads page shows them all), plus what an order is worth after ads: the
+     * break-even cost per order the Ads page judges each ad against.
+     */
+    public function adReport(DateRange $range): array
+    {
+        return $this->remember('gr.adrep.'.$range->cacheKey(), function () use ($range) {
             $spendQuery = AdSpendDay::query();
             if (! $range->isAllTime()) {
                 $spendQuery->whereDate('date', '>=', $range->start->toDateString())
@@ -211,15 +225,48 @@ class GrowthInsights extends DashboardInsights
             $totals = $this->finishAdRow($t, ['ad_name' => 'All ads', 'campaign_name' => null], null, $rate);
 
             return [
-                'rows' => array_slice($out, 0, 15),
-                'more' => max(0, count($out) - 15),
+                'rows' => $out,
                 'totals' => $totals,
+                'economics' => $this->adEconomics($totals, $rate),
                 'has_spend' => AdSpendDay::query()->exists(),
                 'sync' => MetaAdSpendSync::lastState(),
                 'delivery_rate' => $rate === null ? null : round($rate * 100, 1),
                 'unmatched_orders' => $unmatched,
             ];
         }, $this->ttlFor($range, live: true));
+    }
+
+    /**
+     * What one ad order can cost before it loses money: the gross profit of a
+     * delivered order times the share of orders that get delivered. Judged
+     * on the ads' own delivered orders when there are enough, else on every
+     * delivered order of the last 120 days.
+     */
+    protected function adEconomics(array $totals, ?float $rate): array
+    {
+        $perDelivered = $totals['delivered'] >= self::MIN_RESOLVED && $totals['gross_profit'] > 0
+            ? $totals['gross_profit'] / $totals['delivered']
+            : null;
+        if ($perDelivered === null) {
+            $shop = OrderItem::query()
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->where('orders.status', 'delivered')
+                ->where('orders.created_at', '>=', now()->subDays(120))
+                ->selectRaw('COUNT(DISTINCT orders.id) as n, COALESCE(SUM(order_items.subtotal), 0) as revenue, COALESCE(SUM('.self::LINE_COST.'), 0) as cost')
+                ->first();
+            $perDelivered = $shop && (int) $shop->n >= self::MIN_RESOLVED
+                ? ((float) $shop->revenue - (float) $shop->cost) / (int) $shop->n
+                : null;
+        }
+        $breakeven = $perDelivered === null ? null : round($perDelivered * ($rate ?? 1));
+
+        return [
+            'profit_per_delivered' => $perDelivered === null ? null : round($perDelivered),
+            'delivery_rate' => $rate === null ? null : round($rate * 100, 1),
+            'breakeven_cpo' => $breakeven,
+            // A comfortable cost per order: room for returns' courier fees.
+            'target_cpo' => $breakeven === null ? null : round($breakeven * 0.7),
+        ];
     }
 
     protected static function blankAdRow(string $adId): array
@@ -253,6 +300,7 @@ class GrowthInsights extends DashboardInsights
             'open' => (int) $r['open'],
             'open_revenue' => round($r['open_revenue'], 2),
             'gross_profit' => round($r['gross_profit'], 2),
+            'expected_revenue' => round($expectedRevenue, 2),
             'refused_pct' => $resolved >= self::MIN_RESOLVED ? self::share($r['refused'], $resolved) : null,
             'cost_per_order' => $r['orders'] > 0 && $spend > 0 ? round($spend / $r['orders']) : null,
             'cost_per_delivered' => $r['delivered'] > 0 && $spend > 0 ? round($spend / $r['delivered']) : null,
