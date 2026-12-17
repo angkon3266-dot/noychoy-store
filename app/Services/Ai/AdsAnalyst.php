@@ -22,6 +22,9 @@ class AdsAnalyst
 
     protected const ENDPOINT = 'https://api.openai.com/v1/chat/completions';
 
+    /** Tried in turn after the configured one, when OpenAI says a model is gone. */
+    public const MODELS = ['gpt-5.4-mini', 'gpt-5.5', 'gpt-4.1-mini'];
+
     public function enabled(): bool
     {
         return filled(config('services.openai.key'));
@@ -44,37 +47,48 @@ class AdsAnalyst
             return ['ok' => false, 'error' => 'No OpenAI key is set (Settings → System config → OpenAI).'];
         }
 
-        $model = (string) (config('services.openai.ads_model') ?: config('services.openai.model') ?: 'gpt-5-mini');
-        $body = [
-            'model' => $model,
-            'messages' => [
-                ['role' => 'system', 'content' => $this->system()],
-                ['role' => 'user', 'content' => "Period: {$period}\n"
-                    .($question ? 'The owner asks: '.Str::limit(trim($question), 500)."\n" : "Give the owner your read of the account and what to do next.\n")
-                    ."Data (JSON):\n".json_encode($this->context($report), JSON_UNESCAPED_UNICODE)],
-            ],
-            'response_format' => ['type' => 'json_object'],
-            'max_completion_tokens' => 4000,
+        $messages = [
+            ['role' => 'system', 'content' => $this->system()],
+            ['role' => 'user', 'content' => "Period: {$period}\n"
+                .($question ? 'The owner asks: '.Str::limit(trim($question), 500)."\n" : "Give the owner your read of the account and what to do next.\n")
+                ."Data (JSON):\n".json_encode($this->context($report), JSON_UNESCAPED_UNICODE)],
         ];
-        if (Str::startsWith($model, ['gpt-5', 'o1', 'o3', 'o4'])) {
-            $body['reasoning_effort'] = config('services.openai.ads_reasoning_effort', 'medium');
-        }
+        $models = array_values(array_unique(array_filter([(string) config('services.openai.ads_model'), ...self::MODELS])));
 
-        try {
-            $res = Http::withToken((string) config('services.openai.key'))
-                ->acceptJson()->timeout(120)
-                ->post(self::ENDPOINT, $body);
-        } catch (\Throwable $e) {
-            Log::error('[ads-ai] OpenAI unreachable', ['error' => $e::class]);
+        foreach ($models as $model) {
+            $body = [
+                'model' => $model,
+                'messages' => $messages,
+                'response_format' => ['type' => 'json_object'],
+                'max_completion_tokens' => 4000,
+            ];
+            if (Str::startsWith($model, ['gpt-5', 'o1', 'o3', 'o4'])) {
+                $body['reasoning_effort'] = config('services.openai.ads_reasoning_effort', 'medium');
+            }
 
-            return ['ok' => false, 'error' => 'OpenAI could not be reached. Try again in a minute.'];
+            try {
+                $res = Http::withToken((string) config('services.openai.key'))
+                    ->acceptJson()->timeout(120)
+                    ->post(self::ENDPOINT, $body);
+            } catch (\Throwable $e) {
+                Log::error('[ads-ai] OpenAI unreachable', ['error' => $e::class]);
+
+                return ['ok' => false, 'error' => 'OpenAI could not be reached. Try again in a minute.'];
+            }
+            if ($res->status() === 404 && $res->json('error.code') === 'model_not_found') {
+                Log::error('[ads-ai] model retired, trying the next', ['model' => $model]);
+
+                continue;
+            }
+            break;
         }
         if (! $res->successful()) {
-            Log::error('[ads-ai] OpenAI error', ['status' => $res->status(), 'code' => $res->json('error.code')]);
+            Log::error('[ads-ai] OpenAI error', ['status' => $res->status(), 'code' => $res->json('error.code'), 'model' => $model]);
 
             return ['ok' => false, 'error' => match ($res->status()) {
                 401 => 'OpenAI rejected the API key.',
                 429 => 'OpenAI\'s rate limit or quota is reached.',
+                404 => 'None of the AI models this page knows is offered on the OpenAI key any more.',
                 default => 'OpenAI returned an error ('.$res->status().').',
             }];
         }

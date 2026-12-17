@@ -66,6 +66,9 @@ class AdsPageTest extends TestCase
         $this->sent[] = $r;
         $url = $r->url();
 
+        if (str_contains($url, 'api.openai.com') && $r['model'] === 'gpt-retired') {
+            return Http::response(['error' => ['code' => 'model_not_found', 'message' => 'The model does not exist']], 404);
+        }
         if (str_contains($url, 'api.openai.com')) {
             return Http::response(['choices' => [['message' => ['content' => json_encode([
                 'summary' => 'The Winner reel carries the account. The Burner photo has spent ৳3,000 without an order.',
@@ -277,6 +280,17 @@ class AdsPageTest extends TestCase
         $html = $this->get('/admin/ads')->assertOk()->getContent();
         $this->assertStringContainsString('The Winner reel carries the account.', $html);
         $this->assertStringContainsString('Pause the Burner photo', $html);
+    }
+
+    public function test_a_retired_model_falls_through_to_the_next(): void
+    {
+        config(['services.openai.key' => 'sk-test', 'services.openai.ads_model' => 'gpt-retired']);
+
+        $this->actingAs($this->admin())->post('/admin/ads/ai?period=7d')->assertSessionHas('success');
+
+        $models = collect($this->sent)->filter(fn (Request $r) => str_contains($r->url(), 'openai'))->map(fn (Request $r) => $r['model'])->values()->all();
+        $this->assertSame(['gpt-retired', 'gpt-5.4-mini'], $models);
+        $this->assertSame('gpt-5.4-mini', AdsAnalyst::last()['model']);
     }
 
     public function test_the_page_still_shows_from_the_sync_when_meta_is_down(): void

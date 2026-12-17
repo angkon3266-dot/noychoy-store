@@ -65,6 +65,10 @@ return [
         'junk_limit' => (int) env('AI_ASSISTANT_JUNK_LIMIT', 3),
         'key' => env('OPENAI_API_KEY'),
         'model' => env('OPENAI_MODEL', 'gpt-5-mini'),
+        // Admin → Ads "AI read". Its own setting: gpt-5-mini was retired on the
+        // shop's key by 2026-12-17 (404 model_not_found), so the page falls
+        // back through AdsAnalyst::MODELS when the named model is gone.
+        'ads_model' => env('OPENAI_ADS_MODEL', 'gpt-5.4-mini'),
         'reasoning_effort' => env('OPENAI_REASONING_EFFORT', 'low'),
         'greeting' => null,
         'instructions' => null,
