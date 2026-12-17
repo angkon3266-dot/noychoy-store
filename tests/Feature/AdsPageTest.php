@@ -36,6 +36,8 @@ class AdsPageTest extends TestCase
 
     protected bool $postFails = false;
 
+    protected int $openAiBusy = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -66,6 +68,9 @@ class AdsPageTest extends TestCase
         $this->sent[] = $r;
         $url = $r->url();
 
+        if (str_contains($url, 'api.openai.com') && $this->openAiBusy-- > 0) {
+            return Http::response(['error' => ['code' => 'server_is_overloaded']], 503);
+        }
         if (str_contains($url, 'api.openai.com') && $r['model'] === 'gpt-retired') {
             return Http::response(['error' => ['code' => 'model_not_found', 'message' => 'The model does not exist']], 404);
         }
@@ -280,6 +285,14 @@ class AdsPageTest extends TestCase
         $html = $this->get('/admin/ads')->assertOk()->getContent();
         $this->assertStringContainsString('The Winner reel carries the account.', $html);
         $this->assertStringContainsString('Pause the Burner photo', $html);
+    }
+
+    public function test_an_overloaded_openai_is_tried_once_more(): void
+    {
+        config(['services.openai.key' => 'sk-test']);
+        $this->openAiBusy = 1;
+
+        $this->actingAs($this->admin())->post('/admin/ads/ai?period=7d')->assertSessionHas('success');
     }
 
     public function test_a_retired_model_falls_through_to_the_next(): void

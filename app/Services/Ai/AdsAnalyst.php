@@ -3,6 +3,7 @@
 namespace App\Services\Ai;
 
 use App\Services\Meta\MetaAdsManager;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -72,6 +73,8 @@ class AdsAnalyst
             try {
                 $res = Http::withToken((string) config('services.openai.key'))
                     ->acceptJson()->timeout(120)
+                    // OpenAI answers 503 server_is_overloaded now and then: one more try.
+                    ->retry(2, 3000, fn ($e) => $e instanceof RequestException && $e->response->status() >= 500, throw: false)
                     ->post(self::ENDPOINT, $body);
             } catch (\Throwable $e) {
                 Log::error('[ads-ai] OpenAI unreachable', ['error' => $e::class]);
