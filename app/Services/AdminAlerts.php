@@ -462,9 +462,16 @@ class AdminAlerts
             } elseif (($redis['last_outage']['to'] ?? 0) >= now()->subDay()->getTimestamp()) {
                 $o = $redis['last_outage'];
                 $tz = config('store.timezone') ?: config('app.timezone');
+                $from = Carbon::createFromTimestamp($o['from'])->tz($tz);
+                $to = Carbon::createFromTimestamp($o['to'])->tz($tz);
+                // An outage that ran past midnight names both days: "5 Dec
+                // 05:05–19:30" read as fourteen hours when it was sixteen days.
+                $span = $from->isSameDay($to)
+                    ? $from->format('j M H:i').'–'.$to->format('H:i')
+                    : $from->format('j M H:i').' – '.$to->format('j M H:i');
                 $out[] = $this->alert(
                     'integration.redis.recovered.'.$o['to'], 'money', 'info',
-                    'Redis was down '.Carbon::createFromTimestamp($o['from'])->tz($tz)->format('j M H:i').'–'.Carbon::createFromTimestamp($o['to'])->tz($tz)->format('H:i').'; the shop stayed open',
+                    'Redis was down '.$span.'; the shop stayed open',
                     'The site ran on the database meanwhile and moved back by itself. If this keeps happening, show Hostnin the time. Reason: '.($o['reason'] ?? 'unknown').'.',
                     null, Carbon::createFromTimestamp($o['to']),
                 );

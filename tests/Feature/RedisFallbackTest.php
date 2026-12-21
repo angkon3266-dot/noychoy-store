@@ -118,6 +118,22 @@ class RedisFallbackTest extends TestCase
         $this->assertStringContainsString('the shop stayed open', $titles);
     }
 
+    public function test_an_outage_that_ran_for_days_names_both_days(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-04 23:05:00', 'UTC'));
+        $this->answer = 'no answer: No such file or directory';
+        RedisHealth::apply();
+        config(['cache.default' => 'array', 'store.timezone' => 'Asia/Dhaka']);
+
+        $this->answer = null;
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-21 13:30:00', 'UTC'));
+        RedisHealth::check();
+        cache()->forget('admin.alerts.v1');
+
+        $titles = app(AdminAlerts::class)->all()->pluck('title')->implode(' | ');
+        $this->assertStringContainsString('Redis was down 5 Dec 05:05 – 21 Dec 19:30; the shop stayed open', $titles);
+    }
+
     public function test_nothing_is_checked_when_redis_is_not_in_use(): void
     {
         config(['cache.default' => 'database', 'session.driver' => 'database']);
