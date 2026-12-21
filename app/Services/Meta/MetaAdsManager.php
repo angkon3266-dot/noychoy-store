@@ -311,7 +311,7 @@ class MetaAdsManager
         return $obj;
     }
 
-    protected function pages(string $path, array $params, int $max): array
+    public function pages(string $path, array $params, int $max): array
     {
         $out = [];
         $params['limit'] ??= 200;
@@ -329,7 +329,7 @@ class MetaAdsManager
     }
 
     /** The window as Meta reads it — dates in the ad account's own day. */
-    protected function window(DateRange $range): array
+    public function window(DateRange $range): array
     {
         if ($range->isAllTime()) {
             return ['date_preset' => 'maximum'];
@@ -342,7 +342,7 @@ class MetaAdsManager
         ])];
     }
 
-    protected function ttl(DateRange $range): int
+    public function ttl(DateRange $range): int
     {
         return $range->isAllTime() || $range->end->isFuture() || $range->end->isToday() ? 600 : 3600;
     }
