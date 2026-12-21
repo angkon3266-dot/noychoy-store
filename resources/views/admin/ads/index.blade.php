@@ -36,6 +36,8 @@
     @media (prefers-reduced-motion: reduce) { .ads-switch, .ads-switch span { transition: none; } }
 </style>
 
+@include('admin.ads._tabs')
+
 @if($errors->any())<div class="mb-4 rounded-md bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 text-sm">{{ $errors->first() }}</div>@endif
 
 @if(! $r['account_id'])

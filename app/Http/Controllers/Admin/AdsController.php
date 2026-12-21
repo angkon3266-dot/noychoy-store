@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AdAction;
 use App\Services\Ai\AdsAnalyst;
 use App\Services\Meta\AdsAdvisor;
+use App\Services\Meta\AdsAnalysis;
 use App\Services\Meta\MetaAdsManager;
 use App\Support\DateRange;
 use Illuminate\Http\RedirectResponse;
@@ -35,6 +36,24 @@ class AdsController extends Controller
             'ai' => AdsAnalyst::last(),
             'aiEnabled' => app(AdsAnalyst::class)->enabled(),
             'log' => AdAction::query()->with('user:id,name')->latest()->limit(12)->get(),
+        ]);
+    }
+
+    /**
+     * Ads → Analysis (owner, 2026-12-21): every cut of the account Meta will
+     * give, next to the real orders, to review before adjusting.
+     */
+    public function analysis(Request $request, AdsAnalysis $analysis, MetaAdsManager $ads): View
+    {
+        $range = DateRange::fromRequest($request, '30d');
+        if ($request->boolean('refresh')) {
+            $ads->forget();
+            $analysis->forget();
+        }
+
+        return view('admin.ads.analysis', [
+            'range' => $range,
+            'a' => $analysis->report($range),
         ]);
     }
 

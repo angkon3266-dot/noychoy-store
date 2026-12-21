@@ -150,6 +150,7 @@ class AdminNav
         ['customers.import', 'Import customers', 'Customers', 'csv upload'],
         ['messages', 'Contact messages', 'Customers', 'inbox contact form email'],
         ['offers.spin-report', 'Spin wheel report', 'Marketing', 'spin win prizes discount report'],
+        ['ads.analysis', 'Meta ads analysis', 'Marketing', 'facebook ads analysis audience age gender region placement funnel creative fatigue hook'],
         ['meta.connection', 'Meta connection', 'Marketing', 'facebook login oauth token connect authorize'],
         ['meta.index', 'Meta catalogue', 'Marketing', 'facebook instagram catalog products sync'],
         ['meta.tracking', 'Meta Pixel & tracking', 'Marketing', 'facebook pixel capi conversions events'],

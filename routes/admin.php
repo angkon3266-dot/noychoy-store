@@ -335,6 +335,7 @@ Route::middleware('admin')->group(function () {
     // Meta ads (owner, 2026-12-18): numbers, suggestions, AI read, on/off and
     // budgets. Admin-only: no preset role lists the `ads` section.
     Route::get('ads', [AdsController::class, 'index'])->name('ads.index');
+    Route::get('ads/analysis', [AdsController::class, 'analysis'])->name('ads.analysis');
     Route::post('ads/status', [AdsController::class, 'status'])->name('ads.status');
     Route::post('ads/budget', [AdsController::class, 'budget'])->name('ads.budget');
     Route::post('ads/ai', [AdsController::class, 'ai'])->name('ads.ai');
