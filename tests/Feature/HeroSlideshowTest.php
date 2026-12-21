@@ -281,6 +281,48 @@ class HeroSlideshowTest extends TestCase
         );
     }
 
+    /**
+     * 21 Dec 2026: a slide uploaded as a 2048px PNG was served as it came,
+     * 5.2 MB of a 6.1 MB homepage. An uploaded slide is now stored as WebP no
+     * wider than 1920px, with the smaller copies the page's srcset offers.
+     */
+    public function test_an_uploaded_slide_picture_is_stored_small_with_its_phone_sizes(): void
+    {
+        Storage::fake('public');
+        $file = UploadedFile::fake()->image('campaign.png', 2400, 1200);
+
+        $this->actingAs($this->admin())->post('/admin/appearance', $this->baseAppearancePayload() + [
+            'hero_slide_images' => [$file],
+        ]);
+
+        $path = (Setting::get('home_content', [])['hero_slides'] ?? [])[0]['image'] ?? '';
+
+        $this->assertStringStartsWith('hero/', $path);
+        $this->assertStringEndsWith('.webp', $path);
+        Storage::disk('public')->assertExists($path);
+        $this->assertSame(1920, getimagesizefromstring(Storage::disk('public')->get($path))[0]);
+        foreach ([450, 900, 1600] as $width) {
+            Storage::disk('public')->assertExists(str_replace('.webp', '@'.$width.'.webp', $path));
+        }
+    }
+
+    public function test_the_homepage_serves_the_capped_copy_of_a_slide_in_place_of_a_heavy_original(): void
+    {
+        Storage::fake('public');
+        $this->useCouture();
+        Storage::disk('public')->put('hero/big.png', UploadedFile::fake()->image('big.png', 2048, 2048)->getContent());
+        Setting::put('home_content', ['hero_slides' => [['image' => 'hero/big.png', 'link' => '/promo']]]);
+
+        // The copies are made by this command and on save, never during a
+        // page view. A slide that has none still gets its original.
+        $this->artisan('images:variants')->assertExitCode(0);
+
+        $this->get('/')->assertInertia(fn ($page) => $page
+            ->where('hero.slides.0.image', fn ($img) => str_ends_with((string) $img, 'hero/big@1600.webp'))
+            ->where('hero.slides.0.image900', fn ($img) => str_ends_with((string) $img, 'hero/big@900.webp'))
+            ->where('hero.slides.0.image450', fn ($img) => str_ends_with((string) $img, 'hero/big@450.webp')));
+    }
+
     public function test_any_saved_slide_replaces_the_auto_built_hero_entirely(): void
     {
         // Deliberately NOT featured: with no hero_image and no featured product

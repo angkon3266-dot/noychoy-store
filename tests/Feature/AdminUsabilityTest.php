@@ -150,6 +150,48 @@ class AdminUsabilityTest extends TestCase
         $this->assertStringContainsString('SMS is not sending', $titles);
     }
 
+    /**
+     * From 2 Nov to 21 Dec 2026 the gateway refused every text with
+     * "Insufficient Balance", and the bell called it "a gateway problem".
+     * It now names the cause, how many texts it cost and since when.
+     */
+    public function test_an_empty_sms_balance_is_named_as_the_reason(): void
+    {
+        Cache::flush();
+        config(['sms.enabled' => true, 'sms.base_url' => 'http://sms.test', 'sms.api_key' => 'k', 'sms.secret_key' => 's']);
+
+        SmsLog::create(['phone' => '01711111110', 'message' => 'ok', 'direction' => 'out', 'status' => 'ACCEPTD', 'provider_status' => '0']);
+        foreach (range(1, 2) as $i) {
+            SmsLog::create([
+                'phone' => '0171111111'.$i, 'message' => 'x', 'direction' => 'out', 'status' => 'REJECTD', 'provider_status' => '-4',
+                'response' => ['Status' => '-4', 'StatusDescription' => 'Insufficient Balance', 'Text' => 'REJECTD'],
+            ]);
+        }
+
+        $titles = app(AdminAlerts::class)->all()->pluck('title')->implode(' | ');
+
+        $this->assertStringContainsString('SMS balance is empty — 2 texts not sent since', $titles);
+        $this->assertStringNotContainsString('SMS failed in the last day', $titles);
+    }
+
+    public function test_a_failing_gateway_with_credit_is_still_called_a_gateway_problem(): void
+    {
+        Cache::flush();
+        config(['sms.enabled' => true, 'sms.base_url' => 'http://sms.test', 'sms.api_key' => 'k', 'sms.secret_key' => 's']);
+
+        foreach (range(1, 6) as $i) {
+            SmsLog::create([
+                'phone' => '0171111111'.$i, 'message' => 'x', 'direction' => 'out', 'status' => 'error',
+                'response' => ['error' => 'Connection timed out'],
+            ]);
+        }
+
+        $titles = app(AdminAlerts::class)->all()->pluck('title')->implode(' | ');
+
+        $this->assertStringContainsString('6 of 6 SMS failed in the last day', $titles);
+        $this->assertStringNotContainsString('SMS balance is empty', $titles);
+    }
+
     public function test_the_owner_is_told_when_orders_never_reached_the_courier(): void
     {
         Cache::flush();

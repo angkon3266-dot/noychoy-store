@@ -15,6 +15,14 @@ use Illuminate\Support\Str;
  */
 class HomePageData
 {
+    /**
+     * Widths of the copies kept beside every hero slide picture. The last one
+     * stands in for the original wherever the page would otherwise send it:
+     * a slide is at most half a desktop screen, so nothing wider is ever
+     * shown, and an original can be a multi-megabyte export.
+     */
+    public const HERO_WIDTHS = [450, 900, 1600];
+
     public static function make(
         Collection $featured,
         Collection $newArrivals,
@@ -378,7 +386,9 @@ class HomePageData
                 return [
                     'type' => $video ? 'video' : 'image',
                     'video' => $video ? self::heroVideo($video) : null,
-                    'image' => $image,
+                    // The capped copy when the original is wider than it
+                    // (a 2048px PNG weighed 5.2 MB here), else the original.
+                    'image' => $image ? (image_variant($image, 1600) ?: $image) : null,
                     'image900' => $image ? image_variant($image, 900) : null,
                     'image450' => $image ? image_variant($image, 450) : null,
                     'link' => filled($s['link'] ?? null) ? $s['link'] : null,

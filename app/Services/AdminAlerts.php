@@ -413,9 +413,32 @@ class AdminAlerts
                     ->orWhereNotIn('provider_status', ['0', '00'])
                 )->count();
 
-                // A few rejections are normal (dead numbers). Most of them
-                // failing is the gateway, not the customers.
-                if ($total >= 5 && $failed / max(1, $total) > 0.5) {
+                // The gateway's own words for the newest refusal. An empty
+                // balance is the owner's to fix in two minutes, and "a gateway
+                // problem" sent her looking in the wrong place: from 2 Nov to
+                // 21 Dec 2026 every text (927 of them) was refused for it.
+                $latest = \App\Models\SmsLog::latest('id')->first(['provider_status', 'response']);
+                $noBalance = $latest
+                    && ! in_array((string) $latest->provider_status, ['0', '00'], true)
+                    && preg_match('/insufficient|balance/i', (string) $latest->getRawOriginal('response'));
+
+                if ($noBalance && $total >= 1) {
+                    $lastSent = \App\Models\SmsLog::whereIn('provider_status', ['0', '00'])->max('id') ?? 0;
+                    $since = \App\Models\SmsLog::where('id', '>', $lastSent);
+                    $unsent = (clone $since)->count();
+                    $from = (clone $since)->min('created_at');
+                    $tz = config('store.timezone') ?: config('app.timezone');
+
+                    $out[] = $this->alert(
+                        $this->dailyKey('integration.sms.balance'), 'money', 'urgent',
+                        'SMS balance is empty — '.number_format($unsent).' text'.($unsent === 1 ? '' : 's').' not sent'
+                            .($from ? ' since '.Carbon::parse($from)->tz($tz)->format('j M') : ''),
+                        'The SMS account has run out of credit, so no customer gets an order confirmation or a review request. Top it up at the SMS provider and the texts start again by themselves.',
+                        route('admin.sms.index'), now(),
+                    );
+                } elseif ($total >= 5 && $failed / max(1, $total) > 0.5) {
+                    // A few rejections are normal (dead numbers). Most of them
+                    // failing is the gateway, not the customers.
                     $out[] = $this->alert(
                         $this->dailyKey('integration.sms.failing'), 'money', 'urgent',
                         $failed.' of '.$total.' SMS failed in the last day',
@@ -433,7 +456,7 @@ class AdminAlerts
                 $out[] = $this->alert(
                     $this->dailyKey('integration.redis.down'), 'money', 'urgent',
                     'Redis is down — the site is running on the database',
-                    'The shop is still open, a little slower. Restart Redis in cPanel → LiteSpeed Redis Cache Manager; the site moves back by itself. Reason: '.($redis['reason'] ?? 'unknown').'.',
+                    'The shop is still open and nothing is lost. Switch Redis on in the Hostnin dashboard (your hosting → Databases → Redis) and check REDIS_HOST matches the socket it shows; the site moves back by itself. Reason: '.($redis['reason'] ?? 'unknown').'.',
                     null, $redis['down_since'] ? Carbon::createFromTimestamp($redis['down_since']) : now(),
                 );
             } elseif (($redis['last_outage']['to'] ?? 0) >= now()->subDay()->getTimestamp()) {

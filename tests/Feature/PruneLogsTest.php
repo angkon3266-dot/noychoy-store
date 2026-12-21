@@ -39,6 +39,26 @@ class PruneLogsTest extends TestCase
         $this->assertEqualsCanonicalizing(['edge', 'fresh'], $remaining);
     }
 
+    /**
+     * The database cache only deletes an expired row when its key is read
+     * again; a visitor's rate-limit key never is. While the cache ran on the
+     * database (Redis off, Dec 2026) the table held nothing but expired rows.
+     */
+    public function test_it_clears_expired_rows_of_the_database_cache(): void
+    {
+        config(['retention.days' => []]);
+        DB::table('cache')->insert([
+            ['key' => 'gone', 'value' => 's:1:"a";', 'expiration' => now()->subHour()->getTimestamp()],
+            ['key' => 'live', 'value' => 's:1:"b";', 'expiration' => now()->addHour()->getTimestamp()],
+        ]);
+
+        $this->artisan('logs:prune --dry-run')->assertExitCode(0);
+        $this->assertSame(2, DB::table('cache')->count());
+
+        $this->artisan('logs:prune')->assertExitCode(0);
+        $this->assertSame(['live'], DB::table('cache')->pluck('key')->all());
+    }
+
     public function test_a_dry_run_changes_nothing(): void
     {
         config(['retention.days' => ['visits' => 30]]);

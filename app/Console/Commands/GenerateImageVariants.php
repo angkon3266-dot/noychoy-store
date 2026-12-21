@@ -59,8 +59,14 @@ class GenerateImageVariants extends Command
             ->merge(collect(home_content('hero_slides') ?? [])->pluck('image'))
             ->filter(fn ($p) => filled($p) && ! str_starts_with((string) $p, 'http'));
 
+        // Slides also get the phone size and the capped full size the homepage
+        // serves in place of the original (HomePageData::HERO_WIDTHS).
+        $heroWidths = array_unique([(int) $this->option('hero-width'), ...\App\Support\Storefront\HomePageData::HERO_WIDTHS]);
+
         foreach ($heroPaths as $path) {
-            $optimizer->variant($path, (int) $this->option('hero-width')) ? $made++ : $skipped++;
+            foreach ($heroWidths as $width) {
+                $optimizer->variant($path, $width) ? $made++ : $skipped++;
+            }
         }
 
         // "Shop by occasion" tiles. The home page asks for their 450 variant

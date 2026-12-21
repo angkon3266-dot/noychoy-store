@@ -33,6 +33,16 @@
         .label .item .qp { white-space: nowrap; text-align: right; font-weight: 600; }
         .label .note { margin-top: 1mm; font-style: italic; color: #333; }
         .label .tracking { margin-top: 1.5mm; padding-top: 1mm; border-top: 1px dotted #999; text-align: center; font-size: 9px; letter-spacing: 0.3px; }
+        /* Jewellery travels as "Fragile" (owner, 2026-12-21): every label ends
+           with the handling note, in Bangla because the rider reads Bangla. The
+           fonts are the ones already on the printing machine — Nirmala UI on
+           Windows, Noto Sans Bengali on Android, Kohinoor on a Mac — so the
+           sheet still depends on nothing downloaded. */
+        .label .fragile { margin-top: 1.5mm; padding: 1mm 1.5mm; border: 1.5px solid #d40000; border-radius: 3px;
+                          text-align: center; color: #d40000; font-weight: 700; font-size: 12px; line-height: 1.35;
+                          font-family: 'Noto Sans Bengali', 'Nirmala UI', 'Kohinoor Bangla', 'Bangla Sangam MN', 'Vrinda', Arial, sans-serif;
+                          -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .label .fragile .en { letter-spacing: 0.6px; }
 
         @media print {
             .toolbar { display: none; }
@@ -95,6 +105,8 @@
                 @if($order->notes)<div class="note">📝 {{ \Illuminate\Support\Str::limit($order->notes, 90) }}</div>@endif
 
                 <div class="tracking">Inv {{ $order->shipment->bookedInvoice() }} · {{ $order->shipment->tracking_code ?: $order->shipment->consignment_id }}</div>
+
+                <div class="fragile" lang="bn"><span class="en" lang="en">FRAGILE</span> · ভঙ্গুর — দয়া করে সাবধানে পরিবহন করুন</div>
             </div>
         @endforeach
     </div>

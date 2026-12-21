@@ -77,6 +77,10 @@ class PruneLogs extends Command
             $total += $deleted;
         }
 
+        if (! $only || $only === 'cache') {
+            $this->expiredCacheRows($dry, $chunk);
+        }
+
         $this->legacyLogFile($dry);
 
         $this->info($dry
@@ -84,6 +88,43 @@ class PruneLogs extends Command
             : "Done — {$total} row(s) removed.");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Expired rows of the database cache.
+     *
+     * Laravel's database store deletes an expired row only when that same key
+     * is read again, and a rate-limiter key for a visitor who never returns is
+     * never read again. While the cache runs on the database (the Redis
+     * fallback, since the host move of 5 Dec 2026) the table only grew: on
+     * 21 Dec 2026 all 15,626 of its rows were expired ones.
+     */
+    protected function expiredCacheRows(bool $dry, int $chunk): void
+    {
+        if (! Schema::hasTable('cache')) {
+            return;
+        }
+
+        $now = now()->getTimestamp();
+        $count = DB::table('cache')->where('expiration', '<', $now)->count();
+        if ($count === 0) {
+            $this->line('cache: no expired rows');
+
+            return;
+        }
+        if ($dry) {
+            $this->line("cache: would delete <fg=yellow>{$count}</> expired row(s)");
+
+            return;
+        }
+
+        $deleted = 0;
+        do {
+            $n = DB::table('cache')->where('expiration', '<', $now)->limit($chunk)->delete();
+            $deleted += $n;
+        } while ($n > 0);
+
+        $this->line("cache: deleted <fg=green>{$deleted}</> expired row(s)");
     }
 
     /**

@@ -163,6 +163,23 @@ class OrderLabelQueueTest extends TestCase
         $this->assertStringContainsString('TRK9009', $html);
     }
 
+    /**
+     * Jewellery is booked as "Fragile", so every label carries the handling
+     * note for the rider — in Bangla, under the tracking line (owner, 2026-12-21).
+     */
+    public function test_every_label_ends_with_the_fragile_note(): void
+    {
+        $this->withConsignment($this->order('booked', '41009', 'First Parcel'), '9010');
+        $this->withConsignment($this->order('booked', '41010', 'Second Parcel'), '9011');
+
+        $html = $this->actingAs($this->admin())->get('/admin/orders/labels')->assertOk()->getContent();
+
+        $this->assertSame(2, substr_count($html, 'ভঙ্গুর — দয়া করে সাবধানে পরিবহন করুন'));
+        $this->assertSame(2, substr_count($html, 'class="fragile"'));
+        // After the tracking line, so it is the last thing on the label.
+        $this->assertGreaterThan(strpos($html, 'TRK9010'), strrpos($html, 'class="fragile"'));
+    }
+
     public function test_explicitly_selected_non_booked_orders_are_skipped_with_a_note(): void
     {
         $booked = $this->withConsignment($this->order('booked', '41006', 'Awaiting Label'), '9004');

@@ -737,7 +737,7 @@ class AppearanceController extends Controller
         if ($request->hasFile('hero_slide_images')) {
             foreach ($request->file('hero_slide_images') as $file) {
                 if ($file && $file->isValid()) {
-                    $slides->push(['image' => $file->store('hero', 'public'), 'link' => '']);
+                    $slides->push(['image' => $this->storeHeroImage($file), 'link' => '']);
                 }
             }
         }
@@ -770,6 +770,15 @@ class AppearanceController extends Controller
         $home['hero_slides'] = $slides
             ->filter(fn ($s) => filled($s['image'] ?? null) || filled($s['video'] ?? null))
             ->values()->all();
+
+        // Every slide gets its phone, tablet and capped full-size copies now,
+        // whichever way its picture arrived (upload, media library, a product
+        // photo). The page only ever serves copies that already exist, so a
+        // slide without them sent every phone the original: on 21 Dec 2026
+        // one 5.2 MB PNG was 85% of the homepage's weight.
+        if (! $dryRun) {
+            $this->ensureHeroVariants($optimizer, $home['hero_slides']);
+        }
 
         // "Shop by occasion" tiles. Each row keeps its own image, resolved from
         // a device upload or a media-library pick via the shared media field;
@@ -863,6 +872,39 @@ class AppearanceController extends Controller
     }
 
     /**
+     * Store an uploaded hero picture the way product photos are stored: WebP,
+     * no wider than 1920px. A camera or design-tool export kept as it came is
+     * megabytes on the first screen of the shop. Anything GD would flatten or
+     * cannot read (an animated GIF, an SVG) is kept as uploaded.
+     */
+    protected function storeHeroImage(\Illuminate\Http\UploadedFile $file): string
+    {
+        if (! in_array((string) $file->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            return $file->store('hero', 'public');
+        }
+
+        return app(ImageOptimizer::class)->storeWebp($file, 'hero', 1920);
+    }
+
+    /**
+     * The smaller copies the homepage's srcset offers for each slide picture.
+     * Existing copies are found by name and left alone, and a picture already
+     * narrower than a size gets no copy of it, so saving twice costs nothing.
+     */
+    protected function ensureHeroVariants(ImageOptimizer $optimizer, array $slides): void
+    {
+        foreach ($slides as $slide) {
+            $path = (string) ($slide['image'] ?? '');
+            if ($path === '' || str_starts_with($path, 'http')) {
+                continue;
+            }
+            foreach (\App\Support\Storefront\HomePageData::HERO_WIDTHS as $width) {
+                $optimizer->variant($path, $width);
+            }
+        }
+    }
+
+    /**
      * A new picture for an existing hero slide, from the slide's own media
      * field (hero_slide_image_<i>): an upload, or a library/remote pick that
      * differs from the picture it already has. Null keeps the current one.
@@ -872,7 +914,7 @@ class AppearanceController extends Controller
         $field = 'hero_slide_image_'.$i;
         $file = $request->file($field);
         if ($file && $file->isValid() && str_starts_with((string) $file->getMimeType(), 'image/')) {
-            return $file->store('hero', 'public');
+            return $this->storeHeroImage($file);
         }
 
         $url = trim((string) $request->input($field.'_url', ''));
