@@ -5,9 +5,11 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Meta\AdOutcomes;
 use App\Services\Meta\AdsAnalysis;
 use App\Services\Meta\MetaAdSpendSync;
 use App\Services\Meta\MetaSettings;
+use App\Support\DateRange;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -15,8 +17,10 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /**
- * Ads → Analysis (2026-12-21): the whole ad account read in Graph batch
- * calls and cut every way, next to the real orders.
+ * Ads → Analysis (2026-12-21; rebuilt 2026-12-22): the ad account read in
+ * Graph batch calls and cut every way. Meta's purchases are the count; each
+ * figure has its twin after cancellations; the page narrows to one campaign,
+ * ad set or ad.
  */
 class AdsAnalysisTest extends TestCase
 {
@@ -64,8 +68,11 @@ class AdsAnalysisTest extends TestCase
                 ['id' => '402', 'name' => 'Burner photo', 'adset_id' => '301', 'campaign_id' => '201', 'status' => 'ACTIVE', 'effective_status' => 'ACTIVE'],
             ]]);
         }
-        if (str_contains($url, 'act_111/campaigns') || str_contains($url, 'act_111/adsets')) {
-            return Http::response(['data' => []]);
+        if (str_contains($url, 'act_111/campaigns')) {
+            return Http::response(['data' => [['id' => '201', 'name' => 'Sales', 'status' => 'ACTIVE', 'effective_status' => 'ACTIVE']]]);
+        }
+        if (str_contains($url, 'act_111/adsets')) {
+            return Http::response(['data' => [['id' => '301', 'name' => 'Set A', 'campaign_id' => '201', 'status' => 'ACTIVE', 'effective_status' => 'ACTIVE', 'daily_budget' => '300000']]]);
         }
         if (str_contains($url, 'act_111/insights')) {
             // The retry without the creative fields.
@@ -133,6 +140,11 @@ class AdsAnalysisTest extends TestCase
             ]],
         };
 
+        // Asked of one ad, Meta answers for that ad alone.
+        if (preg_match('#^(40\d)/#', $rel, $m)) {
+            $data = array_values(array_filter($data, fn ($row) => ! isset($row['ad_id']) || $row['ad_id'] === $m[1]));
+        }
+
         return ['code' => 200, 'body' => json_encode(['data' => $data])];
     }
 
@@ -175,7 +187,7 @@ class AdsAnalysisTest extends TestCase
         return $o;
     }
 
-    public function test_the_whole_account_is_read_in_two_batch_calls_and_every_section_shows(): void
+    public function test_the_whole_account_is_read_in_batch_calls_and_every_section_shows(): void
     {
         $this->adOrder('401', 'delivered', 2400, 'Dhaka', '01711000001');
         $this->adOrder('401', 'returned', 2000, 'Sylhet', '01711000002');
@@ -184,28 +196,32 @@ class AdsAnalysisTest extends TestCase
         $res = $this->actingAs($this->admin())->get(route('admin.ads.analysis', ['period' => '7d']));
 
         $res->assertOk()
-            ->assertSee('What the numbers say')
+            ->assertSee('All ads, last 7 days')          // the one top line
+            ->assertDontSee('What the numbers say')      // the detailed read is gone
+            ->assertDontSee('AI read')
+            ->assertSee('After cancellations')
             ->assertSee('Against the period before')
-            ->assertSee('From a view to a delivered parcel')
+            ->assertSee('From a view to an order that is kept')
             ->assertSee('Day by day')
-            ->assertSee('Who buys: age × gender')
-            ->assertSee('Where the ads showed')
-            ->assertSee('Hour of the day')
+            ->assertSee('Who, where and when')
             ->assertSee('Every ad, side by side')
             ->assertSee('Which ads are tiring')
             ->assertSee('Learning limited')
             ->assertSee('Women 25–65+', false)
-            ->assertSee('Where ad orders ship to')
+            ->assertSee('Where those orders ship to')
             ->assertSee('Winner reel')
             ->assertSee('Above average')
             ->assertSee('Bottom 20%')
-            ->assertSee('28%') // hook: 2,800 of 10,000 views watched 3 seconds
-            ->assertSee('25%') // hold: 700 of 2,800 stayed to a ThruPlay
+            ->assertSee('hook 28%') // 2,800 of 10,000 views watched 3 seconds
+            ->assertSee('hold 25%') // 700 of 2,800 stayed to a ThruPlay
             ->assertSee('Tiring')
-            ->assertSee('Sylhet');
+            ->assertSee('Sylhet')
+            // The floating bar: the picker and the date slider.
+            ->assertSee('Custom range')
+            ->assertSee('Show this range');
 
         $batches = collect($this->sent)->filter(fn ($r) => $r->method() === 'POST' && isset($r['batch']));
-        $this->assertCount(2, $batches, '15 reads go out as two Graph batch calls of up to eight');
+        $this->assertCount(2, $batches, 'the reads go out as two Graph batch calls of up to eight');
         $this->assertSame(15, $batches->sum(fn ($r) => count(json_decode($r['batch'], true))));
         $this->assertFalse(collect($this->sent)->contains(fn ($r) => $r->method() === 'POST' && ! isset($r['batch'])), 'reading never changes anything on Meta');
 
@@ -215,23 +231,116 @@ class AdsAnalysisTest extends TestCase
         $this->assertSame(0, collect(array_slice($this->sent, $before))->filter(fn ($r) => isset($r['batch']))->count());
     }
 
-    public function test_findings_name_the_cheap_and_overfed_groups_and_the_dead_placement(): void
+    public function test_metas_purchases_are_the_count_and_every_figure_has_its_twin_after_cancellations(): void
     {
-        $a = app(AdsAnalysis::class)->report(\App\Support\DateRange::preset('7d'));
-        $text = collect($a['findings'])->pluck('text')->implode("\n");
+        // Eight orders in the window, four through staff with no ad tag:
+        // four delivered, three cancelled or returned, one partly delivered.
+        foreach (['delivered', 'delivered', 'delivered', 'delivered', 'cancelled', 'cancelled', 'returned', 'partially_delivered'] as $i => $status) {
+            $o = $this->adOrder($i < 4 ? '401' : '', $status, 2000, 'Dhaka', '0171100010'.$i);
+            if ($i >= 4) {
+                $o->forceFill(['source' => 'manual', 'source_content' => null])->save();
+            }
+        }
 
-        $this->assertStringContainsString('Men 25-34 buy cheapest', $text);
-        $this->assertStringContainsString('Women 55-64 take 60% of the money for 18.8% of the purchases', $text);
-        $this->assertStringContainsString('Audience_network', $text);
-        $this->assertStringContainsString('without a purchase', $text);
-        $this->assertStringContainsString('learning limited', $text);
-        $this->assertStringContainsString('tiring this week', $text);
+        $a = app(AdsAnalysis::class)->report(DateRange::preset('7d'));
+        $t = $a['totals'];
 
-        // Funnel: clicks → landing → cart → checkout → purchase, VAT on the money.
+        // Meta's 16 purchases stand, whatever carried a tag here.
+        $this->assertSame(16, $t['purchases']);
+        $this->assertEquals(5750, $t['spend']);                       // 5,000 + 15% VAT
+        $this->assertEquals(round(5750 / 16), $t['cost_per_purchase']);
+        $this->assertEquals(round(32000 / 5750, 2), $t['roas']);
+        // Half of the shop's orders were kept, so half of Meta's are.
+        $this->assertSame(50.0, $t['kept_pct']);
+        $this->assertSame(8.0, $t['net_purchases']);
+        $this->assertEquals(round(5750 / 8), $t['net_cpp']);
+        $this->assertEquals(round(16000 / 5750, 2), $t['net_roas']);
+        $this->assertSame(['orders' => 8, 'delivered' => 4, 'refused' => 4, 'open' => 0], collect($a['kept'])->only(['orders', 'delivered', 'refused', 'open'])->all());
+
+        $this->assertStringContainsString('16 purchases at ৳359 each', $a['headline']);
+        $this->assertStringContainsString('After cancellations: about 8 kept at ৳719 each', $a['headline']);
+
+        // Tiles and the comparison carry both versions.
+        $cpp = collect($a['tiles'])->firstWhere('key', 'cpp');
+        $this->assertEquals([359, 719], [$cpp['a'], $cpp['net']['a']]);
+        $roas = collect($a['compare'])->firstWhere('key', 'roas');
+        $this->assertEquals([5.57, 2.78], [$roas['a'], $roas['net']['a']]);
+
+        // Every day of the chart has both, and the funnel ends on what is kept.
+        $day = collect($a['daily'])->firstWhere('date', '2026-12-20');
+        $this->assertSame([10, 5.0], [$day['purchases'], $day['net_purchases']]);
         $funnel = collect($a['funnel'])->keyBy('label');
         $this->assertSame(250, $funnel['Link clicks']['count']);
-        $this->assertSame(16, $funnel['Purchased (Meta)']['count']);
-        $this->assertEquals(round(5750 / 16), $funnel['Purchased (Meta)']['cost']);
+        $this->assertSame(16, $funnel['Purchased']['count']);
+        $this->assertEquals(8, $funnel['Kept after cancellations']['count']);
+
+        // The reel has too few tagged orders of its own, so it borrows the shop's share.
+        $reel = collect($a['ads'])->firstWhere('id', '401');
+        $this->assertSame([9, 4.5, 'borrowed'], [$reel['purchases'], $reel['net_purchases'], $reel['kept_basis']]);
+        $this->assertSame('Pause', collect($a['ads'])->firstWhere('id', '402')['verdict'][0], '৳3,450 spent and no purchase');
+
+        $this->assertArrayNotHasKey('findings', $a);
+    }
+
+    public function test_an_ad_with_enough_orders_of_its_own_is_judged_on_its_own_cancellations(): void
+    {
+        // The reel: six tagged orders, five of them cancelled. The shop as a
+        // whole keeps far more.
+        foreach (['delivered', 'cancelled', 'cancelled', 'cancelled', 'returned', 'cancelled'] as $i => $status) {
+            $this->adOrder('401', $status, 2000, 'Dhaka', '0171100020'.$i);
+        }
+        foreach (range(1, 14) as $i) {
+            $this->adOrder('', 'delivered', 2000, 'Dhaka', '017110003'.str_pad((string) $i, 2, '0', STR_PAD_LEFT))->forceFill(['source_content' => null])->save();
+        }
+
+        $a = app(AdsAnalysis::class)->report(DateRange::preset('7d'));
+        $reel = collect($a['ads'])->firstWhere('id', '401');
+
+        $this->assertSame('own', $reel['kept_basis']);
+        $this->assertSame(16.7, $reel['kept_pct']);
+        $this->assertSame(75.0, $a['totals']['kept_pct'], '15 of the shop\'s 20 orders were kept');
+        $this->assertSame('Watch', $reel['verdict'][0]);
+        $this->assertStringContainsString('cancelled', $reel['verdict'][1]);
+    }
+
+    public function test_the_page_narrows_to_one_campaign_ad_set_or_ad(): void
+    {
+        $admin = $this->admin();
+
+        $a = app(AdsAnalysis::class)->report(DateRange::preset('7d'), 'ad', '401');
+        $this->assertSame(['ad', '401', 'Winner reel'], [$a['scope']['type'], $a['scope']['id'], $a['scope']['name']]);
+        $this->assertSame(['Sales', 'Set A', 'Winner reel'], array_column($a['scope']['trail'], 'name'));
+        $this->assertSame(['401'], array_column($a['ads'], 'id'), 'only the ad itself is listed');
+        $this->assertStringStartsWith('“Winner reel”, last 7 days', $a['headline']);
+        // The picker still offers everything, so the view can be changed from anywhere.
+        $this->assertSame(['401', '402'], collect($a['picker']['ads'])->pluck('id')->sort()->values()->all());
+        $this->assertSame(['201'], array_column($a['picker']['campaigns'], 'id'));
+
+        // Its numbers are read from the ad itself, not the account.
+        $rels = collect($this->sent)->filter(fn ($r) => isset($r['batch']))->flatMap(fn ($r) => array_column(json_decode($r['batch'], true), 'relative_url'));
+        $this->assertTrue($rels->contains(fn ($u) => str_starts_with($u, '401/insights')));
+
+        $this->actingAs($admin)->get(route('admin.ads.analysis', ['period' => '7d', 'level' => 'adset', 'id' => '301']))
+            ->assertOk()->assertSee('“Set A”, last 7 days', false)->assertSee('All ads');
+
+        // Something that isn't in this account falls back to the whole account.
+        $b = app(AdsAnalysis::class)->report(DateRange::preset('7d'), 'ad', '99999');
+        $this->assertNull($b['scope']);
+    }
+
+    public function test_a_custom_range_from_the_slider_is_read_as_its_own_period(): void
+    {
+        $res = $this->actingAs($this->admin())->get(route('admin.ads.analysis', ['period' => 'custom', 'from' => '2026-12-10', 'to' => '2026-12-18']));
+
+        $res->assertOk()->assertSee('All ads,');
+        $range = $res->viewData('range');
+        $this->assertSame(['2026-12-10', '2026-12-18'], [$range->start->toDateString(), $range->end->toDateString()]);
+        // The slider spans at least 30 days and ends today.
+        $timeline = $res->viewData('timeline');
+        $this->assertGreaterThanOrEqual(30, count($timeline));
+        $this->assertSame('2026-12-21', end($timeline)['d']);
+        $rels = collect($this->sent)->filter(fn ($r) => isset($r['batch']))->flatMap(fn ($r) => array_column(json_decode($r['batch'], true), 'relative_url'));
+        $this->assertTrue($rels->contains(fn ($u) => str_contains(urldecode($u), '"since":"2026-12-10","until":"2026-12-18"')));
     }
 
     public function test_a_refused_part_blanks_only_its_section_and_the_creative_fields_are_retried_without_extras(): void
@@ -244,24 +353,44 @@ class AdsAnalysisTest extends TestCase
             ->assertSee('return the hourly split')
             ->assertSee('Unsupported breakdown')
             ->assertSee('Winner reel')       // the ads came back on the retry
-            ->assertSee('Who buys: age × gender');
+            ->assertSee('Who, where and when');
         $this->assertTrue(collect($this->sent)->contains(fn ($r) => $r->method() === 'GET' && str_contains($r->url(), 'act_111/insights') && ! str_contains(urldecode($r->url()), 'quality_ranking')));
     }
 
-    public function test_verdicts(): void
+    public function test_verdicts_are_on_metas_purchases(): void
     {
-        $t = ['good' => 300.0, 'limit' => 500.0];
-        $ad = fn (array $x) => $x + ['orders' => 0, 'purchases' => 0, 'cost_per_order' => null, 'cost_per_purchase' => null, 'spend' => 0, 'refused_pct' => null];
+        $t = ['good' => 300.0, 'limit' => 500.0, 'net_good' => 700.0, 'net_limit' => 1000.0];
+        $ad = fn (array $x) => $x + ['purchases' => 0, 'cost_per_purchase' => null, 'spend' => 0, 'refused_pct' => null, 'net_cpp' => null, 'kept_basis' => 'borrowed'];
 
-        $this->assertSame('Scale', AdsAnalysis::verdict($ad(['orders' => 5, 'cost_per_order' => 250, 'spend' => 1250]), $t)[0]);
-        $this->assertSame('Keep', AdsAnalysis::verdict($ad(['orders' => 2, 'cost_per_order' => 250, 'spend' => 500]), $t)[0]);
-        $this->assertSame('Watch', AdsAnalysis::verdict($ad(['orders' => 2, 'cost_per_order' => 550, 'spend' => 1100]), $t)[0]);
-        $this->assertSame('Pause', AdsAnalysis::verdict($ad(['orders' => 2, 'cost_per_order' => 700, 'spend' => 1400]), $t)[0]);
+        $this->assertSame('Scale', AdsAnalysis::verdict($ad(['purchases' => 5, 'cost_per_purchase' => 250, 'spend' => 1250]), $t)[0]);
+        $this->assertSame('Keep', AdsAnalysis::verdict($ad(['purchases' => 2, 'cost_per_purchase' => 250, 'spend' => 500]), $t)[0]);
+        $this->assertSame('Watch', AdsAnalysis::verdict($ad(['purchases' => 2, 'cost_per_purchase' => 550, 'spend' => 1100]), $t)[0]);
+        $this->assertSame('Pause', AdsAnalysis::verdict($ad(['purchases' => 2, 'cost_per_purchase' => 700, 'spend' => 1400]), $t)[0]);
         $this->assertSame('Pause', AdsAnalysis::verdict($ad(['spend' => 900]), $t)[0]);
         $this->assertSame('Too early', AdsAnalysis::verdict($ad(['spend' => 400]), $t)[0]);
-        $this->assertSame('Watch', AdsAnalysis::verdict($ad(['orders' => 6, 'cost_per_order' => 200, 'spend' => 1200, 'refused_pct' => 50]), $t)[0]);
-        // No order here yet: judged on Meta's purchases.
-        $this->assertSame('Scale', AdsAnalysis::verdict($ad(['purchases' => 4, 'cost_per_purchase' => 200, 'spend' => 800]), $t)[0]);
+        $this->assertSame('Watch', AdsAnalysis::verdict($ad(['purchases' => 6, 'cost_per_purchase' => 200, 'spend' => 1200, 'refused_pct' => 50]), $t)[0]);
+
+        // With enough orders of its own, a cheap purchase that is mostly
+        // cancelled is dear: ৳200 a purchase, ৳1,300 a kept one.
+        [$verdict, $why] = AdsAnalysis::verdict($ad(['purchases' => 13, 'cost_per_purchase' => 200, 'spend' => 2600, 'net_cpp' => 1300, 'kept_basis' => 'own']), $t);
+        $this->assertSame('Pause', $verdict);
+        $this->assertStringContainsString('a kept purchase', $why);
+    }
+
+    public function test_the_kept_share_counts_orders_on_the_way_at_the_usual_delivery_rate(): void
+    {
+        $counts = ['orders' => 10, 'delivered' => 4, 'refused' => 2, 'open' => 4, 'revenue' => 10000.0, 'delivered_revenue' => 4000.0, 'open_revenue' => 4000.0];
+
+        $share = AdOutcomes::share($counts, 0.75);
+        $this->assertSame(70.0, $share['kept_pct']);       // 4 + 4 × 0.75 of 10
+        $this->assertSame(33.3, $share['refused_pct']);    // 2 of the 6 that have settled
+
+        $net = AdOutcomes::net(['spend' => 7000.0, 'purchases' => 20, 'value' => 40000.0], $share);
+        $this->assertSame([14.0, 28000.0, 500.0, 4.0], [$net['net_purchases'], $net['net_value'], $net['net_cpp'], $net['net_roas']]);
+
+        // Nothing to go by: both versions match rather than inventing a loss.
+        $none = AdOutcomes::net(['spend' => 1000.0, 'purchases' => 4, 'value' => 8000.0], AdOutcomes::share(AdOutcomes::blank(), null, 'shop'));
+        $this->assertSame([4.0, null], [$none['net_purchases'], $none['kept_pct']]);
     }
 
     public function test_staff_without_the_ads_section_cannot_open_it(): void

@@ -67,7 +67,7 @@ the role is not listed and is refused if called by name.
 | Marketing | `list_coupons`, `create_coupon`, `list_offers`, `create_offer` | Coupons can be tied to a list of phone numbers |
 | Reviews | `list_reviews`, `moderate_review`, `delete_review` | Approving awards the reviewer's points, as in the admin |
 | Reports | `sales_summary` | The dashboard's own numbers |
-| Meta ads (admins only) | `ads_report`, `post_ads_recommendations` | The Admin → Ads page's report (each ad joined to the real orders it brought, break-even cost per order); Claude's advice lands on that page's AI card marked *From Claude*. Neither pauses an ad nor moves a budget — the owner confirms those on the page |
+| Meta ads (admins only) | `ads_report` | The Admin → Meta ads page's report: Meta's purchases per campaign, ad set and ad, the same after cancellations, each one's verdict and what a purchase may cost. Read-only — the owner makes every change on the page |
 
 **Safety.** Tools that delete something, change an order, text a customer or
 replace the menu say so in their description, are marked destructive for

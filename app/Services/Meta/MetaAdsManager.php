@@ -30,6 +30,9 @@ class MetaAdsManager
 
     public const MIN_DAILY = 100;
 
+    /** Who asked for a change, as ad_actions records it. */
+    public const SOURCES = ['manual', 'suggestion', 'ai', 'claude', 'bulk', 'undo', 'guard'];
+
     /** Delivery states worth listing; old archived ads stay out. */
     protected const LISTED = ['ACTIVE', 'PAUSED', 'CAMPAIGN_PAUSED', 'ADSET_PAUSED', 'PENDING_REVIEW', 'DISAPPROVED', 'WITH_ISSUES', 'IN_PROCESS', 'PREAPPROVED', 'PENDING_BILLING_INFO'];
 
@@ -141,7 +144,7 @@ class MetaAdsManager
             $out = [];
             foreach ($this->pages($act.'/insights', $this->window($range) + [
                 'level' => 'ad',
-                'fields' => 'ad_id,spend,impressions,reach,frequency,inline_link_clicks,inline_link_click_ctr,cpm,actions',
+                'fields' => 'ad_id,spend,impressions,reach,frequency,inline_link_clicks,inline_link_click_ctr,cpm,actions,action_values',
             ], 3) as $r) {
                 $actions = collect($r['actions'] ?? [])->pluck('value', 'action_type');
                 $pick = fn (array $types) => (int) round((float) (collect($types)->map(fn ($t) => $actions[$t] ?? null)->first(fn ($v) => $v !== null) ?? 0));
@@ -157,6 +160,8 @@ class MetaAdsManager
                     'add_to_cart' => $pick(['offsite_conversion.fb_pixel_add_to_cart', 'omni_add_to_cart', 'add_to_cart']),
                     'checkouts' => $pick(['offsite_conversion.fb_pixel_initiate_checkout', 'omni_initiated_checkout', 'initiate_checkout']),
                     'meta_purchases' => MetaAdSpendSync::purchases($r['actions'] ?? []),
+                    // What those purchases were worth, as the pixel reported it.
+                    'meta_value' => AdsAnalysis::metrics(['action_values' => $r['action_values'] ?? []])['value'],
                 ];
             }
 
@@ -262,6 +267,121 @@ class MetaAdsManager
         ], ['daily_budget' => (string) (int) round($taka * 100)]);
     }
 
+    /** Give a campaign, ad set or ad a new name. */
+    public function rename(string $type, string $id, string $name, ?User $user, string $source = 'manual'): AdAction
+    {
+        $name = trim(preg_replace('/\s+/', ' ', $name));
+        if ($name === '' || mb_strlen($name) > 200) {
+            throw new InvalidArgumentException('A name needs 1 to 200 characters.');
+        }
+        $obj = $this->owned($type, $id, 'name');
+
+        return $this->send($user, $source, [
+            'object_type' => $type, 'object_id' => $id, 'object_name' => $name,
+            'action' => 'rename', 'before' => mb_substr((string) ($obj['name'] ?? ''), 0, 40), 'after' => mb_substr($name, 0, 40),
+        ], ['name' => $name]);
+    }
+
+    /**
+     * Copy an ad set (with its ads) or an ad, next to the original. The copy
+     * always starts PAUSED, so nothing spends until it is looked at and
+     * switched on; Meta names it "… - Copy". Meta copies at most three ads
+     * along with an ad set in one go, so bigger ad sets and whole campaigns
+     * are left to Ads Manager.
+     */
+    public function duplicate(string $type, string $id, ?User $user, string $source = 'manual'): AdAction
+    {
+        if (! in_array($type, ['adset', 'ad'], true)) {
+            throw new InvalidArgumentException('Only an ad set or an ad can be copied from here.');
+        }
+        $obj = $this->owned($type, $id, 'name');
+        if ($type === 'adset') {
+            $ads = count(array_filter($this->structure()['ads'], fn ($a) => (string) $a['adset_id'] === $id));
+            if ($ads > 3) {
+                throw new RuntimeException('This ad set has '.$ads.' ads, and Meta copies at most 3 along with an ad set from outside Ads Manager. Copy it there, or copy the ads you want one by one.');
+            }
+        }
+
+        $action = new AdAction([
+            'user_id' => $user?->id, 'source' => in_array($source, self::SOURCES, true) ? $source : 'manual',
+            'object_type' => $type, 'object_id' => $id, 'object_name' => $obj['name'] ?? null, 'action' => 'copy',
+        ]);
+        try {
+            $r = $this->graph->request('POST', $id.'/copies', ['status_option' => 'PAUSED'] + ($type === 'adset' ? ['deep_copy' => 'true'] : []));
+            $action->ok = true;
+            $action->after = (string) ($r['copied_'.$type.'_id'] ?? '');
+        } catch (MetaApiException $e) {
+            $action->ok = false;
+            $action->error = mb_substr($e->getMessage(), 0, 500);
+        }
+        $action->save();
+        $this->forget();
+
+        return $action;
+    }
+
+    /**
+     * Every campaign, ad set and ad the pages can be narrowed to: what Meta
+     * lists now, plus anything older the spend sync saw in the window. With
+     * each one's spend (before VAT) in the window, biggest first.
+     *
+     * @return array{campaigns: list<array>, adsets: list<array>, ads: list<array>}
+     */
+    public function picker(DateRange $range): array
+    {
+        try {
+            $tree = $this->structure();
+        } catch (\Throwable) {
+            $tree = ['campaigns' => [], 'adsets' => [], 'ads' => []];
+        }
+
+        $q = \App\Models\AdSpendDay::query();
+        if (! $range->isAllTime()) {
+            $q->whereDate('date', '>=', $range->start->toDateString())->whereDate('date', '<=', $range->end->toDateString());
+        }
+        $rows = $q->selectRaw('ad_id, MAX(ad_name) as ad_name, MAX(adset_id) as adset_id, MAX(adset_name) as adset_name, MAX(campaign_id) as campaign_id, MAX(campaign_name) as campaign_name, SUM(spend) as spend')
+            ->groupBy('ad_id')->get();
+
+        $campaigns = [];
+        $adsets = [];
+        $ads = [];
+        foreach ($tree['campaigns'] as $id => $c) {
+            $campaigns[(string) $id] = ['id' => (string) $id, 'name' => $c['name'], 'status' => $c['effective_status'], 'spend' => 0.0];
+        }
+        foreach ($tree['adsets'] as $id => $s) {
+            $adsets[(string) $id] = ['id' => (string) $id, 'name' => $s['name'], 'campaign_id' => (string) $s['campaign_id'], 'status' => $s['effective_status'], 'spend' => 0.0];
+        }
+        foreach ($tree['ads'] as $id => $a) {
+            $ads[(string) $id] = ['id' => (string) $id, 'name' => $a['name'], 'adset_id' => (string) $a['adset_id'], 'campaign_id' => (string) $a['campaign_id'],
+                'status' => $a['effective_status'], 'thumb' => $a['thumb'] ?? null, 'spend' => 0.0];
+        }
+        foreach ($rows as $r) {
+            $spend = (float) $r->spend;
+            $ad = (string) $r->ad_id;
+            $set = (string) ($ads[$ad]['adset_id'] ?? $r->adset_id);
+            $camp = (string) ($ads[$ad]['campaign_id'] ?? $r->campaign_id);
+            $ads[$ad] ??= ['id' => $ad, 'name' => (string) ($r->ad_name ?: 'Ad '.$ad), 'adset_id' => $set, 'campaign_id' => $camp, 'status' => null, 'thumb' => null, 'spend' => 0.0];
+            $ads[$ad]['spend'] += $spend;
+            if ($set !== '') {
+                $adsets[$set] ??= ['id' => $set, 'name' => (string) ($r->adset_name ?: 'Ad set '.$set), 'campaign_id' => $camp, 'status' => null, 'spend' => 0.0];
+                $adsets[$set]['spend'] += $spend;
+            }
+            if ($camp !== '') {
+                $campaigns[$camp] ??= ['id' => $camp, 'name' => (string) ($r->campaign_name ?: 'Campaign '.$camp), 'status' => null, 'spend' => 0.0];
+                $campaigns[$camp]['spend'] += $spend;
+            }
+        }
+
+        $sort = function (array $list) {
+            $list = array_values(array_map(fn ($x) => ['spend' => round($x['spend'])] + $x, $list));
+            usort($list, fn ($a, $b) => [$b['status'] === 'ACTIVE', $b['spend']] <=> [$a['status'] === 'ACTIVE', $a['spend']]);
+
+            return $list;
+        };
+
+        return ['campaigns' => $sort($campaigns), 'adsets' => $sort($adsets), 'ads' => $sort($ads)];
+    }
+
     /** Forget what was read from Meta, after a change or on "Refresh". */
     public function forget(): void
     {
@@ -276,7 +396,7 @@ class MetaAdsManager
     {
         $action = new AdAction($log + [
             'user_id' => $user?->id,
-            'source' => in_array($source, ['manual', 'suggestion', 'ai', 'claude'], true) ? $source : 'manual',
+            'source' => in_array($source, self::SOURCES, true) ? $source : 'manual',
         ]);
         try {
             $this->graph->request('POST', $log['object_id'], $params);

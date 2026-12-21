@@ -47,6 +47,10 @@ Schedule::command('meta:sync-ad-spend')->hourlyAt(50)->name('meta-ad-spend')->wi
 // Today only, every quarter hour, for the dashboard's "ad spend today".
 Schedule::command('meta:sync-ad-spend --days=1')->everyFifteenMinutes()->name('meta-ad-spend-today')->withoutOverlapping();
 
+// Hourly, after the spend sync: pause ads that tripped a guard on Admin → Meta
+// ads (stop-loss, too dear). Does nothing until the owner switches one on.
+Schedule::command('ads:guards')->hourlyAt(55)->name('ads-guards')->withoutOverlapping();
+
 // Daily: verify the whole catalog is in sync and re-queue anything stale.
 Schedule::job(new VerifyCatalogSync)->dailyAt('03:30')->name('meta-verify-catalog')->withoutOverlapping();
 

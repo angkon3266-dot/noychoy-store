@@ -4,7 +4,6 @@ namespace App\Mcp\Tools\Ads;
 
 use App\Mcp\ToolError;
 use App\Mcp\Tools\StoreTool;
-use App\Services\Ai\AdsAnalyst;
 use App\Services\Meta\AdsAdvisor;
 use App\Support\DateRange;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -13,24 +12,36 @@ use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 /**
- * The Ads page's numbers for Claude (owner, 2026-12-17: "ask you to read the
- * data and put recommendations there"). The same report the page and its
- * OpenAI read use, so all three agree. Read-only: nothing here touches Meta.
+ * The Meta ads page's numbers for Claude (owner, 2026-12-17). The same
+ * report the Manage tab shows, so both agree. Read-only: nothing here touches
+ * Meta — switches and budgets are the owner's, on the page.
+ *
+ * Since 2026-12-22 Meta's purchase count is the order count (it credits the
+ * orders staff type in too, matched on the buyer's number), and every figure
+ * comes with the same after cancellations.
  */
 #[IsReadOnly]
 class AdsReport extends StoreTool
 {
     public const PERIODS = ['today', 'yesterday', '7d', '30d', 'month', 'last_month'];
 
+    /** What each campaign, ad set and ad carries. */
+    protected const FIGURES = ['spend', 'meta_spend', 'impressions', 'reach', 'frequency', 'ctr', 'cpm', 'add_to_cart', 'checkouts',
+        'purchases', 'value', 'cost_per_purchase', 'meta_roas', 'net_purchases', 'net_value', 'net_cpp', 'net_roas', 'kept_pct', 'kept_basis',
+        'orders', 'delivered', 'refused', 'open', 'refused_pct'];
+
     protected ?string $section = 'ads';
 
     protected string $name = 'ads_report';
 
-    protected string $description = 'Meta (Facebook/Instagram) ads for a period, joined to the real orders each ad brought to this cash-on-delivery shop: '
-        .'campaigns → ad sets → ads with id, status, daily budget, spend, CTR, frequency, Meta\'s own purchase count, and the shop\'s orders, delivered, refused, open, cost per order, expected return (roas) and profit after ads. '
-        .'Also: economics.breakeven_cpo (the most an order can cost before it loses money), totals, day-by-day spend vs ad orders, ad orders by hour (Dhaka), age/gender and placement breakdowns, the page\'s own rule-based suggestions, and the last saved recommendation. '
+    protected string $description = 'Meta (Facebook/Instagram) ads for a period, for this cash-on-delivery shop: campaigns → ad sets → ads with id, status, daily budget, spend, CTR, frequency and results. '
+        .'purchases, value, cost_per_purchase and meta_roas are Meta\'s own count, which the shop treats as the real orders an ad brought (Meta also credits orders staff type in, matched on the buyer\'s phone). '
+        .'net_purchases, net_value, net_cpp and net_roas are the same after cancellations, returns and partial deliveries: kept_pct of orders are kept, and kept_basis says whether that share is the object\'s own tagged orders ("own") or the shop\'s ("shop"/"borrowed"). '
+        .'verdict is the page\'s judgement (Scale, Keep, Watch, Pause, Too early) with its reason; limits is what a purchase may cost (good / limit, and net_good / net_limit for a kept one). '
+        .'orders, delivered, refused and open are the orders here that carry the ad\'s own tag. '
+        .'Also: economics.breakeven_cpo, totals, pacing of today\'s budgets, day-by-day spend, ad orders by hour (Dhaka), age/gender and placement breakdowns, and rule-based suggestions. '
         .'spend includes the VAT Meta bills on top (vat_rate, 15%); meta_spend is the pre-VAT figure Ads Manager shows. '
-        .'Judge ads on orders/delivered/refused, not meta_purchases (Meta also counts untagged_orders and deleted_ad_orders). Use the ids with post_ads_recommendations.';
+        .'Read-only: the owner makes every change on the Meta ads page.';
 
     public function schema(JsonSchema $schema): array
     {
@@ -50,22 +61,49 @@ class AdsReport extends StoreTool
         if ($report['account_id'] === null) {
             throw new ToolError('No Meta ad account is linked to this store yet: the hourly ad-spend sync finds it once an order arrives through an ad link.');
         }
-        $last = AdsAnalyst::last();
 
         return $this->json([
             'period' => $range->label,
             'currency' => 'BDT',
             'ads_page' => route('admin.ads.index', ['period' => $period]),
+            'analysis_page' => route('admin.ads.analysis', ['period' => $period]),
             'meta_read_errors' => $report['errors'] ?: null,
-            'data' => app(AdsAnalyst::class)->context($report),
+            'data' => $this->data($report),
             'rule_based_suggestions' => collect($report['suggestions'])->map(fn ($s) => [
                 'severity' => $s['severity'], 'title' => $s['title'], 'why' => $s['why'],
             ])->values()->all(),
-            'last_recommendation' => $last ? [
-                'from' => ($last['source'] ?? 'openai') === 'claude' ? 'Claude' : 'OpenAI',
-                'at' => $last['at'], 'period' => $last['period'] ?? null, 'summary' => $last['summary'],
-            ] : null,
-            'how_to_recommend' => 'Call post_ads_recommendations with a summary and 3–7 actions. For pause/resume give target_type + target_id from this data; for a budget change give an ad set or campaign that has a daily_budget, and the new daily budget in taka (at most 3× the current one; 20–30% steps are safest). The owner confirms every change on the Ads page.',
         ]);
+    }
+
+    /** The page's numbers, trimmed to what an ads strategist needs. No customers. */
+    protected function data(array $r): array
+    {
+        $num = fn (array $a) => collect($a)->only(self::FIGURES)->reject(fn ($v) => $v === null)->all()
+            + (isset($a['verdict']) ? ['verdict' => $a['verdict'][0], 'verdict_why' => $a['verdict'][1]] : []);
+
+        $campaigns = [];
+        foreach ($r['campaigns'] as $c) {
+            $campaigns[] = ['id' => $c['id'], 'name' => $c['name'], 'status' => $c['effective_status'], 'daily_budget' => $c['daily_budget'] ?? null]
+                + $num($c)
+                + ['adsets' => collect($c['adsets'])->map(fn ($s) => ['id' => $s['id'], 'name' => $s['name'], 'status' => $s['effective_status'], 'daily_budget' => $s['daily_budget'] ?? null]
+                    + $num($s)
+                    + ['ads' => collect($s['ads'])->take(12)->map(fn ($a) => ['id' => $a['id'], 'name' => $a['name'], 'status' => $a['effective_status']] + $num($a))->values()->all()])
+                    ->values()->all()];
+        }
+
+        return [
+            'account' => $r['account'] ? collect($r['account'])->only(['name', 'currency', 'status', 'owed', 'spend_cap'])->all() : null,
+            'economics' => $r['economics'],
+            'limits' => $r['limits'],
+            'kept' => $r['kept'],
+            'totals' => $num($r['totals']),
+            'todays_budgets' => $r['pacing'],
+            'campaigns' => $campaigns,
+            'older_ads' => collect($r['older'])->take(8)->map(fn ($a) => ['name' => $a['name']] + $num($a))->values()->all(),
+            'daily' => collect($r['trend'])->take(-30)->values()->all(),
+            'ad_orders_by_hour_last_30_days' => $r['hours'],
+            'audience_age_gender' => collect($r['breakdowns']['audience'] ?? [])->take(14)->values()->all(),
+            'placements' => collect($r['breakdowns']['placements'] ?? [])->take(10)->values()->all(),
+        ];
     }
 }

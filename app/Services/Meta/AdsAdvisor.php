@@ -11,24 +11,35 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Everything the Ads page shows (owner, 2026-12-18): Meta's campaigns, ad sets
- * and ads joined to the orders each ad really brought here, rolled up, plus the
- * rule-based suggestions. Meta's side can fail (token, network) without taking
- * the page down: each part that failed is named in `errors` and the rest still
- * shows from the hourly spend sync and our own orders.
+ * Everything the Ads → Manage tab shows (owner, 2026-12-18; rebuilt
+ * 2026-12-22): Meta's campaigns, ad sets and ads with their numbers, rolled
+ * up, each judged, plus how today's budgets are being spent. Meta's side can
+ * fail (token, network) without taking the page down: each part that failed
+ * is named in `errors` and the rest still shows from the hourly spend sync
+ * and our own orders.
  *
- * Every judgement is against the break-even cost per order — what a delivered
- * order earns, times the share of ad orders that get delivered — so a ৳600
- * order is "expensive" for a shop that makes ৳500 on a delivered piece and
- * "cheap" for one that makes ৳1,500.
+ * Meta's purchase count is the number of orders an ad brought (it also
+ * credits the orders staff type in, matched on the buyer's number). Beside
+ * it sits the same after cancellations — see AdOutcomes. Every judgement is
+ * against the break-even cost per purchase: what a delivered order earns,
+ * times the share of orders that get delivered.
+ *
+ * The older keys (`orders`, `cost_per_order`, `roas`, `profit_after_ads`)
+ * are the orders here that carry the ad's own tag; the store connector's
+ * ads_report still reads them.
  */
 class AdsAdvisor
 {
     public const SEVERITY = ['high' => 0, 'medium' => 1, 'good' => 2, 'info' => 3];
 
+    /** Summed up a level: ad → ad set → campaign → account. */
+    protected const SUMS = ['spend', 'meta_spend', 'impressions', 'clicks', 'meta_purchases', 'meta_value', 'orders', 'delivered',
+        'refused', 'open', 'revenue', 'expected_revenue', 'gross_profit'];
+
     public function __construct(
         protected MetaAdsManager $ads,
         protected GrowthInsights $growth,
+        protected AdOutcomes $outcomes,
     ) {}
 
     public function report(DateRange $range): array
@@ -58,6 +69,10 @@ class AdsAdvisor
         $ours = $this->growth->adReport($range);
         $econ = $ours['economics'];
 
+        // What became of the orders: the kept share, for the account and per ad.
+        $out = $this->outcomes->for($range);
+        $share = $this->outcomes->scope($out)['share'];
+
         $byAd = [];
         foreach ($ours['rows'] as $r) {
             $byAd[(string) $r['ad_id']] = $r;
@@ -74,6 +89,18 @@ class AdsAdvisor
                 continue;
             }
             $ads[$id] = $row;
+        }
+
+        $totals = self::blank();
+        foreach ($ads as $a) {
+            $totals = self::add($totals, $a);
+        }
+        $totals = self::finish(['m' => $totals], $share);
+        $limits = AdsAnalysis::thresholds($econ, $totals);
+
+        // Each ad after its own cancellations, and judged.
+        foreach ($ads as $id => $a) {
+            $ads[$id] = self::judge(AdOutcomes::net($a, AdOutcomes::forAds($out, [$id], $share)), $limits);
         }
 
         // Roll up: ad set → campaign. Ads Meta no longer lists (archived or
@@ -95,32 +122,30 @@ class AdsAdvisor
                 $older[] = $a;
             }
         }
+        $campaignAds = [];
         foreach ($adsets as $id => $s) {
             if ($s['campaign_id'] !== null && isset($campaigns[$s['campaign_id']])) {
                 usort($s['ads'], fn ($x, $y) => [$y['running'], $y['spend']] <=> [$x['running'], $x['spend']]);
-                $campaigns[$s['campaign_id']]['adsets'][] = self::finish($s);
+                $own = array_column($s['ads'], 'id');
+                $campaignAds[$s['campaign_id']] = [...($campaignAds[$s['campaign_id']] ?? []), ...$own];
+                $campaigns[$s['campaign_id']]['adsets'][] = self::judge(self::finish($s, AdOutcomes::forAds($out, $own, $share)), $limits);
                 $campaigns[$s['campaign_id']]['m'] = self::merge($campaigns[$s['campaign_id']]['m'], $s['m']);
             }
         }
-        $campaigns = array_map(fn ($c) => self::finish($c), array_values($campaigns));
+        $campaigns = array_map(fn ($c) => self::judge(self::finish($c, AdOutcomes::forAds($out, $campaignAds[$c['id']] ?? [], $share)), $limits), array_values($campaigns));
         foreach ($campaigns as &$c) {
             usort($c['adsets'], fn ($x, $y) => [$y['effective_status'] === 'ACTIVE', $y['spend']] <=> [$x['effective_status'] === 'ACTIVE', $x['spend']]);
             // Advantage campaign budget: the campaign holds it, not the sets.
             $c['cbo'] = ($c['daily_budget'] ?? 0) > 0 || ($c['lifetime_budget'] ?? 0) > 0;
         }
         unset($c);
-        usort($campaigns, fn ($x, $y) => [$y['effective_status'] === 'ACTIVE', $y['spend'], $y['orders']] <=> [$x['effective_status'] === 'ACTIVE', $x['spend'], $x['orders']]);
-        usort($older, fn ($x, $y) => [$y['spend'], $y['orders']] <=> [$x['spend'], $x['orders']]);
+        usort($campaigns, fn ($x, $y) => [$y['effective_status'] === 'ACTIVE', $y['spend'], $y['purchases']] <=> [$x['effective_status'] === 'ACTIVE', $x['spend'], $x['purchases']]);
+        usort($older, fn ($x, $y) => [$y['spend'], $y['purchases']] <=> [$x['spend'], $x['purchases']]);
 
         // Busy: running or did something in the window. Quiet: paused and idle.
-        $busy = array_values(array_filter($campaigns, fn ($c) => $c['effective_status'] === 'ACTIVE' || $c['spend'] > 0 || $c['orders'] > 0));
-        $quiet = array_values(array_filter($campaigns, fn ($c) => ! ($c['effective_status'] === 'ACTIVE' || $c['spend'] > 0 || $c['orders'] > 0)));
-
-        $totals = self::blank();
-        foreach ($ads as $a) {
-            $totals = self::add($totals, $a);
-        }
-        $totals = self::finish(['m' => $totals]);
+        $isBusy = fn ($c) => $c['effective_status'] === 'ACTIVE' || $c['spend'] > 0 || $c['purchases'] > 0 || $c['orders'] > 0;
+        $busy = array_values(array_filter($campaigns, $isBusy));
+        $quiet = array_values(array_filter($campaigns, fn ($c) => ! $isBusy($c)));
 
         return [
             'account' => $account,
@@ -128,11 +153,14 @@ class AdsAdvisor
             'errors' => $errors,
             'live' => $live !== [],
             'economics' => $econ,
+            'limits' => $limits,
+            'kept' => $share + ['rate_pct' => $out['rate'] === null ? null : round($out['rate'] * 100, 1)],
             'totals' => $totals,
             'campaigns' => $busy,
             'quiet' => $quiet,
             'older' => array_slice($older, 0, 20),
-            'suggestions' => $this->suggest($range, $ads, $adsets, $tree, $totals, $econ, $account, $ours),
+            'pacing' => $this->pacing($tree),
+            'suggestions' => $this->suggest($range, $ads, $adsets, $tree, $totals, $econ, $account),
             'trend' => $this->trend($range),
             'hours' => $this->hours(),
             'breakdowns' => $breakdowns,
@@ -151,6 +179,8 @@ class AdsAdvisor
         $spend = isset($live['spend']) ? AdVat::gross((float) $live['spend']) : (float) ($ours['spend'] ?? 0.0);
         $impressions = $live['impressions'] ?? $ours['impressions'] ?? 0;
         $clicks = $live['clicks'] ?? $ours['clicks'] ?? 0;
+        $purchases = (int) ($live['meta_purchases'] ?? $ours['meta_purchases'] ?? 0);
+        $value = (float) ($live['meta_value'] ?? 0.0);
 
         return [
             'id' => $id,
@@ -172,7 +202,14 @@ class AdsAdvisor
             'cpm' => $live['cpm'] ?? null,
             'add_to_cart' => $live['add_to_cart'] ?? null,
             'checkouts' => $live['checkouts'] ?? null,
-            'meta_purchases' => (int) ($live['meta_purchases'] ?? $ours['meta_purchases'] ?? 0),
+            // Meta's count: the orders this ad brought.
+            'meta_purchases' => $purchases,
+            'meta_value' => round($value, 2),
+            'purchases' => $purchases,
+            'value' => round($value, 2),
+            'cost_per_purchase' => $purchases > 0 && $spend > 0 ? round($spend / $purchases) : null,
+            'meta_roas' => $spend > 0 && $value > 0 ? round($value / $spend, 2) : null,
+            // Orders here carrying this ad's own tag.
             'orders' => (int) ($ours['orders'] ?? 0),
             'delivered' => (int) ($ours['delivered'] ?? 0),
             'refused' => (int) ($ours['refused'] ?? 0),
@@ -189,13 +226,12 @@ class AdsAdvisor
 
     protected static function blank(): array
     {
-        return ['spend' => 0.0, 'meta_spend' => 0.0, 'impressions' => 0, 'clicks' => 0, 'meta_purchases' => 0, 'orders' => 0, 'delivered' => 0,
-            'refused' => 0, 'open' => 0, 'revenue' => 0.0, 'expected_revenue' => 0.0, 'gross_profit' => 0.0, 'running_ads' => 0, 'ads' => 0];
+        return array_fill_keys(self::SUMS, 0) + ['running_ads' => 0, 'ads' => 0];
     }
 
     protected static function add(array $m, array $a): array
     {
-        foreach (['spend', 'meta_spend', 'impressions', 'clicks', 'meta_purchases', 'orders', 'delivered', 'refused', 'open', 'revenue', 'expected_revenue', 'gross_profit'] as $k) {
+        foreach (self::SUMS as $k) {
             $m[$k] += $a[$k];
         }
         $m['running_ads'] += $a['running'] ? 1 : 0;
@@ -213,24 +249,34 @@ class AdsAdvisor
         return $m;
     }
 
-    /** Flatten a node's sums into it, with the ratios worked out. */
-    protected static function finish(array $node): array
+    /**
+     * Flatten a node's sums into it, with the ratios worked out and the same
+     * after cancellations.
+     */
+    protected static function finish(array $node, array $share): array
     {
         $m = $node['m'];
         unset($node['m']);
         $spend = round($m['spend'], 2);
+        $settled = $m['delivered'] + $m['refused'];
 
-        return $node + [
+        return AdOutcomes::net($node + [
             'spend' => $spend,
             'meta_spend' => round($m['meta_spend'], 2),
             'impressions' => $m['impressions'],
             'clicks' => $m['clicks'],
             'ctr' => $m['impressions'] > 0 ? round($m['clicks'] / $m['impressions'] * 100, 2) : null,
             'meta_purchases' => $m['meta_purchases'],
+            'meta_value' => round($m['meta_value'], 2),
+            'purchases' => $m['meta_purchases'],
+            'value' => round($m['meta_value'], 2),
+            'cost_per_purchase' => $m['meta_purchases'] > 0 && $spend > 0 ? round($spend / $m['meta_purchases']) : null,
+            'meta_roas' => $spend > 0 && $m['meta_value'] > 0 ? round($m['meta_value'] / $spend, 2) : null,
             'orders' => $m['orders'],
             'delivered' => $m['delivered'],
             'refused' => $m['refused'],
             'open' => $m['open'],
+            'refused_pct' => $settled >= AdOutcomes::MIN_GROUP ? round($m['refused'] / $settled * 100, 1) : null,
             'revenue' => round($m['revenue'], 2),
             'expected_revenue' => round($m['expected_revenue'], 2),
             'gross_profit' => round($m['gross_profit'], 2),
@@ -239,20 +285,58 @@ class AdsAdvisor
             'profit_after_ads' => round($m['gross_profit'] - $spend, 2),
             'running_ads' => $m['running_ads'],
             'ad_count' => $m['ads'],
-        ];
+        ], $share);
+    }
+
+    /** Scale · Keep · Watch · Pause · Too early, as on the Analysis tab. */
+    protected static function judge(array $row, array $limits): array
+    {
+        return $row + ['verdict' => AdsAnalysis::verdict($row, $limits)];
     }
 
     /**
-     * The rules. Each suggestion says what to do, why in numbers, and — when
-     * the page can do it — carries the action ready to confirm.
+     * How today's budgets are being spent: the daily budgets that are live
+     * right now against what the hourly sync says has gone today, and how
+     * much of the day has passed. Meta's figures, before VAT, like a budget.
      */
-    protected function suggest(DateRange $range, array $ads, array $adsets, array $tree, array $totals, array $econ, ?array $account, array $ours = []): array
+    protected function pacing(array $tree): ?array
+    {
+        $budget = 0.0;
+        foreach ($tree['campaigns'] as $c) {
+            if (($c['effective_status'] ?? null) === 'ACTIVE' && ($c['daily_budget'] ?? 0) > 0) {
+                $budget += $c['daily_budget'];
+            }
+        }
+        foreach ($tree['adsets'] as $s) {
+            if (($s['effective_status'] ?? null) === 'ACTIVE' && ($s['daily_budget'] ?? 0) > 0) {
+                $budget += $s['daily_budget'];
+            }
+        }
+        if ($budget <= 0) {
+            return null;
+        }
+        $now = now(DateRange::timezone());
+        $spent = (float) AdSpendDay::query()->whereDate('date', $now->toDateString())->sum('spend');
+
+        return [
+            'budget' => round($budget),
+            'spent' => round($spent),
+            'pct' => (int) round($spent / $budget * 100),
+            'day_pct' => (int) round(($now->hour * 60 + $now->minute) / 1440 * 100),
+        ];
+    }
+    /**
+     * The rules, for the store connector's report. Each suggestion says what
+     * to do, why in numbers, and — when it is a pause, a switch-on or a
+     * budget — carries the action. Judged on Meta's purchases.
+     */
+    protected function suggest(DateRange $range, array $ads, array $adsets, array $tree, array $totals, array $econ, ?array $account): array
     {
         $out = [];
         $breakeven = $econ['breakeven_cpo'];
         $target = $econ['target_cpo'];
         $days = $range->days() ?? 90;
-        $per = $breakeven ? ' An order earns about '.money($breakeven).' after returns.' : '';
+        $per = $breakeven ? ' A purchase can cost up to '.money($breakeven).' before it loses money.' : '';
 
         if ($account && $account['status'] !== 1) {
             $out[] = ['severity' => 'high', 'title' => 'The ad account is not active',
@@ -265,22 +349,24 @@ class AdsAdvisor
         $budgetDone = [];
         foreach ($ads as $a) {
             $pause = ['kind' => 'status', 'type' => 'ad', 'id' => $a['id'], 'name' => $a['name'], 'status' => 'PAUSED', 'label' => 'Pause ad'];
+            $bought = $a['purchases'];
+            $cost = $a['cost_per_purchase'];
 
-            if ($a['running'] && $a['orders'] === 0 && $a['spend'] >= max(($breakeven ?? 600) * 1.5, 800)) {
+            if ($a['running'] && $bought === 0 && $a['spend'] >= max(($breakeven ?? 600) * 1.5, 800)) {
                 $out[] = ['severity' => 'high', 'title' => 'Pause “'.$a['name'].'”',
-                    'why' => 'Spent '.money($a['spend']).' in this period without a single order.'.$per, 'action' => $pause, 'spend' => $a['spend']];
+                    'why' => 'Spent '.money($a['spend']).' in this period without a single purchase.'.$per, 'action' => $pause, 'spend' => $a['spend']];
 
                 continue;
             }
-            if ($a['running'] && $breakeven && $a['orders'] >= 3 && $a['cost_per_order'] > $breakeven * 1.25) {
-                $out[] = ['severity' => 'medium', 'title' => '“'.$a['name'].'” costs more than an order earns',
-                    'why' => $a['orders'].' orders at '.money($a['cost_per_order']).' each.'.$per.' Pause it, or give it a new creative.', 'action' => $pause, 'spend' => $a['spend']];
+            if ($a['running'] && $breakeven && $bought >= 3 && $cost > $breakeven * 1.25) {
+                $out[] = ['severity' => 'medium', 'title' => '“'.$a['name'].'” costs more than a purchase earns',
+                    'why' => $bought.' purchases at '.money($cost).' each.'.$per.' Pause it, or give it a new creative.', 'action' => $pause, 'spend' => $a['spend']];
 
                 continue;
             }
             if ($a['running'] && $a['refused_pct'] !== null && $a['refused_pct'] >= 40) {
-                $out[] = ['severity' => 'medium', 'title' => '“'.$a['name'].'” brings orders that get refused',
-                    'why' => $a['refused_pct'].'% of its settled orders were refused or returned ('.$a['refused'].' of '.($a['refused'] + $a['delivered']).'). Its buyers say yes and then don\'t take the parcel — check the audience and whether the ad over-promises.',
+                $out[] = ['severity' => 'medium', 'title' => '“'.$a['name'].'” brings orders that get cancelled',
+                    'why' => $a['refused_pct'].'% of its settled orders were cancelled or returned ('.$a['refused'].' of '.($a['refused'] + $a['delivered']).'). Its buyers say yes and then don\'t take the parcel — check the audience and whether the ad over-promises.',
                     'action' => $pause, 'spend' => $a['spend']];
 
                 continue;
@@ -295,7 +381,7 @@ class AdsAdvisor
             }
 
             // Winners: give their budget room, or switch them back on.
-            $winner = $target && $a['orders'] >= 5 && $a['cost_per_order'] !== null && $a['cost_per_order'] <= $target
+            $winner = $target && $bought >= 5 && $cost !== null && $cost <= $target
                 && ($a['refused_pct'] === null || $a['refused_pct'] < 30);
             if ($winner && $a['running']) {
                 $holder = $this->budgetHolder($a, $tree);
@@ -303,37 +389,17 @@ class AdsAdvisor
                     $budgetDone[$holder['id']] = true;
                     $new = (float) (ceil($holder['daily_budget'] * 1.2 / 50) * 50);
                     $out[] = ['severity' => 'good', 'title' => 'Give “'.$a['name'].'” more budget',
-                        'why' => $a['orders'].' orders at '.money($a['cost_per_order']).' each — well under the '.money($breakeven).' an order can cost. Raising its '.($holder['type'] === 'campaign' ? 'campaign' : 'ad set').' budget 20% ('.money($holder['daily_budget']).' → '.money($new).' a day) is a safe step.',
+                        'why' => $bought.' purchases at '.money($cost).' each — well under the '.money($breakeven).' a purchase can cost. Raising its '.($holder['type'] === 'campaign' ? 'campaign' : 'ad set').' budget 20% ('.money($holder['daily_budget']).' → '.money($new).' a day) is a safe step.',
                         'action' => ['kind' => 'budget', 'type' => $holder['type'], 'id' => $holder['id'], 'name' => $holder['name'], 'amount' => $new, 'from' => $holder['daily_budget'], 'label' => 'Set '.money($new).'/day'],
                         'spend' => $a['spend']];
                 }
             } elseif ($winner && $a['status'] === 'PAUSED') {
                 $out[] = ['severity' => 'good', 'title' => 'Switch “'.$a['name'].'” back on',
-                    'why' => 'It is paused, but brought '.$a['orders'].' orders at '.money($a['cost_per_order']).' each in this period.',
+                    'why' => 'It is paused, but brought '.$bought.' purchases at '.money($cost).' each in this period.',
                     'action' => ['kind' => 'status', 'type' => 'ad', 'id' => $a['id'], 'name' => $a['name'], 'status' => 'ACTIVE', 'label' => 'Switch on'], 'spend' => $a['spend']];
             }
         }
 
-        if ($totals['meta_purchases'] >= 5 && $totals['meta_purchases'] > $totals['orders'] * 1.3) {
-            $untagged = (int) ($ours['untagged_orders'] ?? 0);
-            $deleted = (int) ($ours['deleted_ad_orders'] ?? 0);
-            $gap = $totals['meta_purchases'] - $totals['orders'];
-            $why = 'Meta credits itself with '.$totals['meta_purchases'].' purchases; '.$totals['orders'].' orders here carry an ad\'s tag, '.$gap.' fewer.';
-            if ($untagged > 0 || $deleted > 0) {
-                $parts = [];
-                if ($untagged > 0) {
-                    $parts[] = $untagged.' website '.\Illuminate\Support\Str::plural('order', $untagged).' came in without an ad tag — Meta counts one when the buyer clicked an ad in the last 7 days or saw one yesterday, then came back through Facebook, a search or the address bar';
-                }
-                if ($deleted > 0) {
-                    $parts[] = $deleted.' ad '.\Illuminate\Support\Str::plural('order', $deleted).' were deleted here after Meta had been told';
-                }
-                $why .= ' The difference: '.implode('; ', $parts).'.';
-            } else {
-                $why .= ' Meta also counts people who saw an ad and bought later.';
-            }
-            $out[] = ['severity' => 'info', 'title' => 'Meta counts more sales than really came from ads',
-                'why' => $why.' Judge ads on this page\'s numbers, not Ads Manager\'s ROAS.', 'action' => null];
-        }
         if ($account && ($account['spend_cap'] ?? null) && ($account['amount_spent'] ?? 0) >= $account['spend_cap'] * 0.9) {
             $out[] = ['severity' => 'high', 'title' => 'The account spending limit is nearly reached',
                 'why' => money($account['amount_spent']).' of the '.money($account['spend_cap']).' limit is spent. Ads stop at the limit — raise it in Ads Manager → Billing.', 'action' => null];
@@ -343,7 +409,6 @@ class AdsAdvisor
 
         return array_slice($out, 0, 12);
     }
-
     /** Whoever holds the ad's daily budget: its ad set, or the campaign (CBO). */
     protected function budgetHolder(array $ad, array $tree): ?array
     {

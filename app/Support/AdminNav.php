@@ -150,7 +150,7 @@ class AdminNav
         ['customers.import', 'Import customers', 'Customers', 'csv upload'],
         ['messages', 'Contact messages', 'Customers', 'inbox contact form email'],
         ['offers.spin-report', 'Spin wheel report', 'Marketing', 'spin win prizes discount report'],
-        ['ads.analysis', 'Meta ads analysis', 'Marketing', 'facebook ads analysis audience age gender region placement funnel creative fatigue hook'],
+        ['ads.analysis', 'Meta ads analysis', 'Marketing', 'facebook ads analysis audience age gender region placement funnel creative fatigue hook roas cost per purchase cancellations campaign ad set date range'],
         ['meta.connection', 'Meta connection', 'Marketing', 'facebook login oauth token connect authorize'],
         ['meta.index', 'Meta catalogue', 'Marketing', 'facebook instagram catalog products sync'],
         ['meta.tracking', 'Meta Pixel & tracking', 'Marketing', 'facebook pixel capi conversions events'],
@@ -173,6 +173,8 @@ class AdminNav
      * the heading's own words, which the page scrolls to and lights up.
      */
     protected const SETTINGS = [
+        ['ads.index', 'Ad guards (auto-pause rules)', 'Meta ads', 'facebook meta ads guards rules stop loss auto pause automation too dear', 'guards', null],
+        ['ads.index', 'Ad changes and undo', 'Meta ads', 'facebook meta ads log history undo changes budget paused', 'log', null],
         ['settings', 'Store settings', 'Settings', 'store name currency phone address email contact', 'find=Store settings', null],
         ['settings', 'Email (SMTP)', 'Settings', 'mail smtp email sending', 'find=Email (SMTP)', null],
         ['appearance', 'Branding & logo', 'Appearance', 'logo colours colors brand favicon', 'find=Branding', 'branding'],

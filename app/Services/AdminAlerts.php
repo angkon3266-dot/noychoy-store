@@ -54,7 +54,8 @@ class AdminAlerts
 
         return $this->all()
             // An order held for approval is the administrator's alone to see.
-            ->reject(fn ($a) => $a['type'] === 'held' && ! $user->isAdmin())
+            // So are the ads: only administrators have the Meta ads page.
+            ->reject(fn ($a) => in_array($a['type'], ['held', 'ads'], true) && ! $user->isAdmin())
             ->map(fn ($a) => $a + ['read' => $read->has($a['key'])])
             ->sortBy([
                 // Unread first. In this array form the second element is the
@@ -109,6 +110,7 @@ class AdminAlerts
             ...$this->couponIssues(),
             ...$this->integrationsDown(),
             ...$this->whatsappReplies(),
+            ...$this->adGuardPauses(),
         ]);
 
         // An entry written before this contract was enforced would come back
@@ -289,6 +291,23 @@ class AdminAlerts
      * is a customer waiting on a decision only an administrator can make, so
      * each gets its own line until it is approved or rejected.
      */
+    /**
+     * An ad a guard paused by itself in the last day (Admin → Meta ads →
+     * Guards): said out loud, so an ad that stopped overnight is no surprise.
+     */
+    protected function adGuardPauses(): array
+    {
+        return $this->guard(fn () => \App\Models\AdAction::query()
+            ->where('source', 'guard')->where('ok', true)->where('created_at', '>=', now()->subDay())
+            ->latest()->limit(self::PER_SOURCE)->get()
+            ->map(fn ($a) => $this->alert(
+                "ads.guard.{$a->id}", 'ads', 'warning',
+                'A guard paused the ad “'.$a->object_name.'”',
+                ($a->note ?: 'It tripped a guard on the Meta ads page').'. Switch it back on there if you disagree — the guard then leaves it alone for '.\App\Services\Meta\AdGuards::HANDS_OFF_DAYS.' days.',
+                route('admin.ads.index').'#log', $a->created_at,
+            ))->all());
+    }
+
     protected function heldOrders(): array
     {
         return $this->guard(fn () => Order::awaitingApproval()

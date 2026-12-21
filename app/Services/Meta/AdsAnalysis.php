@@ -14,23 +14,27 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Ads → Analysis (owner, 2026-12-21: "pull full data from Meta and make every
- * possible analysis here for me to review and adjust"). Everything Meta will
- * tell us about the ad account over a window, cut every useful way, next to
- * the orders the ads really brought here:
+ * possible analysis here for me to review and adjust"; 2026-12-22: narrow it
+ * to one campaign, ad set or ad, count Meta's purchases as the real ones, and
+ * show return and cost per purchase both as Meta has them and after
+ * cancellations). Everything Meta will tell us over a window, for the whole
+ * account or one object in it:
  *
- *   this period against the one before · the funnel from view to delivered
+ *   the totals against the period before · the funnel from view to kept
  *   order · day by day and by weekday · age × gender, region, device,
  *   placement and hour of day · every ad's creative numbers (hook, hold,
  *   rankings) with a verdict · which ads are tiring (last 7 days against the
- *   7 before) · each ad set's learning state and budget · what ad buyers buy,
- *   where they live, and whether they are new.
+ *   7 before) · each ad set's learning state and budget · what ad buyers buy
+ *   and where they live.
  *
  * Meta is read in one or two Graph batch calls (one HTTP round trip carries up
  * to eight reads) and cached like the Ads page. Any read Meta refuses only
  * blanks its own section, named in `errors`.
  *
  * Money is VAT-inclusive throughout, as on the Ads page: Meta reports spend
- * before the 15% VAT that the card is charged.
+ * before the 15% VAT that the card is charged. "After cancellations" is
+ * AdOutcomes: Meta's purchases times the share of this shop's orders that are
+ * kept.
  */
 class AdsAnalysis
 {
@@ -47,6 +51,8 @@ class AdsAnalysis
         'hour' => 'hourly_stats_aggregated_by_audience_time_zone',
     ];
 
+    public const LEVELS = ['campaign', 'adset', 'ad'];
+
     protected const BASE = 'spend,impressions,inline_link_clicks,actions,action_values';
 
     protected const AD_BASIC = 'ad_id,ad_name,adset_id,adset_name,campaign_name,spend,impressions,reach,frequency,inline_link_clicks,actions,action_values';
@@ -62,6 +68,7 @@ class AdsAnalysis
         protected MetaGraphClient $graph,
         protected MetaAdsManager $ads,
         protected GrowthInsights $growth,
+        protected AdOutcomes $outcomes,
     ) {}
 
     public function forget(): void
@@ -69,40 +76,91 @@ class AdsAnalysis
         Cache::forever('ads.an.gen', (int) Cache::get('ads.an.gen', 0) + 1);
     }
 
-    public function report(DateRange $range): array
+    /**
+     * @param  string|null  $level  campaign | adset | ad, to narrow the whole report to one object
+     */
+    public function report(DateRange $range, ?string $level = null, ?string $id = null): array
     {
         $act = $this->ads->accountId();
         $econ = $this->growth->adReport($range)['economics'] ?? [];
         if ($act === null) {
-            return ['account_id' => null, 'errors' => [], 'economics' => $econ];
+            return ['account_id' => null, 'errors' => [], 'economics' => $econ, 'scope' => null, 'picker' => ['campaigns' => [], 'adsets' => [], 'ads' => []]];
         }
 
-        $key = 'ads.an.'.(int) Cache::get('ads.an.gen', 0).'.'.$act.'.'.$range->cacheKey();
+        $picker = $this->ads->picker($range);
+        $scope = $this->scope($picker, $level, $id);
+
+        $key = 'ads.an.'.(int) Cache::get('ads.an.gen', 0).'.'.$act.'.'.$range->cacheKey().($scope ? '.'.$scope['type'].$scope['id'] : '');
         $raw = Cache::get($key);
         if ($raw === null) {
-            $raw = $this->read($act, $range);
+            $raw = $this->read($act, $range, $scope);
             // A read that failed outright is not kept: the next visit retries.
             if (count($raw['errors']) < count($raw['parts'])) {
                 Cache::put($key, $raw, $this->ads->ttl($range));
             }
         }
 
-        return $this->build($range, $raw, $econ);
+        return $this->build($range, $raw, $econ, $scope, $picker);
+    }
+
+    /**
+     * The object the report is narrowed to, if it is one of this account's:
+     * anything else (a stale link, another business's id) reads the whole
+     * account instead.
+     *
+     * @return array{type: string, id: string, name: string, campaign_id: ?string, adset_id: ?string, ad_ids: list<string>, trail: list<array>}|null
+     */
+    protected function scope(array $picker, ?string $level, ?string $id): ?array
+    {
+        if (! in_array($level, self::LEVELS, true) || $id === null || ! ctype_digit($id)) {
+            return null;
+        }
+        $list = ['campaign' => 'campaigns', 'adset' => 'adsets', 'ad' => 'ads'][$level];
+        $node = collect($picker[$list])->firstWhere('id', $id);
+        if ($node === null) {
+            return null;
+        }
+        $campaignId = $level === 'campaign' ? $id : (($node['campaign_id'] ?? '') ?: null);
+        $adsetId = $level === 'adset' ? $id : ($level === 'ad' ? (($node['adset_id'] ?? '') ?: null) : null);
+        $adIds = match ($level) {
+            'campaign' => collect($picker['ads'])->where('campaign_id', $id)->pluck('id')->all(),
+            'adset' => collect($picker['ads'])->where('adset_id', $id)->pluck('id')->all(),
+            default => [$id],
+        };
+
+        $trail = [];
+        if ($campaignId && ($c = collect($picker['campaigns'])->firstWhere('id', $campaignId))) {
+            $trail[] = ['type' => 'campaign', 'id' => $campaignId, 'name' => $c['name']];
+        }
+        if ($adsetId && ($s = collect($picker['adsets'])->firstWhere('id', $adsetId))) {
+            $trail[] = ['type' => 'adset', 'id' => $adsetId, 'name' => $s['name']];
+        }
+        if ($level === 'ad') {
+            $trail[] = ['type' => 'ad', 'id' => $id, 'name' => $node['name']];
+        }
+
+        return ['type' => $level, 'id' => $id, 'name' => (string) $node['name'], 'campaign_id' => $campaignId, 'adset_id' => $adsetId,
+            'ad_ids' => array_values(array_map('strval', $adIds)), 'trail' => $trail];
     }
 
     // ── Reading Meta ────────────────────────────────────────────────────────
 
     /**
-     * Every read the page needs, as one set of Graph batch calls.
+     * Every read the page needs, as one set of Graph batch calls. Narrowed to
+     * one object, the same reads go to that object's own insights instead of
+     * the account's.
      *
      * @return array{parts: array<string, array>, errors: array<string, string>, at: string}
      */
-    protected function read(string $act, DateRange $range): array
+    protected function read(string $act, DateRange $range, ?array $scope = null): array
     {
         $tz = 'Asia/Dhaka';
         $win = $this->ads->window($range);
         $prev = $range->previous();
         $today = now($tz)->startOfDay();
+        $base = $scope['id'] ?? $act;
+        // An ad has no ad-set level of its own: its ad set's numbers are read.
+        $setBase = ($scope['type'] ?? null) === 'ad' ? ($scope['adset_id'] ?? $base) : $base;
 
         // Day by day: the window, at most the last 90 days of it.
         $dailyEnd = $range->isAllTime() ? $today->copy() : $range->end->copy()->setTimezone($tz);
@@ -113,24 +171,24 @@ class AdsAnalysis
         $span = fn (Carbon $a, Carbon $b) => ['time_range' => json_encode(['since' => $a->toDateString(), 'until' => $b->toDateString()])];
 
         $reads = [
-            'summary' => [$act.'/insights', $win + ['fields' => self::BASE.',reach,frequency']],
-            'daily' => [$act.'/insights', $span($dailyStart, $dailyEnd) + ['fields' => self::BASE.',reach', 'time_increment' => 1, 'limit' => 100]],
-            'ads' => [$act.'/insights', $win + ['level' => 'ad', 'fields' => self::AD_BASIC.','.self::AD_EXTRA, 'limit' => 200]],
+            'summary' => [$base.'/insights', $win + ['fields' => self::BASE.',reach,frequency']],
+            'daily' => [$base.'/insights', $span($dailyStart, $dailyEnd) + ['fields' => self::BASE.',reach', 'time_increment' => 1, 'limit' => 100]],
+            'ads' => [$base.'/insights', $win + ['level' => 'ad', 'fields' => self::AD_BASIC.','.self::AD_EXTRA, 'limit' => 200]],
             'adsets' => [$act.'/adsets', [
                 'fields' => 'id,name,campaign_id,status,effective_status,daily_budget,lifetime_budget,optimization_goal,bid_strategy,learning_stage_info,targeting{age_min,age_max,genders,targeting_automation}',
                 'effective_status' => json_encode(['ACTIVE', 'PAUSED', 'CAMPAIGN_PAUSED', 'WITH_ISSUES', 'IN_PROCESS']),
                 'limit' => 100,
             ]],
-            'adset_ins' => [$act.'/insights', $win + ['level' => 'adset', 'fields' => 'adset_id,'.self::BASE.',frequency', 'limit' => 200]],
+            'adset_ins' => [$setBase.'/insights', $win + ['level' => 'adset', 'fields' => 'adset_id,'.self::BASE.',frequency', 'limit' => 200]],
             // Fatigue is always the last 7 full days against the 7 before them.
-            'week_now' => [$act.'/insights', $span($today->copy()->subDays(7), $today->copy()->subDay()) + ['level' => 'ad', 'fields' => 'ad_id,ad_name,'.self::BASE.',frequency', 'limit' => 200]],
-            'week_before' => [$act.'/insights', $span($today->copy()->subDays(14), $today->copy()->subDays(8)) + ['level' => 'ad', 'fields' => 'ad_id,'.self::BASE.',frequency', 'limit' => 200]],
+            'week_now' => [$base.'/insights', $span($today->copy()->subDays(7), $today->copy()->subDay()) + ['level' => 'ad', 'fields' => 'ad_id,ad_name,'.self::BASE.',frequency', 'limit' => 200]],
+            'week_before' => [$base.'/insights', $span($today->copy()->subDays(14), $today->copy()->subDays(8)) + ['level' => 'ad', 'fields' => 'ad_id,'.self::BASE.',frequency', 'limit' => 200]],
         ];
         if ($prev !== null) {
-            $reads['previous'] = [$act.'/insights', $this->ads->window($prev) + ['fields' => self::BASE.',reach,frequency']];
+            $reads['previous'] = [$base.'/insights', $this->ads->window($prev) + ['fields' => self::BASE.',reach,frequency']];
         }
         foreach (self::BREAKDOWNS as $k => $b) {
-            $reads['by_'.$k] = [$act.'/insights', $win + ['fields' => self::BASE, 'breakdowns' => $b, 'limit' => 200]];
+            $reads['by_'.$k] = [$base.'/insights', $win + ['fields' => self::BASE, 'breakdowns' => $b, 'limit' => 200]];
         }
 
         [$parts, $errors] = $this->batch($reads);
@@ -139,7 +197,7 @@ class AdsAnalysis
         // version, an app without them): ask again without them.
         if (isset($errors['ads'])) {
             try {
-                $parts['ads'] = $this->ads->pages($act.'/insights', $win + ['level' => 'ad', 'fields' => self::AD_BASIC], 3);
+                $parts['ads'] = $this->ads->pages($base.'/insights', $win + ['level' => 'ad', 'fields' => self::AD_BASIC], 3);
                 unset($errors['ads']);
             } catch (\Throwable $e) {
                 $errors['ads'] = $e->getMessage();
@@ -207,31 +265,45 @@ class AdsAnalysis
 
     // ── Working it out ──────────────────────────────────────────────────────
 
-    protected function build(DateRange $range, array $raw, array $econ): array
+    protected function build(DateRange $range, array $raw, array $econ, ?array $scope, array $picker): array
     {
         $p = $raw['parts'];
-        $ours = $this->growth->adReport($range);
-        $oursPrev = ($prev = $range->previous()) ? $this->growth->adReport($prev) : null;
+        $adIds = $scope['ad_ids'] ?? null;
 
-        $now = isset($p['summary'][0]) ? self::metrics($p['summary'][0]) : null;
-        $before = isset($p['previous'][0]) ? self::metrics($p['previous'][0]) : null;
+        // What became of the orders, for this window and the one before.
+        $out = $this->outcomes->for($range);
+        $kept = $this->outcomes->scope($out, $adIds);
+        $share = $kept['share'];
+        $prev = $range->previous();
+        $prevShare = $prev ? $this->outcomes->scope($this->outcomes->for($prev), $adIds)['share'] : null;
+
+        $now = isset($p['summary']) ? AdOutcomes::net(self::metrics($p['summary'][0] ?? []), $share) : null;
+        $before = isset($p['previous']) && $prevShare ? AdOutcomes::net(self::metrics($p['previous'][0] ?? []), $prevShare) : null;
+        $t = self::thresholds($econ, $now);
 
         $breakdowns = [];
         foreach (array_keys(self::BREAKDOWNS) as $k) {
             $breakdowns[$k] = isset($p['by_'.$k]) ? $this->breakdown($k, $p['by_'.$k]) : null;
         }
 
-        $ads = isset($p['ads']) ? $this->scoreboard($p['ads'], $ours, $econ) : null;
-        $daily = isset($p['daily']) ? $this->daily($p['daily'], $raw['daily_from'], $raw['daily_to']) : null;
+        $ads = isset($p['ads']) ? $this->scoreboard($p['ads'], $out, $share, $t) : null;
+        $daily = isset($p['daily']) ? $this->daily($p['daily'], $raw['daily_from'], $raw['daily_to'], $kept) : null;
+        $compare = $this->compare($now, $before);
 
-        $out = [
+        return [
             'account_id' => $this->ads->accountId(),
             'errors' => array_filter($raw['errors'], fn ($k) => ! str_ends_with($k, '_more'), ARRAY_FILTER_USE_KEY),
             'read_at' => $raw['at'],
+            'scope' => $scope,
+            'picker' => $picker,
             'economics' => $econ,
-            'thresholds' => $this->thresholds($econ, $ours['totals'] ?? null),
-            'compare' => $this->compare($now, $before, $ours['totals'] ?? null, $oursPrev['totals'] ?? null),
-            'funnel' => $now ? $this->funnel($now, $ours['totals'] ?? null) : null,
+            'thresholds' => $t,
+            'kept' => $share + ['rate_pct' => $kept['rate'] === null ? null : round($kept['rate'] * 100, 1)],
+            'totals' => $now,
+            'headline' => $this->headline($range, $scope, $now, $compare),
+            'tiles' => $this->tiles($now, $before),
+            'compare' => $compare,
+            'funnel' => $now ? $this->funnel($now) : null,
             'daily' => $daily,
             'weekdays' => $daily ? $this->weekdays($daily) : null,
             'breakdowns' => $breakdowns,
@@ -239,14 +311,10 @@ class AdsAnalysis
             'ads' => $ads,
             'concentration' => $ads ? $this->concentration($ads) : null,
             'fatigue' => isset($p['week_now'], $p['week_before']) ? $this->fatigue($p['week_now'], $p['week_before']) : null,
-            'adsets' => isset($p['adsets']) ? $this->adsets($p['adsets'], $p['adset_ins'] ?? []) : null,
-            'buyers' => $this->buyers($range),
+            'adsets' => isset($p['adsets']) ? $this->adsets($p['adsets'], $p['adset_ins'] ?? [], $scope, $picker, $out, $share) : null,
+            'buyers' => $this->buyers($range, $scope, $picker),
         ];
-        $out['findings'] = $this->findings($out, $now);
-
-        return $out;
     }
-
     /**
      * One row of Meta's numbers made whole: VAT on, actions picked out, every
      * rate worked out. Null where the base is zero, never a divide-by-zero.
@@ -311,68 +379,126 @@ class AdsAnalysis
     }
 
     /**
-     * The thresholds every verdict on the page uses: the shop's break-even
-     * cost per order when the orders give one, else the account's own
-     * average (so "good" means better than usual, not profitable).
+     * The thresholds every verdict on the page uses. A purchase as Meta counts
+     * it may cost up to the shop's break-even (what a delivered order earns ×
+     * the share that get delivered); a purchase that is kept may cost up to
+     * the whole of what a delivered order earns. Without a break-even yet,
+     * the account's own average stands in (so "good" means better than usual,
+     * not profitable).
      */
-    protected function thresholds(array $econ, ?array $totals): array
+    public static function thresholds(array $econ, ?array $now): array
     {
+        $aov = $now && $now['purchases'] > 0 ? $now['value'] / $now['purchases'] : null;
+        $netAov = $now && $now['net_purchases'] > 0 ? $now['net_value'] / $now['net_purchases'] : null;
+        // The return an ad needs to pay for itself, from what its sales are worth.
+        $roas = fn (?float $worth, ?float $limit) => $worth !== null && $limit > 0 ? round($worth / $limit, 2) : null;
+
         if (! empty($econ['breakeven_cpo'])) {
-            return ['basis' => 'breakeven', 'good' => (float) $econ['target_cpo'], 'limit' => (float) $econ['breakeven_cpo']];
+            $limit = (float) $econ['breakeven_cpo'];
+            $netLimit = (float) ($econ['profit_per_delivered'] ?? $limit);
+
+            return ['basis' => 'breakeven', 'good' => (float) $econ['target_cpo'], 'limit' => $limit,
+                'net_good' => round($netLimit * 0.7), 'net_limit' => $netLimit,
+                'roas' => $roas($aov, $limit), 'net_roas' => $roas($netAov, $netLimit)];
         }
-        $avg = ($totals['orders'] ?? 0) > 0 && ($totals['spend'] ?? 0) > 0 ? $totals['spend'] / $totals['orders'] : null;
+        $avg = $now['cost_per_purchase'] ?? null;
+        $netAvg = $now['net_cpp'] ?? null;
 
         return $avg === null
-            ? ['basis' => 'none', 'good' => null, 'limit' => null]
-            : ['basis' => 'average', 'good' => round($avg * 0.8), 'limit' => round($avg * 1.3)];
+            ? ['basis' => 'none', 'good' => null, 'limit' => null, 'net_good' => null, 'net_limit' => null, 'roas' => null, 'net_roas' => null]
+            : ['basis' => 'average', 'good' => round($avg * 0.8), 'limit' => round($avg * 1.3),
+                'net_good' => $netAvg === null ? null : round($netAvg * 0.8), 'net_limit' => $netAvg === null ? null : round($netAvg * 1.3),
+                'roas' => null, 'net_roas' => null];
     }
 
-    /** This period against the one before, Meta's side and ours. */
-    protected function compare(?array $now, ?array $before, ?array $ours, ?array $oursPrev): ?array
+    /**
+     * This period against the one before. Rows that have a second version
+     * after cancellations carry it in `net`.
+     */
+    protected function compare(?array $now, ?array $before): ?array
     {
         if ($now === null) {
             return null;
         }
-        $o = fn (?array $t, string $k) => $t === null ? null : ($t[$k] ?? null);
-        // Meta's live spend for the window when it came back, else the hourly sync's.
-        $spent = fn (?array $t, ?array $m) => (float) ($m['spend'] ?? 0) > 0 ? (float) $m['spend'] : (float) ($t['spend'] ?? 0);
-        $cpo = fn (?array $t, ?array $m) => $t && ($t['orders'] ?? 0) > 0 && $spent($t, $m) > 0 ? round($spent($t, $m) / $t['orders']) : null;
-        $roas = fn (?array $t, ?array $m) => $t && $spent($t, $m) > 0 ? round(($t['expected_revenue'] ?? 0) / $spent($t, $m), 2) : null;
-
-        // [label, now, before, format, higher is better?]
+        // [key, label, metric, format, higher is better?, the after-cancellations metric]
         $rows = [
-            ['Spent (with VAT)', $now['spend'], $before['spend'] ?? null, 'money', null],
-            ['People reached', $now['reach'], $before['reach'] ?? null, 'int', true],
-            ['Views', $now['impressions'], $before['impressions'] ?? null, 'int', true],
-            ['Seen per person', $now['frequency'], $before['frequency'] ?? null, 'x', false],
-            ['Cost per 1,000 views', $now['cpm'], $before['cpm'] ?? null, 'money', false],
-            ['Link clicks', $now['clicks'], $before['clicks'] ?? null, 'int', true],
-            ['Click-through rate', $now['ctr'], $before['ctr'] ?? null, 'pct', true],
-            ['Cost per click', $now['cpc'], $before['cpc'] ?? null, 'money1', false],
-            ['Added to cart', $now['add_to_cart'], $before['add_to_cart'] ?? null, 'int', true],
-            ['Started checkout', $now['checkouts'], $before['checkouts'] ?? null, 'int', true],
-            ['Purchases (Meta)', $now['purchases'], $before['purchases'] ?? null, 'int', true],
-            ['Cost per purchase (Meta)', $now['cost_per_purchase'], $before['cost_per_purchase'] ?? null, 'money', false],
-            ['Return (Meta)', $now['roas'], $before['roas'] ?? null, 'x', true],
-            ['Orders here from ads', $o($ours, 'orders'), $o($oursPrev, 'orders'), 'int', true],
-            ['Cost per real order', $cpo($ours, $now), $cpo($oursPrev, $before), 'money', false],
-            ['Real return', $roas($ours, $now), $roas($oursPrev, $before), 'x', true],
+            ['spend', 'Spent (with VAT)', 'spend', 'money', null, null],
+            ['purchases', 'Purchases', 'purchases', 'int', true, 'net_purchases'],
+            ['cpp', 'Cost per purchase', 'cost_per_purchase', 'money', false, 'net_cpp'],
+            ['roas', 'Return on ad spend', 'roas', 'x', true, 'net_roas'],
+            ['value', 'Sales from ads', 'value', 'money', true, 'net_value'],
+            ['reach', 'People reached', 'reach', 'int', true, null],
+            ['impressions', 'Views', 'impressions', 'int', true, null],
+            ['frequency', 'Seen per person', 'frequency', 'x', false, null],
+            ['cpm', 'Cost per 1,000 views', 'cpm', 'money', false, null],
+            ['clicks', 'Link clicks', 'clicks', 'int', true, null],
+            ['ctr', 'Click-through rate', 'ctr', 'pct', true, null],
+            ['cpc', 'Cost per click', 'cpc', 'money1', false, null],
+            ['add_to_cart', 'Added to cart', 'add_to_cart', 'int', true, null],
+            ['checkouts', 'Started checkout', 'checkouts', 'int', true, null],
         ];
-
-        return array_map(function ($r) {
-            [$label, $a, $b, $fmt, $up] = $r;
-            $change = $a !== null && $b !== null && (float) $b != 0.0 ? round(((float) $a - (float) $b) / abs((float) $b) * 100) : null;
+        $side = function ($a, $b, ?bool $up) {
+            $change = $a !== null && $b !== null && (float) $b != 0.0 ? (int) round(((float) $a - (float) $b) / abs((float) $b) * 100) : null;
             $tone = $change === null || $up === null || abs($change) < 5 ? 'flat' : ((($change > 0) === $up) ? 'good' : 'bad');
 
-            return compact('label', 'a', 'b', 'fmt', 'change', 'tone');
+            return compact('a', 'b', 'change', 'tone');
+        };
+
+        return array_map(function ($r) use ($now, $before, $side) {
+            [$key, $label, $metric, $fmt, $up, $net] = $r;
+
+            return compact('key', 'label', 'fmt') + $side($now[$metric], $before[$metric] ?? null, $up)
+                + ['net' => $net === null ? null : $side($now[$net], $before[$net] ?? null, $up)];
         }, $rows);
     }
 
+    /** The headline figures, each with its change on the period before. */
+    protected function tiles(?array $now, ?array $before): ?array
+    {
+        $rows = collect($this->compare($now, $before) ?? [])->keyBy('key');
+        if ($rows->isEmpty()) {
+            return null;
+        }
+        $spark = ['spend' => 'spend', 'purchases' => 'purchases', 'cpp' => 'cost_per_purchase', 'roas' => 'roas', 'value' => 'value', 'ctr' => 'ctr', 'cpm' => 'cpm', 'frequency' => null];
+
+        return collect(['spend', 'purchases', 'cpp', 'roas', 'value', 'ctr', 'cpm', 'frequency'])
+            ->map(fn ($k) => $rows[$k] + ['metric' => $spark[$k]])->all();
+    }
+
     /**
-     * From a view to a delivered parcel. Each step says how many made it from
-     * the step before, against a rough healthy range for a small shop.
+     * The one line at the top of the page: what was spent, what it bought as
+     * Meta counts it, and what is left after cancellations.
      */
-    protected function funnel(array $m, ?array $ours): array
+    protected function headline(DateRange $range, ?array $scope, ?array $now, ?array $compare): ?string
+    {
+        if ($now === null) {
+            return null;
+        }
+        $who = $scope ? '“'.$scope['name'].'”' : 'All ads';
+        if ($now['spend'] <= 0) {
+            return $who.' spent nothing in '.lcfirst($range->label).'.';
+        }
+        $line = $who.', '.lcfirst($range->label).': '.money($now['spend']).' spent';
+        if ($now['purchases'] === 0) {
+            return $line.' and no purchase yet.';
+        }
+        $line .= ' → '.$now['purchases'].' '.($now['purchases'] === 1 ? 'purchase' : 'purchases').' at '.money($now['cost_per_purchase']).' each, '.number_format((float) $now['roas'], 2).'× return.';
+        if ($now['kept_pct'] !== null && $now['net_cpp'] !== null) {
+            $line .= ' After cancellations: about '.rtrim(rtrim(number_format($now['net_purchases'], 1), '0'), '.').' kept at '.money($now['net_cpp']).' each, '.number_format((float) $now['net_roas'], 2).'×.';
+        }
+        $cpp = collect($compare ?? [])->firstWhere('key', 'cpp');
+        if ($cpp && $cpp['change'] !== null && abs($cpp['change']) >= 5) {
+            $line .= ' A purchase costs '.abs($cpp['change']).'% '.($cpp['change'] > 0 ? 'more' : 'less').' than in the period before.';
+        }
+
+        return $line;
+    }
+
+    /**
+     * From a view to an order that is kept. Each step says how many made it
+     * from the step before, against a rough healthy range for a small shop.
+     */
+    protected function funnel(array $m): array
     {
         $steps = [
             ['Views', $m['impressions'], null, null],
@@ -380,11 +506,10 @@ class AdsAnalysis
             ['Landed on the site', $m['landing_views'], [60.0, 85.0], 'Of clicks. Low: the page loads slowly or clicks are accidental.'],
             ['Added to cart', $m['add_to_cart'], [5.0, 12.0], 'Of visits. Low: price, photos or the product page aren\'t convincing.'],
             ['Started checkout', $m['checkouts'], [40.0, 70.0], 'Of carts. Low: delivery charge or surprise costs.'],
-            ['Purchased (Meta)', $m['purchases'], [40.0, 70.0], 'Of checkouts. Low: the checkout form loses people — call them back.'],
+            ['Purchased', $m['purchases'], [40.0, 70.0], 'Of checkouts. Low: the checkout form loses people — call them back. Orders typed in by staff are counted here too, so this can pass 100%.'],
         ];
-        if ($ours !== null) {
-            $steps[] = ['Orders here', (int) ($ours['orders'] ?? 0), null, 'Orders carrying an ad\'s tag. Meta also counts buyers who saw an ad and came back another way.'];
-            $steps[] = ['Delivered', (int) ($ours['delivered'] ?? 0), null, 'Settled so far; recent orders are still on the way.'];
+        if ($m['kept_pct'] !== null) {
+            $steps[] = ['Kept after cancellations', $m['net_purchases'], [70.0, 85.0], 'Of purchases: not cancelled, returned or partly delivered. Orders still on the way count at the shop\'s usual delivery rate.'];
         }
 
         $out = [];
@@ -393,12 +518,13 @@ class AdsAnalysis
             $rate = $prev !== null && $prev > 0 ? round($count / $prev * 100, $count / $prev < 0.1 ? 2 : 1) : null;
             $out[] = [
                 'label' => $label,
-                'count' => (int) $count,
+                'count' => $count,
                 'rate' => $i === 0 ? null : $rate,
                 'cost' => $count > 0 && $i > 0 ? round($m['spend'] / $count, $count > 1000 ? 1 : 0) : null,
                 'healthy' => $healthy,
                 'tone' => $healthy === null || $rate === null ? 'flat' : ($rate < $healthy[0] ? 'bad' : ($rate >= $healthy[1] ? 'good' : 'flat')),
                 'note' => $note,
+                'kept' => $label === 'Kept after cancellations',
                 'width' => $m['impressions'] > 0 ? max(0.6, round(log10(max(1, $count)) / log10(max(10, $m['impressions'])) * 100, 1)) : 0,
             ];
             $prev = $count;
@@ -407,26 +533,23 @@ class AdsAnalysis
         return $out;
     }
 
-    protected function daily(array $rows, string $from, string $to): array
+    /**
+     * One row a day: Meta's numbers, and the same after that day's
+     * cancellations (the orders placed that day here, however they end).
+     */
+    protected function daily(array $rows, string $from, string $to, array $kept): array
     {
         $byDate = [];
         foreach ($rows as $r) {
             $byDate[(string) ($r['date_start'] ?? '')] = self::metrics($r);
         }
-        $orders = [];
-        Order::query()->whereNotNull('source_content')->where('source_content', '!=', '')
-            ->whereBetween('created_at', [Carbon::parse($from, 'Asia/Dhaka')->startOfDay()->utc(), Carbon::parse($to, 'Asia/Dhaka')->endOfDay()->utc()])
-            ->get(['created_at'])
-            ->each(function ($o) use (&$orders) {
-                $d = $o->created_at->copy()->setTimezone('Asia/Dhaka')->toDateString();
-                $orders[$d] = ($orders[$d] ?? 0) + 1;
-            });
 
         $out = [];
         for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
             $k = $d->toDateString();
-            $m = $byDate[$k] ?? self::metrics([]);
-            $out[] = ['date' => $k, 'orders' => $orders[$k] ?? 0] + $m;
+            $day = $kept['days'][$k] ?? null;
+            $out[] = ['date' => $k, 'orders' => (int) ($day['orders'] ?? 0), 'refused' => (int) ($day['refused'] ?? 0), 'open' => (int) ($day['open'] ?? 0)]
+                + AdOutcomes::net($byDate[$k] ?? self::metrics([]), $day ?? $kept['share']);
         }
 
         return $out;
@@ -437,8 +560,8 @@ class AdsAnalysis
         $w = [];
         foreach ($daily as $d) {
             $k = (int) Carbon::parse($d['date'])->format('N');
-            $w[$k] ??= ['spend' => 0.0, 'impressions' => 0, 'clicks' => 0, 'purchases' => 0, 'value' => 0.0, 'orders' => 0, 'days' => 0];
-            foreach (['spend', 'impressions', 'clicks', 'purchases', 'value', 'orders'] as $f) {
+            $w[$k] ??= ['spend' => 0.0, 'impressions' => 0, 'clicks' => 0, 'purchases' => 0, 'value' => 0.0, 'net_purchases' => 0.0, 'net_value' => 0.0, 'days' => 0];
+            foreach (['spend', 'impressions', 'clicks', 'purchases', 'value', 'net_purchases', 'net_value'] as $f) {
                 $w[$k][$f] += $d[$f];
             }
             $w[$k]['days']++;
@@ -450,14 +573,14 @@ class AdsAnalysis
                 'label' => Carbon::create(2026, 12, 13 + $k)->format('l'), // 14 Dec 2026 is a Monday
                 'ctr' => $s['impressions'] > 0 ? round($s['clicks'] / $s['impressions'] * 100, 2) : null,
                 'cost_per_purchase' => $s['purchases'] > 0 ? round($s['spend'] / $s['purchases']) : null,
-                'cost_per_order' => $s['orders'] > 0 ? round($s['spend'] / $s['orders']) : null,
+                'net_cpp' => $s['net_purchases'] > 0 ? round($s['spend'] / $s['net_purchases']) : null,
                 'roas' => $s['spend'] > 0 ? round($s['value'] / $s['spend'], 2) : null,
+                'net_roas' => $s['spend'] > 0 ? round($s['net_value'] / $s['spend'], 2) : null,
             ];
         }
 
         return $out;
     }
-
     /**
      * One breakdown's rows with their share of the money and of the sales:
      * a row taking 30% of the spend for 10% of the purchases is overfed.
@@ -544,10 +667,11 @@ class AdsAnalysis
     }
 
     /**
-     * Every ad with spend in the window: Meta's creative numbers next to the
-     * orders it really brought, and a verdict against the thresholds.
+     * Every ad with spend in the window: Meta's creative numbers, the same
+     * after cancellations (the ad's own tagged orders when it has enough of
+     * them, else the share above it), and a verdict against the thresholds.
      */
-    protected function scoreboard(array $rows, array $ours, array $econ): array
+    protected function scoreboard(array $rows, array $out, array $share, array $t): array
     {
         $tree = [];
         try {
@@ -555,23 +679,21 @@ class AdsAnalysis
         } catch (\Throwable) {
             // Names come with the insights anyway; only status and thumbnails go.
         }
-        $byAd = collect($ours['rows'] ?? [])->keyBy(fn ($r) => (string) $r['ad_id']);
-        $t = $this->thresholds($econ, $ours['totals'] ?? null);
 
-        $out = [];
+        $list = [];
         foreach ($rows as $r) {
             $id = (string) ($r['ad_id'] ?? '');
             $m = self::metrics($r);
             if ($id === '' || ($m['spend'] <= 0 && $m['impressions'] === 0)) {
                 continue;
             }
-            $o = $byAd[$id] ?? [];
+            $own = AdOutcomes::forAds($out, [$id], $share);
             $meta = $tree[$id] ?? null;
-            $orders = (int) ($o['orders'] ?? 0);
             $row = [
                 'id' => $id,
                 'name' => (string) ($r['ad_name'] ?? $meta['name'] ?? $id),
                 'adset' => (string) ($r['adset_name'] ?? ''),
+                'adset_id' => (string) ($r['adset_id'] ?? $meta['adset_id'] ?? ''),
                 'campaign' => (string) ($r['campaign_name'] ?? ''),
                 'status' => $meta['status'] ?? null,
                 'effective_status' => $meta['effective_status'] ?? null,
@@ -581,22 +703,19 @@ class AdsAnalysis
                 'quality' => self::ranking($r['quality_ranking'] ?? null),
                 'engagement' => self::ranking($r['engagement_rate_ranking'] ?? null),
                 'conversion' => self::ranking($r['conversion_rate_ranking'] ?? null),
-                'orders' => $orders,
-                'delivered' => (int) ($o['delivered'] ?? 0),
-                'refused' => (int) ($o['refused'] ?? 0),
-                'refused_pct' => $o['refused_pct'] ?? null,
-                'expected_revenue' => (float) ($o['expected_revenue'] ?? 0),
-                'cost_per_order' => $orders > 0 && $m['spend'] > 0 ? round($m['spend'] / $orders) : null,
-                'real_roas' => $m['spend'] > 0 ? round((float) ($o['expected_revenue'] ?? 0) / $m['spend'], 2) : null,
-            ] + $m;
+                // Orders here that carry this ad's tag, and how they ended.
+                'orders' => $own['orders'],
+                'delivered' => $own['delivered'],
+                'refused' => $own['refused'],
+                'refused_pct' => $own['delivered'] + $own['refused'] >= AdOutcomes::MIN_GROUP ? $own['refused_pct'] : null,
+            ] + AdOutcomes::net($m, $own);
             $row['verdict'] = self::verdict($row, $t);
-            $out[] = $row;
+            $list[] = $row;
         }
-        usort($out, fn ($a, $b) => $b['spend'] <=> $a['spend']);
+        usort($list, fn ($a, $b) => $b['spend'] <=> $a['spend']);
 
-        return $out;
+        return $list;
     }
-
     protected static function ranking(?string $r): ?string
     {
         return match ($r) {
@@ -610,32 +729,36 @@ class AdsAnalysis
     }
 
     /**
-     * Scale · Keep · Watch · Pause · Too early, on real orders first and on
-     * Meta's purchases when no order here carries the ad's tag yet.
+     * Scale · Keep · Watch · Pause · Too early, on Meta's purchases. An ad
+     * with enough tagged orders of its own is judged on what a kept purchase
+     * costs (its own cancellations counted); the rest on Meta's cost per
+     * purchase against the break-even, which already allows for the usual
+     * cancellations.
      *
      * @return array{0: string, 1: string} [verdict, reason]
      */
     public static function verdict(array $a, array $t): array
     {
-        $good = $t['good'];
-        $limit = $t['limit'];
-        $results = $a['orders'] > 0 ? $a['orders'] : $a['purchases'];
-        $cost = $a['orders'] > 0 ? $a['cost_per_order'] : $a['cost_per_purchase'];
-        $what = $a['orders'] > 0 ? 'per order' : 'per Meta purchase';
+        $own = ($a['kept_basis'] ?? null) === 'own' && ($t['net_limit'] ?? null) !== null && ($a['net_cpp'] ?? null) !== null;
+        $good = $own ? $t['net_good'] : $t['good'];
+        $limit = $own ? $t['net_limit'] : $t['limit'];
+        $cost = $own ? $a['net_cpp'] : $a['cost_per_purchase'];
+        $what = $own ? 'a kept purchase' : 'a purchase';
+        $results = (int) $a['purchases'];
 
         if ($results > 0 && $cost === null) {
             return ['Keep', $results.' sold'];
         }
         if ($limit === null) {
-            return $results > 0 ? ['Keep', money($cost).' '.$what] : ['Too early', 'no sales yet to judge by'];
+            return $results > 0 ? ['Keep', money($cost).' '.$what] : ['Too early', 'no purchase yet to judge by'];
         }
         if ($results === 0) {
             return $a['spend'] >= max($limit * 1.5, 800)
-                ? ['Pause', money($a['spend']).' spent, no sale']
+                ? ['Pause', money($a['spend']).' spent, no purchase']
                 : ['Too early', money($a['spend']).' spent so far'];
         }
-        if ($a['refused_pct'] !== null && $a['refused_pct'] >= 40) {
-            return ['Watch', $a['refused_pct'].'% of its orders refused'];
+        if (($a['refused_pct'] ?? null) !== null && $a['refused_pct'] >= 40) {
+            return ['Watch', round($a['refused_pct']).'% of its orders cancelled'];
         }
         if ($cost <= $good && $results >= 3) {
             return ['Scale', money($cost).' '.$what.' (good under '.money($good).')'];
@@ -649,7 +772,6 @@ class AdsAnalysis
 
         return ['Watch', money($cost).' '.$what.' — over '.money($limit)];
     }
-
     /** How much rides on the top ads. */
     protected function concentration(array $ads): ?array
     {
@@ -665,7 +787,7 @@ class AdsAnalysis
             'top1' => ['name' => $ads[0]['name'], 'spend_share' => round($ads[0]['spend'] / $spend * 100), 'purchase_share' => $purchases > 0 ? round($ads[0]['purchases'] / $purchases * 100) : null],
             'top3_spend_share' => round(array_sum(array_column($top(3), 'spend')) / $spend * 100),
             'top3_purchase_share' => $purchases > 0 ? round(array_sum(array_column($top(3), 'purchases')) / $purchases * 100) : null,
-            'no_sale_spend' => round(array_sum(array_map(fn ($a) => $a['purchases'] === 0 && $a['orders'] === 0 ? $a['spend'] : 0, $ads))),
+            'no_sale_spend' => round(array_sum(array_map(fn ($a) => $a['purchases'] === 0 ? $a['spend'] : 0, $ads))),
         ];
     }
 
@@ -724,14 +846,26 @@ class AdsAnalysis
         return $out;
     }
 
-    protected function adsets(array $sets, array $insights): array
+    /**
+     * The ad sets of the account, or of whatever the page is narrowed to, with
+     * their learning state, audience, budget and numbers both ways.
+     */
+    protected function adsets(array $sets, array $insights, ?array $scope, array $picker, array $out, array $share): array
     {
         $ins = [];
         foreach ($insights as $r) {
             $ins[(string) ($r['adset_id'] ?? '')] = self::metrics($r);
         }
-        $total = array_sum(array_column($ins, 'spend'));
-        $out = [];
+        $adsBySet = collect($picker['ads'])->groupBy('adset_id')->map(fn ($g) => $g->pluck('id')->all());
+        $sets = array_values(array_filter($sets, fn (array $s) => match ($scope['type'] ?? null) {
+            'campaign' => (string) ($s['campaign_id'] ?? '') === $scope['id'],
+            'adset' => (string) ($s['id'] ?? '') === $scope['id'],
+            'ad' => (string) ($s['id'] ?? '') === (string) $scope['adset_id'],
+            default => true,
+        }));
+        $total = array_sum(array_map(fn ($s) => $ins[(string) ($s['id'] ?? '')]['spend'] ?? 0, $sets));
+
+        $list = [];
         foreach ($sets as $s) {
             $id = (string) ($s['id'] ?? '');
             $m = $ins[$id] ?? self::metrics([]);
@@ -741,9 +875,10 @@ class AdsAnalysis
             $learning = $s['learning_stage_info']['status'] ?? null;
             $tg = $s['targeting'] ?? [];
             $genders = (array) ($tg['genders'] ?? []);
-            $out[] = [
+            $list[] = [
                 'id' => $id,
                 'name' => (string) ($s['name'] ?? $id),
+                'campaign_id' => (string) ($s['campaign_id'] ?? ''),
                 'status' => $s['status'] ?? null,
                 'effective_status' => $s['effective_status'] ?? null,
                 'daily_budget' => ! empty($s['daily_budget']) ? MetaAdsManager::taka($s['daily_budget']) : null,
@@ -761,22 +896,26 @@ class AdsAnalysis
                 }.' '.($tg['age_min'] ?? 18).'–'.(($tg['age_max'] ?? 65) >= 65 ? '65+' : $tg['age_max']).
                     (! empty($tg['targeting_automation']['advantage_audience']) ? ' · Advantage+ audience (ages and gender are suggestions)' : '')),
                 'spend_share' => $total > 0 ? round($m['spend'] / $total * 100) : null,
-            ] + $m;
+            ] + AdOutcomes::net($m, AdOutcomes::forAds($out, $adsBySet[$id] ?? [], $share));
         }
-        usort($out, fn ($a, $b) => $b['spend'] <=> $a['spend']);
+        usort($list, fn ($a, $b) => $b['spend'] <=> $a['spend']);
 
-        return $out;
+        return $list;
     }
 
     /**
-     * Our side: what the ad orders bought, where they ship to, and whether
-     * the buyer had ordered before.
+     * Our side: what the orders carrying an ad's tag bought, where they ship
+     * to, and whether the buyer had ordered before. Narrowed with the page.
      */
-    protected function buyers(DateRange $range): array
+    protected function buyers(DateRange $range, ?array $scope, array $picker): array
     {
-        $orders = $range->constrain(Order::query())
-            ->whereNotNull('source_content')->where('source_content', '!=', '')
-            ->get(['id', 'status', 'total', 'district', 'customer_phone', 'created_at']);
+        $query = $range->constrain(Order::query())->whereNotNull('source_content')->where('source_content', '!=', '');
+        if ($scope) {
+            // A link names its ad by id, older ones by the ad's name.
+            $names = collect($picker['ads'])->whereIn('id', $scope['ad_ids'])->pluck('name')->filter()->all();
+            $query->whereIn('source_content', [...$scope['ad_ids'], ...$names]);
+        }
+        $orders = $query->get(['id', 'status', 'total', 'district', 'customer_phone', 'created_at']);
         if ($orders->isEmpty()) {
             return ['orders' => 0, 'products' => [], 'districts' => [], 'returning' => 0];
         }
@@ -787,11 +926,10 @@ class AdsAnalysis
             ->map(fn ($p) => ['product_id' => $p->product_id, 'name' => (string) $p->name, 'units' => (int) $p->units, 'orders' => (int) $p->orders, 'revenue' => round((float) $p->revenue)])
             ->all();
 
-        $refused = ['cancelled', 'returned', 'partially_delivered'];
         $districts = $orders->groupBy(fn ($o) => trim((string) $o->district) ?: 'Not given')
-            ->map(function ($g, $name) use ($refused) {
+            ->map(function ($g, $name) {
                 $delivered = $g->where('status', 'delivered')->count();
-                $ref = $g->whereIn('status', $refused)->count();
+                $ref = $g->whereIn('status', AdOutcomes::REFUSED)->count();
 
                 return [
                     'name' => $name, 'orders' => $g->count(), 'delivered' => $delivered, 'refused' => $ref,
@@ -808,123 +946,5 @@ class AdsAnalysis
             && Carbon::parse($first[$o->customer_phone])->lt($o->created_at))->count();
 
         return ['orders' => $orders->count(), 'products' => $products, 'districts' => $districts, 'returning' => $returning];
-    }
-
-    /**
-     * The headlines, each a plain sentence with its numbers. Only stated when
-     * there is enough behind it (at least 3 purchases in a group compared).
-     */
-    protected function findings(array $r, ?array $now): array
-    {
-        $out = [];
-        $say = function (string $tone, string $text) use (&$out) {
-            $out[] = ['tone' => $tone, 'text' => $text];
-        };
-
-        // vs previous period.
-        $cmp = collect($r['compare'] ?? [])->keyBy('label');
-        $spent = $cmp['Spent (with VAT)'] ?? null;
-        $cpp = $cmp['Cost per real order'] ?? null;
-        if ($spent && $spent['change'] !== null && $cpp && $cpp['change'] !== null) {
-            $say($cpp['tone'], 'Against the previous period: spend '.self::signed($spent['change']).', and each real order cost '.self::signed($cpp['change']).' ('.money($cpp['b']).' → '.money($cpp['a']).').');
-        }
-
-        // The weakest step of the funnel.
-        foreach ($r['funnel'] ?? [] as $step) {
-            if ($step['tone'] === 'bad' && $step['rate'] !== null) {
-                $say('bad', '“'.$step['label'].'” is the leak: '.$step['rate'].'% made it to this step (healthy is about '.$step['healthy'][0].'–'.$step['healthy'][1].'%). '.$step['note']);
-                break;
-            }
-        }
-
-        // Who: best and worst age × gender, and overfed groups.
-        $groups = collect($r['breakdowns']['age_gender'] ?? [])->filter(fn ($g) => $g['purchases'] >= 3);
-        if ($groups->count() >= 2) {
-            $best = $groups->sortBy('cost_per_purchase')->first();
-            $worst = $groups->sortByDesc('cost_per_purchase')->first();
-            $say('good', $best['label'].' buy cheapest: '.money($best['cost_per_purchase']).' a purchase, against '.money($worst['cost_per_purchase']).' for '.$worst['label'].'.');
-        }
-        $overfed = collect($r['breakdowns']['age_gender'] ?? [])->filter(fn ($g) => $g['spend_share'] >= 8 && $g['index'] !== null && $g['index'] < 0.6)->sortByDesc('spend_share')->first();
-        if ($overfed) {
-            $say('bad', $overfed['label'].' take '.$overfed['spend_share'].'% of the money for '.$overfed['purchase_share'].'% of the purchases. A value rule lowering bids on them, or a higher minimum age, moves that money to better buyers.');
-        }
-        $underfed = collect($r['breakdowns']['age_gender'] ?? [])->filter(fn ($g) => $g['purchases'] >= 3 && $g['index'] !== null && $g['index'] >= 1.5)->sortByDesc('index')->first();
-        if ($underfed) {
-            $say('good', $underfed['label'].' make '.$underfed['purchase_share'].'% of the purchases on '.$underfed['spend_share'].'% of the money. They could take more: a value rule raising bids on them, or an ad set made for them.');
-        }
-
-        // Where.
-        foreach (['placement' => 'placement', 'device' => 'device', 'region' => 'region'] as $k => $word) {
-            $rows = collect($r['breakdowns'][$k] ?? []);
-            $dead = $rows->filter(fn ($p) => $p['purchases'] === 0 && $p['spend_share'] >= 10)->sortByDesc('spend')->first();
-            if ($dead) {
-                $say('bad', 'The '.$word.' “'.$dead['label'].'” took '.$dead['spend_share'].'% of the money ('.money($dead['spend']).') without a purchase.');
-            }
-        }
-        $place = collect($r['breakdowns']['placement'] ?? [])->filter(fn ($p) => $p['purchases'] >= 3)->sortBy('cost_per_purchase')->first();
-        if ($place) {
-            $say('good', 'The cheapest place to sell is '.$place['label'].': '.money($place['cost_per_purchase']).' a purchase from '.$place['spend_share'].'% of the money.');
-        }
-
-        // When.
-        $day = collect($r['weekdays'] ?? [])->filter(fn ($d) => $d['purchases'] >= 3);
-        if ($day->count() >= 3) {
-            $b = $day->sortBy('cost_per_purchase')->first();
-            $w = $day->sortByDesc('cost_per_purchase')->first();
-            if ($w['cost_per_purchase'] > $b['cost_per_purchase'] * 1.3) {
-                $say('flat', $b['label'].'s sell cheapest ('.money($b['cost_per_purchase']).' a purchase), '.$w['label'].'s dearest ('.money($w['cost_per_purchase']).').');
-            }
-        }
-        $hours = collect($r['breakdowns']['hour'] ?? [])->filter(fn ($h) => $h['purchases'] > 0);
-        if ($hours->sum('purchases') >= 10) {
-            $top = $hours->sortByDesc('purchases')->take(3)->pluck('label')->implode(', ');
-            $say('flat', 'Most purchases come around '.$top.'. If the daily budget runs out earlier, those hours go unserved.');
-        }
-
-        // What.
-        if ($c = $r['concentration']) {
-            if ($c['top1']['spend_share'] >= 50) {
-                $say('bad', '“'.$c['top1']['name'].'” takes '.$c['top1']['spend_share'].'% of the money'.($c['top1']['purchase_share'] !== null ? ' and brings '.$c['top1']['purchase_share'].'% of the purchases' : '').'. One tired creative would hit the whole account — keep a fresh one in testing.');
-            }
-            if ($c['no_sale_spend'] >= 500) {
-                $say('bad', money($c['no_sale_spend']).' went on ads with no sale at all in this period.');
-            }
-        }
-        $tiring = collect($r['fatigue'] ?? [])->where('state', 'Tiring');
-        if ($tiring->isNotEmpty()) {
-            $say('bad', $tiring->count().' '.($tiring->count() === 1 ? 'ad is' : 'ads are').' tiring this week: '.$tiring->pluck('name')->map(fn ($n) => '“'.$n.'”')->implode(', ').'. Refresh the first card or hook.');
-        }
-        $hooks = collect($r['ads'] ?? [])->filter(fn ($a) => $a['hook_rate'] !== null && $a['impressions'] >= 3000);
-        if ($hooks->count() >= 2) {
-            $h = $hooks->sortByDesc('hook_rate')->first();
-            $say('good', 'Best video opening: “'.$h['name'].'” — '.$h['hook_rate'].'% of viewers watched 3 seconds (around 25–30% is strong). Reuse its first seconds.');
-        }
-        $limited = collect($r['adsets'] ?? [])->where('learning', 'Learning limited');
-        if ($limited->isNotEmpty()) {
-            $say('bad', $limited->pluck('name')->map(fn ($n) => '“'.$n.'”')->implode(', ').' '.($limited->count() === 1 ? 'is' : 'are').' “learning limited”: too few purchases a week for Meta to optimise. Merge small ad sets or give them more budget.');
-        }
-
-        // Who buys.
-        $b = $r['buyers'];
-        if ($b['orders'] >= 5) {
-            $say('flat', round($b['returning'] / $b['orders'] * 100).'% of ad orders came from people who had ordered before'.($b['products'] ? '; the most-ordered piece was '.$b['products'][0]['name'].' ('.$b['products'][0]['orders'].' orders)' : '').'.');
-        }
-        $risky = collect($b['districts'])->filter(fn ($d) => $d['refused_pct'] !== null && $d['refused_pct'] >= 40)->first();
-        if ($risky) {
-            $say('bad', $risky['name'].' refuses '.$risky['refused_pct'].'% of ad orders ('.$risky['refused'].' of '.($risky['refused'] + $risky['delivered']).'). Ask for an advance delivery charge there, or exclude it in the ad set.');
-        }
-
-        // Meta vs real.
-        $orders = (int) (collect($r['compare'] ?? [])->firstWhere('label', 'Orders here from ads')['a'] ?? 0);
-        if ($now && $now['purchases'] >= 5 && $orders > 0 && $now['purchases'] > $orders * 1.3) {
-            $say('flat', 'Meta counts '.$now['purchases'].' purchases; '.$orders.' orders here carry an ad\'s tag. Meta also credits people who saw an ad and came back another way — judge ads on real orders.');
-        }
-
-        return $out;
-    }
-
-    protected static function signed(int|float $pct): string
-    {
-        return ($pct > 0 ? 'up ' : ($pct < 0 ? 'down ' : 'flat ')).($pct != 0 ? abs($pct).'%' : '');
     }
 }
