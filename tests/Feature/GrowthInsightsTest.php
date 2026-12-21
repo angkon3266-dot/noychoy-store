@@ -113,8 +113,8 @@ class GrowthInsightsTest extends TestCase
 
     public function test_ad_returns_sets_spend_against_placed_delivered_and_refused_orders(): void
     {
-        AdSpendDay::create(['date' => '2026-12-14', 'ad_id' => '120200000000000001', 'ad_name' => 'Pearl reel', 'campaign_name' => 'Sales', 'spend' => 600, 'impressions' => 10000, 'link_clicks' => 200, 'meta_purchases' => 5]);
-        AdSpendDay::create(['date' => '2026-12-15', 'ad_id' => '120200000000000001', 'ad_name' => 'Pearl reel', 'campaign_name' => 'Sales', 'spend' => 400, 'impressions' => 8000, 'link_clicks' => 100, 'meta_purchases' => 2]);
+        AdSpendDay::create(['date' => '2026-12-14', 'ad_id' => '120200000000000001', 'ad_name' => 'Pearl reel', 'campaign_name' => 'Sales', 'spend' => 600, 'impressions' => 10000, 'link_clicks' => 200, 'meta_purchases' => 5, 'meta_value' => 6000]);
+        AdSpendDay::create(['date' => '2026-12-15', 'ad_id' => '120200000000000001', 'ad_name' => 'Pearl reel', 'campaign_name' => 'Sales', 'spend' => 400, 'impressions' => 8000, 'link_clicks' => 100, 'meta_purchases' => 2, 'meta_value' => 2500]);
         AdSpendDay::create(['date' => '2026-12-15', 'ad_id' => '120200000000000002', 'ad_name' => 'Ring carousel', 'campaign_name' => 'Sales', 'spend' => 700]);
         // Outside the window: not counted.
         AdSpendDay::create(['date' => '2026-10-01', 'ad_id' => '120200000000000001', 'ad_name' => 'Pearl reel', 'spend' => 9999]);
@@ -148,11 +148,65 @@ class GrowthInsightsTest extends TestCase
         // 2 × (1,500 − 500) gross profit, less 1,150 of ads with VAT.
         $this->assertEquals(850.0, $pearl['profit_after_ads']);
 
+        // Meta's count is the number of orders the ad brought (owner,
+        // 2026-12-22) — 7, not the 4 that carry its tag — worth ৳8,500.
+        $this->assertSame(7, $pearl['purchases']);
+        $this->assertSame(8500.0, $pearl['value']);
+        $this->assertEquals(164, $pearl['cost_per_purchase']);      // 1,150 ÷ 7
+        $this->assertEquals(7.39, $pearl['meta_roas']);             // 8,500 ÷ 1,150
+        // After cancellations: of the shop's 6 orders 4 are delivered, 1 came
+        // back and 1 is on its way at the 80% delivery rate → 80% kept. The
+        // ad has only 4 orders of its own, so it borrows the shop's share.
+        $this->assertSame('borrowed', $pearl['kept_basis']);
+        $this->assertEquals(80.0, $pearl['kept_pct']);
+        $this->assertEquals(5.6, $pearl['net_purchases']);
+        $this->assertEquals(205, $pearl['net_cpp']);                // 1,150 ÷ 5.6
+        // By value: (6,000 delivered + 1,000 × 80%) ÷ 8,200 ordered = 82.9%.
+        $this->assertEquals(6.13, $pearl['net_roas']);
+
         $this->assertSame(1, $rows['120200000000000002']['orders']);
+        $this->assertSame(0, $rows['120200000000000002']['purchases']);
+        $this->assertNull($rows['120200000000000002']['meta_roas']);
+        $this->assertSame(7, $out['totals']['purchases']);
+        $this->assertEquals(279, $out['totals']['cost_per_purchase']);
+        $this->assertEquals(4.35, $out['totals']['meta_roas']);
+        $this->assertEquals(5.6, $out['totals']['net_purchases']);
+        $this->assertEquals(349, $out['totals']['net_cpp']);
+        $this->assertEquals(3.61, $out['totals']['net_roas']);
+        $this->assertEquals(80.0, $out['kept']['kept_pct']);
+        $this->assertSame(6, $out['kept']['orders']);
         $this->assertSame(1, $out['unmatched_orders']);
         $this->assertSame(1955.0, $out['totals']['spend']);
         $this->assertSame(1700.0, $out['totals']['meta_spend']);
         $this->assertTrue($out['has_spend']);
+    }
+
+    public function test_an_ad_with_enough_orders_of_its_own_is_netted_by_its_own_cancellations(): void
+    {
+        $ad = '120200000000000009';
+        AdSpendDay::create(['date' => now()->subDays(2)->toDateString(), 'ad_id' => $ad, 'ad_name' => 'Refused a lot', 'spend' => 1000, 'meta_purchases' => 10, 'meta_value' => 12000]);
+        foreach (['delivered', 'delivered', 'cancelled', 'returned', 'partially_delivered'] as $status) {
+            $this->order(['source_content' => $ad, 'status' => $status, 'total' => 1200]);
+        }
+        // The rest of the shop keeps everything.
+        foreach (range(1, 5) as $i) {
+            $this->order(['status' => 'delivered', 'total' => 1200]);
+        }
+
+        $out = $this->growth()->adReturns($this->range());
+        $row = $out['rows'][0];
+
+        // 2 of its own 5 orders were kept: Meta's 10 purchases become 4.
+        $this->assertSame('own', $row['kept_basis']);
+        $this->assertEquals(40.0, $row['kept_pct']);
+        $this->assertEquals(4.0, $row['net_purchases']);
+        $this->assertEquals(115, $row['cost_per_purchase']);
+        $this->assertEquals(288, $row['net_cpp']);                    // 1,150 ÷ 4
+        $this->assertEquals(10.43, $row['meta_roas']);
+        $this->assertEquals(4.17, $row['net_roas']);                  // 4,800 ÷ 1,150
+        // The account as a whole keeps 7 of 10.
+        $this->assertEquals(70.0, $out['kept']['kept_pct']);
+        $this->assertEquals(7.0, $out['totals']['net_purchases']);
     }
 
     public function test_ad_returns_says_when_no_spend_has_been_synced(): void
@@ -175,6 +229,7 @@ class GrowthInsightsTest extends TestCase
                     'adset_id' => '5', 'adset_name' => 'BD women', 'campaign_id' => '120251654720940682', 'campaign_name' => 'Sales_21-oct-26',
                     'spend' => '812.47', 'impressions' => '15320', 'inline_link_clicks' => '211', 'account_currency' => 'BDT',
                     'actions' => [['action_type' => 'link_click', 'value' => '211'], ['action_type' => 'offsite_conversion.fb_pixel_purchase', 'value' => '4']],
+                    'action_values' => [['action_type' => 'offsite_conversion.fb_pixel_purchase', 'value' => '5960.00'], ['action_type' => 'omni_add_to_cart', 'value' => '99999']],
                 ],
             ], 'paging' => ['cursors' => ['after' => 'x']]]),
         ]);
@@ -186,12 +241,43 @@ class GrowthInsightsTest extends TestCase
         $this->assertSame('120251654720940682', $row->campaign_id);
         $this->assertSame('812.47', (string) $row->spend);
         $this->assertSame(4, $row->meta_purchases);
+        // What those purchases were worth, for the dashboard's return.
+        $this->assertSame('5960.00', (string) $row->meta_value);
         $this->assertSame(211, $row->link_clicks);
         $this->assertTrue(MetaAdSpendSync::lastState()['ok']);
 
         // Read-only: only GETs went to Meta.
         Http::assertSent(fn ($request) => $request->method() === 'GET' && str_contains($request->url(), 'time_increment=1'));
         Http::assertNotSent(fn ($request) => $request->method() !== 'GET');
+    }
+
+    public function test_days_synced_before_the_purchase_value_was_kept_are_read_again_once(): void
+    {
+        app(MetaSettings::class)->setToken('test-token');
+        app(MetaSettings::class)->update(['ad_spend_accounts' => '2028816364558792']);
+        $tz = DateRange::timezone();
+        $old = Carbon::now($tz)->subDays(40)->toDateString();
+        $today = Carbon::now($tz)->toDateString();
+        // Written as the database keeps it (a plain date), as on production.
+        DB::table('ad_spend_days')->insert(['date' => $old, 'ad_id' => '120200000000000001', 'ad_name' => 'Pearl reel', 'spend' => 500, 'meta_purchases' => 3, 'created_at' => now(), 'updated_at' => now()]);
+
+        Http::fake(['*/act_2028816364558792/insights*' => Http::response(['data' => [[
+            'date_start' => $old, 'ad_id' => '120200000000000001', 'ad_name' => 'Pearl reel', 'spend' => '500', 'impressions' => '9000',
+            'actions' => [['action_type' => 'offsite_conversion.fb_pixel_purchase', 'value' => '3']],
+            'action_values' => [['action_type' => 'offsite_conversion.fb_pixel_purchase', 'value' => '4200']],
+        ]]])]);
+
+        // Even the quarter-hourly today-only run reaches back to the oldest
+        // day that has no value yet…
+        $this->artisan('meta:sync-ad-spend', ['--days' => 1])->assertSuccessful();
+        Http::assertSent(fn ($r) => str_contains(urldecode($r->url()), '"since":"'.$old.'"'));
+        $this->assertSame('4200.00', (string) AdSpendDay::firstOrFail()->meta_value);
+        $this->assertEquals(4200.0, $this->growth()->adReturns(DateRange::preset('all'))['totals']['value']);
+
+        // …and only once: the next run reads today alone.
+        Http::fake(['*/act_2028816364558792/insights*' => Http::response(['data' => []])]);
+        $this->artisan('meta:sync-ad-spend', ['--days' => 1])->assertSuccessful();
+        Http::assertSent(fn ($r) => str_contains(urldecode($r->url()), '"since":"'.$today.'"'));
     }
 
     public function test_the_spend_sync_reads_every_ad_account_not_just_the_first_one_login_stored(): void
@@ -530,6 +616,10 @@ class GrowthInsightsTest extends TestCase
             $this->assertStringContainsString($title, $html, $title);
         }
         $this->assertStringContainsString('Test ad', $html);
+        // Meta's count, with its after-cancellations twin beside it.
+        $this->assertStringContainsString('Cost per purchase', $html);
+        $this->assertStringContainsString('after cancellations', $html);
+        $this->assertStringNotContainsString('Meta says', $html);
         $this->assertStringContainsString('Uttara', $html);
     }
 

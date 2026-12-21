@@ -31,6 +31,12 @@ class MetaAdSpendSync
     /** Sync state, for the dashboard's "synced N minutes ago". */
     public const STATE_KEY = 'meta.ad_spend.state';
 
+    /**
+     * Set once the rows synced before `meta_value` existed have been read
+     * again (2026-12-22). In settings, so a deploy's cache clear keeps it.
+     */
+    public const VALUES_KEY = 'meta.ad_spend.values_filled';
+
     /** Ad accounts once proven to be this store's (see isStoreAccount()). */
     public const OURS_KEY = 'meta.ad_spend.ours';
 
@@ -114,6 +120,16 @@ class MetaAdSpendSync
         // hourly today-only run must not be the one that fills it first.
         $days = AdSpendDay::query()->exists() ? ($days ?? 3) : self::BACKFILL_DAYS;
         $tz = DateRange::timezone();
+
+        // Once: days synced before the purchases' value was kept are read
+        // again, back to the oldest of them, so the dashboard's return has a
+        // value for every day it has a spend for.
+        $fillValues = ! Setting::get(self::VALUES_KEY);
+        if ($fillValues && ($oldest = AdSpendDay::query()->whereNull('meta_value')->min('date'))) {
+            $age = (int) ceil(abs(Carbon::parse($oldest, $tz)->startOfDay()->diffInDays(Carbon::now($tz)->startOfDay())));
+            $days = max($days, min(400, $age + 1));
+        }
+
         $until = Carbon::now($tz)->toDateString();
         $since = Carbon::now($tz)->subDays(max(1, $days) - 1)->toDateString();
 
@@ -144,6 +160,11 @@ class MetaAdSpendSync
             throw new \RuntimeException('Meta ad spend: '.reset($errors));
         }
 
+        // The store's own account answered: the old days now have their value.
+        if ($fillValues && $written > 0) {
+            Setting::put(self::VALUES_KEY, true);
+        }
+
         $this->state(['ok' => true, 'account' => implode(', ', array_keys(array_filter($perAccount))) ?: $accounts[0],
             'accounts' => $perAccount, 'skipped' => $skipped, 'errors' => $errors, 'rows' => $written, 'since' => $since]);
 
@@ -160,7 +181,7 @@ class MetaAdSpendSync
             'level' => 'ad',
             'time_increment' => 1,
             'time_range' => json_encode(['since' => $since, 'until' => $until]),
-            'fields' => 'ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,spend,impressions,inline_link_clicks,actions,account_currency',
+            'fields' => 'ad_id,ad_name,adset_id,adset_name,campaign_id,campaign_name,spend,impressions,inline_link_clicks,actions,action_values,account_currency',
             'action_report_time' => 'conversion',
             'limit' => 500,
         ];
@@ -202,6 +223,8 @@ class MetaAdSpendSync
                     'impressions' => (string) (int) ($row['impressions'] ?? 0),
                     'link_clicks' => (int) ($row['inline_link_clicks'] ?? 0),
                     'meta_purchases' => self::purchases($row['actions'] ?? []),
+                    // What those purchases were worth, as the pixel reported it.
+                    'meta_value' => (string) AdsAnalysis::metrics(['action_values' => $row['action_values'] ?? []])['value'],
                     'currency' => $row['account_currency'] ?? null,
                 ],
             );

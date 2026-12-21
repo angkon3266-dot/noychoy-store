@@ -180,7 +180,7 @@ class AdsAdvisor
         $impressions = $live['impressions'] ?? $ours['impressions'] ?? 0;
         $clicks = $live['clicks'] ?? $ours['clicks'] ?? 0;
         $purchases = (int) ($live['meta_purchases'] ?? $ours['meta_purchases'] ?? 0);
-        $value = (float) ($live['meta_value'] ?? 0.0);
+        $value = (float) ($live['meta_value'] ?? $ours['meta_value'] ?? 0.0);
 
         return [
             'id' => $id,

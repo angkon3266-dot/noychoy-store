@@ -12,7 +12,7 @@ class AdSpendDay extends Model
 {
     protected $fillable = [
         'date', 'ad_id', 'ad_name', 'adset_id', 'adset_name', 'campaign_id', 'campaign_name',
-        'spend', 'impressions', 'link_clicks', 'meta_purchases', 'currency',
+        'spend', 'impressions', 'link_clicks', 'meta_purchases', 'meta_value', 'currency',
     ];
 
     protected $casts = [
@@ -21,5 +21,6 @@ class AdSpendDay extends Model
         'impressions' => 'integer',
         'link_clicks' => 'integer',
         'meta_purchases' => 'integer',
+        'meta_value' => 'decimal:2',
     ];
 }

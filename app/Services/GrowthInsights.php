@@ -9,6 +9,8 @@ use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\SessionRecording;
 use App\Models\Visit;
+use App\Services\Meta\AdOutcomes;
+use App\Services\Meta\AdsAnalysis;
 use App\Services\Meta\MetaAdSpendSync;
 use App\Support\AdVat;
 use App\Support\BdPlaces;
@@ -85,16 +87,21 @@ class GrowthInsights extends DashboardInsights
     // ── 1. Ad spend & real return ───────────────────────────────────────────
 
     /**
-     * Each Meta ad's spend (ad_spend_days, synced hourly) beside the orders
-     * whose utm_content names that ad — by id or by name — and what became of
-     * them. Ads Manager counts a purchase when the order is placed; a cash-on-
-     * delivery shop is paid only for the delivered ones. "Expected" fills the
-     * still-open orders in at the ads' own delivery rate (the shop's, below
-     * MIN_RESOLVED), so a window of today is not read as a total loss.
+     * The dashboard's ad card. Each Meta ad's spend, the purchases Meta
+     * counted for it and what they were worth (ad_spend_days, synced hourly
+     * — the dashboard never waits on Meta), and the same after cancellations.
+     *
+     * Meta's count is the number of orders (owner, 2026-12-22): it also
+     * credits the orders staff type in and buyers who came back without the
+     * ad's tag, which the tagged orders below miss. But Meta counts an order
+     * when it is placed and a cash-on-delivery shop is paid for the kept
+     * ones, so every figure has a twin with the kept share of this shop's own
+     * orders applied — the same rule, and the same numbers, as the Meta ads
+     * page (AdOutcomes).
      *
      * @return array{
-     *   rows: array<int, array>, totals: array, has_spend: bool, sync: ?array,
-     *   delivery_rate: ?float, unmatched_orders: int
+     *   rows: array<int, array>, totals: array, kept: array, limits: array, more: int,
+     *   has_spend: bool, sync: ?array, delivery_rate: ?float, unmatched_orders: int
      * }
      */
     public function adReturns(DateRange $range): array
@@ -102,6 +109,16 @@ class GrowthInsights extends DashboardInsights
         $report = $this->adReport($range);
         $report['more'] = max(0, count($report['rows']) - 15);
         $report['rows'] = array_slice($report['rows'], 0, 15);
+
+        // The same two versions the Meta ads page shows: Meta's purchases,
+        // and what is left of them after cancellations (AdOutcomes).
+        $outcomes = app(AdOutcomes::class);
+        $out = $outcomes->for($range);
+        $share = $outcomes->scope($out)['share'];
+        $report['totals'] = AdOutcomes::net($report['totals'], $share);
+        $report['rows'] = array_map(fn ($r) => AdOutcomes::net($r, AdOutcomes::forAds($out, [$r['ad_id']], $share)), $report['rows']);
+        $report['kept'] = ['kept_pct' => $share['kept_pct'], 'orders' => $share['orders'], 'rate_pct' => $out['rate'] === null ? null : round($out['rate'] * 100, 1)];
+        $report['limits'] = AdsAnalysis::thresholds($report['economics'], $report['totals']);
 
         return $report;
     }
@@ -113,7 +130,7 @@ class GrowthInsights extends DashboardInsights
      */
     public function adReport(DateRange $range): array
     {
-        return $this->remember('gr.adrep.'.$range->cacheKey(), function () use ($range) {
+        return $this->remember('gr.adrep2.'.$range->cacheKey(), function () use ($range) {
             $spendQuery = AdSpendDay::query();
             if (! $range->isAllTime()) {
                 $spendQuery->whereDate('date', '>=', $range->start->toDateString())
@@ -121,7 +138,8 @@ class GrowthInsights extends DashboardInsights
             }
             $spend = $spendQuery
                 ->selectRaw('ad_id, MAX(ad_name) as ad_name, MAX(campaign_name) as campaign_name, MAX(adset_name) as adset_name, '
-                    .'SUM(spend) as spend, SUM(impressions) as impressions, SUM(link_clicks) as clicks, SUM(meta_purchases) as meta_purchases')
+                    .'SUM(spend) as spend, SUM(impressions) as impressions, SUM(link_clicks) as clicks, SUM(meta_purchases) as meta_purchases, '
+                    .'COALESCE(SUM(meta_value), 0) as meta_value')
                 ->groupBy('ad_id')->get()->keyBy('ad_id');
 
             // Every ad ever synced, so an order in this window can be named even
@@ -196,6 +214,7 @@ class GrowthInsights extends DashboardInsights
                 $rows[(string) $adId]['impressions'] = (int) $s->impressions;
                 $rows[(string) $adId]['clicks'] = (int) $s->clicks;
                 $rows[(string) $adId]['meta_purchases'] = (int) $s->meta_purchases;
+                $rows[(string) $adId]['meta_value'] = round((float) $s->meta_value, 2);
             }
 
             // The ads' own delivery rate, over all settled ad orders of the last
@@ -221,7 +240,7 @@ class GrowthInsights extends DashboardInsights
 
             $t = self::blankAdRow('total');
             foreach ($out as $r) {
-                foreach (['orders', 'revenue', 'delivered', 'delivered_revenue', 'refused', 'open', 'open_revenue', 'gross_profit', 'spend', 'meta_spend', 'impressions', 'clicks', 'meta_purchases'] as $k) {
+                foreach (['orders', 'revenue', 'delivered', 'delivered_revenue', 'refused', 'open', 'open_revenue', 'gross_profit', 'spend', 'meta_spend', 'impressions', 'clicks', 'meta_purchases', 'meta_value'] as $k) {
                     $t[$k] += $r[$k];
                 }
             }
@@ -292,7 +311,7 @@ class GrowthInsights extends DashboardInsights
         return [
             'ad_id' => $adId, 'orders' => 0, 'revenue' => 0.0, 'delivered' => 0, 'delivered_revenue' => 0.0,
             'refused' => 0, 'open' => 0, 'open_revenue' => 0.0, 'gross_profit' => 0.0,
-            'spend' => 0.0, 'meta_spend' => 0.0, 'impressions' => 0, 'clicks' => 0, 'meta_purchases' => 0,
+            'spend' => 0.0, 'meta_spend' => 0.0, 'impressions' => 0, 'clicks' => 0, 'meta_purchases' => 0, 'meta_value' => 0.0,
         ];
     }
 
@@ -313,6 +332,14 @@ class GrowthInsights extends DashboardInsights
             'impressions' => (int) $r['impressions'],
             'clicks' => (int) $r['clicks'],
             'meta_purchases' => (int) $r['meta_purchases'],
+            'meta_value' => round((float) $r['meta_value'], 2),
+            // Meta's count is the orders the ad brought (it also credits the
+            // ones staff type in); `orders` below are only those carrying
+            // the ad's own tag.
+            'purchases' => (int) $r['meta_purchases'],
+            'value' => round((float) $r['meta_value'], 2),
+            'cost_per_purchase' => $r['meta_purchases'] > 0 && $spend > 0 ? round($spend / $r['meta_purchases']) : null,
+            'meta_roas' => $spend > 0 && $r['meta_value'] > 0 ? round($r['meta_value'] / $spend, 2) : null,
             'orders' => (int) $r['orders'],
             'revenue' => round($r['revenue'], 2),
             'delivered' => (int) $r['delivered'],
