@@ -17,7 +17,12 @@ export function initReveal() {
     }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
 
     const activate = (el, delay) => {
-        if (el.classList.contains('reveal-init')) return;   // already armed
+        // Only what has already been shown is finished with. A card armed but
+        // still hidden must be taken on again: the disconnect() above just
+        // dropped it, and a filter or sort keeps the same card elements on the
+        // page (preserveState), so skipping it left it at opacity 0 for good —
+        // blank gaps in the grid (2026-12-23).
+        if (el.classList.contains('reveal-in')) return;
         if (delay) el.style.setProperty('--reveal-delay', delay);
         el.classList.add('reveal-init');
         if (el.getBoundingClientRect().top < window.innerHeight - 20) {
