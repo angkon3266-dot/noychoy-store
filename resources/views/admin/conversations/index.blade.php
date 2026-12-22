@@ -74,7 +74,7 @@
                                 <span class="badge bg-amber-100 text-amber-800 ml-1">couldn’t answer</span>
                             @endif
                             @if($c->blocked_at)
-                                <span class="badge bg-ink-100 text-ink-700 ml-1" title="The assistant stopped answering this session on {{ $c->blocked_at->format('j M, g:ia') }}">closed as junk</span>
+                                <span class="badge bg-ink-100 text-ink-700 ml-1" title="The assistant stopped answering this session on {{ store_time($c->blocked_at)->format('j M, g:ia') }}">closed as junk</span>
                             @endif
                             @if($c->last_page)
                                 <div class="text-xs text-ink-700/40">from {{ $c->last_page }}</div>
@@ -91,7 +91,7 @@
                         <td class="px-4 py-3 text-center">{{ $c->message_count }}</td>
                         <td class="px-4 py-3 text-ink-700/70">
                             {{ $c->last_message_at?->diffForHumans() }}
-                            <div class="text-xs text-ink-700/40">{{ $c->last_message_at?->format('d M Y, g:i a') }}</div>
+                            <div class="text-xs text-ink-700/40">{{ store_time($c->last_message_at)?->format('d M Y, g:i a') }}</div>
                         </td>
                     </tr>
                 @endforeach

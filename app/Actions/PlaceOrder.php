@@ -167,6 +167,18 @@ class PlaceOrder
             $pointsRedeemed = $this->cart->redeemablePoints();
             $pointsDiscount = $this->cart->pointsDiscount();
 
+            // The balance above came with the login, up to a whole courier
+            // check ago. Read it again under a lock: the same account ordering
+            // on two phones at once spent the same points twice.
+            if ($pointsRedeemed > 0 && ($member = auth('customer')->user())) {
+                $balance = (int) Customer::whereKey($member->getKey())->lockForUpdate()->value('points');
+                if ($balance < $pointsRedeemed) {
+                    $member->refresh();
+
+                    throw new CheckoutException('Your points balance has changed. Please review your cart before ordering.');
+                }
+            }
+
             // A caller may pass the total the customer actually agreed to (the
             // chat assistant does). validateLines() above can reprice a line
             // between the quote and this moment, and an order written at a
@@ -223,6 +235,14 @@ class PlaceOrder
             $customerOffer = $this->cart->customerOffer();
             $customerOfferPaidOut = $customerOffer
                 && ($this->cart->customerOfferDiscount() > 0 || $this->cart->hasCustomerFreeShipping());
+
+            // The same race, for an offer good for one use.
+            if ($customerOfferPaidOut) {
+                $locked = \App\Models\CustomerOffer::whereKey($customerOffer->getKey())->lockForUpdate()->first();
+                if (! $locked || ! $locked->isLive() || ! $locked->hasUsesLeft()) {
+                    throw new CheckoutException('Your personal offer has already been used. Please review your cart before ordering.');
+                }
+            }
 
             // Member-pricing portion of the discount (for "saved as a member").
             $memberDiscount = $this->cart->memberSignupDiscount();
@@ -385,6 +405,8 @@ class PlaceOrder
         // slow gateway never delays the buyer's redirect. The browser context is
         // captured now — the queue worker has no request to read it from.
         SendOrderPlacedEffects::dispatch($order, $context);
+        // The bell reads a cached list; this order should be on it now.
+        \App\Services\AdminAlerts::flush();
 
         // A first order from a number the shop has never sold to gets its
         // BDCourier history looked up on its own, so the COD risk is on the

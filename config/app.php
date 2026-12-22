@@ -68,6 +68,14 @@ return [
     'timezone' => 'UTC',
 
     /*
+    | The clock the daily jobs run on (routes/console.php): "dailyAt('11:00')"
+    | is 11 am in the shop. On UTC the birthday wishes, win-back offers and
+    | review requests went out between 3:30 and 5:30 pm, and the nightly
+    | clean-ups ran mid-morning.
+    */
+    'schedule_timezone' => env('STORE_TIMEZONE', 'Asia/Dhaka'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------

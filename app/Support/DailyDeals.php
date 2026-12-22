@@ -38,7 +38,7 @@ class DailyDeals
         }
 
         try {
-            return Carbon::parse($raw);
+            return Carbon::parse($raw, config('store.timezone', 'Asia/Dhaka'));
         } catch (\Throwable $e) {
             return null; // a malformed date must not take the homepage down
         }

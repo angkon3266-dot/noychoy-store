@@ -53,7 +53,7 @@ class AccountController extends Controller
                 'reward' => $o->rewardText(),
                 'scope' => $o->applies_to !== 'all' ? $o->scopeLabel() : null,
                 'message' => $o->message,
-                'until' => $o->expires_at?->format('d M'),
+                'until' => store_time($o->expires_at)?->format('d M'),
                 'code' => $o->code,
             ])->values(),
             'loyalty' => $loyalty->enabled() ? [
@@ -84,7 +84,7 @@ class AccountController extends Controller
                     'capped' => (bool) $memberUsage['capped'],
                     'remaining' => $memberUsage['remaining'] ?? null,
                     'max' => $memberUsage['max'] ?? null,
-                    'resets' => $memberUsage['resets_at']?->format('d M'),
+                    'resets' => store_time($memberUsage['resets_at'])?->format('d M'),
                 ] : null,
                 'milestones' => collect($loyalty->weeklyMilestones($customer))->map(fn ($m) => [
                     'done' => (bool) $m['done'],

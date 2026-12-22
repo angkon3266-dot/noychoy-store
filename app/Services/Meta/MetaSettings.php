@@ -109,8 +109,18 @@ class MetaSettings
     /** Persist a partial set of changes (merged over current values). */
     public function update(array $changes): void
     {
-        $current = $this->all();
-        Setting::put(self::KEY, array_merge($current, $changes));
+        // Merged over the row as it is NOW, under a lock. Every event sent
+        // stamps last_event_sent_at here; merged over the copy this request
+        // read before calling Meta, it wrote back old tokens and switches over
+        // whatever the owner (or the nightly token renewal) had just saved.
+        \Illuminate\Support\Facades\DB::transaction(function () use ($changes) {
+            $stored = Setting::where('key', self::KEY)->lockForUpdate()->first()?->value;
+            Setting::put(self::KEY, array_merge(self::DEFAULTS, is_array($stored) ? $stored : [], $changes));
+        });
+        // put() clears the shared copy before the commit; a visitor in between
+        // could have cached the old row again.
+        \Illuminate\Support\Facades\Cache::forget('settings.all');
+        Setting::flushMemo();
         $this->cache = null;
     }
 

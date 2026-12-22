@@ -153,7 +153,7 @@ document.addEventListener('alpine:init', () => {
         bell: false,
         unread: config.unread || 0,
         items: config.items || [],
-        latestOrderId: config.latestOrderId || 0,
+        latestOrderAt: config.latestOrderAt || 0,
         toast: '',
         toastOrder: false,
         pulse: false,
@@ -203,10 +203,9 @@ document.addEventListener('alpine:init', () => {
                 if (!res.ok) return;
                 const data = await res.json();
 
-                if (data.latestOrderId > this.latestOrderId) {
-                    const isFirstPoll = this.latestOrderId === 0;
-                    this.latestOrderId = data.latestOrderId;
-                    if (!isFirstPoll) this.announce(data);
+                if (data.latestOrder && data.latestOrder.at > this.latestOrderAt) {
+                    this.latestOrderAt = data.latestOrder.at;
+                    this.announce(data.latestOrder);
                 }
 
                 if (data.unread !== this.unread) {
@@ -260,25 +259,28 @@ document.addEventListener('alpine:init', () => {
             this._toastTimer = setTimeout(() => { this.toast = ''; }, 8000);
         },
 
-        /** A new order deserves more than a silent badge. */
-        announce(data) {
-            this.say('New order received' + (data.orders ? ` · ${data.orders} today` : ''), true);
+        /**
+         * A new order deserves more than a silent badge — and says which one
+         * and when it was placed, because a sleeping tab announces it late.
+         */
+        announce(order) {
+            this.say(`${order.title} · ${order.body}`, order.url);
             clearTimeout(this._toastTimer);
             this._toastTimer = setTimeout(() => { this.toast = ''; }, 12000);
             this.flash();
             this.chime();
-            this.desktop('New order', data.orders ? `${data.orders} orders today so far.` : 'A new order just came in.');
+            this.desktop(order);
         },
 
         /** A system pop-up. Phones only show one through the service worker. */
-        async desktop(title, body) {
+        async desktop({ title, body, url }) {
             try {
                 if (!('Notification' in window) || Notification.permission !== 'granted') return;
                 // A device signed up for order alerts (Admin → Notifications)
                 // gets the server's push for this order already — one pop-up
                 // is enough.
                 if (localStorage.getItem('adminPush')) return;
-                const options = { body, tag: 'new-order', renotify: true, data: { url: '/admin/orders' } };
+                const options = { body, tag: 'new-order', renotify: true, data: { url } };
                 const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration('/') : null;
                 if (reg) {
                     await reg.showNotification(title, options);

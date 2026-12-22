@@ -132,7 +132,7 @@ class CartController extends Controller
             'memberUsage' => ($memberUsage && $memberUsage['percent'] > 0 && $memberUsage['capped']) ? [
                 'remaining' => $memberUsage['remaining'],
                 'max' => $memberUsage['max'],
-                'resets' => $memberUsage['resets_at']?->format('d M'),
+                'resets' => store_time($memberUsage['resets_at'])?->format('d M'),
             ] : null,
             // What THIS cart would save as a member — a taka figure, next to
             // the total it applies to. The old hint only appeared when a

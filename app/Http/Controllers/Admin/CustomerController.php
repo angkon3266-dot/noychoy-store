@@ -52,7 +52,7 @@ class CustomerController extends Controller
             'total' => Customer::count(),
             'repeat' => Customer::where('total_orders', '>', 1)->count(),
             'members' => Customer::whereNotNull('password')->count(),
-            'new_month' => Customer::where('created_at', '>=', now()->startOfMonth())->count(),
+            'new_month' => Customer::where('created_at', '>=', store_time(now())->startOfMonth()->utc())->count(),
             'avg_spend' => round((float) Customer::where('total_orders', '>', 0)->avg('total_spent'), 0),
             'lifetime' => (float) Customer::sum('total_spent'),
             'blacklisted' => Customer::where('blacklisted', true)->count(),
@@ -103,7 +103,7 @@ class CustomerController extends Controller
             ->when($request->boolean('members'), fn ($q) => $q->whereNotNull('customers.password'))
             ->when($request->boolean('has_points'), fn ($q) => $q->where('customers.points', '>', 0))
             ->when($request->boolean('has_email'), fn ($q) => $q->whereNotNull('customers.email')->where('customers.email', '!=', ''))
-            ->when($request->boolean('new_month'), fn ($q) => $q->where('customers.created_at', '>=', now()->startOfMonth()))
+            ->when($request->boolean('new_month'), fn ($q) => $q->where('customers.created_at', '>=', store_time(now())->startOfMonth()->utc()))
             ->when($request->filled('min_spend'), fn ($q) => $q->where('customers.total_spent', '>=', (float) $request->query('min_spend')))
             ->when($request->filled('max_spend'), fn ($q) => $q->where('customers.total_spent', '<=', (float) $request->query('max_spend')))
             ->when($request->filled('min_orders'), fn ($q) => $q->where('customers.total_orders', '>=', (int) $request->query('min_orders')))
@@ -411,14 +411,13 @@ class CustomerController extends Controller
     public function export(Request $request)
     {
         $rows = $this->courierTier(
-            Customer::query()->leftJoin('courier_checks', 'courier_checks.phone', '=', 'customers.phone'),
-            // The Export button carries the list's query string, so an export
-            // taken while the "1,000+" pill is on is that tier's call list.
+            // The Export button carries the list's query string, so the file is
+            // the list on screen: every filter, and the tier pill. It used to
+            // honour only three of them, and "Lapsed" exported everybody.
+            $this->filteredCustomers($request),
             $this->requestedTier($request),
         )
             ->select('customers.*')
-            ->when($request->boolean('members'), fn ($q) => $q->whereNotNull('customers.password'))
-            ->when($request->filled('min_spend'), fn ($q) => $q->where('customers.total_spent', '>=', (float) $request->query('min_spend')))
             ->orderByDesc('customers.total_spent')
             ->with(['defaultAddress', 'courierCheck'])
             ->get();
@@ -429,7 +428,11 @@ class CustomerController extends Controller
             'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ];
 
-        return response()->streamDownload(function () use ($rows) {
+        // Names and addresses are typed by strangers at checkout, and a cell
+        // starting with = + - @ runs as a formula in Excel.
+        $cell = fn ($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'".$v : $v;
+
+        return response()->streamDownload(function () use ($rows, $cell) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // UTF-8 BOM so Excel reads Bangla/symbols correctly
             fputcsv($out, ['Name', 'Phone', 'Email', 'Address', 'Area', 'District', 'Orders', 'Total spent', 'Points', 'Last order', 'Registered',
@@ -440,17 +443,17 @@ class CustomerController extends Controller
                 // is an answer BDCourier gives, and this is not that.
                 $check = $c->courierCheck;
                 fputcsv($out, [
-                    $c->name,
+                    $cell($c->name),
                     $c->phone,
-                    $c->email,
-                    $a?->address,
-                    $a?->area,
-                    $a?->district,
+                    $cell($c->email),
+                    $cell($a?->address),
+                    $cell($a?->area),
+                    $cell($a?->district),
                     $c->total_orders,
                     number_format((float) $c->total_spent, 2, '.', ''),
                     $c->points,
-                    $c->last_order_at?->format('Y-m-d'),
-                    $c->created_at?->format('Y-m-d'),
+                    store_time($c->last_order_at)?->format('Y-m-d'),
+                    store_time($c->created_at)?->format('Y-m-d'),
                     $check ? CourierTier::forTotal((int) $check->total_parcel)['label'] : (filled($c->phone) ? 'Not checked' : null),
                     $check?->total_parcel,
                     $check ? number_format((float) $check->success_ratio, 2, '.', '') : null,
@@ -479,6 +482,10 @@ class CustomerController extends Controller
             'expires_at' => ['nullable', 'date'],
             'max_redemptions' => ['nullable', 'integer', 'min:1', 'max:1000'],
         ]);
+
+        $data['expires_at'] = store_input_time($data['expires_at'] ?? null, endOfDay: true);
+        // The column is not nullable, and "free shipping" has no value to type.
+        $data['value'] = $data['value'] ?? 0;
 
         // Keep only the scope list that matches the chosen target.
         $data['category_ids'] = $data['applies_to'] === 'categories' ? array_values($data['category_ids'] ?? []) : null;
@@ -533,6 +540,8 @@ class CustomerController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
         $data['is_active'] = $request->boolean('is_active');
+        $data['expires_at'] = store_input_time($data['expires_at'] ?? null, endOfDay: true);
+        $data['value'] = $data['value'] ?? 0;
         $offer->update($data);
 
         return back()->with('success', 'Offer updated.');
@@ -574,7 +583,7 @@ class CustomerController extends Controller
                 'type' => $data['type'],
                 'value' => $data['value'] ?? 0,
                 'code' => $data['code'] ?? null,
-                'expires_at' => $data['expires_at'] ?? null,
+                'expires_at' => store_input_time($data['expires_at'] ?? null, endOfDay: true),
                 'is_active' => true,
             ]);
             $sample ??= $offer;

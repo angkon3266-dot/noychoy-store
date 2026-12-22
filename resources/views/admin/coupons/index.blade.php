@@ -112,7 +112,7 @@
                 <div><label class="label">Max qty</label><input name="max_qty" type="number" min="1" value="{{ old('max_qty', $c->max_qty ?? '') }}" class="input"></div>
                 <div><label class="label">Usage limit (total)</label><input name="usage_limit" type="number" min="1" value="{{ old('usage_limit', $c->usage_limit ?? '') }}" class="input"></div>
                 <div><label class="label">Limit per customer</label><input name="per_customer_limit" type="number" min="1" value="{{ old('per_customer_limit', $c->per_customer_limit ?? '') }}" class="input"></div>
-                <div><label class="label">Expires at</label><input name="expires_at" type="date" value="{{ old('expires_at', $c?->expires_at?->format('Y-m-d')) }}" class="input"></div>
+                <div><label class="label">Expires at</label><input name="expires_at" type="date" value="{{ old('expires_at', store_time($c?->expires_at)?->format('Y-m-d')) }}" class="input"></div>
             </div>
 
             {{-- Applies itself, and to whom. A coupon left as "typed only"

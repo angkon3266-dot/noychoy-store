@@ -8,7 +8,7 @@
     <a href="{{ route('admin.system-config.backups') }}" class="text-sm text-gold-700 hover:underline">← Backups</a>
 
     <div class="rounded-md bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">
-        ⚠ <strong>Preview import</strong> from “{{ $meta['app'] }}”@if($meta['created_at']) · exported {{ \Illuminate\Support\Carbon::parse($meta['created_at'])->format('d M Y') }}@endif.
+        ⚠ <strong>Preview import</strong> from “{{ $meta['app'] }}”@if($meta['created_at']) · exported {{ store_time(\Illuminate\Support\Carbon::parse($meta['created_at']))->format('d M Y') }}@endif.
         The changes below will be applied. A safety backup is created automatically first.
     </div>
 

@@ -131,7 +131,7 @@ class ProductPageData
                 'reward' => $o->rewardText(),
                 'title' => $o->title,
                 'message' => $o->message,
-                'until' => $o->expires_at?->format('d M Y'),
+                'until' => store_time($o->expires_at)?->format('d M Y'),
             ]),
             // The "why buy from us" list beside the buy button: the product's
             // own, else its category's, else the store-wide one. The footer

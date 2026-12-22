@@ -935,9 +935,11 @@ class DashboardAnalytics
             // out on purpose: in this shop it means "booked, not handed over"
             // (owner, 2026-12-01), not waiting to be worked on.
             $open = Order::whereIn('status', ['pending', 'processing'])->get(['created_at']);
+            // The shop's midnight, not UTC's (6 am in Dhaka).
+            $today = store_time(now())->startOfDay();
             $aging = [
-                'today' => $open->filter(fn ($o) => $o->created_at->isToday())->count(),
-                '1_3' => $open->filter(fn ($o) => $o->created_at->lt(now()->startOfDay()) && $o->created_at->gte(now()->subDays(3)))->count(),
+                'today' => $open->filter(fn ($o) => $o->created_at->gte($today))->count(),
+                '1_3' => $open->filter(fn ($o) => $o->created_at->lt($today) && $o->created_at->gte(now()->subDays(3)))->count(),
                 'over_3' => $open->filter(fn ($o) => $o->created_at->lt(now()->subDays(3)))->count(),
             ];
 

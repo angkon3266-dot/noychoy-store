@@ -139,7 +139,7 @@
                             <td class="px-4 py-2 font-medium text-gold-700">{{ $o->order_number }}</td>
                             <td class="px-4 py-2">{{ money($o->total) }}</td>
                             <td class="px-4 py-2"><span class="badge bg-gold-100 text-gold-800 capitalize">{{ $o->status }}</span></td>
-                            <td class="px-4 py-2 text-ink-700/60">{{ $o->created_at->format('d M Y') }}</td>
+                            <td class="px-4 py-2 text-ink-700/60">{{ store_time($o->created_at)->format('d M Y') }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="4" class="px-4 py-8 text-center text-ink-700/50">No orders yet.</td></tr>
@@ -189,7 +189,7 @@
                     <ul class="mt-2 space-y-1 text-xs text-ink-700/70">
                         @foreach($pointLog as $tx)
                             <li class="flex justify-between gap-2">
-                                <span>{{ $tx->description ?: $tx->type }} <span class="text-ink-700/40">· {{ $tx->created_at->format('d M') }}</span></span>
+                                <span>{{ $tx->description ?: $tx->type }} <span class="text-ink-700/40">· {{ store_time($tx->created_at)->format('d M') }}</span></span>
                                 <span class="{{ $tx->points >= 0 ? 'text-green-700' : 'text-red-600' }}">{{ $tx->points >= 0 ? '+' : '' }}{{ $tx->points }}</span>
                             </li>
                         @endforeach
@@ -208,7 +208,7 @@
                         @if($offer->code)<p class="text-xs font-mono text-gold-700">{{ $offer->code }}</p>@endif
                         <p class="text-xs text-ink-700/50">{{ $offer->scopeLabel() }}@if($offer->applies_to==='categories' && $offer->category_ids) · {{ count($offer->category_ids) }} categor{{ count($offer->category_ids)===1?'y':'ies' }}@elseif($offer->applies_to==='products' && $offer->product_ids) · {{ count($offer->product_ids) }} product(s)@endif</p>
                         @if($offer->message)<p class="text-xs text-ink-700/60 italic">“{{ $offer->message }}”</p>@endif
-                        <p class="text-xs {{ $offer->isLive() ? 'text-green-700' : 'text-ink-700/40' }}">{{ $offer->isLive() ? 'Live' : ($offer->redeemed_at ? 'Used up '.$offer->redeemed_at->format('d M Y') : 'Inactive/expired') }} · {{ $offer->usageLabel() }}@if($offer->expires_at) · until {{ $offer->expires_at->format('d M Y') }}@endif</p>
+                        <p class="text-xs {{ $offer->isLive() ? 'text-green-700' : 'text-ink-700/40' }}">{{ $offer->isLive() ? 'Live' : ($offer->redeemed_at ? 'Used up '.store_time($offer->redeemed_at)->format('d M Y') : 'Inactive/expired') }} · {{ $offer->usageLabel() }}@if($offer->expires_at) · until {{ store_time($offer->expires_at)->format('d M Y') }}@endif</p>
                     </div>
                     <form action="{{ route('admin.customers.offers.destroy', [$customer, $offer]) }}" method="POST" onsubmit="return confirm('Remove this offer?')">
                         @csrf @method('DELETE')

@@ -74,7 +74,7 @@
                         <td class="px-4 py-3"><span class="badge {{ $log->status==='success' ? 'bg-green-100 text-green-700' : ($log->status==='failed' ? 'bg-red-100 text-red-700' : 'bg-ink-100 text-ink-700') }}">{{ ucfirst($log->status) }}</span></td>
                         <td class="px-4 py-3 text-ink-700/70">{{ $log->retry_count }}</td>
                         <td class="px-4 py-3 text-ink-700/70">{{ $log->execution_ms !== null ? $log->execution_ms.' ms' : '—' }}</td>
-                        <td class="px-4 py-3 text-ink-700/60">{{ $log->created_at->format('d M H:i') }}</td>
+                        <td class="px-4 py-3 text-ink-700/60">{{ store_time($log->created_at)->format('d M H:i') }}</td>
                         <td class="px-4 py-3 text-right">
                             @if($log->api_error || $log->meta_response)
                                 <button type="button" class="text-gold-700 hover:underline text-xs" @click="open = (open === {{ $log->id }} ? null : {{ $log->id }})">Details</button>

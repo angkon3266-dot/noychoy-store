@@ -76,7 +76,7 @@
             @if(($lastAlert['devices'] ?? 0) > 0)
                 <p class="text-green-700">
                     <strong>Last alert sent</strong> — order {{ $lastAlert['order_number'] ?? '?' }},
-                    {{ \Illuminate\Support\Carbon::parse($lastAlert['at'])->format('d M, g:i a') }},
+                    {{ store_time(\Illuminate\Support\Carbon::parse($lastAlert['at']))->format('d M, g:i a') }},
                     to {{ $lastAlert['devices'] }} device(s).
                 </p>
                 <p class="text-ink-700/55 mt-0.5">
@@ -86,7 +86,7 @@
             @else
                 <p class="text-amber-700">
                     <strong>No alert was sent</strong> for order {{ $lastAlert['order_number'] ?? '?' }}
-                    ({{ \Illuminate\Support\Carbon::parse($lastAlert['at'])->format('d M, g:i a') }})
+                    ({{ store_time(\Illuminate\Support\Carbon::parse($lastAlert['at']))->format('d M, g:i a') }})
                     — {{ $lastAlert['skipped'] ?? 'reason not recorded' }}.
                 </p>
             @endif

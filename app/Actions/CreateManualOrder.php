@@ -51,7 +51,16 @@ class CreateManualOrder
             ]);
         }
 
-        return DB::transaction(function () use ($data, $lines) {
+        // "Delivered" is a move, not a starting point: paid, points and wallet
+        // cashback all hang on it (TransitionOrderStatus). Written straight in,
+        // the order skipped every one of them, and choosing Delivered again
+        // later was no change at all.
+        $delivered = ($data['status'] ?? null) === 'delivered';
+        if ($delivered) {
+            $data['status'] = 'confirmed';
+        }
+
+        $order = DB::transaction(function () use ($data, $lines) {
             $subtotal = 0.0;
             $resolved = [];
 
@@ -76,11 +85,14 @@ class CreateManualOrder
                     }
                 }
 
-                if ($variant && (int) $variant->stock_quantity < $qty) {
+                // A pre-order sells at zero stock, here as on the site.
+                $limited = ! $product->isPreorder();
+
+                if ($limited && $variant && (int) $variant->stock_quantity < $qty) {
                     throw new CheckoutException('Only '.max(0, (int) $variant->stock_quantity).' of "'.$product->name.'" left in stock.');
                 }
 
-                if (! $variant && $product->manage_stock && (int) $product->stock_quantity < $qty) {
+                if ($limited && ! $variant && $product->manage_stock && (int) $product->stock_quantity < $qty) {
                     throw new CheckoutException('Only '.max(0, (int) $product->stock_quantity).' of "'.$product->name.'" left in stock.');
                 }
 
@@ -191,7 +203,8 @@ class CreateManualOrder
                 }
             }
 
-            if ($coupon) {
+            // Not a sale, so it spends no use of the code either.
+            if ($coupon && $holdsStock) {
                 $coupon->increment('used_count');
             }
 
@@ -213,7 +226,13 @@ class CreateManualOrder
             // to stand in for it, and the Purchase quietly fell back to the
             // queue worker's own request: 127.0.0.1, user agent "Symfony",
             // reported to Meta as a website visit (2026-09-17 audit).
-            SendOrderPlacedEffects::dispatch($order->fresh('items'), MetaTrackingService::noBrowserContext());
+            //
+            // One written in already cancelled or returned is a record of a
+            // sale that fell through: no "we have your order" text, no staff
+            // alert, and no Purchase for Meta to count.
+            if ($holdsStock) {
+                SendOrderPlacedEffects::dispatch($order->fresh('items'), MetaTrackingService::noBrowserContext());
+            }
 
             // And its BDCourier history is looked up on its own, exactly as a
             // storefront order's is: an order taken on Messenger from someone
@@ -248,6 +267,12 @@ class CreateManualOrder
 
             return $order;
         });
+
+        if ($delivered) {
+            app(TransitionOrderStatus::class)->handle($order, 'delivered', null, auth()->user()?->name ?? 'Admin');
+        }
+
+        return $order;
     }
 
     /**
@@ -340,9 +365,10 @@ class CreateManualOrder
      * Whether a coupon reaches this product.
      *
      * Coupon::itemEligible() for a line that never went through a cart: the
-     * category is the product's own category_id and "on sale" is
-     * Product::is_on_sale, exactly what CartService::lineFor() snapshots onto a
-     * storefront line, so a code covers the same pieces on the phone as online.
+     * categories are every one the product is filed under, as
+     * CartService::withCategories() reads them, and "on sale" is
+     * Product::is_on_sale, so a code covers the same pieces on the phone as
+     * online.
      */
     protected function couponCovers(Coupon $coupon, Product $product): bool
     {
@@ -352,7 +378,10 @@ class CreateManualOrder
 
         return match ($coupon->applies_to) {
             'products' => in_array((int) $product->id, array_map('intval', $coupon->product_ids ?? []), true),
-            'categories' => in_array((int) ($product->category_id ?? 0), array_map('intval', $coupon->category_ids ?? []), true),
+            'categories' => (bool) array_intersect(
+                array_map('intval', [$product->category_id ?? 0, ...$product->categories()->pluck('categories.id')->all()]),
+                array_map('intval', $coupon->category_ids ?? []),
+            ),
             default => true, // 'all'
         };
     }

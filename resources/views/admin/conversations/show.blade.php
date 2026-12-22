@@ -15,7 +15,7 @@
             <span class="ml-1 text-ink-700/60">Guest</span>
         @endif
     </span>
-    <span><span class="text-ink-700/60">Started</span> <span class="ml-1">{{ $conversation->created_at->format('d M Y, g:i a') }}</span></span>
+    <span><span class="text-ink-700/60">Started</span> <span class="ml-1">{{ store_time($conversation->created_at)->format('d M Y, g:i a') }}</span></span>
     <span><span class="text-ink-700/60">Messages</span> <span class="ml-1">{{ $conversation->message_count }}</span></span>
     @if($conversation->first_page)
         <span><span class="text-ink-700/60">Started on</span> <a href="{{ $conversation->first_page }}" class="ml-1 text-gold-700 hover:underline">{{ $conversation->first_page }}</a></span>
@@ -53,7 +53,7 @@
 
                 <div class="mt-1 text-[11px] text-ink-700/40 {{ $m->role === 'user' ? 'text-right' : '' }}">
                     {{ $m->role === 'user' ? ($conversation->customer->name ?? 'Customer') : 'Assistant' }}
-                    · {{ $m->created_at?->format('d M, g:i a') }}
+                    · {{ store_time($m->created_at)?->format('d M, g:i a') }}
                     @unless($m->ok)· could not answer @endunless
                 </div>
             </div>

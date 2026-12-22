@@ -147,7 +147,7 @@
                     <div x-show="b.type==='countdown'" class="grid sm:grid-cols-2 gap-2">
                         <input x-model="b.countdown.title" class="input py-1.5 text-sm sm:col-span-2" placeholder="Offer ends in…">
                         <div>
-                            <label class="label text-xs">Ends at</label>
+                            <label class="label text-xs">Ends at (Bangladesh time)</label>
                             <input type="datetime-local" x-model="b.countdown.ends_at" class="input py-1.5 text-sm">
                         </div>
                         <div class="grid grid-cols-2 gap-2 items-end">

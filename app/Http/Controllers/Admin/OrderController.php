@@ -114,10 +114,11 @@ class OrderController extends Controller
         // as empty whenever the queue she was actually looking at was not the
         // processing one.
         $processingItems = OrderItem::query()
-            ->whereHas('order', function ($q) use ($trashed, $selected, $term, $search) {
+            ->whereHas('order', function ($q) use ($trashed, $selected, $term, $search, $window) {
                 $q->when($trashed, fn ($b) => $b->onlyTrashed())
                     ->when($selected->isNotEmpty(), fn ($b) => $b->whereIn('status', $selected->all()))
                     ->when($term !== '', $search)
+                    ->when($window, fn ($b) => $window->constrain($b))
                     // A delivered parcel is not work waiting to be done, so its
                     // pieces never belong in a "to prepare" count — most
                     // visibly on the All view, where months of finished sales
@@ -562,6 +563,10 @@ class OrderController extends Controller
                 'created_by' => auth()->user()?->name ?? 'Admin',
             ]);
         });
+
+        // Her lifetime spend is the sum of these totals: minimum-spend coupons,
+        // segments and the customer list all read it.
+        $order->customer?->recountOrders();
 
         // A value change on a booked parcel leaves the courier collecting the
         // old COD until the order is booked again — say so where it was made.
@@ -1324,7 +1329,7 @@ class OrderController extends Controller
             'ids.*' => ['integer'],
         ])['ids'];
 
-        $orders = Order::with('items')->whereIn('id', $ids)->get();
+        $orders = Order::with('items', 'shipment')->whereIn('id', $ids)->get();
 
         if ($orders->count() < 2) {
             return back()->with('error', 'Select at least two orders to merge.');
@@ -1334,6 +1339,12 @@ class OrderController extends Controller
         }
         if ($orders->contains(fn ($o) => in_array($o->status, ['shipped', 'delivered', 'partially_delivered', 'returned', 'cancelled'], true))) {
             return back()->with('error', 'Orders already shipped, delivered, returned or cancelled cannot be merged.');
+        }
+        // A parcel at Steadfast cannot be folded into another: its consignment
+        // stayed on the order that went to Trash, and the one that kept the
+        // items still carried the old COD amount.
+        if ($orders->contains(fn ($o) => $o->status === 'booked' || $o->shipment?->consignment_id)) {
+            return back()->with('error', 'An order already booked with the courier cannot be merged. Cancel its booking first, or send the parcels separately.');
         }
 
         $target = $orders->sortBy('id')->first();
@@ -1363,9 +1374,28 @@ class OrderController extends Controller
 
             $target->load('items');
             $subtotal = (float) $target->items->sum('subtotal');
+            // What she was promised on each order comes with it: discounts, the
+            // wallet credit and points inside them, and any custom lines. Only
+            // the target's own discount used to survive, so she was billed the
+            // others at the door and lost the credit she had spent. Delivery is
+            // the target's alone: one parcel, one charge.
+            $all = $sources->concat([$target]);
+            $adjustments = $all->flatMap(fn ($o) => (array) $o->adjustments)->values()->all();
+            $discount = round((float) $all->sum('discount'), 2);
             $target->update([
                 'subtotal' => $subtotal,
-                'total' => max(0, $subtotal - (float) $target->discount + (float) $target->shipping_cost),
+                'discount' => $discount,
+                'member_discount' => round((float) $all->sum('member_discount'), 2),
+                // Credit already handed back (cancelled once, then reopened)
+                // is not there to hand back again.
+                'wallet_amount' => round((float) $all->whereNull('wallet_refunded_at')->sum('wallet_amount'), 2),
+                'wallet_refunded_at' => null,
+                'points_redeemed' => (int) $all->sum('points_redeemed'),
+                'points_discount' => round((float) $all->sum('points_discount'), 2),
+                'coupon_code' => $target->coupon_code ?: $sources->pluck('coupon_code')->filter()->first(),
+                'adjustments' => $adjustments ?: null,
+                'total' => max(0, round($subtotal - $discount + (float) $target->shipping_cost
+                    + array_sum(array_column($adjustments, 'amount')), 2)),
                 'status' => 'processing',
             ]);
             $target->history()->create([
@@ -1376,6 +1406,14 @@ class OrderController extends Controller
 
             foreach ($sources as $src) {
                 $src->history()->delete();
+                // Emptied before it goes: restored from Trash it would be a
+                // sale with no items, and cancelled then, it would hand back
+                // the wallet credit the merged order now carries.
+                $src->update([
+                    'subtotal' => 0, 'shipping_cost' => 0, 'discount' => 0, 'member_discount' => 0,
+                    'wallet_amount' => 0, 'points_redeemed' => 0, 'points_discount' => 0,
+                    'adjustments' => null, 'total' => 0,
+                ]);
                 $src->delete();
             }
 

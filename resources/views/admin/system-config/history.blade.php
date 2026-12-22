@@ -46,7 +46,7 @@
                 @forelse($versions as $v)
                     <tr class="hover:bg-ink-50/60">
                         <td class="px-3 py-3"><input type="checkbox" value="{{ $v->id }}" x-model.number="sel" :disabled="sel.length >= 2 && !sel.includes({{ $v->id }})"></td>
-                        <td class="px-4 py-3 text-ink-700/70">{{ $v->created_at->format('d M Y H:i') }}</td>
+                        <td class="px-4 py-3 text-ink-700/70">{{ store_time($v->created_at)->format('d M Y H:i') }}</td>
                         <td class="px-4 py-3">{{ $v->user_name ?? '—' }}</td>
                         <td class="px-4 py-3 capitalize">{{ $v->section }}</td>
                         <td class="px-4 py-3 text-ink-700/60">{{ $v->notes ?: '—' }}</td>

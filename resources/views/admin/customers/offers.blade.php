@@ -55,7 +55,7 @@
                         @else<span class="badge bg-amber-100 text-amber-700">Inactive</span>@endif
                         <div class="text-[11px] text-ink-700/50 mt-0.5">{{ $offer->usageLabel() }}</div>
                     </td>
-                    <td class="px-4 py-3 text-xs text-ink-700/60">{{ $offer->expires_at?->format('d M Y') ?? '—' }}</td>
+                    <td class="px-4 py-3 text-xs text-ink-700/60">{{ store_time($offer->expires_at)?->format('d M Y') ?? '—' }}</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap">
                         @if($offer->customer)
                             <button type="button" @click="edit = !edit" class="text-gold-700 hover:underline text-xs">Edit</button>
@@ -75,7 +75,7 @@
                                 </div>
                                 <div><label class="label text-xs">Value</label><input type="number" step="0.01" name="value" value="{{ $offer->value }}" class="input py-1.5 text-sm"></div>
                                 <div><label class="label text-xs">Code</label><input name="code" value="{{ $offer->code }}" class="input py-1.5 text-sm"></div>
-                                <div><label class="label text-xs">Expires</label><input type="date" name="expires_at" value="{{ $offer->expires_at?->format('Y-m-d') }}" class="input py-1.5 text-sm"></div>
+                                <div><label class="label text-xs">Expires</label><input type="date" name="expires_at" value="{{ store_time($offer->expires_at)?->format('Y-m-d') }}" class="input py-1.5 text-sm"></div>
                                 <div><label class="label text-xs">Max uses</label><input type="number" min="1" name="max_redemptions" value="{{ $offer->max_redemptions }}" class="input py-1.5 text-sm" placeholder="∞"></div>
                                 <div class="sm:col-span-2"><label class="label text-xs">Message</label><input name="message" value="{{ $offer->message }}" class="input py-1.5 text-sm"></div>
                                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" value="1" @checked($offer->is_active)> Active</label>

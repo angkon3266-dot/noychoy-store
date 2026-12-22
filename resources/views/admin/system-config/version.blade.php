@@ -9,7 +9,7 @@
 
     <div class="card p-5">
         <div class="text-sm text-ink-700/70 space-y-1">
-            <p><strong>{{ ucfirst($version->section) }}</strong> changed {{ $version->created_at->format('d M Y H:i') }}</p>
+            <p><strong>{{ ucfirst($version->section) }}</strong> changed {{ store_time($version->created_at)->format('d M Y H:i') }}</p>
             <p>By {{ $version->user_name ?? '—' }} · IP {{ $version->ip }}</p>
             @if($version->notes)<p>Notes: {{ $version->notes }}</p>@endif
         </div>

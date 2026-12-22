@@ -312,14 +312,14 @@ class HandleInertiaRequests extends Middleware
                 'capped' => (bool) $usage['capped'],
                 'remaining' => $usage['remaining'] ?? null,
                 'max' => $usage['max'] ?? null,
-                'resets' => $usage['resets_at']?->format('d M'),
+                'resets' => store_time($usage['resets_at'])?->format('d M'),
             ] : null,
             'items' => $offers->map(fn ($o) => [
                 'title' => $o->title,
                 'reward' => $o->rewardText(),
                 'scope' => $o->applies_to !== 'all' ? $o->scopeLabel() : null,
                 'message' => $o->message,
-                'until' => $o->expires_at?->format('d M'),
+                'until' => store_time($o->expires_at)?->format('d M'),
             ])->values(),
         ];
     }

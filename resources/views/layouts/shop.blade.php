@@ -776,7 +776,7 @@
                                 <p class="text-sm font-medium">💎 {{ rtrim(rtrim(number_format($memberUsage['percent'], 2), '0'), '.') }}% member discount</p>
                                 @if($memberUsage['capped'])
                                     @php
-                                        $wmReset = $memberUsage['resets_at'] ? ' · resets '.$memberUsage['resets_at']->format('d M') : '';
+                                        $wmReset = $memberUsage['resets_at'] ? ' · resets '.store_time($memberUsage['resets_at'])->format('d M') : '';
                                     @endphp
                                     <p class="text-[11px] text-white/85 mt-0.5">
                                         {{ $memberUsage['remaining'] > 0 ? $memberUsage['remaining'].' of '.$memberUsage['max'].' uses left'.$wmReset : 'Used up'.$wmReset }}
@@ -793,7 +793,7 @@
                                     <span class="inline-block badge bg-gold-600 text-white text-[10px] mt-0.5">{{ $mo->rewardText() }}</span>
                                     @if($mo->applies_to !== 'all')<span class="text-[10px] text-ink-700/50 ml-1">· {{ $mo->scopeLabel() }}</span>@endif
                                     @if($mo->message)<p class="text-xs text-ink-700/70 italic mt-1">{{ $mo->message }}</p>@endif
-                                    <p class="text-[11px] text-green-700 mt-1">✓ Auto-applied at checkout{{ $mo->expires_at ? ' · until '.$mo->expires_at->format('d M') : '' }}</p>
+                                    <p class="text-[11px] text-green-700 mt-1">✓ Auto-applied at checkout{{ $mo->expires_at ? ' · until '.store_time($mo->expires_at)->format('d M') : '' }}</p>
                                 </div>
                             @endforeach
                         </div>

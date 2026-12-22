@@ -170,21 +170,21 @@ class NotificationService
     public function alertAdminsOrderHeld(\App\Models\Order $order): int
     {
         if (! \App\Models\Setting::get('admin_order_alerts', true)) {
-            return 0;
+            return $this->recordAlertOutcome($order, 0, 'alerts are switched off store-wide');
         }
 
         $push = app(\App\Services\WebPushService::class);
         if (! $push->ready()) {
-            return 0;
+            return $this->recordAlertOutcome($order, 0, 'web push is off or has no VAPID keys');
         }
 
         $admins = \App\Models\User::where('role', 'admin')->pluck('id');
         $ids = \App\Models\PushSubscription::admins()->whereIn('user_id', $admins)->pluck('id');
         if ($ids->isEmpty()) {
-            return 0;
+            return $this->recordAlertOutcome($order, 0, 'no administrator device is subscribed');
         }
 
-        \App\Jobs\SendWebPush::dispatch($ids->all(), [
+        \App\Jobs\SendWebPush::urgent($ids->all(), [
             'title' => '⏳ Order '.$order->order_number.' needs your approval',
             'body' => $order->customer_name.' · '.money($order->total)."\n"
                 .app(\App\Support\OrderScreening::class)->describe($order->hold_reason, (array) $order->hold_meta),
@@ -193,7 +193,7 @@ class NotificationService
             'tag' => 'held-'.$order->id,
         ]);
 
-        return $ids->count();
+        return $this->recordAlertOutcome($order, $ids->count(), null);
     }
 
     public function alertAdminsNewOrder(\App\Models\Order $order): int
@@ -216,10 +216,14 @@ class NotificationService
         $first = optional($order->items->first())->name;
         $body = $order->customer_name.' · '.money($order->total)
             .' · '.$items.' item'.($items === 1 ? '' : 's')
-            .($first ? "\n".\Illuminate\Support\Str::limit($first, 60) : '');
+            .($first ? "\n".\Illuminate\Support\Str::limit($first, 60) : '')
+            // An order held for approval is announced when it is approved, which
+            // can be long after it was placed; "New order" made that read as an
+            // alert that arrived late (order 10474, 2026-12-22).
+            .($order->hold_resolved_at ? "\nPlaced ".store_time($order->created_at)->format('j M, g:i a') : '');
 
-        \App\Jobs\SendWebPush::dispatch($ids->all(), [
-            'title' => '🛍 New order '.$order->order_number,
+        \App\Jobs\SendWebPush::urgent($ids->all(), [
+            'title' => $order->hold_resolved_at ? '✅ Order '.$order->order_number.' approved' : '🛍 New order '.$order->order_number,
             'body' => $body,
             'url' => route('admin.orders.show', $order),
             'icon' => theme_asset(theme('logo')) ?: asset('favicon.ico'),

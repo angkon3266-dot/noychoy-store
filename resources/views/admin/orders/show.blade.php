@@ -472,7 +472,7 @@
                     <li>
                         <div class="font-medium text-sm">{{ $h->label }} @if($h->created_by)<span class="text-xs text-ink-700/50 font-normal">by {{ $h->created_by }}</span>@endif</div>
                         @if($h->note)<div class="text-sm text-ink-700/60">{{ $h->note }}</div>@endif
-                        <div class="text-xs text-ink-700/40">{{ $h->created_at->format('d M Y, g:i a') }}</div>
+                        <div class="text-xs text-ink-700/40">{{ store_time($h->created_at)->format('d M Y, g:i a') }}</div>
                     </li>
                 @endforeach
             </ol>
@@ -766,7 +766,7 @@
                     @if($bdCourier['stale'] ?? false)
                         <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">
                             This is the last check on record, from
-                            {{ \Illuminate\Support\Carbon::parse($bdCourier['checked_at'])->format('d M Y') }}.
+                            {{ store_time(\Illuminate\Support\Carbon::parse($bdCourier['checked_at']))->format('d M Y') }}.
                             It may have moved since — re-check below for today's figures.
                         </p>
                     @endif
@@ -927,7 +927,7 @@
                                         <span class="break-all">#{{ $old->consignment_id }} · inv {{ $old->bookedInvoice() }}</span>
                                         <span class="capitalize">{{ str_replace('_', ' ', $old->status ?: 'unknown') }}</span>
                                     </div>
-                                    <div class="text-ink-700/50">COD {{ money($old->cod_amount) }} · replaced {{ $old->superseded_at?->format('d M, H:i') }}</div>
+                                    <div class="text-ink-700/50">COD {{ money($old->cod_amount) }} · replaced {{ store_time($old->superseded_at)?->format('d M, H:i') }}</div>
                                     @unless($old->isSettled())
                                         <div class="mt-0.5 text-amber-800">Still live at Steadfast unless it was cancelled in their panel.</div>
                                     @endunless

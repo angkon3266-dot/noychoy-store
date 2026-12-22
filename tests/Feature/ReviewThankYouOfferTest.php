@@ -85,7 +85,8 @@ class ReviewThankYouOfferTest extends TestCase
         $this->assertSame('01711111111', $coupon->reserved_for_phone);
         $this->assertTrue($coupon->is_exclusive);
         $this->assertSame(1, $coupon->usage_limit);
-        $this->assertSame(30, (int) now()->startOfDay()->diffInDays($coupon->expires_at->startOfDay()));
+        // Through the end of her thirtieth day, in Dhaka.
+        $this->assertSame(store_time(now())->addDays(30)->endOfDay()->toDateTimeString(), store_time($coupon->expires_at)->toDateTimeString());
         $this->assertStringContainsString($order->order_number, $coupon->label);
     }
 
@@ -569,7 +570,7 @@ class ReviewThankYouOfferTest extends TestCase
         $again = $service->forOrder($order->fresh());
 
         $this->assertTrue($again->expires_at->isFuture());
-        $this->assertStringContainsString($again->expires_at->format('j M'), $service->smsLine($again));
+        $this->assertStringContainsString(store_time($again->expires_at)->format('j M'), $service->smsLine($again));
     }
 
     public function test_a_coupon_without_an_expiry_does_not_break_the_message(): void

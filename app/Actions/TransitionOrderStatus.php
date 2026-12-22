@@ -77,7 +77,10 @@ class TransitionOrderStatus
      */
     public function resolveHold(Order $order, bool $approve, string $by, ?string $note = null): bool
     {
-        $resolved = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $approve, $by) {
+        // The decision and the status move commit together. As two steps, a
+        // process killed between them left an approved order still reading
+        // "held": out of the approval queue, in no list, and never announced.
+        $resolved = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $approve, $by, $note) {
             $locked = Order::withHeld()->whereKey($order->getKey())->lockForUpdate()->first();
             if (! $locked || ! $locked->isAwaitingApproval()) {
                 return false;
@@ -91,19 +94,21 @@ class TransitionOrderStatus
             ]);
             $order->setRawAttributes($locked->getAttributes(), true);
 
+            // transition(), not handle(): neither status pushes or messages
+            // the customer, and handle()'s HTTP calls must not run in here.
+            $this->transition(
+                $order,
+                $approve ? 'processing' : 'cancelled',
+                $note ?: ($approve ? 'Approved after the courier check held it' : 'Rejected after the courier check held it'),
+                $by,
+            );
+
             return true;
         });
 
         if (! $resolved) {
             return false;
         }
-
-        $this->handle(
-            $order,
-            $approve ? 'processing' : 'cancelled',
-            $note ?: ($approve ? 'Approved after the courier check held it' : 'Rejected after the courier check held it'),
-            $by,
-        );
 
         if ($approve) {
             // A held order never stamped the customer's last order (PlaceOrder
@@ -320,17 +325,22 @@ class TransitionOrderStatus
 
             $delta = $sign * (int) $item->quantity;
 
-            if ($item->variant_id) {
-                ProductVariant::where('id', $item->variant_id)->increment('stock_quantity', $delta);
-            }
-
+            // Product before variant, the order checkout locks them in
+            // (PlaceOrder::validateLines): the other way round, cancelling an
+            // order while a shopper buys the same piece deadlocks, and MySQL
+            // may pick her checkout to fail.
+            //
             // A variable product's stock_quantity is the sum of its variants, so
             // the parent moves with the variant rather than instead of it.
-            $product = Product::find($item->product_id);
+            $product = Product::whereKey($item->product_id)->lockForUpdate()->first();
             if ($product && $product->manage_stock) {
                 $product->increment('stock_quantity', $delta);
                 $product->refresh();
                 $product->update(['in_stock' => $product->stock_quantity > 0]);
+            }
+
+            if ($item->variant_id) {
+                ProductVariant::where('id', $item->variant_id)->increment('stock_quantity', $delta);
             }
         }
     }

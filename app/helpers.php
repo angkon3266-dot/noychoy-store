@@ -163,6 +163,31 @@ if (! function_exists('store_time')) {
     }
 }
 
+if (! function_exists('store_input_time')) {
+    /**
+     * A date or date-time typed into a form, read as the shop's wall clock and
+     * returned in UTC, which is how it is stored and compared.
+     *
+     * Saved as typed, "expires 25 Dec" became midnight UTC: the code died at
+     * 6 am in Dhaka that morning, while the page still said "until 25 Dec". A
+     * bare date with $endOfDay runs to the last second of that Dhaka day.
+     */
+    function store_input_time(?string $typed, bool $endOfDay = false): ?Carbon
+    {
+        $typed = trim((string) $typed);
+        if ($typed === '') {
+            return null;
+        }
+
+        $at = Carbon::parse($typed, config('store.timezone', 'Asia/Dhaka'));
+        if ($endOfDay && preg_match('/^\d{4}-\d{2}-\d{2}$/', $typed)) {
+            $at = $at->endOfDay();
+        }
+
+        return $at->setTimezone(config('app.timezone', 'UTC'));
+    }
+}
+
 if (! function_exists('money')) {
     /** Format a value as store currency, e.g. ৳1,250. */
     function money($amount): string

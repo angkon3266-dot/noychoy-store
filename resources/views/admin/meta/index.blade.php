@@ -283,7 +283,7 @@
                 @if($snapshot['connected_business_name'] || $snapshot['business_id'])<p>Business: <span class="font-medium">{{ $snapshot['connected_business_name'] ?? '—' }}</span> <span class="text-ink-700/40">{{ $snapshot['business_id'] }}</span></p>@endif
                 @if($snapshot['connected_catalog_name'] || $snapshot['catalog_id'])<p>Catalog: <span class="font-medium">{{ $snapshot['connected_catalog_name'] ?? '—' }}</span> <span class="text-ink-700/40">{{ $snapshot['catalog_id'] }}</span></p>@endif
                 @if($snapshot['pixel_id'])<p>Pixel ID: <span class="font-medium">{{ $snapshot['pixel_id'] }}</span></p>@endif
-                @if($snapshot['connected_since'])<p>Connected since: {{ \Illuminate\Support\Carbon::parse($snapshot['connected_since'])->format('d M Y') }}</p>@endif
+                @if($snapshot['connected_since'])<p>Connected since: {{ store_time(\Illuminate\Support\Carbon::parse($snapshot['connected_since']))->format('d M Y') }}</p>@endif
                 @if($snapshot['last_sync_at'])<p>Last sync: {{ \Illuminate\Support\Carbon::parse($snapshot['last_sync_at'])->diffForHumans() }}</p>@endif
             </div>
 

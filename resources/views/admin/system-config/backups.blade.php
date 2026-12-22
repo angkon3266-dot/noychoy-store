@@ -51,7 +51,7 @@
                             {{ $b->name }}
                             @if($b->is_auto)<span class="badge bg-ink-100 text-ink-700 text-[10px] ml-1">auto</span>@endif
                         </td>
-                        <td class="px-4 py-3 text-ink-700/70">{{ $b->created_at->format('d M Y H:i') }}</td>
+                        <td class="px-4 py-3 text-ink-700/70">{{ store_time($b->created_at)->format('d M Y H:i') }}</td>
                         <td class="px-4 py-3">{{ $b->creator_name ?? '—' }}</td>
                         <td class="px-4 py-3 text-ink-700/60">{{ $b->humanSize() }}</td>
                         <td class="px-4 py-3 text-xs text-ink-700/60">{{ implode(', ', $b->modules ?? []) ?: '—' }}</td>

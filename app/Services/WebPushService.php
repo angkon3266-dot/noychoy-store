@@ -105,8 +105,12 @@ class WebPushService
     /**
      * Send one notification to one subscription.
      * Returns the HTTP status (201/200 = delivered). 404/410 = gone (prune it).
+     *
+     * $urgent is for the shop's own order alerts: without the header the push
+     * service treats a message as "normal", which a dozing phone may be handed
+     * only when it next wakes. A day is as long as such an alert is news.
      */
-    public function send(PushSubscription $sub, array $payload): int
+    public function send(PushSubscription $sub, array $payload, bool $urgent = false): int
     {
         if (! $this->ready()) {
             return 0;
@@ -120,7 +124,8 @@ class WebPushService
             $headers = [
                 'Content-Type: application/octet-stream',
                 'Content-Encoding: aes128gcm',
-                'TTL: '.(int) Setting::get('webpush_ttl', 2419200), // 4 weeks
+                'TTL: '.($urgent ? 86400 : (int) Setting::get('webpush_ttl', 2419200)), // 4 weeks
+                'Urgency: '.($urgent ? 'high' : 'normal'),
                 'Content-Length: '.strlen($content),
                 $vapid,
             ];

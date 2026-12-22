@@ -85,7 +85,8 @@ class SegmentController extends Controller
             'type' => ['required', 'in:'.implode(',', array_keys(\App\Models\CustomerOffer::TYPES))],
             'value' => ['nullable', 'numeric', 'min:0'],
             'code' => ['nullable', 'string', 'max:40'],
-            'expires_at' => ['nullable', 'date', 'after:now'],
+            // Typed on the shop's clock, so "now" is the shop's too.
+            'expires_at' => ['nullable', 'date', 'after:'.store_time(now())->format('Y-m-d H:i:s')],
             'max_redemptions' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'send_sms' => ['nullable', 'boolean'],
         ]);
@@ -107,7 +108,7 @@ class SegmentController extends Controller
                 'value' => $data['value'] ?? 0,
                 'code' => $data['code'] ?? null,
                 'applies_to' => 'all',
-                'expires_at' => $data['expires_at'] ?? null,
+                'expires_at' => store_input_time($data['expires_at'] ?? null, endOfDay: true),
                 'max_redemptions' => $data['max_redemptions'] ?? null,
                 'is_active' => true,
             ]);

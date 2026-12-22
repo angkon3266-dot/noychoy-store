@@ -31,7 +31,7 @@ class AlertController extends Controller
             'unread' => $list->reject(fn ($a) => $a['read'])->count(),
             // The shop's day, not UTC's — the toast's "N today".
             'orders' => \App\Support\DateRange::preset('today')->constrain(\App\Models\Order::query())->count(),
-            'latestOrderId' => (int) \App\Models\Order::max('id'),
+            'latestOrder' => $alerts->latestOrderEvent($request->user()),
             'items' => AdminAlerts::present($list),
         ]);
     }

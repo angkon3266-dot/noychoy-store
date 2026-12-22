@@ -225,10 +225,11 @@ class OrderLabelQueueTest extends TestCase
         $this->order('processing', '42006', 'Needs Packing');
         $this->order('delivered', '42007', 'Already Delivered');
 
+        // The list itself: the bell in the header names every new order.
         $this->actingAs($this->admin())->get('/admin/orders?status=delivered')
             ->assertOk()
             ->assertSee('Already Delivered')
-            ->assertDontSee('Needs Packing');
+            ->assertViewHas('orders', fn ($orders) => $orders->pluck('order_number')->all() === ['42007']);
     }
 
     public function test_a_search_looks_past_the_default_filter(): void

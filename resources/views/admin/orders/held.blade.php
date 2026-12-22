@@ -258,7 +258,7 @@
                     @endif
                 </p>
                 @if($record && ($record['stale'] ?? false))
-                    <p class="ho-stale">From {{ \Illuminate\Support\Carbon::parse($record['checked_at'])->format('d M Y') }} — it may have moved since.</p>
+                    <p class="ho-stale">From {{ store_time(\Illuminate\Support\Carbon::parse($record['checked_at']))->format('d M Y') }} — it may have moved since.</p>
                 @endif
 
                 @if(! empty($record['couriers']))
@@ -322,7 +322,7 @@
                         @foreach($past as $p)
                             <div class="ho-prow">
                                 <a href="{{ route('admin.orders.show', $p->id) }}">#{{ $p->order_number }}</a>
-                                <time>{{ $p->created_at?->format('d M y') }}</time>
+                                <time>{{ store_time($p->created_at)?->format('d M y') }}</time>
                                 <span class="ho-st {{ $p->status }}">{{ \App\Models\Order::STATUSES[$p->status] ?? ucfirst((string) $p->status) }}</span>
                                 <span class="amt">{{ money($p->total) }}</span>
                             </div>

@@ -298,7 +298,7 @@
                     <td class="px-4 py-3">{{ $c->total_orders }}</td>
                     <td class="px-4 py-3">{{ money($c->total_spent) }}</td>
                     <td class="px-4 py-3 text-gold-700">{{ number_format($c->points) }}</td>
-                    <td class="px-4 py-3 text-ink-700/60">{{ $c->last_order_at?->format('d M Y') ?? '—' }}</td>
+                    <td class="px-4 py-3 text-ink-700/60">{{ store_time($c->last_order_at)?->format('d M Y') ?? '—' }}</td>
                     <td class="px-4 py-3">
                         @if($c->total_orders > 1)<span class="badge bg-violet-100 text-violet-700 text-[10px]">🔁 Repeat</span>@endif
                         @if($c->password)<span class="badge bg-gold-100 text-gold-800 text-[10px]">Member</span>@else<span class="badge bg-ink-100 text-ink-600 text-[10px]">Guest</span>@endif

@@ -403,7 +403,8 @@ class CartService
         return $this->memo('prices_by_category', fn () => $this->offerCache->contains('applies_to', 'categories')
             // Guests too: the checkout tells them what registering would save.
             || app(MemberPricingService::class)->hasCategoryOverrides()
-            || Coupon::byCategoryLive());
+            || Coupon::byCategoryLive()
+            || (bool) auth('customer')->user()?->offers()->live()->where('applies_to', 'categories')->exists());
     }
 
     // ── Quantity / bundle offers ────────────────────────────────────────────

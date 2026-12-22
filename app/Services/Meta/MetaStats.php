@@ -51,7 +51,7 @@ class MetaStats
             'never_synced' => $neverSynced,
             'eligible' => $eligible,
             'success_rate' => $successRate,
-            'today' => (int) MetaSyncLog::whereDate('created_at', today())->where('status', 'success')->count(),
+            'today' => (int) MetaSyncLog::where('created_at', '>=', store_time(now())->startOfDay()->utc())->where('status', 'success')->count(),
             'last_sync' => $this->settings->get('last_sync_at'),
             'avg_response_ms' => (int) round((float) MetaSyncLog::where('created_at', '>=', now()->subDays(7))
                 ->whereNotNull('execution_ms')->avg('execution_ms')),
@@ -81,7 +81,7 @@ class MetaStats
             'waiting' => $waiting,
             'running' => $running,
             'failed' => $failed,
-            'completed_today' => (int) MetaSyncLog::whereDate('created_at', today())->where('status', 'success')->count(),
+            'completed_today' => (int) MetaSyncLog::where('created_at', '>=', store_time(now())->startOfDay()->utc())->where('status', 'success')->count(),
             'paused' => (bool) $this->settings->get('queue_paused'),
             'queue_name' => $queue,
             'driver' => config('queue.default'),

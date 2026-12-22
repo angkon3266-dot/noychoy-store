@@ -321,17 +321,62 @@ class AdminAlerts
             ))->all());
     }
 
+    /**
+     * Orders nobody has dealt with yet. A checkout writes "processing"
+     * (PlaceOrder), never "pending", so looking for "pending" alone meant the
+     * bell had not listed one website order since the day it was built. A
+     * processing order counts for its first day; after three without a move it
+     * comes back as "stuck". Orders typed in the admin are nobody's news.
+     *
+     * An approved order is new from its approval, and says when it was placed.
+     */
     protected function newOrders(): array
     {
-        return $this->guard(fn () => Order::where('status', 'pending')
-            ->latest()->limit(self::PER_SOURCE)
-            ->get(['id', 'order_number', 'customer_name', 'total', 'created_at'])
+        $day = now()->subDay();
+
+        return $this->guard(fn () => Order::where(fn ($q) => $q
+            ->where('status', 'pending')
+            ->orWhere(fn ($w) => $w->where('status', 'processing')
+                ->where(fn ($s) => $s->whereNull('source_channel')->orWhere('source_channel', '!=', 'admin'))
+                ->where(fn ($s) => $s->where('created_at', '>=', $day)->orWhere('hold_resolved_at', '>=', $day))))
+            ->latest('id')->limit(self::PER_SOURCE)
+            ->get(['id', 'order_number', 'customer_name', 'total', 'created_at', 'hold_resolved_at'])
             ->map(fn ($o) => $this->alert(
                 "order.new.{$o->order_number}", 'order', 'urgent',
-                "New order {$o->order_number} · ".money($o->total),
-                "{$o->customer_name} is waiting for this to be confirmed.",
-                route('admin.orders.show', $o->id), $o->created_at,
+                ($o->hold_resolved_at ? 'Approved order ' : 'New order ').$o->order_number.' · '.money($o->total),
+                $o->customer_name.' · placed '.store_time($o->created_at)->format('j M, g:i a').'.',
+                route('admin.orders.show', $o->id), $o->hold_resolved_at ?? $o->created_at,
             ))->all());
+    }
+
+    /**
+     * The newest thing worth a chime and a pop-up in an open admin tab: a new
+     * order, an approved one, or — for an administrator — one waiting for
+     * approval. By time, not by the highest order id: approving an order after
+     * a newer one had come in moved no id, so it made no sound.
+     *
+     * @return array{at:int, title:string, body:string, url:string}|null
+     */
+    public function latestOrderEvent(User $user): ?array
+    {
+        $columns = ['id', 'order_number', 'customer_name', 'total', 'created_at', 'held_at', 'hold_resolved_at'];
+        $placed = Order::latest('created_at')->first($columns);
+        $approved = Order::whereNotNull('hold_resolved_at')->latest('hold_resolved_at')->first($columns);
+        $held = $user->isAdmin() ? Order::awaitingApproval()->latest('held_at')->first($columns) : null;
+
+        $event = fn (?Order $o, string $title, $at, ?string $url = null) => $o && $at ? [
+            'at' => $at->getTimestamp(),
+            'title' => sprintf($title, $o->order_number),
+            'body' => $o->customer_name.' · '.money($o->total).' · placed '.store_time($o->created_at)->format('g:i a'),
+            'url' => $url ?? route('admin.orders.show', $o->id),
+        ] : null;
+
+        return collect([
+            // An approved order is announced as one, not again as new.
+            $event($placed?->hold_resolved_at ? null : $placed, 'New order %s', $placed?->created_at),
+            $event($approved, 'Order %s approved', $approved?->hold_resolved_at),
+            $event($held, 'Order %s needs your approval', $held?->held_at, route('admin.orders.held')),
+        ])->filter()->sortByDesc('at')->first();
     }
 
     /**

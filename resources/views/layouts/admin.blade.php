@@ -461,7 +461,7 @@
              twice. The app tabs are layouts/_admin-tabs, the look and the
              scroll behaviour layouts/_admin-app. --}}
         <header class="sb-header app-header sticky top-0 z-[35]"
-                x-data="adminAlerts({ feed: '{{ route('admin.alerts.feed') }}', read: '{{ route('admin.alerts.read') }}', readAll: '{{ route('admin.alerts.read-all') }}', unread: {{ $alertUnread }}, items: @js(\App\Services\AdminAlerts::present($alertList)), latestOrderId: {{ (int) \App\Models\Order::max('id') }} })"
+                x-data="adminAlerts({ feed: '{{ route('admin.alerts.feed') }}', read: '{{ route('admin.alerts.read') }}', readAll: '{{ route('admin.alerts.read-all') }}', unread: {{ $alertUnread }}, items: @js(\App\Services\AdminAlerts::present($alertList)), latestOrderAt: {{ app(\App\Services\AdminAlerts::class)->latestOrderEvent(auth()->user())['at'] ?? 0 }} })"
                 x-init="start()"
                 x-effect="document.body.classList.toggle('app-sheet-open', bell)"
                 @click.outside="bell = false" @keydown.escape.window="bell = false">
@@ -580,7 +580,7 @@
                         <span class="text-xl leading-none" x-text="toastOrder ? '🛎️' : '✓'"></span>
                         <div class="min-w-0 flex-1">
                             <p class="text-sm font-semibold" x-text="toast"></p>
-                            <a x-show="toastOrder" href="{{ route('admin.orders.index') }}" class="text-xs text-gold-300 hover:underline">Open orders →</a>
+                            <a x-show="toastOrder" :href="toastOrder || '#'" class="text-xs text-gold-300 hover:underline">Open it →</a>
                         </div>
                         <button type="button" @click="toast = ''" class="text-white/50 hover:text-white leading-none">&times;</button>
                     </div>

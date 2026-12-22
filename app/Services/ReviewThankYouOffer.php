@@ -40,6 +40,12 @@ class ReviewThankYouOffer
         return max(1, (int) Setting::get('review_offer_days', 30));
     }
 
+    /** The end of the last day in the shop's time; the message names that day. */
+    protected function expiry(?int $days = null): Carbon
+    {
+        return Carbon::instance(store_time(now())->addDays($days ?? $this->days())->endOfDay()->utc());
+    }
+
     /**
      * Her coupon for this order — created on first ask, returned unchanged
      * afterwards. Null when the feature is off or the order has no phone to
@@ -81,7 +87,7 @@ class ReviewThankYouOffer
             // Hers alone, and it does not pile on top of the offers the
             // storefront is already running — the better of the two wins.
             'is_exclusive' => true,
-            'expires_at' => Carbon::now()->addDays($this->days())->endOfDay(),
+            'expires_at' => $this->expiry(),
             'is_active' => true,
         ]);
     }
@@ -95,10 +101,10 @@ class ReviewThankYouOffer
      */
     protected function stillUsable(Coupon $coupon): Coupon
     {
-        $floor = Carbon::now()->addDays(min(7, $this->days()))->endOfDay();
+        $floor = $this->expiry(min(7, $this->days()));
 
         if ($coupon->expires_at === null || $coupon->expires_at->lt($floor)) {
-            $coupon->update(['expires_at' => Carbon::now()->addDays($this->days())->endOfDay()]);
+            $coupon->update(['expires_at' => $this->expiry()]);
         }
 
         return $coupon;
@@ -167,7 +173,7 @@ class ReviewThankYouOffer
         // it be cleared, so this cannot assume a date exists — dereferencing
         // null here would throw inside a queued job that has already been
         // stamped as sent, silencing the request for good.
-        $until = $coupon->expires_at ? ' till '.$coupon->expires_at->format('j M') : '';
+        $until = $coupon->expires_at ? ' till '.store_time($coupon->expires_at)->format('j M') : '';
 
         return $percent.'% off next order: '.$coupon->code.$until;
     }

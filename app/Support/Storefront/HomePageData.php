@@ -554,7 +554,7 @@ class HomePageData
 
             case 'countdown':
                 $c = $b['countdown'] ?? [];
-                $endsAt = filled($c['ends_at'] ?? null) ? Carbon::parse($c['ends_at']) : null;
+                $endsAt = filled($c['ends_at'] ?? null) ? Carbon::parse($c['ends_at'], config('store.timezone', 'Asia/Dhaka')) : null;
                 if (! $endsAt || ! $endsAt->isFuture()) {
                     return null;
                 }

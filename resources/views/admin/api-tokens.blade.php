@@ -117,7 +117,7 @@
                             @if($t->kind === 'oauth')
                                 renews itself
                             @elseif($t->expires_at)
-                                <span class="{{ $t->expires_at->isPast() ? 'text-red-600' : '' }}">{{ $t->expires_at->toFormattedDateString() }}</span>
+                                <span class="{{ $t->expires_at->isPast() ? 'text-red-600' : '' }}">{{ store_time($t->expires_at)->toFormattedDateString() }}</span>
                             @else
                                 —
                             @endif

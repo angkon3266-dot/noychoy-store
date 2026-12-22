@@ -8,8 +8,8 @@
     <a href="{{ route('admin.system-config.history') }}" class="text-sm text-gold-700 hover:underline">← History</a>
 
     <div class="grid grid-cols-2 gap-3 text-sm">
-        <div class="card p-3"><div class="text-xs text-ink-700/50">Version A</div>#{{ $a->id }} · {{ $a->created_at->format('d M H:i') }} · {{ $a->user_name }}</div>
-        <div class="card p-3"><div class="text-xs text-ink-700/50">Version B</div>#{{ $b->id }} · {{ $b->created_at->format('d M H:i') }} · {{ $b->user_name }}</div>
+        <div class="card p-3"><div class="text-xs text-ink-700/50">Version A</div>#{{ $a->id }} · {{ store_time($a->created_at)->format('d M H:i') }} · {{ $a->user_name }}</div>
+        <div class="card p-3"><div class="text-xs text-ink-700/50">Version B</div>#{{ $b->id }} · {{ store_time($b->created_at)->format('d M H:i') }} · {{ $b->user_name }}</div>
     </div>
 
     <div class="card overflow-hidden">

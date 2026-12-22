@@ -8,7 +8,7 @@
     <a href="{{ route('admin.system-config.backups') }}" class="text-sm text-gold-700 hover:underline">← Backups</a>
 
     <div class="rounded-md bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">
-        ⚠ <strong>You're about to restore backup “{{ $backup->name }}”</strong> ({{ $backup->created_at->format('d M Y H:i') }}).
+        ⚠ <strong>You're about to restore backup “{{ $backup->name }}”</strong> ({{ store_time($backup->created_at)->format('d M Y H:i') }}).
         The changes below will be applied. A safety backup of the current configuration is created automatically first — nothing is lost.
     </div>
 

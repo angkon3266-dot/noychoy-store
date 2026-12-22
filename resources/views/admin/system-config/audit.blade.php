@@ -37,7 +37,7 @@
             <tbody class="divide-y divide-ink-100">
                 @forelse($logs as $log)
                     <tr class="hover:bg-ink-50/60 {{ $log->success ? '' : 'bg-red-50/40' }}">
-                        <td class="px-4 py-3 text-ink-700/70 whitespace-nowrap">{{ $log->created_at->format('d M H:i') }}</td>
+                        <td class="px-4 py-3 text-ink-700/70 whitespace-nowrap">{{ store_time($log->created_at)->format('d M H:i') }}</td>
                         <td class="px-4 py-3">{{ $log->user_name ?? '—' }}</td>
                         <td class="px-4 py-3 capitalize">{{ str_replace('_', ' ', $log->action) }}</td>
                         <td class="px-4 py-3 capitalize">{{ $log->section ?? '—' }}</td>

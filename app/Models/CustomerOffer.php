@@ -116,7 +116,12 @@ class CustomerOffer extends Model
     public function lineEligible(array $item): bool
     {
         return match ($this->applies_to) {
-            'categories' => in_array((int) ($item['category_id'] ?? 0), array_map('intval', $this->category_ids ?? []), true),
+            // Every category the piece is filed under, as appliesToProduct()
+            // reads it: its page promised the offer and the bag refused it.
+            'categories' => (bool) array_intersect(
+                array_map('intval', $item['category_ids'] ?? [$item['category_id'] ?? 0]),
+                array_map('intval', $this->category_ids ?? []),
+            ),
             'products' => in_array((int) ($item['product_id'] ?? 0), array_map('intval', $this->product_ids ?? []), true),
             default => true,
         };

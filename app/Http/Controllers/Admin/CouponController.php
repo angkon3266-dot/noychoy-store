@@ -421,6 +421,12 @@ class CouponController extends Controller
         // The list is written by store()/update(), not mass-assigned.
         unset($data['recipient_phones'], $data['recipient_phones_mode']);
 
+        foreach (['starts_at' => false, 'expires_at' => true] as $field => $endOfDay) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = store_input_time($data[$field], $endOfDay);
+            }
+        }
+
         $data['code'] = strtoupper($data['code']);
         $data['is_active'] = $request->boolean('is_active');
         $data['exclude_sale_items'] = $request->boolean('exclude_sale_items');

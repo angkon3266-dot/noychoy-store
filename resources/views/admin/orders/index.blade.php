@@ -468,7 +468,7 @@
                                 @endif
                             @endif
                         </td>
-                        <td class="px-4 py-3 text-ink-700/60">{{ $order->created_at->format('d M, g:i a') }}</td>
+                        <td class="px-4 py-3 text-ink-700/60">{{ store_time($order->created_at)->format('d M, g:i a') }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="{{ $bdCourierOn ? 11 : 10 }}" class="px-4 py-10 text-center text-ink-700/50">No orders found.</td></tr>

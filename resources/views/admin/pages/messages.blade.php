@@ -15,7 +15,7 @@
                             @unless($m->is_read)<span class="badge bg-gold-100 text-gold-700 ml-1">New</span>@endunless
                         </div>
                         <div class="text-xs text-ink-700/50">
-                            {{ $m->created_at->format('d M Y H:i') }}
+                            {{ store_time($m->created_at)->format('d M Y H:i') }}
                             @if($m->phone) · 📞 {{ $m->phone }}@endif
                             @if($m->email) · ✉️ {{ $m->email }}@endif
                         </div>

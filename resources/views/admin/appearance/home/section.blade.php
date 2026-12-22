@@ -96,7 +96,7 @@
                 <label class="label">Ends at (optional)</label>
                 <input type="datetime-local" name="home[deals_ends_at]" class="input"
                        value="{{ filled($home['deals_ends_at'] ?? null) ? \Illuminate\Support\Carbon::parse($home['deals_ends_at'])->format('Y-m-d\TH:i') : '' }}">
-                <p class="text-[11px] text-ink-700/50 mt-1">Shows a countdown and hides the section when it passes. Site time zone: <strong>{{ config('app.timezone') }}</strong>.</p>
+                <p class="text-[11px] text-ink-700/50 mt-1">Shows a countdown and hides the section when it passes. In Bangladesh time.</p>
             </div>
             @break
 

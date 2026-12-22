@@ -15,7 +15,7 @@
                 </tr>
                 <tr>
                     <td style="padding:6px 0;color:#666;">Date</td>
-                    <td style="padding:6px 0;text-align:right;">{{ $order->created_at->format('d M Y') }}</td>
+                    <td style="padding:6px 0;text-align:right;">{{ store_time($order->created_at)->format('d M Y') }}</td>
                 </tr>
                 <tr>
                     <td style="padding:6px 0;color:#666;">Payment</td>
