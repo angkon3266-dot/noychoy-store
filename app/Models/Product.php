@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Jobs\SyncProductKnowledge;
+use App\Services\StorefrontFilters;
+use App\Support\ProductSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -148,10 +150,10 @@ class Product extends Model
 
             // The catalogue filter sidebar is derived from every published
             // product, so it is cached — this is what keeps it honest.
-            \App\Services\StorefrontFilters::bumpVersion();
+            StorefrontFilters::bumpVersion();
         });
 
-        static::deleted(fn () => \App\Services\StorefrontFilters::bumpVersion());
+        static::deleted(fn () => StorefrontFilters::bumpVersion());
     }
 
     /**
@@ -355,7 +357,7 @@ class Product extends Model
         // LIKE meant "gold ring" matched nothing unless a product was literally
         // named that — "Aurora Ring — Gold Plated" was invisible. Nobody types
         // one word.
-        return \App\Support\ProductSearch::apply($query, $term);
+        return ProductSearch::apply($query, $term);
     }
 
     /**
@@ -366,7 +368,18 @@ class Product extends Model
      */
     public function scopeSearchLoosely(Builder $query, ?string $term): Builder
     {
-        return \App\Support\ProductSearch::apply($query, $term, all: false);
+        return ProductSearch::apply($query, $term, all: false);
+    }
+
+    /** The stock level the owner calls low (Appearance). */
+    public static function lowStockAt(): int
+    {
+        return max(1, (int) (theme('low_stock_threshold') ?: 3));
+    }
+
+    public function scopeLowStock(Builder $query): Builder
+    {
+        return $query->where('manage_stock', true)->where('stock_quantity', '<=', static::lowStockAt());
     }
 
     public function getThumbnailAttribute(): ?string

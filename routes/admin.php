@@ -35,6 +35,7 @@ use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProfileController;
 use App\Http\Controllers\Admin\PurchaseOrderController;
+use App\Http\Controllers\Admin\RestockController;
 use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\SegmentController;
 use App\Http\Controllers\Admin\SettingController;
@@ -328,9 +329,15 @@ Route::middleware('admin')->group(function () {
     Route::get('purchase-orders/{purchaseOrder}/export', [PurchaseOrderController::class, 'export'])->name('purchase-orders.export');
     Route::get('purchase-orders/{purchaseOrder}/pdf', [PurchaseOrderController::class, 'pdf'])->name('purchase-orders.pdf');
     Route::get('purchase-orders-earlier', [PurchaseOrderController::class, 'earlier'])->name('purchase-orders.earlier');
+    Route::get('purchase-orders-products', [PurchaseOrderController::class, 'products'])->name('purchase-orders.products');
     Route::get('purchase-orders/{purchaseOrder}/items', [PurchaseOrderController::class, 'items'])->name('purchase-orders.items');
     Route::post('purchase-orders-fetch-image', [PurchaseOrderController::class, 'fetchImage'])->name('purchase-orders.fetch-image');
     Route::delete('purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'destroy'])->name('purchase-orders.destroy');
+
+    // Products put aside to reorder, picked onto a PO later.
+    Route::get('restock', [RestockController::class, 'index'])->name('restock.index');
+    Route::post('restock', [RestockController::class, 'store'])->name('restock.store');
+    Route::delete('restock/{restockItem}', [RestockController::class, 'destroy'])->name('restock.destroy');
 
     // Meta ads (owner, 2026-12-18; rebuilt 2026-12-22): Manage (switches,
     // budgets, renames, copies, bulk changes, guards, undo) and Analysis.

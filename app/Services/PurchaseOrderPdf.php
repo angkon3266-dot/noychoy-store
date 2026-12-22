@@ -6,6 +6,7 @@ use App\Models\PurchaseOrder;
 use App\Models\Setting;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -101,19 +102,28 @@ class PurchaseOrderPdf
     /** @param  array<int|string, string>  $urls  key => image URL */
     protected function embedImages(array $urls, int $size): array
     {
+        // Our own product photos are read from the disk, not fetched back over
+        // the web from this same site.
+        $out = [];
+        foreach ($urls as $key => $url) {
+            if ($path = public_url_to_path((string) $url)) {
+                $out[$key] = $this->toDataUri((string) Storage::disk('public')->get($path), $size);
+                unset($urls[$key]);
+            }
+        }
+
         $urls = array_filter($urls, fn ($u) => Str::startsWith($u, ['http://', 'https://']));
         if (! $urls) {
-            return [];
+            return array_filter($out);
         }
 
         $responses = Http::pool(fn (Pool $pool) => collect($urls)->map(
             fn ($url, $key) => $pool->as((string) $key)->timeout(6)->withHeaders(['User-Agent' => 'Mozilla/5.0'])->get($url)
         )->all());
 
-        $out = [];
         foreach ($urls as $key => $url) {
             $res = $responses[(string) $key] ?? null;
-            if ($res instanceof \Illuminate\Http\Client\Response && $res->successful()) {
+            if ($res instanceof Response && $res->successful()) {
                 $out[$key] = $this->toDataUri($res->body(), $size);
             }
         }

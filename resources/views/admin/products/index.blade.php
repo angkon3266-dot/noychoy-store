@@ -96,6 +96,10 @@
         <button type="button" @click="run('unbestseller')" class="text-gold-700 hover:underline">Unmark bestseller</button>
         <button type="button" @click="run('meta_video_on')" class="text-gold-700 hover:underline" title="Send the uploaded videos of these products to the Meta catalogue">Meta video on</button>
         <button type="button" @click="run('meta_video_off')" class="text-gold-700 hover:underline" title="Stop sending these products' videos to Meta and remove them from the catalogue. The website still shows them.">Meta video off</button>
+        @if(auth()->user()?->canAccess('purchase-orders'))
+            <button type="button" @click="run('restock')" class="text-gold-700 hover:underline" title="Put them aside to reorder later">Add to restock list</button>
+            <button type="button" @click="run('purchase_order')" class="text-gold-700 hover:underline" title="Start a new purchase order with these products">Create purchase order</button>
+        @endif
         <button type="button" @click="run('generate_serials')" class="text-gold-700 hover:underline" title="Assign ID 1, 2, 3… to the selected products, oldest first">Generate IDs 1–N</button>
         <span class="text-ink-300">|</span>
         <select x-model="catIds" multiple size="1" class="input py-1 text-xs w-44 h-auto max-h-24" title="Ctrl/Cmd-click to pick several">

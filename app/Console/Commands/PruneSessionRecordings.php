@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 
 /**
  * Delete session recordings older than the window set in Admin → Session
- * recordings (14 days by default), files and rows together. Starred ones are
+ * recordings (7 days by default), files and rows together. Starred ones are
  * kept for 90 days.
  */
 class PruneSessionRecordings extends Command

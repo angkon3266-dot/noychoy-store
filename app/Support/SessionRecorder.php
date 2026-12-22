@@ -33,7 +33,11 @@ class SessionRecorder
     /** Paths kept per recording for the list's "pages visited". */
     public const MAX_PATHS = 120;
 
-    public const DEFAULT_DAYS = 14;
+    /** Unstarred recordings go after a week (owner, 2026-12-23). */
+    public const DEFAULT_DAYS = 7;
+
+    /** Starred ones are kept past that, but not for ever. */
+    public const STARRED_KEEP_DAYS = 90;
 
     /** Shorter than this is a bounce, not a visit worth watching (owner, 2026-12-01). */
     public const MIN_SECONDS = 5;
@@ -351,7 +355,7 @@ class SessionRecorder
             });
 
         // Starred ones are kept past the window, but not forever.
-        SessionRecording::where('starred', true)->where('started_at', '<', now()->subDays(90))
+        SessionRecording::where('starred', true)->where('started_at', '<', now()->subDays(self::STARRED_KEEP_DAYS))
             ->orderBy('id')
             ->chunkById(200, function ($rows) use (&$gone) {
                 foreach ($rows as $row) {

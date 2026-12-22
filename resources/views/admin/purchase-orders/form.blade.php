@@ -13,7 +13,7 @@
 
     <div class="grid lg:grid-cols-3 gap-6">
         {{-- Main: supplier + items --}}
-        <div class="lg:col-span-2 space-y-6">
+        <div class="min-w-0 lg:col-span-2 space-y-6">
             <div class="card p-5">
                 <div class="flex items-center justify-between gap-3 mb-3">
                     <h2 class="font-semibold">Order details</h2>
@@ -54,8 +54,10 @@
                 <div class="flex items-center justify-between mb-3">
                     <h2 class="font-semibold">Items</h2>
                     <div class="flex flex-wrap justify-end gap-2">
-                        <button type="button" @click="$dispatch('open-po-picker', { except: poId, currency })" class="btn-outline text-sm py-1.5">↺ Add from earlier PO</button>
-                        <button type="button" @click="addItemAndFocus()" class="btn-outline text-sm py-1.5">+ Add product</button>
+                        <button type="button" @click="pickProducts('all')" class="btn-primary text-sm py-1.5">+ Add from your products</button>
+                        <button type="button" @click="pickProducts('restock')" class="btn-outline text-sm py-1.5">Restock list{{ $restockCount ? ' ('.$restockCount.')' : '' }}</button>
+                        <button type="button" @click="$dispatch('open-po-picker', { except: poId, currency })" class="hidden sm:inline-flex btn-outline text-sm py-1.5">↺ Add from earlier PO</button>
+                        <button type="button" @click="addItemAndFocus()" class="hidden sm:inline-flex btn-outline text-sm py-1.5">+ Blank line</button>
                     </div>
                 </div>
 
@@ -69,11 +71,19 @@
                                         <template x-if="item.image_url"><img :src="item.image_url" class="w-full h-full object-cover" alt=""></template>
                                         <template x-if="!item.image_url"><span>IMG</span></template>
                                     </span>
-                                    <input :name="`items[${i}][product_name]`" x-model="item.product_name" class="input flex-1" placeholder="Product name *" list="po-products">
+                                    <input :name="`items[${i}][product_name]`" x-model="item.product_name" @change="matchProduct(item)" class="input flex-1" placeholder="Product name *" list="po-products">
                                     <input :name="`items[${i}][sku]`" x-model="item.sku" class="input w-24" placeholder="SKU">
                                     <button type="button" @click="duplicateItem(i)" class="shrink-0 text-ink-700/70 hover:bg-ink-100 rounded p-2" title="Duplicate product">⧉</button>
                                     <button type="button" @click="removeItem(i)" class="shrink-0 text-red-600 hover:bg-red-50 rounded p-2" title="Remove product">🗑</button>
                                 </div>
+
+                                {{-- Which of our own products this line restocks. The name can be
+                                     reworded for the supplier without losing that. --}}
+                                <input type="hidden" :name="`items[${i}][product_id]`" :value="item.product_id || ''">
+                                <p x-show="item.product_id" class="mt-1 text-xs text-ink-700/60">
+                                    <span class="text-green-700">✓ Your product</span><span x-show="item.linked_name && item.linked_name !== item.product_name" x-text="': ' + item.linked_name"></span>
+                                    <button type="button" @click="item.product_id = null; item.linked_name = ''" class="ml-1 text-ink-700/50 hover:text-red-600 hover:underline" title="This line is for something else">Unlink</button>
+                                </p>
 
                                 {{-- Prices --}}
                                 <div class="flex flex-wrap items-end gap-2 mt-2">
@@ -83,11 +93,11 @@
                                     <span class="text-xs text-ink-700/50 pb-2 ml-auto">Qty <strong x-text="itemQty(item)"></strong> · <span x-text="currency"></span> <span x-text="(itemQty(item) * (item.unit_cost||0)).toFixed(2)"></span></span>
                                 </div>
 
-                                {{-- Links --}}
+                                {{-- Links: both optional, a PO never needs an Alibaba link --}}
                                 <div class="flex flex-wrap items-center gap-2 mt-2">
-                                    <input :name="`items[${i}][product_link]`" x-model="item.product_link" class="input flex-1 min-w-[180px]" placeholder="Product link (Alibaba…)">
-                                    <input :name="`items[${i}][image_url]`" x-model="item.image_url" class="input flex-1 min-w-[180px]" placeholder="Image URL">
-                                    <button type="button" @click="fetchImg(item)" class="btn-outline text-xs py-2 whitespace-nowrap">🖼 Auto-fetch</button>
+                                    <input :name="`items[${i}][product_link]`" x-model="item.product_link" class="input flex-1 min-w-[180px]" placeholder="Supplier link (optional)">
+                                    <input :name="`items[${i}][image_url]`" x-model="item.image_url" class="input flex-1 min-w-[180px]" placeholder="Image URL (optional)">
+                                    <button type="button" x-show="item.product_link" @click="fetchImg(item)" title="Take the photo from the supplier link" class="btn-outline text-xs py-2 whitespace-nowrap">🖼 Auto-fetch</button>
                                 </div>
 
                                 {{-- Attributes --}}
@@ -190,9 +200,11 @@
          (the Items header ones scroll out of sight). --}}
     <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2">
         <button type="button" @click="$dispatch('open-po-picker', { except: poId, currency })"
-                class="btn-outline bg-white rounded-full shadow-lg px-5 py-3 text-base font-semibold whitespace-nowrap">↺ From earlier PO</button>
+                class="btn-outline bg-white rounded-full shadow-lg px-4 py-3 text-sm font-semibold whitespace-nowrap">↺ Earlier PO</button>
         <button type="button" @click="addItemAndFocus()"
-                class="btn-primary rounded-full shadow-lg px-5 py-3 text-base font-semibold whitespace-nowrap">+ Add product</button>
+                class="btn-outline bg-white rounded-full shadow-lg px-4 py-3 text-sm font-semibold whitespace-nowrap">+ Blank</button>
+        <button type="button" @click="pickProducts('all')"
+                class="btn-primary rounded-full shadow-lg px-4 py-3 text-sm font-semibold whitespace-nowrap">+ Products</button>
     </div>
 </form>
 
@@ -294,7 +306,123 @@
     </div>
 </div>
 
+{{--
+    "Add from your products" (owner, 2026-12-23): tick any of our own products,
+    all of them, only the low-in-stock ones, or the restock list. Photo, SKU,
+    variants and (when we have one) the supplier link come with it. Goes back to
+    the form the same way as the earlier-PO picker, and ticks survive a new
+    search or list.
+--}}
+<div x-data="productPicker(@js(route('admin.purchase-orders.products')))"
+     @open-product-picker.window="show($event.detail)" @keydown.escape.window="open && close()"
+     x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4" style="display:none">
+    <div class="absolute inset-0 bg-black/50" @click="close()"></div>
+    <div class="relative bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col" role="dialog" aria-modal="true" aria-labelledby="product-picker-title">
+        <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-ink-100">
+            <h2 id="product-picker-title" class="font-semibold">Add from your products</h2>
+            <button type="button" @click="close()" class="text-ink-700/60 hover:text-ink-900 text-xl leading-none px-2" aria-label="Close">×</button>
+        </div>
+        <div class="flex flex-wrap gap-2 px-5 py-3">
+            <input x-ref="q" x-model="q" @input="search()" @keydown.enter.prevent="results.length === 1 && toggle(results[0])"
+                   class="input flex-1 min-w-[180px] text-sm" placeholder="Search name or SKU…" aria-label="Search products">
+            <select x-model="list" @change="search(true)" class="input py-2 text-sm w-auto" aria-label="Which products">
+                <option value="all">All products</option>
+                <option value="low">Low in stock</option>
+                <option value="restock">Restock list</option>
+            </select>
+        </div>
+        <div class="overflow-y-auto flex-1 px-5 pb-3">
+            <p x-show="loading && !results.length" class="text-sm text-ink-700/50 py-2">Loading…</p>
+            <p x-show="error" class="text-sm text-red-600 py-2" x-text="error"></p>
+            <p x-show="!loading && !error && !results.length" class="text-sm text-ink-700/50 py-2" x-text="emptyText"></p>
+            <label x-show="results.length" class="flex items-center gap-2 px-3 pb-2 text-sm">
+                <input type="checkbox" :checked="allPicked" @change="toggleAll($event.target.checked)"> Select all shown
+            </label>
+            <ul x-show="results.length" class="divide-y divide-ink-100 rounded-md border border-ink-100">
+                <template x-for="p in results" :key="p.id">
+                    <li>
+                        <label class="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-ink-50">
+                            <input type="checkbox" :checked="!!picked[p.id]" @change="toggle(p)">
+                            <span class="w-10 h-10 rounded-md bg-ink-100 overflow-hidden shrink-0">
+                                <template x-if="p.thumb"><img :src="p.thumb" class="w-full h-full object-cover" alt="" loading="lazy"></template>
+                            </span>
+                            <span class="flex-1 min-w-0">
+                                <span class="block truncate font-medium" x-text="p.name"></span>
+                                <span class="block truncate text-xs text-ink-700/50" x-text="detail(p)"></span>
+                            </span>
+                            <span x-show="p.stock !== null" class="badge shrink-0" :class="p.stock <= 0 ? 'bg-red-100 text-red-700' : (p.low ? 'bg-amber-100 text-amber-700' : 'bg-ink-100 text-ink-700')" x-text="p.stock + ' left'"></span>
+                        </label>
+                    </li>
+                </template>
+            </ul>
+            <p x-show="results.length >= 200" class="text-xs text-ink-700/50 pt-2">Showing the first 200. Search to find the rest.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 px-5 py-3 border-t border-ink-100">
+            <p class="text-xs text-ink-700/50 flex-1 min-w-[180px]">Each is added with 1 piece per variant. The unit cost is what you last paid, or the product's cost converted. Check both after adding.</p>
+            <button type="button" @click="close()" class="text-sm text-ink-700/60 hover:text-ink-900">Cancel</button>
+            <button type="button" @click="add()" :disabled="!count" class="btn-primary text-sm disabled:opacity-50"
+                    x-text="count ? 'Add ' + count + (count === 1 ? ' product' : ' products') : 'Tick products to add'"></button>
+        </div>
+    </div>
+</div>
+
 <script>
+    function productPicker(url) {
+        return {
+            open: false, q: '', list: 'all', currency: 'USD', rate: 0, onOrder: [],
+            results: [], loading: false, error: '', timer: null, seq: 0, picked: {},
+            show(detail = {}) {
+                this.open = true;
+                this.list = detail.list || 'all';
+                this.currency = detail.currency || 'USD';
+                this.rate = Number(detail.rate) || 0;
+                this.onOrder = detail.onOrder || [];
+                this.q = ''; this.results = []; this.picked = {};
+                this.search(true);
+                this.$nextTick(() => this.$refs.q.focus());
+            },
+            close() { this.open = false; },
+            search(now = false) {
+                clearTimeout(this.timer);
+                this.timer = setTimeout(async () => {
+                    const seq = ++this.seq;
+                    this.loading = true; this.error = '';
+                    const params = new URLSearchParams({ q: this.q.trim(), list: this.list, currency: this.currency, rate: this.rate });
+                    try {
+                        const r = await fetch(url + '?' + params, { headers: { Accept: 'application/json' } });
+                        if (!r.ok) throw new Error();
+                        const json = await r.json();
+                        if (seq === this.seq) this.results = json.results || [];
+                    } catch (e) { if (seq === this.seq) { this.results = []; this.error = 'Could not load your products. Try again.'; } }
+                    if (seq === this.seq) this.loading = false;
+                }, now ? 0 : 250);
+            },
+            get emptyText() {
+                if (this.q.trim()) return 'No products match.';
+                return { low: 'Nothing is low in stock.', restock: 'Nothing is waiting on your restock list.' }[this.list] || 'No products yet.';
+            },
+            get count() { return Object.keys(this.picked).length; },
+            get allPicked() { return this.results.length > 0 && this.results.every(p => this.picked[p.id]); },
+            toggle(p) { if (this.picked[p.id]) delete this.picked[p.id]; else this.picked[p.id] = p; },
+            toggleAll(on) { this.results.forEach(p => { if (on) this.picked[p.id] = p; else delete this.picked[p.id]; }); },
+            detail(p) {
+                const n = p.item.variants.length;
+                return [
+                    p.sku, p.item.attribute_names.length ? n + (n === 1 ? ' variant' : ' variants') : '',
+                    p.draft ? 'Draft' : '',
+                    this.onOrder.includes(p.id) ? 'already on this PO' : (p.on_po ? 'on ' + p.on_po : ''),
+                    p.restock && this.list !== 'restock' ? 'on restock list' : '',
+                ].filter(Boolean).join(' · ');
+            },
+            add() {
+                const items = Object.values(this.picked).map(p => p.item);
+                if (!items.length) return;
+                window.dispatchEvent(new CustomEvent('po-import', { detail: { items: JSON.parse(JSON.stringify(items)) } }));
+                this.close();
+            },
+        };
+    }
+
     function poPicker(searchUrl) {
         return {
             open: false, q: '', supplier: '', currency: 'USD', exceptId: 0,
@@ -436,7 +564,33 @@
             rate: {{ old('exchange_rate', $order->exchange_rate ?: 0) }},
             courier: {{ old('courier_cost', $order->courier_cost ?: 0) }},
             processing: {{ old('processing_pct', $order->processing_pct ?: 0) }},
-            addItem() { this.items.push({ product_name: '', sku: '', unit_cost: 0, target_price: null, received_qty: 0, product_link: '', image_url: '', attribute_names: [], variants: [{ attrs: {}, qty: 1 }] }); },
+            pickProducts(list) {
+                this.$dispatch('open-product-picker', {
+                    list, currency: this.currency, rate: this.rate,
+                    onOrder: this.items.map(it => Number(it.product_id)).filter(Boolean),
+                });
+            },
+            // A name typed or taken from the suggestions that is one of our own
+            // products: link it, and fill only what is still empty.
+            async matchProduct(item) {
+                const name = (item.product_name || '').trim();
+                if (!name || name === item.linked_name) return;
+                try {
+                    const params = new URLSearchParams({ name, currency: this.currency, rate: this.rate || 0 });
+                    const r = await fetch(@js(route('admin.purchase-orders.products')) + '?' + params, { headers: { Accept: 'application/json' } });
+                    const p = r.ok ? (await r.json()).results?.[0]?.item : null;
+                    if (!p || (item.product_name || '').trim() !== name) return;
+                    item.product_id = p.product_id; item.linked_name = p.linked_name;
+                    if (!item.sku) item.sku = p.sku;
+                    if (!item.image_url) item.image_url = p.image_url;
+                    if (!item.product_link) item.product_link = p.product_link;
+                    if (!Number(item.unit_cost)) item.unit_cost = p.unit_cost;
+                    if (!item.attribute_names.length && item.variants.length === 1 && p.attribute_names.length) {
+                        item.attribute_names = p.attribute_names; item.variants = p.variants;
+                    }
+                } catch (e) { /* the line still saves as typed */ }
+            },
+            addItem() { this.items.push({ product_id: null, linked_name: '', product_name: '', sku: '', unit_cost: 0, target_price: null, received_qty: 0, product_link: '', image_url: '', attribute_names: [], variants: [{ attrs: {}, qty: 1 }] }); },
             addItemAndFocus() {
                 this.addItem();
                 this.focusItem(this.items.length - 1);
@@ -464,7 +618,7 @@
             importItems({ items }) {
                 if (!items || !items.length) return;
                 const rows = items.map(it => ({
-                    product_id: it.product_id ?? null,
+                    product_id: it.product_id ?? null, linked_name: it.linked_name || '',
                     product_name: it.product_name || '', sku: it.sku || '',
                     unit_cost: Number(it.unit_cost) || 0,
                     target_price: it.target_price ?? null,

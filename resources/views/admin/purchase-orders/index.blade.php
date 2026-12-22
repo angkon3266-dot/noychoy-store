@@ -23,7 +23,8 @@
             <option value="{{ $s->id }}" @selected(request('supplier')==$s->id)>{{ $s->name }}</option>
         @endforeach
     </select>
-    <a href="{{ route('admin.purchase-orders.create') }}" class="btn-primary ml-auto">+ New purchase order</a>
+    <a href="{{ route('admin.restock.index') }}" class="btn-outline ml-auto">Restock list</a>
+    <a href="{{ route('admin.purchase-orders.create') }}" class="btn-primary">+ New purchase order</a>
 </form>
 
 <div class="card overflow-x-auto">

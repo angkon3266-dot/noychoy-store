@@ -9,12 +9,15 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductVariant;
 use App\Models\PurchaseOrderItem;
+use App\Models\RestockItem;
+use App\Services\AdminAlerts;
 use App\Services\ImageOptimizer;
 use App\Services\NotificationService;
 use App\Services\StockAlertService;
 use App\Services\WatermarkService;
 use App\Support\Storefront\PdpPoints;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -88,7 +91,7 @@ class ProductController extends Controller
      * id: its own saved link, else the link on the latest purchase-order line
      * for it (matched by product, or by exactly the same name).
      */
-    protected function sourceLinks(\Illuminate\Support\Collection $products): array
+    protected function sourceLinks(Collection $products): array
     {
         $links = $products->filter(fn ($p) => filled($p->source_url))
             ->mapWithKeys(fn ($p) => [$p->id => ['url' => $p->source_url, 'from_po' => false]])->all();
@@ -98,10 +101,8 @@ class ProductController extends Controller
             return $links;
         }
 
-        $poLines = PurchaseOrderItem::query()
+        $poLines = PurchaseOrderItem::forProducts($missing)
             ->whereNotNull('product_link')->where('product_link', 'like', 'http%')
-            ->where(fn ($q) => $q->whereIn('product_id', $missing->pluck('id'))
-                ->orWhereIn(DB::raw('LOWER(product_name)'), $missing->map(fn ($p) => mb_strtolower(trim($p->name)))->all()))
             ->orderByDesc('id')
             ->get(['product_id', 'product_name', 'product_link']);
 
@@ -1017,7 +1018,7 @@ class ProductController extends Controller
             $message = $product->name.' is taking pre-orders. Add an expected date or a note on its page if you like.';
         }
 
-        \App\Services\AdminAlerts::flush();
+        AdminAlerts::flush();
 
         if ($request->expectsJson()) {
             return response()->json(['ok' => true, 'message' => $message]);
@@ -1030,7 +1031,7 @@ class ProductController extends Controller
     public function bulk(Request $request)
     {
         $data = $request->validate([
-            'action' => ['required', 'in:publish,draft,feature,unfeature,bestseller,unbestseller,meta_video_on,meta_video_off,delete,category,generate_serials,tag_add,tag_remove,tag_replace'],
+            'action' => ['required', 'in:publish,draft,feature,unfeature,bestseller,unbestseller,meta_video_on,meta_video_off,delete,category,generate_serials,tag_add,tag_remove,tag_replace,restock,purchase_order'],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
             'category_ids' => ['nullable', 'array', 'required_if:action,category'],
@@ -1042,6 +1043,18 @@ class ProductController extends Controller
 
         if ($data['action'] === 'generate_serials') {
             return $this->generateSerials($data['ids']);
+        }
+
+        // Reordering (owner, 2026-12-23): put aside for later, or straight onto a new PO.
+        if ($data['action'] === 'restock') {
+            abort_unless($request->user()->canAccess('restock'), 403);
+            $new = RestockItem::add($data['ids']);
+            $already = count(array_unique($data['ids'])) - $new;
+
+            return back()->with('success', "$new product(s) added to the restock list.".($already > 0 ? " $already already on it." : ''));
+        }
+        if ($data['action'] === 'purchase_order') {
+            return redirect()->route('admin.purchase-orders.create', ['products' => implode(',', array_unique($data['ids']))]);
         }
 
         if (str_starts_with($data['action'], 'tag_')) {

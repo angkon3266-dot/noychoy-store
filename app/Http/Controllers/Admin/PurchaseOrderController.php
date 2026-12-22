@@ -6,9 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
+use App\Models\RestockItem;
 use App\Models\Supplier;
 use App\Services\PurchaseOrderPdf;
+use App\Support\ProductThumbs;
+use App\Support\PurchaseOrderLines;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 class PurchaseOrderController extends Controller
 {
@@ -46,7 +50,8 @@ class PurchaseOrderController extends Controller
             'suppliers' => Supplier::orderBy('name')->get(),
             'statuses' => PurchaseOrder::STATUSES,
             'products' => Product::orderBy('name')->get(['id', 'name', 'sku']),
-            'initialItems' => $this->initialItems($order),
+            'restockCount' => RestockItem::waiting()->count(),
+            'initialItems' => $this->initialItems($order, $this->startingProducts($request)),
         ]);
     }
 
@@ -76,25 +81,48 @@ class PurchaseOrderController extends Controller
 
     public function edit(PurchaseOrder $purchaseOrder)
     {
-        $purchaseOrder->load('items');
+        $purchaseOrder->load('items.product:id,name');
 
         return view('admin.purchase-orders.form', [
             'order' => $purchaseOrder,
             'suppliers' => Supplier::orderBy('name')->get(),
             'statuses' => PurchaseOrder::STATUSES,
             'products' => Product::orderBy('name')->get(['id', 'name', 'sku']),
+            'restockCount' => RestockItem::waiting()->count(),
             'initialItems' => $this->initialItems($purchaseOrder),
         ]);
     }
 
-    /** Build the line-item seed array for the Alpine form (old input → existing items → one blank row). */
-    protected function initialItems(PurchaseOrder $po): array
+    /**
+     * Products a new PO opens with, from the restock list ("products[]=3") or
+     * the product list's bulk bar ("products=3,7"). Kept in the order given.
+     *
+     * @return array<int, int>
+     */
+    protected function startingProducts(Request $request): array
+    {
+        $ids = $request->query('products', []);
+
+        return collect(is_array($ids) ? $ids : explode(',', (string) $ids))
+            ->filter(fn ($id) => is_scalar($id))->map(fn ($id) => (int) $id)->filter()->unique()->take(200)->values()->all();
+    }
+
+    /** Build the line-item seed array for the Alpine form (old input → existing items → chosen products → one blank row). */
+    protected function initialItems(PurchaseOrder $po, array $productIds = []): array
     {
         if (old('items')) {
             return array_values(old('items'));
         }
 
         $items = $po->exists ? $po->items->map(fn ($i) => $this->formItem($i))->all() : [];
+
+        if (! $items && $productIds) {
+            $lines = PurchaseOrderLines::for(
+                Product::with('images', 'variants')->whereIn('id', $productIds)->get(),
+                $po->currency ?: 'USD',
+            );
+            $items = collect($productIds)->map(fn ($id) => $lines[$id] ?? null)->filter()->values()->all();
+        }
 
         return $items ?: [$this->blankItem()];
     }
@@ -116,6 +144,7 @@ class PurchaseOrderController extends Controller
 
         return [
             'product_id' => $i->product_id,
+            'linked_name' => $i->product?->name,
             'product_name' => $i->product_name,
             'sku' => $i->sku,
             'qty' => $i->qty,
@@ -169,13 +198,54 @@ class PurchaseOrderController extends Controller
     /** An earlier PO's line items, ready to copy into the PO being edited. */
     public function items(PurchaseOrder $purchaseOrder)
     {
-        $purchaseOrder->load('items');
+        $purchaseOrder->load('items.product:id,name');
 
         return response()->json([
             'po_number' => $purchaseOrder->po_number,
             'currency' => $purchaseOrder->currency ?: 'USD',
             'items' => $purchaseOrder->items->map(fn ($i) => $this->formItem($i, true))->values(),
         ]);
+    }
+
+    /**
+     * Our own products, for the "Add from your products" picker on the PO form
+     * and for filling a line whose name was typed or taken from the
+     * suggestions (name=, exact). "list" narrows it to what is low in stock or
+     * still waiting on the restock list.
+     */
+    public function products(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q).'%';
+        $name = trim((string) $request->query('name', ''));
+        $list = (string) $request->query('list', 'all');
+
+        $products = Product::with('images', 'variants')
+            ->when($name !== '', fn ($query) => $query->whereRaw('LOWER(name) = ?', [mb_strtolower($name)]))
+            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('name', 'like', $like)->orWhere('sku', 'like', $like)))
+            ->when($list === 'low', fn ($query) => $query->lowStock()->orderBy('stock_quantity'))
+            ->when($list === 'restock', fn ($query) => $query->whereIn('id', RestockItem::waiting()->select('product_id')))
+            ->orderBy('name')
+            ->limit($name !== '' ? 1 : 200)
+            ->get();
+
+        $lines = PurchaseOrderLines::for($products, (string) $request->query('currency', 'USD'), (float) $request->query('rate', 0));
+        $restock = RestockItem::with('purchaseOrder:id,po_number')
+            ->whereIn('product_id', $products->pluck('id'))->get()->keyBy('product_id');
+        $lowAt = Product::lowStockAt();
+
+        return response()->json(['results' => $products->map(fn (Product $p) => [
+            'id' => $p->id,
+            'name' => $p->name,
+            'sku' => $p->sku,
+            'thumb' => ProductThumbs::url($p),
+            'stock' => $p->manage_stock ? (int) $p->stock_quantity : null,
+            'low' => $p->manage_stock && $p->stock_quantity <= $lowAt,
+            'draft' => $p->status !== 'published',
+            'restock' => $restock->has($p->id) && $restock[$p->id]->purchase_order_id === null,
+            'on_po' => $restock->get($p->id)?->purchaseOrder?->po_number,
+            'item' => $lines[$p->id],
+        ])->values()]);
     }
 
     protected function blankItem(): array
@@ -231,6 +301,7 @@ class PurchaseOrderController extends Controller
             $update['arrived_at'] = now();
         }
         $purchaseOrder->update($update);
+        RestockItem::follow($purchaseOrder);
 
         return back()->with('success', 'Status updated to '.$purchaseOrder->statusLabel().'.');
     }
@@ -276,7 +347,7 @@ class PurchaseOrderController extends Controller
                 $qty = $variants ? array_sum(array_column($variants, 'qty')) : max(0, (int) ($r['qty'] ?? 0));
 
                 return [
-                    'product_id' => $r['product_id'] ?? null,
+                    'product_id' => (int) ($r['product_id'] ?? 0) ?: null,
                     'product_name' => trim((string) ($r['product_name'] ?? '')),
                     'sku' => trim((string) ($r['sku'] ?? '')) ?: null,
                     'qty' => $qty,
@@ -292,10 +363,16 @@ class PurchaseOrderController extends Controller
             ->filter(fn ($r) => $r['product_name'] !== '' && $r['qty'] > 0)
             ->values();
 
+        // A product deleted for good since the form was opened must not fail the save.
+        $known = Product::withTrashed()->whereIn('id', $rows->pluck('product_id')->filter())->pluck('id')->all();
+
         $po->items()->delete();
         foreach ($rows as $row) {
+            $row['product_id'] = in_array($row['product_id'], $known, true) ? $row['product_id'] : null;
             $po->items()->create($row);
         }
+
+        RestockItem::follow($po);
     }
 
     /** Fetch a product image (og:image) from a supplier URL for the form preview. */
@@ -307,7 +384,7 @@ class PurchaseOrderController extends Controller
         }
 
         try {
-            $html = \Illuminate\Support\Facades\Http::timeout(8)
+            $html = Http::timeout(8)
                 ->withHeaders(['User-Agent' => 'Mozilla/5.0'])->get($url)->body();
             if (preg_match('/<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $m)
                 || preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']/i', $html, $m)) {

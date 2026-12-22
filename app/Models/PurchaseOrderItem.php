@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class PurchaseOrderItem extends Model
 {
@@ -29,6 +32,21 @@ class PurchaseOrderItem extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** Lines ordered for any of these products: linked to it, or carrying exactly its name. */
+    public function scopeForProducts(Builder $query, Collection $products): Builder
+    {
+        return $query->where(fn ($q) => $q->whereIn('product_id', $products->pluck('id'))
+            ->orWhereIn(DB::raw('LOWER(product_name)'), $products->map(fn ($p) => mb_strtolower(trim($p->name)))->all()));
+    }
+
+    /** Whether this line is for that product. A line linked to another product never is. */
+    public function isFor(Product $product): bool
+    {
+        return $this->product_id !== null
+            ? $this->product_id === $product->id
+            : mb_strtolower(trim($this->product_name)) === mb_strtolower(trim($product->name));
     }
 
     public function lineTotal(): float

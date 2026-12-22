@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\RestockItem;
 use App\Models\Visit;
 use App\Services\DashboardAnalytics;
 use App\Services\DashboardInsights;
@@ -16,6 +17,7 @@ use App\Services\GrowthInsights;
 use App\Services\LoyaltyService;
 use App\Services\Meta\MetaAdSpendSync;
 use App\Services\SteadfastService;
+use App\Support\AdVat;
 use App\Support\DashboardLayout;
 use App\Support\DateRange;
 use App\Support\ExpenseReport;
@@ -170,7 +172,7 @@ class DashboardController extends Controller
         // the bell alerts and the shop's "only N left" badge already read. The
         // dashboard had 3 written in, so the two could disagree about what low
         // stock is.
-        $lowStockAt = max(1, (int) (theme('low_stock_threshold') ?: 3));
+        $lowStockAt = Product::lowStockAt();
 
         $stats = [
             // Orders/sales for the chosen window. Still called *_period rather
@@ -193,7 +195,7 @@ class DashboardController extends Controller
             'customers' => $totalCustomers,
             'repeat_rate' => $totalCustomers ? round($repeatCustomers / $totalCustomers * 100) : 0,
             'new_customers_period' => $range->constrain(Customer::query())->count(),
-            'low_stock' => Product::where('manage_stock', true)->where('stock_quantity', '<=', $lowStockAt)->count(),
+            'low_stock' => Product::lowStock()->count(),
             'low_stock_at' => $lowStockAt,
             // Inventory on hand: units + what that stock cost (landed = cost + transport).
             'stock_units' => (int) Product::where('manage_stock', true)->where('stock_quantity', '>', 0)->sum('stock_quantity'),
@@ -231,7 +233,7 @@ class DashboardController extends Controller
 
         // Every low one; ordered below by what sold this week, so a piece that
         // is selling and nearly gone comes before one nobody is buying.
-        $lowStockProducts = Product::where('manage_stock', true)->where('stock_quantity', '<=', $lowStockAt)
+        $lowStockProducts = Product::lowStock()
             ->orderBy('stock_quantity')->take(60)->get(['id', 'name', 'slug', 'stock_quantity']);
 
         // Most-loved products (by love reactions received).
@@ -335,12 +337,18 @@ class DashboardController extends Controller
         ];
 
         // Low stock, the fast sellers first (owner, 2026-12-01): units sold in
-        // the last 7 days, then fewest left. Eight rows.
+        // the last 7 days, then fewest left. The card opens on eight.
         $units7 = is_array($deep['topSellers']) ? ($deep['topSellers']['units7'] ?? []) : [];
         $lowStockProducts = $lowStockProducts
             ->each(fn ($p) => $p->setAttribute('sold7', (int) ($units7[$p->id] ?? 0)))
             ->sortBy([['sold7', 'desc'], ['stock_quantity', 'asc']])
-            ->take(8)->values();
+            ->values();
+        // Which of them are already on the restock list (owner, 2026-12-23),
+        // and the purchase order covering them if there is one. Null hides the
+        // buttons, for a role that may not open the list.
+        $restock = $request->user()?->canAccess('restock')
+            ? $safe(fn () => RestockItem::with('purchaseOrder:id,po_number')->get()->keyBy('product_id'), null)
+            : null;
 
         // Profit for the key-figure card: the same figure as the "Revenue &
         // profit" panel (products' revenue less their cost), so the two agree.
@@ -385,7 +393,7 @@ class DashboardController extends Controller
                 // Dhaka date Meta reports in; the quarter-hourly sync keeps it
                 // at most ~15 minutes behind.
                 'ads' => ! $user?->canAccess('expenses') ? null : [
-                    'today' => \App\Support\AdVat::gross((float) AdSpendDay::query()
+                    'today' => AdVat::gross((float) AdSpendDay::query()
                         ->whereDate('date', Carbon::now(DateRange::timezone())->toDateString())->sum('spend')),
                     'synced' => (bool) ($adsState['ok'] ?? false),
                     'at' => $adsState['at'] ?? null,
@@ -394,7 +402,7 @@ class DashboardController extends Controller
         }, null);
 
         return view('admin.dashboard', compact(
-            'stats', 'recentOrders', 'statusCounts', 'daily', 'dailyMax', 'lowStockProducts',
+            'stats', 'recentOrders', 'statusCounts', 'daily', 'dailyMax', 'lowStockProducts', 'restock',
             'mostLoved', 'totalLoves', 'topCategories', 'catMax', 'topCustomers', 'pointsOutstanding', 'pointsLiability',
             'unreadMessages', 'recentMessages', 'deep', 'layout', 'range', 'thumbs', 'pulse'
         ));

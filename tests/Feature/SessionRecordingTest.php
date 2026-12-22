@@ -4,12 +4,15 @@ namespace Tests\Feature;
 
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Category;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\SessionRecording;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Visit;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -29,7 +32,7 @@ class SessionRecordingTest extends TestCase
     {
         parent::setUp();
         Storage::fake('local');
-        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
+        $this->withoutMiddleware(ValidateCsrfToken::class);
     }
 
     private function events(int $t0, array $extra = []): array
@@ -224,12 +227,29 @@ class SessionRecordingTest extends TestCase
 
     // ── 2026-12-01: lengths, blank replays, 5 s minimum, 48 h after watching ──
 
+    public function test_an_unstarred_recording_goes_after_seven_days_by_default(): void
+    {
+        $make = fn (string $uuid, int $hours, bool $starred = false) => SessionRecording::create([
+            'uuid' => $uuid, 'started_at' => now()->subHours($hours), 'last_event_at' => now()->subHours($hours),
+            'duration_seconds' => 60, 'starred' => $starred,
+        ]);
+        $old = $make('11111111-2222-4333-8444-555555555555', 24 * 7 + 1);
+        $starred = $make('22222222-2222-4333-8444-555555555555', 24 * 7 + 1, true);
+        $recent = $make('33333333-2222-4333-8444-555555555555', 24 * 7 - 1);
+
+        $this->artisan('recordings:prune')->assertSuccessful();
+
+        $this->assertNull($old->fresh());
+        $this->assertNotNull($starred->fresh());
+        $this->assertNotNull($recent->fresh());
+    }
+
     public function test_the_start_time_travels_as_a_string_so_a_32_bit_driver_cannot_wrap_it(): void
     {
         // Production's MySQL driver stored 1796138709775 as 842380047; every
         // recording then read as 2:00:00 and was stopped after two uploads.
         $bound = [];
-        \Illuminate\Support\Facades\DB::listen(function ($q) use (&$bound) {
+        DB::listen(function ($q) use (&$bound) {
             if (str_starts_with($q->sql, 'insert into "session_recordings"')) {
                 $bound = $q->bindings;
             }
@@ -335,7 +355,7 @@ class SessionRecordingTest extends TestCase
         $this->post('/cart/add/ring', ['qty' => 1]);
         $this->post('/checkout', ['name' => 'B', 'phone' => '01712345678', 'address' => 'Road 1, Dhaka', 'is_inside_dhaka' => 1])->assertRedirect();
 
-        $order = \App\Models\Order::sole();
+        $order = Order::sole();
         $rec->refresh();
         $this->assertTrue($rec->ordered);
         $this->assertSame($order->order_number, $rec->order_number);

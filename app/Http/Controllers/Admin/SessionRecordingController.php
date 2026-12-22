@@ -170,8 +170,12 @@ class SessionRecordingController extends Controller
         $nextUrl = $next ? route('admin.recordings.show', [$next] + $carry) : null;
         $previousUrl = $previous ? route('admin.recordings.show', [$previous] + $carry) : null;
         $listUrl = route('admin.recordings.index', $carry);
-        // When it goes: 48 hours after it was first opened, unless starred.
-        $deletesAt = $recording->starred ? null : $recording->watched_at?->copy()->addHours(SessionRecorder::WATCHED_KEEP_HOURS);
+        // When it goes: 48 hours after it was first opened, or at the end of
+        // the retention window if that comes first. Never while starred.
+        $deletesAt = $recording->starred ? null : collect([
+            $recording->watched_at?->copy()->addHours(SessionRecorder::WATCHED_KEEP_HOURS),
+            $recording->started_at?->copy()->addDays(SessionRecorder::days()),
+        ])->filter()->min();
 
         return view('admin.recordings.show', compact('recording', 'lead', 'order', 'others', 'nextUrl', 'previousUrl', 'listUrl', 'carry', 'deletesAt'));
     }

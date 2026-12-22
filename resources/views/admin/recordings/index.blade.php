@@ -130,7 +130,7 @@
     <h2 class="font-semibold mb-1">Recording settings</h2>
     <p class="text-xs text-ink-700/60 mb-4">
         Storage used: <strong>{{ $settings['used_mb'] }} MB</strong> of {{ number_format($settings['cap_mb']) }} MB.
-        When the limit is reached, new recordings stop until old ones are deleted. A recording you have watched is deleted 48 hours later unless you star it; starred ones are kept for 90 days. Visits shorter than 5 seconds are not kept.
+        When the limit is reached, new recordings stop until old ones are deleted. Recordings older than <strong>{{ $settings['days'] }} {{ $settings['days'] === 1 ? 'day' : 'days' }}</strong> are deleted automatically unless you star them, and one you have watched goes 48 hours after you opened it. Starred ones are kept for {{ \App\Support\SessionRecorder::STARRED_KEEP_DAYS }} days. Visits shorter than 5 seconds are not kept.
     </p>
     <form method="POST" action="{{ route('admin.recordings.settings') }}" class="grid sm:grid-cols-2 gap-4">
         @csrf
@@ -143,7 +143,7 @@
             <input type="number" name="sample" min="1" max="100" value="{{ $settings['sample'] }}" class="input">
         </label>
         <label>
-            <span class="label">Keep recordings for (days)</span>
+            <span class="label">Delete unstarred recordings after (days)</span>
             <input type="number" name="days" min="1" max="90" value="{{ $settings['days'] }}" class="input">
         </label>
         <label>
