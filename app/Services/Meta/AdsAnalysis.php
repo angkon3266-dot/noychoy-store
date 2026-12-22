@@ -186,6 +186,8 @@ class AdsAnalysis
         ];
         if ($prev !== null) {
             $reads['previous'] = [$base.'/insights', $this->ads->window($prev) + ['fields' => self::BASE.',reach,frequency']];
+            // Sixteen reads with this one, which is still two batch calls.
+            $reads['age_gender_before'] = [$base.'/insights', $this->ads->window($prev) + ['fields' => self::BASE, 'breakdowns' => 'age,gender', 'limit' => 200]];
         }
         foreach (self::BREAKDOWNS as $k => $b) {
             $reads['by_'.$k] = [$base.'/insights', $win + ['fields' => self::BASE, 'breakdowns' => $b, 'limit' => 200]];
@@ -283,7 +285,7 @@ class AdsAnalysis
 
         $breakdowns = [];
         foreach (array_keys(self::BREAKDOWNS) as $k) {
-            $breakdowns[$k] = isset($p['by_'.$k]) ? $this->breakdown($k, $p['by_'.$k]) : null;
+            $breakdowns[$k] = isset($p['by_'.$k]) ? $this->breakdown($k, $p['by_'.$k], $share, $t) : null;
         }
 
         $ads = isset($p['ads']) ? $this->scoreboard($p['ads'], $out, $share, $t) : null;
@@ -307,7 +309,9 @@ class AdsAnalysis
             'daily' => $daily,
             'weekdays' => $daily ? $this->weekdays($daily) : null,
             'breakdowns' => $breakdowns,
-            'matrix' => $breakdowns['age_gender'] ? $this->matrix($breakdowns['age_gender']) : null,
+            'breakdown_totals' => array_map(fn ($rows) => $rows ? $this->groupTotal($rows, $share, $t) : null, $breakdowns),
+            'dayparts' => $breakdowns['hour'] ? $this->dayparts($breakdowns['hour'], $share, $t) : null,
+            'matrix' => $breakdowns['age_gender'] ? $this->matrix($breakdowns['age_gender'], $p['age_gender_before'] ?? null, $share, $prevShare, $t) : null,
             'ads' => $ads,
             'concentration' => $ads ? $this->concentration($ads) : null,
             'fatigue' => isset($p['week_now'], $p['week_before']) ? $this->fatigue($p['week_now'], $p['week_before']) : null,
@@ -337,9 +341,8 @@ class AdsAnalysis
         $value = round($pick($vals, self::PURCHASE), 2);
         $views3s = (int) ($acts['video_view'] ?? 0);
         $thruplay = $first('video_thruplay_watched_actions');
-        $div = fn ($a, $b, $x = 1, $dp = 2) => $b > 0 ? round($a / $b * $x, $dp) : null;
 
-        return [
+        return self::rates([
             'spend' => $spend,
             'meta_spend' => round($metaSpend, 2),
             'impressions' => $impressions,
@@ -357,6 +360,17 @@ class AdsAnalysis
             'p50' => $first('video_p50_watched_actions'),
             'p75' => $first('video_p75_watched_actions'),
             'p100' => $first('video_p100_watched_actions'),
+        ]);
+    }
+
+    /** Every rate a set of counts gives. Works on one row or on several added up. */
+    protected static function rates(array $m): array
+    {
+        ['spend' => $spend, 'impressions' => $impressions, 'clicks' => $clicks, 'landing_views' => $lpv, 'add_to_cart' => $atc,
+            'checkouts' => $checkouts, 'purchases' => $purchases, 'value' => $value, 'video_3s' => $views3s, 'thruplay' => $thruplay] = $m;
+        $div = fn ($a, $b, $x = 1, $dp = 2) => $b > 0 ? round($a / $b * $x, $dp) : null;
+
+        return $m + [
             'ctr' => $div($clicks, $impressions, 100),
             'cpm' => $div($spend, $impressions, 1000, 0),
             'cpc' => $div($spend, $clicks, 1, 1),
@@ -582,10 +596,15 @@ class AdsAnalysis
         return $out;
     }
     /**
-     * One breakdown's rows with their share of the money and of the sales:
-     * a row taking 30% of the spend for 10% of the purchases is overfed.
+     * One breakdown's rows with their share of the money and of the sales (a
+     * row taking 30% of the spend for 10% of the sales is overfed), the same
+     * after cancellations, and a verdict.
+     *
+     * Meta can't say which group's orders were cancelled, so "after
+     * cancellations" here is the one kept share for the whole report, applied
+     * to every row alike: it lowers each figure, it can't reorder them.
      */
-    protected function breakdown(string $kind, array $rows): array
+    protected function breakdown(string $kind, array $rows, array $share, array $t): array
     {
         $out = [];
         foreach ($rows as $r) {
@@ -595,15 +614,7 @@ class AdsAnalysis
             }
             $out[] = ['label' => self::label($kind, $r), 'key' => self::rowKey($kind, $r)] + $m;
         }
-        $spend = array_sum(array_column($out, 'spend'));
-        $purchases = array_sum(array_column($out, 'purchases'));
-        foreach ($out as &$row) {
-            $row['spend_share'] = $spend > 0 ? round($row['spend'] / $spend * 100, 1) : null;
-            $row['purchase_share'] = $purchases > 0 ? round($row['purchases'] / $purchases * 100, 1) : null;
-            // 1.0 = sells exactly its share; 2.0 = twice its share; 0.5 = half.
-            $row['index'] = $row['spend_share'] > 0 && $row['purchase_share'] !== null ? round($row['purchase_share'] / $row['spend_share'], 2) : null;
-        }
-        unset($row);
+        $out = $this->group($out, $share, $t);
 
         if ($kind === 'hour') {
             usort($out, fn ($a, $b) => (int) $a['key'] <=> (int) $b['key']);
@@ -614,6 +625,123 @@ class AdsAnalysis
         }
 
         return $out;
+    }
+
+    /** Rows measured against each other: shares, the net twins, tones, verdict. */
+    protected function group(array $rows, array $share, array $t, ?float $average = null): array
+    {
+        $spend = array_sum(array_column($rows, 'spend'));
+        $purchases = array_sum(array_column($rows, 'purchases'));
+        $value = array_sum(array_column($rows, 'value'));
+        $bar = self::bar($t, $share, $average ?? ($spend > 0 ? $value / $spend : null));
+
+        return array_map(function (array $row) use ($spend, $purchases, $value, $bar, $share) {
+            $pct = fn ($part, $whole) => $whole > 0 ? round($part / $whole * 100, 1) : null;
+            $row = AdOutcomes::net($row, $share) + [
+                'spend_share' => $pct($row['spend'], $spend),
+                'purchase_share' => $pct($row['purchases'], $purchases),
+                'value_share' => $pct($row['value'], $value),
+            ];
+
+            $tone = self::tones($row, $bar);
+
+            return $row + ['tone' => $tone, 'verdict' => self::groupVerdict($row, $tone)];
+        }, $rows);
+    }
+
+    /** Several rows as one: counts added up, rates worked out from the sums. */
+    protected static function combine(array $rows): array
+    {
+        $sum = [];
+        foreach (['spend', 'meta_spend', 'impressions', 'clicks', 'landing_views', 'add_to_cart', 'checkouts', 'purchases', 'value', 'video_3s'] as $k) {
+            $sum[$k] = array_sum(array_column($rows, $k));
+        }
+
+        return self::rates($sum + ['thruplay' => null]);
+    }
+
+    protected function groupTotal(array $rows, array $share, array $t): array
+    {
+        return $this->group([['label' => 'Total', 'key' => 'total'] + self::combine($rows)], $share, $t)[0];
+    }
+
+    /**
+     * What a group's cost per purchase and return are held against: the
+     * break-even (after cancellations when the report is narrowed to ads with
+     * enough orders of their own, as their verdicts are), or without one the
+     * average of the rows beside it.
+     *
+     * @return array{net: bool, breakeven: bool, good: ?float, limit: ?float, roas: ?float, roas_good: ?float}
+     */
+    protected static function bar(array $t, array $share, ?float $average): array
+    {
+        $net = ($share['basis'] ?? null) === 'own' && ($t['net_limit'] ?? null) !== null;
+        $good = $t[$net ? 'net_good' : 'good'] ?? null;
+        $limit = $t[$net ? 'net_limit' : 'limit'] ?? null;
+        $roas = $t[$net ? 'net_roas' : 'roas'] ?? null;
+        if ($net && $average !== null) {
+            $average *= $share['kept_value'] ?? 1.0;
+        }
+
+        return ['net' => $net, 'breakeven' => $roas !== null, 'good' => $good, 'limit' => $limit,
+            'roas' => $roas ?? ($average ? round($average * 0.8, 2) : null),
+            'roas_good' => $roas !== null && $good > 0 ? round($roas * $limit / $good, 2) : ($average ? round($average * 1.2, 2) : null)];
+    }
+
+    /**
+     * How a row's cost per purchase and return stand: good · ok · bad, or
+     * `early` when it has too few purchases and too little spend to say.
+     *
+     * @return array{cpp: string, roas: string}
+     */
+    protected static function tones(array $r, array $bar): array
+    {
+        $limit = $bar['limit'];
+        if ($r['spend'] <= 0) {
+            return ['cpp' => 'none', 'roas' => 'none'];
+        }
+        if ($r['purchases'] === 0) {
+            $tone = $r['spend'] >= max(($limit ?? 0) * 1.5, 800) ? 'bad' : 'early';
+
+            return ['cpp' => $tone, 'roas' => $tone];
+        }
+        // One or two purchases on little money: next week it could be the best row.
+        if ($r['purchases'] < 3 && $r['spend'] < ($limit ? $limit * 2 : 1600)) {
+            return ['cpp' => 'early', 'roas' => 'early'];
+        }
+        $cost = $bar['net'] ? $r['net_cpp'] : $r['cost_per_purchase'];
+        $return = $bar['net'] ? $r['net_roas'] : $r['roas'];
+        $cpp = $limit === null || $cost === null ? 'ok' : ($cost <= $bar['good'] ? 'good' : ($cost <= $limit ? 'ok' : 'bad'));
+        $roas = $return === null || $bar['roas'] === null ? $cpp : ($return >= $bar['roas_good'] ? 'good' : ($return >= $bar['roas'] ? 'ok' : 'bad'));
+
+        return ['cpp' => $cpp, 'roas' => $roas];
+    }
+
+    /**
+     * A group's verdict follows its return, not its cost per purchase: a
+     * dearer purchase is fine when the orders are bigger.
+     */
+    protected static function groupVerdict(array $r, array $tone): array
+    {
+        $why = $r['purchases'] > 0
+            ? number_format((float) $r['roas'], 2).'× return at '.money($r['cost_per_purchase']).' a purchase'
+            : money($r['spend']).' spent, no purchase';
+
+        return [['good' => 'Scale', 'ok' => 'Keep', 'bad' => 'Pause'][$tone['roas']] ?? 'Too early', $why];
+    }
+
+    /** The hours gathered into four parts of the day. */
+    protected function dayparts(array $hours, array $share, array $t): array
+    {
+        $parts = [];
+        foreach (['Night · 12am–6am', 'Morning · 6am–12pm', 'Afternoon · 12pm–6pm', 'Evening · 6pm–12am'] as $i => $label) {
+            $rows = array_filter($hours, fn ($h) => intdiv((int) $h['key'], 6) === $i);
+            if ($rows) {
+                $parts[] = ['label' => $label, 'key' => (string) $i] + self::combine($rows);
+            }
+        }
+
+        return $this->group($parts, $share, $t);
     }
 
     protected static function label(string $kind, array $r): string
@@ -651,19 +779,130 @@ class AdsAnalysis
         };
     }
 
-    /** Age × gender as a grid, for the heat map. */
-    protected function matrix(array $rows): array
+    /**
+     * Age × gender as a grid: each group with the period before it, a total
+     * for each age, each gender and everyone, and what stands out. Money Meta
+     * can't place (no gender or age known) is named in `other` rather than
+     * dropped in silence.
+     */
+    protected function matrix(array $rows, ?array $beforeRows, array $share, ?array $prevShare, array $t): array
     {
-        $cells = [];
-        foreach ($rows as $r) {
+        $genders = ['female' => 'Women', 'male' => 'Men'];
+        $split = function (array $r) use ($genders) {
             [$g, $age] = array_pad(explode('|', $r['key']), 2, '');
-            if (! in_array($age, self::AGES, true) || ! in_array($g, ['female', 'male'], true)) {
+
+            return in_array($age, self::AGES, true) && isset($genders[$g]) ? [$g, $age] : null;
+        };
+
+        $before = [];
+        foreach ($beforeRows ?? [] as $r) {
+            $before[self::rowKey('age_gender', $r)] = self::metrics($r);
+        }
+        $earlier = fn (array $keys) => ($found = array_values(array_intersect_key($before, array_flip($keys)))) && $prevShare
+            ? AdOutcomes::net(self::combine($found), $prevShare) : null;
+
+        $cells = [];
+        $flat = [];
+        $other = [];
+        foreach ($rows as $r) {
+            if (($at = $split($r)) === null) {
+                $other[] = $r;
+
                 continue;
             }
-            $cells[$g][$age] = $r;
+            $flat[] = $cells[$at[0]][$at[1]] = $r + ['before' => $earlier([$r['key']]), 'weak' => null];
+        }
+        if ($flat === []) {
+            return ['ages' => self::AGES, 'genders' => $genders, 'cells' => [], 'by_age' => [], 'by_gender' => [], 'all' => null, 'other' => null, 'notes' => [], 'bar' => null];
         }
 
-        return ['ages' => self::AGES, 'genders' => ['female' => 'Women', 'male' => 'Men'], 'cells' => $cells];
+        $sum = fn (array $of, string $label, string $key) => ['label' => $label, 'key' => $key,
+            'before' => $earlier(array_column($of, 'key'))] + self::combine($of);
+        $all = $this->group([$sum($flat, 'Everyone', 'all')], $share, $t)[0];
+        foreach ($cells as $g => $byAge) {
+            foreach ($byAge as $age => $c) {
+                $cells[$g][$age]['weak'] = self::weakStep($c, $all);
+            }
+        }
+
+        $ages = [];
+        foreach (self::AGES as $age) {
+            if ($of = array_values(array_filter($flat, fn ($r) => str_ends_with($r['key'], '|'.$age)))) {
+                $ages[] = $sum($of, $age, $age);
+            }
+        }
+        $sexes = [];
+        foreach ($genders as $g => $label) {
+            if (! empty($cells[$g])) {
+                $sexes[] = $sum(array_values($cells[$g]), $label, $g);
+            }
+        }
+        $weigh = fn (array $of) => collect($this->group($of, $share, $t, $all['roas']))
+            ->map(fn ($r) => $r + ['weak' => self::weakStep($r, $all)])->keyBy('key')->all();
+
+        return [
+            'ages' => self::AGES,
+            'genders' => $genders,
+            'cells' => $cells,
+            'by_age' => $weigh($ages),
+            'by_gender' => $weigh($sexes),
+            'all' => $all + ['weak' => null],
+            'other' => $other ? ['spend' => array_sum(array_column($other, 'spend')), 'purchases' => array_sum(array_column($other, 'purchases'))] : null,
+            'notes' => $this->groupNotes($flat),
+            'bar' => self::bar($t, $share, $all['roas']),
+        ];
+    }
+
+    /**
+     * The step from view to purchase where a group falls furthest behind
+     * everyone, when enough people reached that step to tell.
+     *
+     * @return array{label: string, own: float, all: float}|null
+     */
+    protected static function weakStep(array $r, array $all): ?array
+    {
+        $worst = null;
+        foreach ([
+            ['clicking the ad', 'ctr', 'impressions', 2000],
+            ['adding to the cart', 'atc_rate', 'clicks', 50],
+            ['starting checkout', 'checkout_rate', 'add_to_cart', 10],
+            ['finishing the order', 'purchase_rate', 'checkouts', 10],
+        ] as [$label, $rate, $base, $min]) {
+            if ($r[$base] < $min || ! $all[$rate] || $r[$rate] === null) {
+                continue;
+            }
+            $gap = $r[$rate] / $all[$rate];
+            if ($gap <= 0.75 && ($worst === null || $gap < $worst['gap'])) {
+                $worst = ['label' => $label, 'own' => $r[$rate], 'all' => $all[$rate], 'gap' => $gap];
+            }
+        }
+
+        return $worst;
+    }
+
+    /**
+     * What stands out in the grid: the best group, the good groups that sell
+     * more than their share of the money, and the ones over the limit.
+     */
+    protected function groupNotes(array $cells): array
+    {
+        $c = collect($cells);
+        $sums = fn ($of) => [
+            'groups' => $of->sortByDesc('spend')->pluck('label')->values()->all(),
+            'spend' => $of->sum('spend'), 'value' => $of->sum('value'), 'purchases' => $of->sum('purchases'),
+            'spend_share' => round($of->sum('spend_share'), 1), 'value_share' => round($of->sum('value_share'), 1),
+            'cost_per_purchase' => $of->sum('purchases') > 0 ? round($of->sum('spend') / $of->sum('purchases')) : null,
+            'roas' => $of->sum('spend') > 0 ? round($of->sum('value') / $of->sum('spend'), 2) : null,
+        ];
+        $best = $c->filter(fn ($r) => $r['purchases'] >= 3 && $r['roas'] !== null)->sortByDesc('roas')->first();
+        $grow = $c->filter(fn ($r) => $r['purchases'] >= 3 && $r['tone']['roas'] === 'good' && $r['value_share'] > $r['spend_share']);
+        $dear = $c->filter(fn ($r) => $r['tone']['roas'] === 'bad');
+
+        return array_filter([
+            'best' => $best ? $sums(collect([$best])) : null,
+            'grow' => $grow->isNotEmpty() ? $sums($grow) : null,
+            'dear' => $dear->isNotEmpty() ? $sums($dear) : null,
+        ]);
     }
 
     /**

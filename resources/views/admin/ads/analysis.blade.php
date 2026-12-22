@@ -23,12 +23,6 @@
     ];
     // A cost per purchase against what a purchase may cost.
     $costCls = fn ($v, $good, $limit) => $v === null || $limit === null ? '' : ($v <= $good ? 'text-green-700' : ($v <= $limit ? 'text-amber-700' : 'text-red-700'));
-    $heat = function (?array $c) use ($th) {
-        if (! $c || $c['spend'] <= 0) return '#f7f8fa';
-        if ($c['cost_per_purchase'] === null) return '#fde2e2';
-        if ($th['limit'] === null) return '#eef2f7';
-        return $c['cost_per_purchase'] <= $th['good'] ? '#d3f0dc' : ($c['cost_per_purchase'] <= $th['limit'] ? '#fff1c7' : '#fbd3d3');
-    };
     // Meta's figure with the one after cancellations under it.
     $dual = fn (string $meta, ?string $net, string $metaCls = '', string $netCls = '') => new \Illuminate\Support\HtmlString(
         '<span class="dv"><b class="'.$metaCls.'">'.e($meta).'</b>'.($net !== null ? '<i class="'.$netCls.'" title="After cancellations">'.e($net).'</i>' : '').'</span>');
@@ -42,7 +36,42 @@
     .an-fill { display: block; height: 100%; border-radius: 9999px; background: var(--app-accent, #0866ff); }
     .an-funnel { height: 1.5rem; border-radius: .375rem; background: #dbe7ff; }
     .an-funnel.is-kept { background: #0b3d91; }
-    .an-heat td { border: 2px solid #fff; border-radius: .5rem; }
+
+    /* Age × gender: every figure in every group, the chosen one large. */
+    .ag { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 3px; font-variant-numeric: tabular-nums; }
+    .ag th { padding: .25rem 0; font-size: .75rem; font-weight: 500; color: #4b4f56; }
+    .ag td { padding: 0; height: 1px; }
+    .ag-c-age { width: 3.25rem; }
+    .ag-cell { container-type: inline-size; display: block; width: 100%; height: 100%; padding: .5rem .625rem; border-radius: .5rem; text-align: left; box-shadow: inset 0 0 0 1px transparent; transition: box-shadow 120ms; }
+    button.ag-cell:hover { box-shadow: inset 0 0 0 1px rgb(28 30 33 / .28); }
+    .ag-cell.is-picked, .ag-cell:focus-visible { box-shadow: inset 0 0 0 2px #1c1e21; outline: none; }
+    .ag-cell.is-plain { background: #f5f6f8; }
+    .ag-cell.is-none { display: grid; place-items: center; background: #f7f8fa; font-size: .6875rem; color: #6b7078; }
+    .ag[data-by="roas"] .ag-cell:not(.is-plain, .is-none) { background: var(--roas); }
+    .ag[data-by="cpp"] .ag-cell:not(.is-plain, .is-none) { background: var(--cpp); }
+    .ag[data-by="spend"] .ag-cell:not(.is-plain, .is-none) { background: var(--spend); }
+    .ag[data-by="value"] .ag-cell:not(.is-plain, .is-none) { background: var(--value); }
+    .ag[data-by="purchases"] .ag-cell:not(.is-plain, .is-none) { background: var(--purchases); }
+    .ag-figs { display: grid; grid-template-columns: 1fr 1fr; gap: .375rem .5rem; }
+    .ag-f { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; white-space: nowrap; }
+    .ag-f small { font-size: .6875rem; color: #55595f; }
+    .ag-f b { font-size: .8125rem; font-weight: 600; color: #1c1e21; }
+    .ag-f u { font-size: .6875rem; text-decoration: none; color: #55595f; }
+    .ag-f i { font-size: .6875rem; font-style: normal; font-weight: 600; color: #0b3d91; }
+    .ag-f i::before { content: ""; display: inline-block; width: .3125rem; height: .3125rem; margin-right: .25rem; border-radius: 9999px; background: #0b3d91; vertical-align: middle; }
+    .ag-f em { display: none; margin-left: .25rem; font-size: .6875rem; font-style: normal; font-weight: 600; }
+    .ag[data-by="roas"] .f-roas b, .ag[data-by="cpp"] .f-cpp b, .ag[data-by="spend"] .f-spend b, .ag[data-by="value"] .f-value b, .ag[data-by="purchases"] .f-purchases b { font-size: 1rem; font-weight: 700; }
+    @container (min-width: 17.5rem) { .ag-figs { grid-template-columns: 1fr 1.2fr 1fr 1fr .95fr; gap: .375rem; } }
+    @container (min-width: 27rem) { .ag-figs { grid-template-columns: 1.25fr 1.35fr 1fr 1fr .9fr; } .ag-f em { display: inline; } }
+    .ag-moves { display: none; }
+    @media (min-width: 1700px) { .ag-moves { display: inline; } }
+    @media (max-width: 639px) { .ag-c-age { width: 2.75rem; } .ag-cell { padding: .5rem .375rem; } .ag-figs { grid-template-columns: 1fr 1.3fr; gap: .375rem .25rem; } }
+    .ag-both { display: none; }
+    @media (min-width: 1024px) { .ag .ag-both { display: table-cell; } .ag col.ag-both { display: table-column; } }
+    .ag-key { display: inline-block; width: .75rem; height: .75rem; margin-right: .3125rem; border-radius: .1875rem; box-shadow: inset 0 0 0 1px rgb(28 30 33 / .12); vertical-align: -.125rem; }
+    .ag-notes { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+    .ag-note { border-left: 3px solid; border-radius: .25rem; background: #f7f8fa; padding: .5rem .75rem; min-width: 0; }
+    .ag-full { border: 1px solid #dfe1e6; border-radius: .75rem; padding: .75rem; scroll-margin: 9rem; }
     .an-sort { cursor: pointer; user-select: none; white-space: nowrap; }
     .an-sort:hover { color: #1c1e21; }
     .an-sort[data-dir="asc"]::after { content: " ▲"; font-size: 9px; }
@@ -487,7 +516,7 @@
 <section class="card p-3 sm:p-5 mb-4 sm:mb-6" aria-labelledby="an-bd" x-data="{ cut: 'who' }">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 id="an-bd" class="font-semibold text-sm sm:text-base">Who, where and when</h2>
-        <p class="text-[11px] text-ink-700/50">Meta's own numbers — it can't say which group's orders were cancelled</p>
+        <p class="text-[11px] text-ink-700/60"><span class="key-net"></span>After cancellations: {{ ($kept['kept_pct'] ?? null) !== null ? 'the '.$kept['kept_pct'].'% of orders kept' : 'the share of orders kept' }}, the same for every row — Meta can't say whose were cancelled</p>
     </div>
     <div class="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         @foreach(['who' => 'Age × gender', 'age' => 'Age', 'gender' => 'Gender', 'placement' => 'Placement', 'region' => 'Region', 'device' => 'Device', 'hour' => 'Hour of day'] as $k => $l)
@@ -496,41 +525,15 @@
     </div>
 
     <div x-show="cut === 'who'">
-        <p class="mt-2 text-[11px] text-ink-700/50">Cost per purchase in each group. Green: good · yellow: fine · red: too dear or no purchase. Small grey: share of the money.</p>
-        @if($a['matrix'])
-            @php $m = $a['matrix']; @endphp
-            <div class="mt-2 overflow-x-auto">
-                <table class="an-heat w-full text-xs tabular-nums text-center">
-                    <thead><tr class="text-ink-700/50"><th class="py-1 font-medium text-left">Age</th>@foreach($m['genders'] as $gl)<th class="py-1 font-medium">{{ $gl }}</th>@endforeach</tr></thead>
-                    <tbody>
-                        @foreach($m['ages'] as $age)
-                            <tr>
-                                <th class="py-1 pr-2 text-left font-medium text-ink-700/70">{{ $age }}</th>
-                                @foreach($m['genders'] as $g => $gl)
-                                    @php $c = $m['cells'][$g][$age] ?? null; @endphp
-                                    <td class="px-1.5 py-1.5" style="background: {{ $heat($c) }}"
-                                        @if($c) title="{{ $gl }} {{ $age }}: {{ money($c['spend']) }} spent ({{ $c['spend_share'] }}%), {{ $c['purchases'] }} purchases ({{ $c['purchase_share'] ?? 0 }}%), CTR {{ $c['ctr'] ?? '—' }}%, return {{ $c['roas'] !== null ? number_format($c['roas'], 2).'×' : '—' }}" @endif>
-                                        @if($c && $c['spend'] > 0)
-                                            <div class="font-semibold text-ink-900">{{ $c['cost_per_purchase'] !== null ? money($c['cost_per_purchase']) : 'no purchase' }}</div>
-                                            <div class="text-[10px] text-ink-700/60">{{ $c['purchases'] }} bought · {{ $c['spend_share'] }}%</div>
-                                        @else
-                                            <span class="text-ink-700/30">—</span>
-                                        @endif
-                                    </td>
-                                @endforeach
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-            <p class="mt-2 text-[11px] text-ink-700/50">To steer money between these groups: a value rule on the ad set (raise bids on the green, lower on the red), or a minimum age under Audience controls.</p>
+        @if($a['matrix'] && $a['matrix']['all'])
+            @include('admin.ads._groups', ['m' => $a['matrix']])
         @else
-            <p class="mt-3 text-sm text-ink-700/60">Meta didn't return the age and gender split just now.</p>
+            <p class="mt-3 text-sm text-ink-700/60">{{ $a['matrix'] || $bd['age_gender'] === [] ? 'Nothing spent in this period.' : 'Meta didn\'t return the age and gender split just now.' }}</p>
         @endif
     </div>
     @foreach(['age' => 'Age', 'gender' => 'Gender', 'placement' => 'Placement', 'region' => 'Region', 'device' => 'Device'] as $k => $col)
         <div x-show="cut === '{{ $k }}'" x-cloak>
-            @include('admin.ads._breakdown', ['bare' => true, 'col' => $col, 'rows' => $bd[$k], 'sub' => $k === 'region' ? 'By Meta\'s division. Your own orders by district are further down.' : null])
+            @include('admin.ads._breakdown', ['bare' => true, 'col' => $col, 'rows' => $bd[$k], 'total' => $a['breakdown_totals'][$k] ?? null, 'sub' => $k === 'region' ? 'By Meta\'s division. Your own orders by district are further down.' : null])
         </div>
     @endforeach
     <div x-show="cut === 'hour'" x-cloak>
@@ -545,13 +548,14 @@
             <svg viewBox="0 0 480 130" class="mt-3 w-full h-auto" style="max-width: 44rem" role="img" aria-label="Spend and purchases by hour">
                 @for($h = 0; $h < 24; $h++)
                     @php $r = $byH[(string) $h] ?? null; $bh = $r ? $r['spend'] / $maxSp * 100 : 0; @endphp
-                    <rect x="{{ $h * 20 + 3 }}" y="{{ round(108 - $bh, 1) }}" width="14" height="{{ round($bh, 1) }}" rx="2" fill="#bcd4ff"><title>{{ \Illuminate\Support\Carbon::createFromTime($h)->format('g a') }}: {{ $r ? money($r['spend']).' spent, '.$r['purchases'].' purchases'.($r['cost_per_purchase'] ? ', '.money($r['cost_per_purchase']).' each' : '') : 'nothing' }}</title></rect>
+                    <rect x="{{ $h * 20 + 3 }}" y="{{ round(108 - $bh, 1) }}" width="14" height="{{ round($bh, 1) }}" rx="2" fill="#bcd4ff"><title>{{ \Illuminate\Support\Carbon::createFromTime($h)->format('g a') }}: {{ $r ? money($r['spend']).' spent, '.$r['purchases'].' purchases'.($r['cost_per_purchase'] ? ', '.money($r['cost_per_purchase']).' each, '.money($r['value']).' in sales, '.number_format($r['roas'], 2).'× return' : '') : 'nothing' }}</title></rect>
                     @if($r && $r['purchases'] > 0)<circle cx="{{ $h * 20 + 10 }}" cy="{{ round(108 - $r['purchases'] / $maxPu * 100, 1) }}" r="3.5" fill="var(--app-accent, #0866ff)"/>@endif
                 @endfor
                 @foreach([0 => '12a', 6 => '6a', 12 => '12p', 18 => '6p', 23 => '11p'] as $h => $l)<text x="{{ $h * 20 + 10 }}" y="125" font-size="11" fill="#8a8d91" text-anchor="middle">{{ $l }}</text>@endforeach
             </svg>
             @php $cheap = collect($hrs)->filter(fn ($x) => $x['purchases'] >= 2)->sortBy('cost_per_purchase')->take(3); @endphp
             @if($cheap->isNotEmpty())<p class="mt-1 text-xs text-ink-700/70">Cheapest hours to sell: {{ $cheap->map(fn ($x) => $x['label'].' ('.money($x['cost_per_purchase']).')')->implode(', ') }}.</p>@endif
+            @include('admin.ads._breakdown', ['bare' => true, 'col' => 'Part of the day', 'rows' => $a['dayparts'], 'total' => $a['breakdown_totals']['hour'] ?? null, 'sub' => null])
         @else
             <p class="mt-3 text-sm text-ink-700/60">{{ $hrs === null ? 'Meta didn\'t return the hourly split just now.' : 'Nothing spent in this period.' }}</p>
         @endif

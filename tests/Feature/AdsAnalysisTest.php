@@ -32,6 +32,9 @@ class AdsAnalysisTest extends TestCase
     /** relative_url fragments Meta refuses, with the message. */
     protected array $refuse = [];
 
+    /** Age × gender rows to answer with instead: [age, gender, spend, purchases, clicks, carts]. */
+    protected ?array $groups = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -102,6 +105,11 @@ class AdsAnalysisTest extends TestCase
                     'optimization_goal' => 'OFFSITE_CONVERSIONS', 'bid_strategy' => 'LOWEST_COST_WITHOUT_CAP', 'learning_stage_info' => ['status' => 'FAIL'],
                     'targeting' => ['age_min' => 25, 'age_max' => 65, 'genders' => [2]]],
             ],
+            ($q['breakdowns'] ?? '') === 'age,gender' && $this->groups !== null => array_map(fn ($g) => [
+                'age' => $g[0], 'gender' => $g[1], 'spend' => (string) $g[2], 'impressions' => '10000', 'inline_link_clicks' => (string) $g[4],
+                'actions' => [['action_type' => 'offsite_conversion.fb_pixel_add_to_cart', 'value' => (string) $g[5]], ['action_type' => 'offsite_conversion.fb_pixel_purchase', 'value' => (string) $g[3]]],
+                'action_values' => $value($g[3]),
+            ], $this->groups),
             ($q['breakdowns'] ?? '') === 'age,gender' => [
                 ['age' => '25-34', 'gender' => 'male', 'spend' => '1000', 'impressions' => '5000', 'inline_link_clicks' => '90', 'actions' => $purchase(9), 'action_values' => $value(9)],
                 ['age' => '55-64', 'gender' => 'female', 'spend' => '3000', 'impressions' => '15000', 'inline_link_clicks' => '100', 'actions' => $purchase(3), 'action_values' => $value(3)],
@@ -222,7 +230,7 @@ class AdsAnalysisTest extends TestCase
 
         $batches = collect($this->sent)->filter(fn ($r) => $r->method() === 'POST' && isset($r['batch']));
         $this->assertCount(2, $batches, 'the reads go out as two Graph batch calls of up to eight');
-        $this->assertSame(15, $batches->sum(fn ($r) => count(json_decode($r['batch'], true))));
+        $this->assertSame(16, $batches->sum(fn ($r) => count(json_decode($r['batch'], true))));
         $this->assertFalse(collect($this->sent)->contains(fn ($r) => $r->method() === 'POST' && ! isset($r['batch'])), 'reading never changes anything on Meta');
 
         // A second visit is served from the cache.
@@ -391,6 +399,89 @@ class AdsAnalysisTest extends TestCase
         // Nothing to go by: both versions match rather than inventing a loss.
         $none = AdOutcomes::net(['spend' => 1000.0, 'purchases' => 4, 'value' => 8000.0], AdOutcomes::share(AdOutcomes::blank(), null, 'shop'));
         $this->assertSame([4.0, null], [$none['net_purchases'], $none['kept_pct']]);
+    }
+
+    public function test_the_age_and_gender_grid_shows_money_sales_and_return_for_every_group(): void
+    {
+        foreach (['delivered', 'cancelled'] as $i => $status) {
+            $this->adOrder('', $status, 2000, 'Dhaka', '0171100020'.$i);
+        }
+
+        $a = app(AdsAnalysis::class)->report(DateRange::preset('7d'));
+        $m = $a['matrix'];
+        $men = $m['cells']['male']['25-34'];
+
+        $this->assertEquals(1150, $men['spend']); // 1,000 + 15% VAT
+        $this->assertEquals(18000, $men['value']);
+        $this->assertEquals(round(18000 / 1150, 2), $men['roas']);
+        // Half the shop's orders were kept, so every group is halved alike.
+        $this->assertEquals(9000, $men['net_value']);
+        $this->assertEquals(round(9000 / 1150, 2), $men['net_roas']);
+        $this->assertSame([20.0, 56.3], [$men['spend_share'], $men['value_share']]);
+        $this->assertSame(9, $men['before']['purchases'], 'the period before is read for each group');
+
+        // Totals add the counts up and work the rates out from the sums.
+        $this->assertEquals(4600, $m['by_gender']['female']['spend']);
+        $this->assertEquals(round(14000 / 4600, 2), $m['by_gender']['female']['roas']);
+        $this->assertSame(3, $m['by_age']['55-64']['purchases']);
+        $this->assertEquals([5750, 32000, 16], [$m['all']['spend'], $m['all']['value'], $m['all']['purchases']]);
+        $this->assertNull($m['other']);
+        $this->assertSame(['Men 25-34'], $m['notes']['best']['groups']);
+
+        // Every other cut has the same figures and a row for everything.
+        $this->assertEquals(5750, $a['breakdown_totals']['placement']['spend']);
+        $this->assertSame(['Night · 12am–6am', 'Evening · 6pm–12am'], array_column($a['dayparts'], 'label'));
+        $this->assertEquals([115, 1035], array_column($a['dayparts'], 'spend'));
+
+        $this->actingAs($this->admin())->get(route('admin.ads.analysis', ['period' => '7d']))->assertOk()
+            ->assertSeeInOrder(['Colour by', 'Return', 'Per purchase', 'Spent', 'Sales', 'Purchases'])
+            ->assertSee('Men 25-34: 15.65× return, ৳128 per purchase, ৳1,150 spent, ৳18,000 sales, 9 purchases')
+            ->assertSee('Money vs sales')
+            ->assertSee('Part of the day');
+    }
+
+    public function test_a_group_too_small_to_judge_is_not_coloured_and_unknown_people_are_named(): void
+    {
+        $this->groups = [
+            ['25-34', 'female', 2000, 10, 100, 40],
+            ['35-44', 'female', 2000, 9, 100, 10],  // clicks as well, adds to cart far less
+            ['45-54', 'male', 300, 1, 20, 2],       // one purchase on little money
+            ['65+', 'male', 200, 0, 10, 0],         // no purchase, but hardly any money either
+            ['55-64', 'male', 3000, 0, 100, 5],     // no purchase on real money
+            ['25-34', 'unknown', 100, 1, 5, 1],
+        ];
+
+        $m = app(AdsAnalysis::class)->report(DateRange::preset('7d'))['matrix'];
+
+        $this->assertSame('early', $m['cells']['male']['45-54']['tone']['roas']);
+        $this->assertSame('Too early', $m['cells']['male']['45-54']['verdict'][0]);
+        $this->assertSame('early', $m['cells']['male']['65+']['tone']['roas']);
+        $this->assertSame('bad', $m['cells']['male']['55-64']['tone']['roas']);
+        $this->assertSame('good', $m['cells']['female']['25-34']['tone']['roas']);
+        $this->assertSame(['Men 55-64'], $m['notes']['dear']['groups']);
+        $this->assertSame('adding to the cart', $m['cells']['female']['35-44']['weak']['label']);
+        $this->assertNull($m['cells']['female']['25-34']['weak']);
+
+        $this->assertEquals(115, $m['other']['spend']);
+        $this->assertSame(1, $m['other']['purchases']);
+        $this->assertSame(20, $m['all']['purchases'], 'people Meta could not place are not in the grid');
+        $this->actingAs($this->admin())->get(route('admin.ads.analysis', ['period' => '7d']))->assertOk()
+            ->assertSee('৳115 and 1 purchase are not here')
+            ->assertSee('Falls behind most at adding to the cart', false);
+    }
+
+    public function test_the_grid_still_shows_when_the_period_before_is_refused(): void
+    {
+        $this->refuse = ['breakdowns=age,gender' => 'Too much data'];
+        $this->actingAs($this->admin())->get(route('admin.ads.analysis', ['period' => '7d']))->assertOk()
+            ->assertSee('return the age and gender split just now', false);
+
+        app(AdsAnalysis::class)->forget();
+        $range = DateRange::preset('7d');
+        $this->refuse = [$range->previous()->start->copy()->timezone(DateRange::timezone())->toDateString() => 'Too much data'];
+        $m = app(AdsAnalysis::class)->report(DateRange::preset('7d'))['matrix'];
+        $this->assertSame(9, $m['cells']['male']['25-34']['purchases']);
+        $this->assertNull($m['cells']['male']['25-34']['before']);
     }
 
     public function test_staff_without_the_ads_section_cannot_open_it(): void
