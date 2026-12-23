@@ -37,10 +37,11 @@ class PurchaseOrder extends Model
     {
         static::creating(function (PurchaseOrder $po) {
             if (blank($po->po_number)) {
-                $po->po_number = 'PO-'.now()->format('Ym').'-'.strtoupper(Str::random(4));
+                $po->po_number = 'PO-'.store_time(now())->format('Ym').'-'.strtoupper(Str::random(4));
             }
             if (blank($po->ordered_at)) {
-                $po->ordered_at = now();
+                // The shop's date: until 6 am in Dhaka, UTC is still on yesterday.
+                $po->ordered_at = store_time(now())->toDateString();
             }
         });
     }

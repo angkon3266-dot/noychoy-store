@@ -28,7 +28,7 @@ class SpinWheelReportController extends Controller
     public function __invoke(Request $request)
     {
         $range = array_key_exists((string) $request->query('days'), self::RANGES) ? (string) $request->query('days') : '30';
-        $since = $range === 'all' ? null : now()->subDays((int) $range)->startOfDay();
+        $since = $range === 'all' ? null : store_time(now())->subDays((int) $range)->startOfDay()->utc();
         $inRange = fn ($q) => $since ? $q->where('created_at', '>=', $since) : $q;
 
         // ── Spins (logged from 29 Nov 2026) ───────────────────────────────

@@ -338,7 +338,7 @@ class LoyaltyService
      */
     public function weeklyMilestones(Customer $customer): array
     {
-        $weekStart = now()->startOfWeek();
+        $weekStart = store_time(now())->startOfWeek()->utc();
         $doneTypes = PointTransaction::where('customer_id', $customer->id)
             ->where('created_at', '>=', $weekStart)
             ->pluck('type')->unique()->all();

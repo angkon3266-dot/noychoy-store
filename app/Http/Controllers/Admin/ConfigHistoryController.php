@@ -27,7 +27,7 @@ class ConfigHistoryController extends Controller
             ->search($request->query('q'))
             ->when($request->query('user'), fn ($w, $u) => $w->where('user_id', $u))
             ->when($request->query('section'), fn ($w, $s) => $w->where('section', $s))
-            ->when($request->query('date'), fn ($w, $d) => $w->whereDate('created_at', $d))
+            ->when(store_day($request->query('date')), fn ($w, $day) => $w->whereBetween('created_at', $day))
             ->latest()
             ->paginate(30)
             ->withQueryString();
@@ -73,10 +73,10 @@ class ConfigHistoryController extends Controller
             fputcsv($out, ['Date', 'User', 'IP', 'Section', 'Notes']);
             ConfigVersion::latest()->chunk(500, function ($rows) use ($out) {
                 foreach ($rows as $v) {
-                    fputcsv($out, [$v->created_at->toDateTimeString(), $v->user_name, $v->ip, $v->section, $v->notes]);
+                    fputcsv($out, [store_time($v->created_at)->toDateTimeString(), $v->user_name, $v->ip, $v->section, $v->notes]);
                 }
             });
             fclose($out);
-        }, 'config-history-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
+        }, 'config-history-'.store_time(now())->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv']);
     }
 }

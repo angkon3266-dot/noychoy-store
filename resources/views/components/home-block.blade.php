@@ -209,7 +209,7 @@
 @elseif($type === 'countdown')
     @php
         $c = $block['countdown'] ?? [];
-        $endsAt = filled($c['ends_at'] ?? null) ? \Illuminate\Support\Carbon::parse($c['ends_at']) : null;
+        $endsAt = store_input_time($c['ends_at'] ?? null);   // typed in the shop's time
     @endphp
     @if($endsAt && $endsAt->isFuture())
         <section class="bg-ink-900 text-white py-10" x-data="countdownBox({{ $endsAt->getTimestamp() }})" x-init="start()">

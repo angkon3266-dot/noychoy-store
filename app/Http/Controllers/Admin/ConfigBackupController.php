@@ -44,7 +44,7 @@ class ConfigBackupController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate(['name' => ['nullable', 'string', 'max:100']]);
-        $backup = $this->backups->create($data['name'] ?: 'Manual backup '.now()->format('d M Y H:i'), false);
+        $backup = $this->backups->create($data['name'] ?: 'Manual backup '.store_time(now())->format('d M Y H:i'), false);
 
         ConfigAuditLog::record('backup', ['message' => 'Created backup #'.$backup->id]);
 
@@ -90,7 +90,7 @@ class ConfigBackupController extends Controller
 
         return response()->streamDownload(
             fn () => print($payload),
-            'config-export-'.now()->format('Ymd-His').'.json',
+            'config-export-'.store_time(now())->format('Ymd-His').'.json',
             ['Content-Type' => 'application/json'],
         );
     }

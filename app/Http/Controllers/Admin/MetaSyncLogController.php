@@ -63,7 +63,7 @@ class MetaSyncLogController extends Controller
     /** Stream the filtered logs as CSV. */
     public function export(Request $request): StreamedResponse
     {
-        $filename = 'meta-sync-logs-'.now()->format('Ymd-His').'.csv';
+        $filename = 'meta-sync-logs-'.store_time(now())->format('Ymd-His').'.csv';
 
         return response()->streamDownload(function () use ($request) {
             $out = fopen('php://output', 'w');
@@ -73,7 +73,7 @@ class MetaSyncLogController extends Controller
             $this->filtered($request)->chunk(500, function ($rows) use ($out) {
                 foreach ($rows as $log) {
                     fputcsv($out, [
-                        $log->created_at->toDateTimeString(),
+                        store_time($log->created_at)->toDateTimeString(),
                         $log->product_name,
                         $log->retailer_id,
                         $log->action,

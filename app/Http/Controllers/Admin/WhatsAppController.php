@@ -44,7 +44,7 @@ class WhatsAppController extends Controller
             'previous' => $t['previous']['name'] ?? null,
         ]);
 
-        $since = now()->startOfMonth();
+        $since = store_time(now())->startOfMonth()->utc();
 
         return view('admin.whatsapp', [
             's' => $settings,

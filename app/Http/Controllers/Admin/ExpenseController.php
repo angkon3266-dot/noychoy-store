@@ -103,7 +103,7 @@ class ExpenseController extends Controller
     {
         $range = $this->range($request);
         $query = $this->filtered($request, $range)->with('user:id,name')->orderBy('spent_on')->orderBy('id');
-        $filename = Str::slug(store_name()).'-expenses-'.now()->format('Y-m-d').'.csv';
+        $filename = Str::slug(store_name()).'-expenses-'.store_time(now())->format('Y-m-d').'.csv';
 
         // A cell starting with = + - @ is a formula to Excel; text typed into a
         // description must never run as one.

@@ -152,7 +152,7 @@ class ProductController extends Controller
      */
     private function productCsv($query, string $name)
     {
-        $filename = Str::slug(store_name()).'-'.$name.'-'.now()->format('Y-m-d').'.csv';
+        $filename = Str::slug(store_name()).'-'.$name.'-'.store_time(now())->format('Y-m-d').'.csv';
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',

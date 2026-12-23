@@ -49,6 +49,6 @@ class ConfigAuditLog extends Model
             ->when($filters['user'] ?? null, fn ($w, $u) => $w->where('user_id', $u))
             ->when($filters['action'] ?? null, fn ($w, $a) => $w->where('action', $a))
             ->when($filters['section'] ?? null, fn ($w, $s) => $w->where('section', $s))
-            ->when($filters['date'] ?? null, fn ($w, $d) => $w->whereDate('created_at', $d));
+            ->when(store_day($filters['date'] ?? null), fn ($w, $day) => $w->whereBetween('created_at', $day));
     }
 }

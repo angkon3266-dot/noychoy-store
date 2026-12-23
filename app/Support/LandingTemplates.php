@@ -96,7 +96,7 @@ class LandingTemplates
 
             self::block('countdown', ['countdown' => [
                 'title' => 'This price ends soon',
-                'ends_at' => now()->addDays(3)->startOfHour()->toDateTimeString(),
+                'ends_at' => store_time(now())->addDays(3)->startOfHour()->format('Y-m-d\TH:i'),
                 'cta_text' => 'Claim the offer',
                 'cta_link' => '#buy',
             ]]),
@@ -126,7 +126,7 @@ class LandingTemplates
         return [
             self::block('countdown', ['countdown' => [
                 'title' => 'Sale ends in',
-                'ends_at' => now()->addDays(2)->startOfHour()->toDateTimeString(),
+                'ends_at' => store_time(now())->addDays(2)->startOfHour()->format('Y-m-d\TH:i'),
                 'cta_text' => 'Shop the sale',
                 'cta_link' => '#buy',
             ]]),

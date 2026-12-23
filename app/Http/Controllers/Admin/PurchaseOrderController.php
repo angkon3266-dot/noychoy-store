@@ -286,7 +286,7 @@ class PurchaseOrderController extends Controller
             'update_url' => route('admin.purchase-orders.update', $po),
             'edit_url' => route('admin.purchase-orders.edit', $po),
             'show_url' => route('admin.purchase-orders.show', $po),
-            'saved_at' => now()->format('H:i'),
+            'saved_at' => store_time(now())->format('g:i a'),
         ]);
     }
 
@@ -298,7 +298,7 @@ class PurchaseOrderController extends Controller
 
         $update = ['status' => $data['status']];
         if ($data['status'] === 'received' && ! $purchaseOrder->arrived_at) {
-            $update['arrived_at'] = now();
+            $update['arrived_at'] = store_time(now())->toDateString();
         }
         $purchaseOrder->update($update);
         RestockItem::follow($purchaseOrder);

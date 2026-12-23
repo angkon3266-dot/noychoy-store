@@ -53,11 +53,11 @@ class MetaSyncLog extends Model
 
     public function scopeDateFrom(Builder $q, ?string $date): Builder
     {
-        return $q->when($date, fn ($w) => $w->whereDate('created_at', '>=', $date));
+        return $q->when(store_day($date), fn ($w, $day) => $w->where('created_at', '>=', $day[0]));
     }
 
     public function scopeDateTo(Builder $q, ?string $date): Builder
     {
-        return $q->when($date, fn ($w) => $w->whereDate('created_at', '<=', $date));
+        return $q->when(store_day($date), fn ($w, $day) => $w->where('created_at', '<=', $day[1]));
     }
 }

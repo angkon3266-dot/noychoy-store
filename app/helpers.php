@@ -188,6 +188,25 @@ if (! function_exists('store_input_time')) {
     }
 }
 
+if (! function_exists('store_day')) {
+    /**
+     * The first and last moment, in UTC, of a day picked in a filter. For
+     * whereBetween: whereDate() compares UTC days, so a filter for the 23rd
+     * missed everything before 6 am and took in the 24th's small hours.
+     * Null when it is not a date, so a mangled address filters nothing.
+     *
+     * @return array{0: Carbon, 1: Carbon}|null
+     */
+    function store_day(mixed $day): ?array
+    {
+        if (! is_string($day) || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $day, $m) || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return null;
+        }
+
+        return [store_input_time($day), store_input_time($day, endOfDay: true)];
+    }
+}
+
 if (! function_exists('money')) {
     /** Format a value as store currency, e.g. ৳1,250. */
     function money($amount): string

@@ -40,7 +40,9 @@ class LandingTemplateTest extends TestCase
 
     public static function templateKeys(): array
     {
-        return array_map(fn ($k) => [$k], array_keys(LandingTemplates::all()));
+        // Named here, not read from the class: providers run before the app
+        // boots, and the starter countdown needs the shop's timezone.
+        return [['product_sales'], ['flash_sale'], ['lead_capture'], ['brand_story']];
     }
 
     public function test_all_four_layouts_are_offered(): void
