@@ -9,6 +9,7 @@ import Icon from '../Shared/Icons';
 import MemberPill from '../Shared/MemberPill';
 import { t } from '../Shared/i18n';
 import OfferCountdown from '../Shared/OfferCountdown';
+import BuyPromise from '../Shared/BuyPromise';
 
 // Full cart page. Mutations go through Inertia (the server redirects back to
 // /cart with fresh props + flash) but never re-mount the page: `preserveState`
@@ -102,13 +103,16 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
             )}
 
             <div className="grid lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 space-y-4">
+                {/* On a phone the stepper and line total sit under the name: on
+                    one row they made the page wider than the screen and pushed
+                    every amount in the summary off it. */}
+                <div className="min-w-0 lg:col-span-2 space-y-4">
                     {visibleItems.map((item) => (
-                        <div key={item.key} className={`card p-4 flex gap-4 items-center transition-opacity ${busyKey === item.key ? 'opacity-60' : ''}`}>
+                        <div key={item.key} className={`card p-4 flex flex-wrap sm:flex-nowrap gap-x-4 gap-y-2 items-center transition-opacity ${busyKey === item.key ? 'opacity-60' : ''}`}>
                             <div className="w-20 h-24 rounded-xl bg-mist-100 overflow-hidden shrink-0">
                                 {item.image && <img src={item.image} className="w-full h-full object-cover" alt="" />}
                             </div>
-                            <div className="flex-1 min-w-0">
+                            <div className="flex-1 basis-[calc(100%-6rem)] sm:basis-0 min-w-0">
                                 <Link href={item.url} className="font-medium hover:text-gold-700">{item.name}</Link>
                                 {item.attributes && <p className="text-xs text-ink-700/70">{item.attributes}</p>}
                                 <p className="text-sm text-ink-900 font-semibold mt-1">{item.price_text}</p>
@@ -124,12 +128,12 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                                     </p>
                                 )}
                             </div>
-                            <div className="inline-flex items-center rounded-full border border-ink-900/15 bg-white">
+                            <div className="ml-24 sm:ml-0 inline-flex items-center rounded-full border border-ink-900/15 bg-white">
                                 <button type="button" onClick={() => updateQty(item.key, item.qty - 1)} className="px-2.5 py-1.5 hover:text-gold-700" aria-label="Decrease quantity">−</button>
                                 <span className="w-8 text-center text-sm">{item.qty}</span>
                                 <button type="button" onClick={() => updateQty(item.key, Math.min(99, item.qty + 1))} className="px-2.5 py-1.5 hover:text-gold-700" aria-label="Increase quantity">+</button>
                             </div>
-                            <div className="text-right w-24">
+                            <div className="ml-auto sm:ml-0 text-right sm:w-24">
                                 <p className="font-semibold">{item.line_total_text}</p>
                                 <button type="button" onClick={() => removeItem(item.key)} className="text-xs text-danger-600 hover:underline mt-1">Remove</button>
                             </div>
@@ -137,7 +141,7 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                     ))}
                 </div>
 
-                <div className="card p-6 h-fit">
+                <div className="min-w-0 card p-6 h-fit">
                     <h2 className="font-display text-2xl tracking-[-0.01em] text-ink-900 mb-4">Summary</h2>
 
                     {coupon ? (
@@ -171,8 +175,13 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                             </dd>
                         </div>
                         <div className="flex justify-between font-semibold text-base border-t border-ink-100 pt-3">
-                            <dt>Estimated total</dt><dd>{summary.total_text}</dd>
+                            <dt>Total</dt><dd>{summary.total_text}</dd>
                         </div>
+                        {/* The zones cost different amounts and hers is chosen at
+                            checkout: say which one this total is for. */}
+                        {summary.outside_extra_text && (
+                            <p className="text-right text-xs text-ink-700/70">With delivery inside Dhaka. {summary.outside_extra_text} more outside.</p>
+                        )}
                     </dl>
 
                     {/* Pill + ONE span holding the sentence: bare text beside an
@@ -221,6 +230,7 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                     )}
 
                     <SmartLink href={urls.checkout || '/checkout'} className="btn-primary w-full mt-6">Proceed to checkout</SmartLink>
+                    <BuyPromise delivery={false} className="mt-3 text-center text-xs text-ink-700/80" />
                     <Link href={urls.shop || '/shop'} className="block text-center text-sm text-gold-700 hover:underline mt-3">Continue shopping</Link>
                 </div>
             </div>

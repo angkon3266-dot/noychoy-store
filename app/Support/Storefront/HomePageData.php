@@ -52,7 +52,9 @@ class HomePageData
                 'ctaText' => home_content('hero_cta_text') ?: 'Shop the collection',
                 'ctaLink' => home_content('hero_cta_link') ?: route('shop'),
                 'secondaryText' => home_content('hero_secondary_text'),
-                'secondaryLink' => home_content('hero_secondary_link') ?: route('track'),
+                'secondaryLink' => home_content('hero_secondary_link') ?: route('best-sellers'),
+                // "From ৳450": the lowest price a piece in stock sells for.
+                'fromText' => self::fromPrice(),
                 'finderLabel' => home_content('hero_finder_label') ?: 'Shopping for someone?',
                 'slides' => self::heroSlides($featured),
                 // Product cards in the band instead of the slides (owner,
@@ -235,8 +237,8 @@ class HomePageData
     {
         $ids = collect(home_content('reviews_ids') ?? [])->map(fn ($i) => (int) $i)->filter()->unique()->values();
 
-        return \Illuminate\Support\Facades\Cache::remember('home.reviews.band.v3.'.md5($ids->toJson()), 600, function () use ($ids) {
-            $query = \App\Models\Review::approved()->with('product:id,name,slug');
+        return \Illuminate\Support\Facades\Cache::remember('home.reviews.band.v4.'.md5($ids->toJson()), 600, function () use ($ids) {
+            $query = \App\Models\Review::approved()->with('product:id,name,slug', 'product.images');
             $reviews = $ids->isNotEmpty()
                 ? $query->whereIn('id', $ids)->get()->sortBy(fn ($r) => $ids->search($r->id))->values()
                 : $query->where('rating', 5)
@@ -248,8 +250,21 @@ class HomePageData
                 'rating' => (int) $r->rating,
                 'quote' => $r->body ?: $r->title,
                 'product' => $r->product ? ['name' => $r->product->name, 'url' => route('product.show', $r->product->slug)] : null,
+                // The piece she is talking about, beside her words.
+                'image' => ($thumb = $r->product?->thumbnail) ? (image_variant($thumb) ?: $thumb) : null,
             ])->filter(fn ($r) => filled($r['quote']))->values()->all();
         });
+    }
+
+    /** The lowest listed price among pieces that can be bought now, as text. */
+    protected static function fromPrice(): ?string
+    {
+        $price = \Illuminate\Support\Facades\Cache::remember('home.from-price.v1', 600, fn () => (float) \App\Models\Product::published()->with('category', 'variants')->get()
+            ->filter(fn ($p) => $p->isAvailable())
+            ->map(fn ($p) => (float) offer_pricing()->quote($p)['price'])
+            ->filter(fn ($v) => $v > 0)->min());
+
+        return $price > 0 ? money($price) : null;
     }
 
     /**

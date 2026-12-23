@@ -43,9 +43,9 @@
 
     <section class="bg-ink-900 text-gold-50 mt-12">
         <div class="mx-auto max-w-7xl px-4 py-14 grid sm:grid-cols-3 gap-8 text-center">
-            <div><div class="font-display text-2xl text-gold-300">৳70</div><p class="text-sm text-gold-100/70 mt-1">Delivery inside Dhaka</p></div>
+            <div><div class="font-display text-2xl text-gold-300">{{ money(\App\Support\DeliveryZone::rate(true)) }}</div><p class="text-sm text-gold-100/70 mt-1">Delivery {{ \App\Support\DeliveryZone::enabled() ? 'inside Dhaka' : 'across Bangladesh' }}</p></div>
             <div><div class="font-display text-2xl text-gold-300">COD</div><p class="text-sm text-gold-100/70 mt-1">Pay on delivery</p></div>
-            <div><div class="font-display text-2xl text-gold-300">7 days</div><p class="text-sm text-gold-100/70 mt-1">Easy exchange</p></div>
+            <div><div class="font-display text-2xl text-gold-300">{{ \App\Support\BuyPromise::returnDays() }} days</div><p class="text-sm text-gold-100/70 mt-1">Easy exchange</p></div>
         </div>
     </section>
 

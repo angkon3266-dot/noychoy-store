@@ -61,7 +61,7 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 12h16m0 0l-6-6m6 6l-6 6"/></svg>
                     </a>
                     @if(home_content('hero_secondary_text'))
-                        <a href="{{ home_content('hero_secondary_link') ?: route('track') }}" class="inline-flex items-center px-6 py-3.5 text-sm tracking-wide border-b border-ink-900/30 hover:border-gold-700 hover:text-gold-700 transition">{{ home_content('hero_secondary_text') }}</a>
+                        <a href="{{ home_content('hero_secondary_link') ?: route('best-sellers') }}" class="inline-flex items-center px-6 py-3.5 text-sm tracking-wide border-b border-ink-900/30 hover:border-gold-700 hover:text-gold-700 transition">{{ home_content('hero_secondary_text') }}</a>
                     @endif
                 </div>
                 <div class="mt-10 flex items-center gap-6 text-xs text-ink-700/50">

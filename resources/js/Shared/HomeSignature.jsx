@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import SmartLink from './SmartLink';
 import { HomeBlock } from './HomeBlocks';
 import AutoVideo from './AutoVideo';
+import BuyPromise from './BuyPromise';
 
 // The "Signature" homepage design (owner, 2026-12-14: "I need to redesign the
 // noychoy.com homepage - here's an idea in figma"). Built from the owner's
 // Figma file "NoyChoy homepage" (Desktop 1440 / Mobile 390 frames): a navy
 // campaign hero with three shopping shortcuts under it, category tiles, best
-// sellers, a collection spotlight, a gift guide and two reviews.
+// sellers, a collection spotlight, a gift guide and customer reviews.
 //
 // Same payload, builder and section order as Couture and Editorial. It draws
 // only the sections the Figma has, plus the two per-visitor rows (Picked for
@@ -107,12 +108,23 @@ export function SgHero({ hero, shortcuts = [] }) {
                         />
                         {hero.subtitle && <p className="max-w-[464px] font-sans text-[15px] leading-[24px] text-[#fcfaf6]/90 lg:text-[17px] lg:leading-[27px]">{hero.subtitle}</p>}
                         {hero.ctaText && (
-                            <div>
-                                <SmartLink href={hero.ctaLink} className="mt-1 inline-flex items-center gap-4 bg-[#d9ba82] px-[22px] py-[15px] font-sans text-[14px] font-semibold leading-[19px] text-[#17283d] transition-colors hover:bg-[#e6cd9f]">
+                            <div className="mt-1 flex flex-wrap gap-2.5 sm:gap-3">
+                                <SmartLink href={hero.ctaLink} className="inline-flex items-center gap-2.5 sm:gap-4 bg-[#d9ba82] px-[18px] sm:px-[22px] py-[15px] font-sans text-[14px] font-semibold leading-[19px] text-[#17283d] transition-colors hover:bg-[#e6cd9f]">
                                     {hero.ctaText} <Arrow />
                                 </SmartLink>
+                                {hero.secondaryText && (
+                                    <SmartLink href={hero.secondaryLink} className="inline-flex items-center border border-[#fcfaf6]/45 px-[17px] sm:px-[21px] py-[14px] font-sans text-[14px] font-semibold leading-[19px] text-[#fcfaf6] transition-colors hover:border-[#fcfaf6] hover:bg-[#fcfaf6]/10">
+                                        {hero.secondaryText}
+                                    </SmartLink>
+                                )}
                             </div>
                         )}
+                        {/* The offer, not only the mood (owner, 2026-12-24): what
+                            it starts at, and what buying here costs and risks. */}
+                        <div className="font-sans text-[13px] leading-[21px] text-[#fcfaf6]/90">
+                            <p>{hero.fromText ? `From ${hero.fromText}, delivered across Bangladesh` : 'Delivered across Bangladesh'}</p>
+                            <BuyPromise className="text-[#e6cd9f]" />
+                        </div>
                     </div>
 
                     {slides.length > 0 && (
@@ -347,9 +359,11 @@ export function SgGifting({ section, num }) {
     );
 }
 
-/* ── Reviews: two quote cards on sand ─────────────────────────────────────── */
+/* ── Reviews: quote cards on sand ─────────────────────────────────────────── */
+// Up to six since 2026-12-24 (two before), each with the piece it is about. A
+// swipe row on phones, three across on a desktop.
 export function SgReviews({ reviews, section = {} }) {
-    const list = (reviews || []).slice(0, 2);
+    const list = (reviews || []).slice(0, 6);
     return (
         <section className="bg-[#f2eadf] pt-[39px] pb-11 lg:pt-[54px] lg:pb-[63px]">
             <div className={`${wrap} flex flex-col gap-[22px] lg:gap-[30px]`}>
@@ -357,16 +371,26 @@ export function SgReviews({ reviews, section = {} }) {
                     <Eyebrow>{section.eyebrow || 'Customer love'}</Eyebrow>
                     <h2 className={`font-display font-normal text-[34px] leading-[43px] tracking-[-0.025em] lg:text-[44px] lg:leading-[56px] ${NAVY}`}>{section.title || 'What customers are saying'}</h2>
                 </div>
-                <div className="grid gap-3 md:grid-cols-2 lg:gap-5">
+                <div
+                    className={`no-scrollbar -mx-5 flex snap-x snap-mandatory scroll-pl-5 gap-3 overflow-x-auto px-5 sm:-mx-8 sm:scroll-pl-8 sm:px-8 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:gap-5 ${list.length > 2 ? 'lg:grid-cols-3' : ''}`}
+                    tabIndex={list.length > 1 ? 0 : undefined}
+                    role="group"
+                    aria-label="Customer reviews"
+                >
                     {list.map((r, k) => (
-                        <figure key={k} className="flex flex-col gap-[9px] bg-[#fcfaf6] p-[19px] lg:gap-3 lg:px-[29px] lg:pt-[25px] lg:pb-[27px]">
+                        <figure key={k} className={`flex shrink-0 snap-start flex-col gap-[9px] bg-[#fcfaf6] p-[19px] md:w-auto lg:gap-3 lg:px-[29px] lg:pt-[25px] lg:pb-[27px] ${list.length > 1 ? 'w-[82%]' : 'w-full'}`}>
                             <p className="font-sans text-[14px] leading-5 tracking-[0.2em] text-[#795a30]" aria-label={`${r.rating} out of 5 stars`}>{'★'.repeat(Math.max(1, Math.min(5, r.rating || 5)))}</p>
                             <blockquote className={`font-display text-[21px] leading-[29px] lg:text-[25px] lg:leading-[35px] line-clamp-4 ${NAVY}`}>“{r.quote}”</blockquote>
-                            <figcaption className="flex flex-col gap-[3px] font-sans">
-                                <span className={`text-[13px] font-semibold leading-[18px] ${NAVY}`}>{r.author}</span>
-                                {r.product && (
-                                    <SmartLink href={r.product.url} className="text-[12px] leading-4 text-[#55554f] hover:underline">{r.product.name}</SmartLink>
+                            <figcaption className="mt-auto flex items-center gap-3 pt-2 font-sans">
+                                {r.image && (
+                                    <img src={r.image} alt="" loading="lazy" decoding="async" width="56" height="70" className="h-[70px] w-14 shrink-0 bg-[#f2eadf] object-cover" />
                                 )}
+                                <span className="flex min-w-0 flex-col gap-[3px]">
+                                    <span className={`text-[13px] font-semibold leading-[18px] ${NAVY}`}>{r.author}</span>
+                                    {r.product && (
+                                        <SmartLink href={r.product.url} className="text-[12px] leading-4 text-[#55554f] hover:underline">{r.product.name}</SmartLink>
+                                    )}
+                                </span>
                             </figcaption>
                         </figure>
                     ))}

@@ -60,10 +60,11 @@ return [
     ],
 
     // ── Return window, in days, for hasMerchantReturnPolicy ─────────────────
-    // Matches the Refund Policy page as shipped ("7 days to change your
-    // mind"). Keep the two in step — a schema figure that contradicts the
+    // Printed beside the buy buttons and at checkout too (BuyPromise).
+    // Matches the Refund Policy page as shipped ("3 days to change your
+    // mind"; it was 7 until 2026-12-24). Keep the two in step — a schema figure that contradicts the
     // written policy is worse than no schema at all, and Google cross-checks.
-    'return_days' => (int) env('SEO_RETURN_DAYS', 7),
+    'return_days' => (int) env('SEO_RETURN_DAYS', 3),
 
     // Who pays return postage, as a schema.org ReturnFeesEnumeration member:
     // 'FreeReturn' | 'ReturnFeesCustomerResponsibility' | 'ReturnShippingFees'.

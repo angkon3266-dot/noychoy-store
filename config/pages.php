@@ -41,13 +41,15 @@ return [
         'body' => '<h2>Why we started</h2>
 <p>Fine jewelry in Bangladesh tends to arrive one of two ways: a glass counter where the price is whatever the shopkeeper decides that afternoon, or an online photo that looks nothing like the parcel. We wanted a third way — a fixed, fair price on the page, a real photograph of the actual piece, and no surprises at the door.</p>
 <h2>What we make</h2>
-<p>Brilliant-cut cubic zirconia set in gold-plated and rhodium-plated settings, with sterling silver on selected pieces. Earrings, necklaces, rings, bracelets and anklets — everyday pieces and occasion pieces, made to be worn to work on Tuesday and to a wedding on Friday.</p>
+<p>Two lines, kept clearly apart.</p>
+<p><strong>The everyday line</strong> is brilliant-cut cubic zirconia, often with pearl, in gold-plated and rhodium-plated settings, with sterling silver on selected pieces. Earrings, necklaces, rings and bracelets, made to be worn to work on Tuesday and to a wedding on Friday.</p>
+<p><strong>The moissanite line</strong> is lab-grown moissanite set in 925 sterling silver. Every piece comes with its own GRA certificate.</p>
 <h2>We tell you exactly what it is</h2>
-<p>Our stones are cubic zirconia: lab-made, cut the same way a diamond is, and brilliant in the light. They are not diamonds, and we will never imply otherwise. Plenty of shops in this category leave that comfortably vague. We would rather put the material on every product page and let the piece earn its place.</p>
+<p>Cubic zirconia and moissanite are two different lab-made stones, and neither is a diamond. We will never imply otherwise. Moissanite is the harder and more brilliant of the two, which is why it costs more and carries a certificate. Plenty of shops in this category leave that comfortably vague. We would rather put the stone and the metal on the product page and let the piece earn its place.</p>
 <p>That is also why the prices look the way they do. You are paying for the stone, the setting and the finishing — not for a ten-times markup and a velvet room.</p>
 <h2>How we work</h2>
-<p>Every order is checked by hand before it leaves us. It reaches you through our courier partner anywhere in Bangladesh, and you pay when it arrives — nothing up front, nothing online. If a piece is not what you expected, you have seven days to tell us and we will make it right.</p>
-<p>If you would rather talk to a person first, call or message us. Someone here will answer.</p>',
+<p>Every order is checked by hand before it leaves us. It reaches you through our courier partner anywhere in Bangladesh, and you pay when it arrives — nothing up front, nothing online. If a piece is not what you expected, you have three days from delivery to tell us and we will make it right.</p>
+<p>If you would rather ask a person first, message us on WhatsApp or Messenger.</p>',
     ],
 
     'privacy' => [
@@ -83,8 +85,8 @@ return [
     'refund' => [
         'title' => 'Refund & Return Policy',
         'body' => '<p>Your satisfaction matters to us. Please read our return and refund policy below.</p>
-<h3>7 days to change your mind</h3>
-<p>If a piece isn\'t right, you have 7 days from delivery to return it for an exchange or a refund — no reason needed. Contact us with your order number and we will arrange the pickup or drop-off.</p>
+<h3>3 days to change your mind</h3>
+<p>If a piece isn\'t right, you have 3 days from delivery to return it for an exchange or a refund — no reason needed. Contact us with your order number and we will arrange the pickup or drop-off.</p>
 <h3>Damaged, defective or wrong item</h3>
 <p>Please contact us within 3 days of delivery with photos. We will arrange a replacement or a full refund, including delivery.</p>
 <h3>Conditions</h3>

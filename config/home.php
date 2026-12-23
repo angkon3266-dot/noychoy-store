@@ -23,8 +23,8 @@ return [
         'hero_subtitle' => 'Handpicked pieces, delivered across Bangladesh with cash on delivery.',
         'hero_cta_text' => 'Shop the collection',
         'hero_cta_link' => null,                // defaults to the Shop page
-        'hero_secondary_text' => 'Track order',
-        'hero_secondary_link' => null,          // defaults to the Track page
+        'hero_secondary_text' => 'Best sellers',
+        'hero_secondary_link' => null,          // defaults to the Best sellers page
         'hero_image' => null,                   // optional background/feature image (upload)
 
         // Section titles

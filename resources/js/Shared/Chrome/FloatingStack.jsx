@@ -72,8 +72,11 @@ export default function FloatingStack() {
         ) : null;
     }
     const onProduct = component === 'Product';
-    const leftPos = onProduct ? 'bottom-[calc(9.5rem_+_env(safe-area-inset-bottom))] md:bottom-5' : 'bottom-20 md:bottom-5';
-    const rightPos = onProduct ? 'bottom-[calc(9.5rem_+_env(safe-area-inset-bottom))] md:bottom-5' : 'bottom-[calc(4.75rem_+_env(safe-area-inset-bottom))] md:bottom-5';
+    // The bar is two rows on a phone and a full row on a desktop, so both
+    // stacks clear it at every width (2026-12-24: on a desktop they sat on it).
+    const overBar = 'bottom-[calc(11.75rem_+_env(safe-area-inset-bottom))] md:bottom-24';
+    const leftPos = onProduct ? overBar : 'bottom-20 md:bottom-5';
+    const rightPos = onProduct ? overBar : 'bottom-[calc(4.75rem_+_env(safe-area-inset-bottom))] md:bottom-5';
 
     return (
         <>

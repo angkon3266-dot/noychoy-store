@@ -16,6 +16,8 @@ export function CartProvider({ children }) {
     const [savedText, setSavedText] = useState(props.cart?.saved_text || '');
     const [items, setItems] = useState([]);
     const [subtotalText, setSubtotalText] = useState('');
+    // What the bag comes to with delivery in it: { delivery, text, outsideExtra }.
+    const [total, setTotal] = useState(null);
     const [discountLines, setDiscountLines] = useState([]);
     const [hints, setHints] = useState([]);
     const [gift, setGift] = useState(null);
@@ -49,6 +51,7 @@ export function CartProvider({ children }) {
         setSavedText(data.saved > 0 ? (data.saved_text || '') : '');
         setItems(data.items || []);
         setSubtotalText(data.subtotal_text || '');
+        setTotal(data.total_text ? { delivery: data.delivery_text, text: data.total_text, outsideExtra: data.outside_extra_text || null } : null);
         setDiscountLines(data.discount_lines || []);
         setHints(data.hints || []);
         setGift(data.gift || null);
@@ -219,7 +222,7 @@ export function CartProvider({ children }) {
 
     return (
         <CartContext.Provider value={{
-            count, savedText, items, subtotalText, discountLines, hints, gift, couponNotice, freeShipping, deliverySavedText, pairs,
+            count, savedText, items, subtotalText, total, discountLines, hints, gift, couponNotice, freeShipping, deliverySavedText, pairs,
             drawer, setDrawer, openDrawer, cartTrigger, toast, showToast, add, addSet, remove, setQty, refresh,
         }}>
             {children}

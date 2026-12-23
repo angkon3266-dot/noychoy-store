@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import Layout from '../Shared/Chrome/Layout';
 import ProductCard from '../Shared/ProductCard';
+import BuyPromise from '../Shared/BuyPromise';
 import Pagination from '../Shared/Pagination';
 import Icon from '../Shared/Icons';
 import { Link } from '@inertiajs/react';
@@ -271,6 +272,10 @@ export default function Catalog({ title, description = null, products, filters, 
                         </div>
                     ) : (
                         <>
+                            {/* Said once above the grid, for every Add and Buy
+                                now in it: under each card it would wrap to two
+                                lines on a phone, twenty times over. */}
+                            <BuyPromise className="mb-5 text-[13px] leading-5 text-ink-800" />
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 sm:gap-x-5 gap-y-10 lg:gap-y-14">
                                 {products.data.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 2 && products.current_page === 1} />)}
                             </div>

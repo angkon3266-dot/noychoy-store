@@ -90,7 +90,7 @@ export default function Story({ title, eyebrow, headline, lede, heroImage, body,
                 </p>
                 <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                     <SmartLink href={shopUrl} className="btn-dark">Shop the collection</SmartLink>
-                    <SmartLink href={contactUrl} className="btn-outline">Talk to us</SmartLink>
+                    <SmartLink href={contactUrl} className="btn-outline">Message us</SmartLink>
                 </div>
             </section>
         </div>

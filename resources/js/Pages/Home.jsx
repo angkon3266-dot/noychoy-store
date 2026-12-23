@@ -8,6 +8,7 @@ import { Arrow, Heading, ViewAll, shell } from '../Shared/HomeKit';
 import { EdCategories, EdFeatured, EdGiftFinder, EdHero, EdOccasions, EdPromise, EdRail, EdRanked, EdReviews, EdRibbon } from '../Shared/HomeEditorial';
 import SignatureHome from '../Shared/HomeSignature';
 import SmartLink from '../Shared/SmartLink';
+import BuyPromise from '../Shared/BuyPromise';
 import useCountdown from '../Shared/useCountdown';
 import Icon, { IconOrGlyph, Star } from '../Shared/Icons';
 import { t } from '../Shared/i18n';
@@ -65,6 +66,7 @@ export default function Home(props) {
                 {ed
                     ? <EdHero hero={hero} trust={heroTrust} giftFinder={giftFinder} />
                     : <Hero hero={hero} hasReviews={reviews?.length > 0} trust={heroTrust} giftFinder={giftFinder} />}
+                <BuyPromise className="px-4 py-3 text-center text-[13px] leading-5 text-ink-800 border-b border-ink-900/[0.08]" />
             </div>
             {keys.map((key) => {
                 if (key.startsWith('block:')) {

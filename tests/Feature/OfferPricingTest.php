@@ -237,7 +237,7 @@ class OfferPricingTest extends TestCase
             ->where('items.0.promo.label', '20% Flat Off')
             ->where('items.0.promo.saving_text', '৳250')
             ->where('summary.discount_lines.0.label', 'Auto Applied at checkout')
-            ->where('summary.total_text', '৳1,000'));
+            ->where('summary.total_text', '৳1,070'));   // 1,000 + ৳70 delivery
     }
 
     // ── The product page ─────────────────────────────────────────────────────

@@ -1315,6 +1315,26 @@ class CartService
         return round(max(0.0, min($inside, $outside)), 2);
     }
 
+    /**
+     * Delivery as it stands in this cart's total: nothing once it is free (or
+     * the cart is empty), the charge otherwise. The lower rate while the zones
+     * cost different amounts and she has not picked hers yet, as deliveryRate().
+     */
+    public function deliveryCharge(): float
+    {
+        return $this->isEmpty() || $this->hasFreeShipping() ? 0.0 : $this->deliveryRate();
+    }
+
+    /**
+     * What this cart comes to: pieces − discounts + delivery. The bag, the cart
+     * page and the checkout all show this sum (owner, 2026-12-24: the cart's
+     * "estimated total" left delivery out, and checkout then asked for more).
+     */
+    public function grandTotal(): float
+    {
+        return round(max(0.0, $this->subtotal() - $this->discount()) + $this->deliveryCharge(), 2);
+    }
+
     /** The delivery charge this cart is not paying — 0 when it still would. */
     public function deliverySaving(): float
     {

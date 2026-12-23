@@ -158,6 +158,9 @@ class HandleInertiaRequests extends Middleware
             // its orders arrive from this URL after the page has loaded.
             'purchasePop' => \App\Support\Storefront\RecentPurchases::enabled()
                 ? ['url' => route('recent-purchases')] : null,
+            // "Cash on delivery · ৳80 delivery · 3-day returns", beside every
+            // buy button.
+            'promise' => \App\Support\BuyPromise::toArray(),
             'menuVisualsUrl' => route('menu.visuals'),
             'floats' => [
                 'share' => (bool) theme('show_share_button', true),

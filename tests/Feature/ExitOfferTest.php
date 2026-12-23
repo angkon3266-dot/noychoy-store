@@ -139,7 +139,7 @@ class ExitOfferTest extends TestCase
         $this->inCart();
 
         $this->get('/checkout')->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('trust.returnText', '7-day easy return or exchange')
+            ->where('trust.returnText', '3-day easy return or exchange')
             ->has('trust.arrives.inside')
             ->has('trust.arrives.outside')
             ->where('trust.rating', null));   // too few reviews to say anything

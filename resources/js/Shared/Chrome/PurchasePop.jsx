@@ -146,12 +146,12 @@ export default function PurchasePop() {
     const who = t(lang, item.inside ? 'pop.bought' : 'pop.bought.outside', { name, where });
     // Product pages lift the floating chrome above the sticky buy bar on phones.
     const lift = component === 'Product'
-        ? 'bottom-[calc(9.5rem_+_env(safe-area-inset-bottom))]'
-        : 'bottom-[calc(4.75rem_+_env(safe-area-inset-bottom))]';
+        ? 'bottom-[calc(11.75rem_+_env(safe-area-inset-bottom))] md:bottom-24'
+        : 'bottom-[calc(4.75rem_+_env(safe-area-inset-bottom))] md:bottom-5';
 
     return (
         <div
-            className={`fixed z-[45] left-2.5 w-[min(300px,calc(100vw-5.5rem))] sm:w-[min(320px,calc(100vw-6rem))] md:left-5 md:bottom-5 ${lift} transition-[opacity,transform] duration-500 ease-[var(--ease-lux)] motion-reduce:transition-opacity ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}
+            className={`fixed z-[45] left-2.5 w-[min(300px,calc(100vw-5.5rem))] sm:w-[min(320px,calc(100vw-6rem))] md:left-5 ${lift} transition-[opacity,transform] duration-500 ease-[var(--ease-lux)] motion-reduce:transition-opacity ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}
             onMouseEnter={() => setHeld(true)}
             onMouseLeave={() => setHeld(false)}
             onFocus={() => setHeld(true)}

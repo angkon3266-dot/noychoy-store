@@ -4,6 +4,7 @@ import Layout from '../Shared/Chrome/Layout';
 import ProductCard from '../Shared/ProductCard';
 import RichText from '../Shared/RichText';
 import Icon, { IconOrGlyph, Star, WhatsApp } from '../Shared/Icons';
+import BuyPromise from '../Shared/BuyPromise';
 import LadderRow from '../Shared/LadderRow';
 import OfferCountdown from '../Shared/OfferCountdown';
 import SizeFinder from '../Shared/SizeFinder';
@@ -1126,6 +1127,7 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                         </button>
                     </div>
                     {!purchase.canBuy && <p className="mt-2 text-xs text-danger-600">Please choose an option above.</p>}
+                    <BuyPromise amount={purchase.price * purchase.qty} className="mt-3 text-center text-[13px] leading-5 text-ink-800" />
                     <LadderRow gift={gift} lang={lang} />
                 </>
             ) : (
@@ -1136,8 +1138,9 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
             )}
 
             {ui.whatsapp && (
-                <a href={ui.whatsapp.url} target="_blank" rel="noopener" className="mt-2.5 flex items-center justify-center gap-2 rounded-full border border-[#25D366]/35 bg-[#25D366]/[0.07] px-4 min-h-12 text-sm font-medium text-[#128C7E] hover:bg-[#25D366]/15 transition">
-                    <WhatsApp />
+                /* A text link, second to the two buttons (owner, 2026-12-24). */
+                <a href={ui.whatsapp.url} target="_blank" rel="noopener" className="mt-1.5 mx-auto flex w-fit items-center justify-center gap-1.5 min-h-11 px-3 text-[13px] font-medium text-[#0f766a] underline-offset-4 hover:underline">
+                    <WhatsApp className="w-4 h-4" />
                     Order or ask on WhatsApp
                 </a>
             )}
@@ -1823,8 +1826,20 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
 
     const visible = !ctaOnScreen && (scrolled || (typeof window !== 'undefined' && window.innerWidth < 768));
 
+    // A size or colour still to choose: take her to it. A disabled button here
+    // did nothing at all, and the "choose an option" hint is off screen by the
+    // time this bar shows (16 Dec 2026 review).
+    const showPickers = () => {
+        const pickers = document.querySelector('[data-option-pickers]');
+        if (!pickers) return;
+        pickers.scrollIntoView({ block: 'center' });
+        pickers.classList.add('ring-2', 'ring-gold-400', 'ring-offset-4');
+        setTimeout(() => pickers.classList.remove('ring-2', 'ring-gold-400', 'ring-offset-4'), 1800);
+    };
+    const blocked = !purchase.canBuy && !purchase.hasVariants;
+
     const addToCart = async () => {
-        if (!purchase.canBuy) return;
+        if (!purchase.canBuy) { showPickers(); return; }
         await add(product.add_url, {
             variant_id: purchase.variantId === 'none' ? '' : purchase.variantId,
             qty: purchase.qty,
@@ -1834,35 +1849,31 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
     return (
         <>
             <div className={`fixed bottom-14 md:bottom-0 inset-x-0 z-40 glass border-t border-ink-900/[0.06] shadow-[0_-12px_30px_-20px_rgb(0_0_0/0.25)] transition-[transform,opacity] duration-500 ease-[var(--ease-lux)] ${visible ? 'translate-y-0' : 'translate-y-[120%] opacity-0 pointer-events-none'}`} aria-hidden={visible ? undefined : 'true'}>
-                <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-3 flex items-center gap-3">
-                    <div className="shrink-0 hidden sm:block">
-                        <div className="font-medium text-sm truncate max-w-[14rem]">{product.name}</div>
-                    </div>
-                    <div className="shrink-0">
-                        <div className="text-xs text-ink-700/70">{pay < full ? 'You pay' : 'Total'}</div>
-                        <div className="font-semibold text-ink-900">
-                            {money(pay)}
-                            {pay < full && <span className="ml-1.5 text-xs font-normal text-ink-500 line-through">{money(full)}</span>}
+                {/* On a phone: the price and the terms on one row, then Add to
+                    cart beside Buy now, both full buttons (owner, 2026-12-24:
+                    the phone bar only offered Buy now). One row from md up. */}
+                <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-2.5 md:py-3 flex flex-col gap-2 md:flex-row md:items-center md:gap-5">
+                    <div className="min-w-0 md:flex-1">
+                        <div className="flex items-baseline justify-between gap-3 md:justify-start">
+                            <span className="hidden md:block font-medium text-sm truncate max-w-[18rem]">{product.name}</span>
+                            <span className="font-semibold text-ink-900">
+                                <span className="sr-only">{pay < full ? 'You pay ' : 'Price '}</span>
+                                {money(pay)}
+                                {pay < full && <span className="ml-1.5 text-xs font-normal text-ink-500 line-through">{money(full)}</span>}
+                            </span>
+                            {ui.whatsapp && (
+                                <a href={ui.whatsapp.url} target="_blank" rel="noopener" className="md:hidden relative shrink-0 text-xs font-medium text-[#0f766a] underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3">Ask on WhatsApp</a>
+                            )}
                         </div>
+                        <BuyPromise amount={full} className="text-[11.5px] leading-4 text-ink-700/85 md:text-xs" />
                     </div>
-                    <button type="button" onClick={addToCart} disabled={!purchase.canBuy} className="btn-outline whitespace-nowrap hidden sm:inline-flex">Add to cart</button>
+                    <div className="flex gap-2 md:w-[420px]">
+                    <button type="button" onClick={addToCart} disabled={blocked} className="btn-outline flex-1 whitespace-nowrap !px-3">Add to cart</button>
                     <button
                         type="button"
                         onClick={() => {
                             if (buying) return;
-                            // A size or colour still to choose: take her to it.
-                            // A disabled button here did nothing at all, and
-                            // the "choose an option" hint is off screen by the
-                            // time this bar shows (16 Dec 2026 review).
-                            if (!purchase.canBuy) {
-                                const pickers = document.querySelector('[data-option-pickers]');
-                                if (pickers) {
-                                    pickers.scrollIntoView({ block: 'center' });
-                                    pickers.classList.add('ring-2', 'ring-gold-400', 'ring-offset-4');
-                                    setTimeout(() => pickers.classList.remove('ring-2', 'ring-gold-400', 'ring-offset-4'), 1800);
-                                }
-                                return;
-                            }
+                            if (!purchase.canBuy) { showPickers(); return; }
                             setBuying(true);
                             // Same pairing as the buy box's Buy now: the id
                             // the Pixel used rides along for the server event.
@@ -1871,14 +1882,15 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
                                 onFinish: () => setBuying(false),
                             });
                         }}
-                        disabled={buying || (!purchase.canBuy && !purchase.hasVariants)}
+                        disabled={buying || blocked}
                         className={`flex-1 ${preorder ? 'inline-flex items-center justify-center rounded-full bg-promo-600 px-4 min-h-11 font-medium text-white hover:bg-promo-700 transition disabled:opacity-50' : 'btn-primary'}`}
                     >
                         {preorder ? 'Book now' : 'Buy now'}
                     </button>
+                    </div>
                 </div>
             </div>
-            <div className="md:hidden h-32" />
+            <div className="md:hidden h-36" />
         </>
     );
 }

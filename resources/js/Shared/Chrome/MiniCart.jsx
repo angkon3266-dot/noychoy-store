@@ -10,12 +10,13 @@ import { trapTab } from '../focusTrap';
 import { t } from '../i18n';
 import OfferCountdown from '../OfferCountdown';
 import { openQuickPick } from '../QuickPick';
+import BuyPromise from '../BuyPromise';
 
 // Mini-cart slide-over — same /cart/mini data contract as the Alpine drawer.
 export default function MiniCart() {
     const { props } = usePage();
     const urls = props.chrome?.urls || {};
-    const { drawer, setDrawer, count, items, subtotalText, discountLines, hints, gift, couponNotice, freeShipping, deliverySavedText, remove, setQty, cartTrigger, pairs } = useCart();
+    const { drawer, setDrawer, count, items, subtotalText, total, discountLines, hints, gift, couponNotice, freeShipping, deliverySavedText, remove, setQty, cartTrigger, pairs } = useCart();
     const panelRef = useRef(null);
 
     useEffect(() => {
@@ -142,12 +143,23 @@ export default function MiniCart() {
                 {items.length > 0 && (
                     <div className="border-t border-ink-900/[0.07] px-6 py-5 space-y-3 bg-mist-50 sm:rounded-b-[28px]">
                         <GiftLadderBar gift={gift} compact />
-                        <div className="flex justify-between items-baseline"><span className="text-sm text-ink-700/70">Subtotal</span><span className="text-lg font-semibold text-ink-900">{subtotalText}</span></div>
+                        <div className="flex justify-between text-sm"><span className="text-ink-700/70">Subtotal</span><span className="text-ink-900">{subtotalText}</span></div>
                         {discountLines.map((d) => (
                             <div key={d.label} className="flex justify-between text-sm text-success-700"><span>{d.label}</span><span>−{d.amount_text}</span></div>
                         ))}
-                        {freeShipping && (
-                            <div className="flex justify-between text-sm text-success-700"><span>Free delivery</span><span className="inline-flex items-center gap-1">{deliverySavedText ? `−${deliverySavedText}+` : ''}<Icon name="check" className="w-4 h-4" /></span></div>
+                        {/* Delivery is in the total here, as on the cart page and
+                            at checkout (owner, 2026-12-24): the bag used to stop
+                            at the subtotal and checkout then asked for more. */}
+                        {freeShipping ? (
+                            <div className="flex justify-between text-sm text-success-700"><span>Delivery</span><span>{deliverySavedText && <s className="mr-1 text-ink-700/50"><span className="sr-only">was </span>{deliverySavedText}</s>}Free</span></div>
+                        ) : total && (
+                            <div className="flex justify-between text-sm"><span className="text-ink-700/70">{total.outsideExtra ? 'Delivery inside Dhaka' : 'Delivery'}</span><span className="text-ink-900">{total.delivery}</span></div>
+                        )}
+                        {total && (
+                            <div className="border-t border-ink-900/[0.07] pt-3">
+                                <div className="flex justify-between items-baseline"><span className="text-sm font-semibold text-ink-900">Total</span><span className="text-lg font-semibold text-ink-900" aria-live="polite">{total.text}</span></div>
+                                {total.outsideExtra && <p className="mt-0.5 text-right text-xs text-ink-700/70">{total.outsideExtra} more outside Dhaka</p>}
+                            </div>
                         )}
                         {hints.map((h) => (
                             <div key={h} className="rounded-xl bg-warning-50 border border-warning-200 text-warning-800 px-3 py-2 text-xs flex items-center gap-1.5"><Icon name="gift" className="w-3.5 h-3.5 shrink-0" />{h}</div>
@@ -177,6 +189,7 @@ export default function MiniCart() {
                             <Link href={urls.cart || '/cart'} onClick={() => setDrawer(false)} className="btn-outline w-full">View bag</Link>
                             <SmartLink href={urls.checkout || '/checkout'} onClick={() => setDrawer(false)} className="btn-primary w-full">Checkout</SmartLink>
                         </div>
+                        <BuyPromise delivery={false} className="text-center text-xs text-ink-700/80" />
                     </div>
                 )}
             </div>

@@ -13,7 +13,7 @@
             <div class="mt-8 flex justify-center gap-3">
                 <a href="{{ home_content('hero_cta_link') ?: route('shop') }}" class="btn-primary">{{ home_content('hero_cta_text') }}</a>
                 @if(home_content('hero_secondary_text'))
-                    <a href="{{ home_content('hero_secondary_link') ?: route('track') }}" class="btn-outline border-white/30 text-white hover:bg-white/10">{{ home_content('hero_secondary_text') }}</a>
+                    <a href="{{ home_content('hero_secondary_link') ?: route('best-sellers') }}" class="btn-outline border-white/30 text-white hover:bg-white/10">{{ home_content('hero_secondary_text') }}</a>
                 @endif
             </div>
         </div>

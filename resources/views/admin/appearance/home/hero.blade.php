@@ -32,8 +32,8 @@
         'hero_cta_text' => 'Main button text',
         'hero_cta_link' => 'Main button link',
         'hero_finder_label' => 'Gift button text (scrolls to the gift finder)',
-        'hero_secondary_text' => 'Small link under the buttons (leave empty to hide)',
-        'hero_secondary_link' => 'Small link goes to',
+        'hero_secondary_text' => 'Second button (leave empty to hide)',
+        'hero_secondary_link' => 'Second button goes to',
     ]])
 
     {{-- The trust line under the buttons --}}

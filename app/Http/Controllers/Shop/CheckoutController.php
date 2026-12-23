@@ -645,7 +645,7 @@ class CheckoutController extends Controller
                 'outside' => DeliveryEstimate::for(false)?->label()
                     ?? $span(theme('delivery_days_min', 2), theme('delivery_days_max', 4)).' days',
             ],
-            'returnText' => (string) (Setting::get('checkout_return_text') ?: '7-day easy return or exchange'),
+            'returnText' => (string) (Setting::get('checkout_return_text') ?: \App\Support\BuyPromise::returnDays().'-day easy return or exchange'),
             'returnUrl' => route('page.refund'),
             // Only once it says something: a handful of reviews, rated well.
             'rating' => $reviews['count'] >= 5 && $reviews['avg'] >= 4

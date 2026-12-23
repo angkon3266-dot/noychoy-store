@@ -134,6 +134,22 @@ export default function ProductCard({ product: p, priority = false }) {
                     ) : null}
                 </div>
 
+                {/* Desktop: one quick-add button that is always there (owner,
+                    2026-12-24) — the bar below only showed on hover, so a grid at
+                    rest had no way to buy. It gives way as the bar rises. */}
+                {!soldOut && (
+                    <button
+                        type="button"
+                        onClick={p.has_variants ? () => openQuickPick(p) : quickAdd}
+                        aria-haspopup={p.has_variants ? 'dialog' : undefined}
+                        aria-label={p.has_variants ? `Choose options for ${p.name}` : `Add ${p.name} to cart`}
+                        title={p.has_variants ? 'Select options' : 'Add to cart'}
+                        className="absolute bottom-2.5 right-2.5 hidden h-10 w-10 place-items-center rounded-full bg-white/90 text-ink-900 shadow-sm backdrop-blur transition-opacity duration-300 hover:bg-white md:grid group-hover:pointer-events-none group-hover:opacity-0"
+                    >
+                        <Icon name="bag" className="w-[18px] h-[18px]" strokeWidth={1.7} />
+                    </button>
+                )}
+
                 {/* Desktop: actions rise over the photo on hover / keyboard focus. */}
                 <div className="hidden md:block absolute inset-x-2.5 bottom-2.5 translate-y-2 opacity-0 pointer-events-none transition duration-500 ease-[var(--ease-lux)] group-hover:translate-y-0 group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100 group-focus-within:pointer-events-auto">
                     {actions(true)}

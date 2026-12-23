@@ -315,7 +315,7 @@
         </div>
         <div class="border-t border-ink-100 pt-3 mb-3">
             <label class="label">Return promise under “Place order”</label>
-            <input name="return_text" maxlength="60" value="{{ $xoOld('return_text', $xo['return_text']) }}" class="input" placeholder="7-day easy return or exchange">
+            <input name="return_text" maxlength="60" value="{{ $xoOld('return_text', $xo['return_text']) }}" class="input" placeholder="{{ \App\Support\BuyPromise::returnDays() }}-day easy return or exchange">
             <p class="text-xs text-ink-700/50 mt-1">
                 One line beside cash on delivery, delivery dates, your review rating and WhatsApp. It links to your
                 <a href="{{ route('page.refund') }}" target="_blank" class="text-gold-700 underline">refund policy</a> — keep the two saying the same thing.

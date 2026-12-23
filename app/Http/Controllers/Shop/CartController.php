@@ -106,7 +106,9 @@ class CartController extends Controller
                 'discount_lines' => collect($cart->discountLines())
                     ->map(fn ($l) => ['label' => $l['label'], 'amount_text' => money($l['amount'])])->values(),
                 'free_shipping_offer' => $cart->hasFreeShippingOffer(),
-                'total_text' => money($cart->subtotal() - $cart->discount()),
+                // Delivery included, as at checkout.
+                'total_text' => money($cart->grandTotal()),
+                'outside_extra_text' => $this->outsideExtraText(),
                 'hints' => $cart->offerHints(),
                 'coupon_notice' => $cart->couponNotice(),
             ],
@@ -205,6 +207,18 @@ class CartController extends Controller
         return back()->with('success', $product->name.' added to cart.');
     }
 
+    /**
+     * What delivery outside Dhaka adds to the total shown, while the zones cost
+     * different amounts and delivery is not free. Null with one flat charge:
+     * then the total shown is the total.
+     */
+    protected function outsideExtraText(): ?string
+    {
+        $extra = \App\Support\DeliveryZone::rate(false) - \App\Support\DeliveryZone::rate(true);
+
+        return $extra > 0 && ! $this->cart->isEmpty() && ! $this->cart->hasFreeShipping() ? money($extra) : null;
+    }
+
     /** Live cart snapshot for the slide-over mini-cart / badge. */
     public function mini()
     {
@@ -233,6 +247,11 @@ class CartController extends Controller
             'gift' => $this->cart->giftProgress(),
             'coupon_notice' => $this->cart->couponNotice(),
             'free_shipping' => $this->cart->hasFreeShipping(),
+            // Delivery and the total with it in, as on the cart page.
+            'delivery_text' => money($this->cart->deliveryCharge()),
+            'total' => $this->cart->grandTotal(),
+            'total_text' => money($this->cart->grandTotal()),
+            'outside_extra_text' => $this->outsideExtraText(),
             'items' => $this->cart->items()->map(fn ($i) => [
                 'key' => $i['key'],
                 'name' => $i['name'],

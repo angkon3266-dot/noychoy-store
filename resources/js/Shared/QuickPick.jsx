@@ -5,6 +5,7 @@ import { fetchJson } from './format';
 import SmartLink from './SmartLink';
 import Icon from './Icons';
 import { trapTab } from './focusTrap';
+import BuyPromise from './BuyPromise';
 
 // The "Choose" pop-up (owner, Nov 2026). A piece with options — a ring size,
 // a colour — used to send her to its page from a card, the homepage buy block
@@ -255,6 +256,7 @@ export function QuickPickHost() {
                                     ? <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" aria-label="Adding" />
                                     : label}
                             </button>
+                            <BuyPromise amount={priced?.price ?? card.price} className="mt-2.5 text-center text-xs text-ink-700/80" />
                             <SmartLink href={productUrl} onClick={close} className="mt-3 flex items-center justify-center gap-1 text-[13px] text-ink-700/80 hover:text-ink-900">
                                 See full details &amp; size guide
                                 <Icon name="chevronRight" className="w-3.5 h-3.5" strokeWidth={2} />

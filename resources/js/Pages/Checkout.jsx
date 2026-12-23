@@ -75,12 +75,11 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     // is left with a different one. Null when that number holds nothing.
     const [walletCard, setWalletCard] = useState(wallet || null);
     useEffect(() => { setWalletCard(wallet || null); }, [wallet]);
-    // The order summary starts open (owner, 2026-09-19): the pieces, the
-    // savings and the delivery charge are what she is agreeing to pay for, so
-    // they are shown rather than tucked behind a tap. It was folded on
-    // 2026-09-11 to de-clutter the page; the header still folds it for anyone
-    // who wants the form alone.
-    const [summaryOpen, setSummaryOpen] = useState(true);
+    // The pieces, the savings, the delivery charge and the total now stand
+    // right above Place order (OrderGlance, owner 2026-12-24), so this card —
+    // removing a piece, the coupon, points and cashback — starts folded. It was
+    // open from 2026-09-19, when it was the only place that said them.
+    const [summaryOpen, setSummaryOpen] = useState(false);
 
     // Taking a piece out without leaving the checkout (owner, 2026-09-17).
     // The line goes through the same remove the mini-cart uses, so the header
@@ -537,19 +536,11 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                         {err('is_inside_dhaka') && <p id="co-is_inside_dhaka-error" className="text-xs text-danger-600 mt-1">{err('is_inside_dhaka')}</p>}
                     </div>
                     )}
-                    {/* Zone picker off: say what the one flat charge is, right
-                        where the zones were, so the jump in the Place order
-                        total is explained before she reaches the button. */}
-                    {!freeShip && view.zonePicker === false && ship > 0 && (
-                    <div className="flex items-center justify-between rounded-2xl border border-ink-900/15 bg-mist-50 px-4 py-3.5 text-sm">
-                        <span className="inline-flex items-center gap-2 text-ink-800"><Icon name="truck" className="w-4 h-4 shrink-0" />Delivery charge</span>
-                        <span className="font-semibold text-ink-900">{money(ship)}</span>
-                    </div>
-                    )}
+                    <OrderGlance items={items} view={view} walletUse={walletUse} ship={ship} deliverySaved={deliverySaved} payable={payable} />
 
-                    {/* The summary sits below the form, so the button carries
-                        the total — nobody should have to scroll or open
-                        anything to know what they are agreeing to pay. */}
+                    {/* The button carries the total too — nobody should have
+                        to scroll or open anything to know what they are
+                        agreeing to pay. */}
                     <div className="pt-1">
                         <button type="submit" className="btn-primary w-full" disabled={form.processing}>
                             {form.processing ? 'Placing order…' : <>Place order · {wasPrice}{money(payable)}</>}
@@ -629,9 +620,9 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                                 phone, so a folded header with its total still
                                 fits a 320px screen. */}
                             <span className="min-w-0 font-display text-xl font-semibold text-ink-900">
-                                <span className="whitespace-nowrap">Order summary</span>
+                                <span className="whitespace-nowrap">Order details</span>
                                 <span className="block font-sans text-xs font-normal text-ink-700/70 sm:inline sm:ml-2">
-                                    {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                                    {itemCount} {itemCount === 1 ? 'item' : 'items'} · change or remove
                                 </span>
                             </span>
                             <span className="flex shrink-0 items-center gap-2">
@@ -810,6 +801,53 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                 )}
             </form>
         </div>
+    );
+}
+
+// Right above Place order (owner, 2026-12-24): what she is ordering and what it
+// comes to, at a glance — photo, quantity, subtotal, delivery, total. Reads the
+// same figures as the button and the Order details card below, so the three can
+// never disagree.
+function OrderGlance({ items, view, walletUse, ship, deliverySaved, payable }) {
+    const shown = items.slice(0, 3);
+    const more = items.length - shown.length;
+    const lines = view.discountLines.length
+        ? view.discountLines
+        : (view.discountText ? [{ label: 'Discount', amount_text: view.discountText }] : []);
+    return (
+        <section aria-label="Order summary" className="rounded-2xl border border-ink-900/15 bg-mist-50 px-4 py-4 text-sm">
+            <ul className="space-y-3">
+                {shown.map((item, i) => (
+                    <li key={item.key || i} className="flex items-center gap-3">
+                        <span className="h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-mist-200">
+                            {item.image && <img src={item.image} alt="" className="h-full w-full object-cover" />}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                            <span className="block truncate text-ink-900">{item.name}</span>
+                            <span className="block text-xs text-ink-700/80">{item.attributes ? `${item.attributes} · ` : ''}Qty {item.qty}</span>
+                        </span>
+                        <span className="shrink-0 text-ink-900">{item.lineText}</span>
+                    </li>
+                ))}
+            </ul>
+            {more > 0 && <p className="mt-2 text-xs text-ink-700/80">and {more} more {more === 1 ? 'piece' : 'pieces'}, listed below</p>}
+            <dl className="mt-3 space-y-1.5 border-t border-ink-900/10 pt-3">
+                <div className="flex justify-between gap-3"><dt className="text-ink-700/80">Subtotal</dt><dd className="text-ink-900">{view.subtotalText}</dd></div>
+                {lines.map((line, i) => (
+                    <div key={i} className="flex justify-between gap-3 text-success-700"><dt>{line.label}</dt><dd>−{line.amount_text}</dd></div>
+                ))}
+                {walletUse > 0 && (
+                    <div className="flex justify-between gap-3 text-success-700"><dt>Wallet credit</dt><dd>−{money(walletUse)}</dd></div>
+                )}
+                <div className="flex justify-between gap-3">
+                    <dt className="text-ink-700/80">Delivery</dt>
+                    <dd className="text-ink-900">{ship > 0
+                        ? money(ship)
+                        : <>{deliverySaved > 0 && <s className="mr-1 text-ink-700/50"><span className="sr-only">was </span>{money(deliverySaved)}</s>}<span className="text-success-700">Free</span></>}</dd>
+                </div>
+                <div className="flex justify-between gap-3 pt-1 text-base font-semibold text-ink-900" aria-live="polite"><dt>Total</dt><dd>{money(payable)}</dd></div>
+            </dl>
+        </section>
     );
 }
 
