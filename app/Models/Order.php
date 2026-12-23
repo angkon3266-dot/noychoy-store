@@ -137,6 +137,20 @@ class Order extends Model
         return (bool) $this->is_held && $this->getRawOriginal('status') === self::HELD;
     }
 
+    /** Every order an administrator rejected and nobody has brought back. */
+    public static function rejectedHolds(): \Illuminate\Database\Eloquent\Builder
+    {
+        return static::withHeld()->where('is_held', true)
+            ->where('status', 'cancelled')->where('hold_outcome', 'rejected');
+    }
+
+    /** Rejected at the approval screen, and still hidden. */
+    public function isRejectedHold(): bool
+    {
+        return (bool) $this->is_held && $this->hold_outcome === 'rejected'
+            && $this->getRawOriginal('status') === 'cancelled';
+    }
+
     /** What the customer is shown: a held order is "processing" to her. */
     public function getStatusAttribute($value)
     {

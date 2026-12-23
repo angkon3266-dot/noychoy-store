@@ -218,6 +218,7 @@ class AdminNav
         ['system-config.whatsapp', 'WhatsApp test message', 'WhatsApp', 'whatsapp test hello world', 'find=Send a test message', null],
         ['system-config.integrations', 'Send a test SMS', 'Integrations', 'test sms', 'find=Send a test SMS', null],
         ['orders.held', 'Fake order check: parcels and success rate', 'Orders', 'held hold fake spam approve reject bdcourier courier check screening fraud threshold', 'order-check', null],
+        ['orders.held', 'Rejected orders: make one live again', 'Orders', 'rejected reject restore undo bring back live again recover cancelled fake order', 'rejected-orders', null],
         ['system-config.integrations', 'Meta product catalog feed', 'Integrations', 'facebook catalogue feed csv', 'find=Meta product catalog feed', null],
         ['system-config.integrations', 'Google Shopping feed', 'Integrations', 'google merchant shopping feed', 'find=Google Shopping feed', null],
     ];

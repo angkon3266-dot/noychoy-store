@@ -178,6 +178,36 @@ class WalletService
         });
     }
 
+    /**
+     * Spend an order's credit again when a rejected order is brought back
+     * (TransitionOrderStatus::restoreRejected). Only what refundForOrder()
+     * returned, and the refund stamp is cleared so a later cancellation gives
+     * it back once more. The minimum spend is not asked again: the order met
+     * it when it was placed.
+     *
+     * @return float|null How much the wallet is short, or null when all is well.
+     */
+    public function respendForOrder(Order $order): ?float
+    {
+        $amount = round((float) $order->wallet_amount, 2);
+        if ($amount <= 0 || $order->wallet_refunded_at === null) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($order, $amount) {
+            $wallet = $this->lockedWallet(bd_phone($order->customer_phone), create: false);
+            $balance = round((float) ($wallet?->balance ?? 0), 2);
+            if ($balance < $amount) {
+                return round($amount - $balance, 2);
+            }
+
+            $this->spend($wallet, $amount, $order);
+            $order->forceFill(['wallet_refunded_at' => null])->saveQuietly();
+
+            return null;
+        });
+    }
+
     /** Defaults for the cashback rate (owner, 2026-12-13: "For each 1000 taka customer spend, they will get 50 Taka in their wallet"). */
     public const CASHBACK_PER_DEFAULT = 1000;
 

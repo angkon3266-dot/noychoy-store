@@ -2,12 +2,16 @@
 
 namespace App\Actions;
 
+use App\Exceptions\CheckoutException;
+use App\Models\Customer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\LoyaltyService;
 use App\Services\NotificationService;
 use App\Services\PushTemplateService;
+use App\Services\WalletService;
+use Illuminate\Support\Collection;
 
 /**
  * The single place an order changes status.
@@ -77,13 +81,42 @@ class TransitionOrderStatus
      */
     public function resolveHold(Order $order, bool $approve, string $by, ?string $note = null): bool
     {
+        return $this->decide($order, $approve, $by, $note);
+    }
+
+    /**
+     * Bring a rejected order back (owner, 2026-12-23: "orders that are
+     * rejected - I will be able to make them live again").
+     *
+     * An approval that comes late: the same code, so it ends as the same
+     * order with the same messages. First it takes back what the rejection let
+     * go (reclaimAfterRejection()); if any of it is gone, nothing changes.
+     *
+     * @return bool False when it is not a rejected order any more (a second press).
+     *
+     * @throws CheckoutException When a piece, points or wallet credit is gone.
+     */
+    public function restoreRejected(Order $order, string $by): bool
+    {
+        return $this->decide($order, true, $by, null, restoring: true);
+    }
+
+    protected function decide(Order $order, bool $approve, string $by, ?string $note, bool $restoring = false): bool
+    {
         // The decision and the status move commit together. As two steps, a
         // process killed between them left an approved order still reading
         // "held": out of the approval queue, in no list, and never announced.
-        $resolved = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $approve, $by, $note) {
+        $resolved = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $approve, $by, $note, $restoring) {
             $locked = Order::withHeld()->whereKey($order->getKey())->lockForUpdate()->first();
-            if (! $locked || ! $locked->isAwaitingApproval()) {
+            if (! $locked || ! ($restoring ? $locked->isRejectedHold() : $locked->isAwaitingApproval())) {
                 return false;
+            }
+
+            if ($restoring) {
+                $note = 'Made live again after being rejected'
+                    .($locked->hold_resolved_by ? ' by '.$locked->hold_resolved_by : '')
+                    .($locked->hold_resolved_at ? ' on '.store_time($locked->hold_resolved_at)->format('j M Y, g:i a') : '');
+                $this->reclaimAfterRejection($locked);
             }
 
             $locked->update([
@@ -93,6 +126,9 @@ class TransitionOrderStatus
                 'hold_outcome' => $approve ? 'approved' : 'rejected',
             ]);
             $order->setRawAttributes($locked->getAttributes(), true);
+            // The rejection may have deleted the customer row, and the restore
+            // made it again: whatever the caller had loaded is out of date.
+            $order->unsetRelation('customer')->unsetRelation('items');
 
             // transition(), not handle(): neither status pushes or messages
             // the customer, and handle()'s HTTP calls must not run in here.
@@ -126,8 +162,10 @@ class TransitionOrderStatus
             // is still accepted; an approval later than that is dated now
             // rather than lost.
             $context = (array) ($order->hold_meta['context'] ?? []);
-            if (isset($context['time']) && (int) $context['time'] < now()->subDays(6)->getTimestamp()) {
-                $context['time'] = now()->getTimestamp();
+            $placedAt = (int) ($context['time'] ?? $order->created_at?->getTimestamp());
+            if ($placedAt < now()->subDays(6)->getTimestamp()) {
+                $context = ['time' => now()->getTimestamp()]
+                    + ($context ?: \App\Services\Meta\MetaTrackingService::noBrowserContext());
             }
 
             \App\Jobs\SendOrderPlacedEffects::dispatch($order->fresh(), $context);
@@ -171,6 +209,105 @@ class TransitionOrderStatus
         } catch (\Throwable $e) {
             report($e);
         }
+    }
+
+    /**
+     * What a rejection let go, taken again for an order coming back: the
+     * customer row, the points and the wallet credit. The stock is checked here
+     * and moved by transition(), like any order leaving "cancelled".
+     *
+     * Not the coupon or the personal offer: a rejection never gave their use
+     * back, so it is still counted, once.
+     *
+     * Runs inside decide()'s transaction, so throwing undoes all of it. Locks
+     * in checkout's order: products, then the customer, then the wallet.
+     */
+    protected function reclaimAfterRejection(Order $order): void
+    {
+        $refuse = fn (string $why) => throw new CheckoutException(
+            'Order '.$order->order_number.' was not made live: '.$why
+        );
+
+        if ($order->stock_restored) {
+            $short = self::stockShortfalls($order, ...self::stockFor($order->items()->get(), lock: true));
+            if ($short !== []) {
+                $refuse(implode('; ', $short).'. If you do have it, correct the stock on the product page and try again.');
+            }
+        }
+
+        // forgetCustomerOfRejectedHold() may have removed the row.
+        $customer = $order->customer()->first();
+        if (! $customer && filled($order->customer_phone)) {
+            $customer = Customer::firstOrCreate(
+                ['phone' => $order->customer_phone],
+                ['name' => $order->customer_name, 'email' => $order->customer_email],
+            );
+            $order->update(['customer_id' => $customer->id]);
+            $order->unsetRelation('customer');
+        }
+
+        if (($missing = app(LoyaltyService::class)->respendForOrder($order)) !== null) {
+            $refuse('it was part-paid with points, and the customer is now '.$missing.' points short.');
+        }
+
+        if (($missing = app(WalletService::class)->respendForOrder($order)) !== null) {
+            $refuse('it was part-paid with '.money($order->wallet_amount).' of wallet credit, and the wallet is now '
+                .money($missing).' short. Add it under Customers → Wallets and try again.');
+        }
+    }
+
+    /**
+     * The products and variants behind some order lines, keyed by id.
+     *
+     * @return array{0: Collection, 1: Collection}
+     */
+    public static function stockFor(Collection $items, bool $lock = false): array
+    {
+        $load = fn ($query, string $column) => $query
+            ->whereIn('id', $items->pluck($column)->filter()->unique())->orderBy('id')
+            ->when($lock, fn ($q) => $q->lockForUpdate())->get()->keyBy('id');
+
+        return [$load(Product::with('category'), 'product_id'), $load(ProductVariant::query(), 'variant_id')];
+    }
+
+    /**
+     * Why an order's pieces cannot be taken off the shelf again, in words; an
+     * empty list when they can. Checkout's own rules (PlaceOrder::validateLines):
+     * a pre-order sells past zero, a variant has its own count, and an uncounted
+     * product goes by its "sold out" switch. A product since deleted has no
+     * stock left to check.
+     *
+     * @return list<string>
+     */
+    public static function stockShortfalls(Order $order, Collection $products, Collection $variants): array
+    {
+        $short = [];
+
+        foreach ($order->items->groupBy(fn ($i) => $i->product_id.':'.$i->variant_id) as $lines) {
+            $item = $lines->first();
+            $product = $products->get($item->product_id);
+            $variant = $variants->get($item->variant_id);
+            $need = (int) $lines->sum('quantity');
+
+            if (! $product || $product->isPreorder()) {
+                continue;
+            }
+
+            $left = match (true) {
+                ! $product->manage_stock && ! $product->in_stock => 0,
+                $variant !== null => (int) $variant->stock_quantity,
+                (bool) $product->manage_stock => (int) $product->stock_quantity,
+                default => $need,
+            };
+
+            if ($left < $need) {
+                $short[] = $left <= 0
+                    ? '"'.$item->name.'" is sold out now'
+                    : 'only '.$left.' of "'.$item->name.'" left, and the order needs '.$need;
+            }
+        }
+
+        return $short;
     }
 
     /** handle()'s work, on a freshly locked order. */

@@ -316,8 +316,13 @@ class LoyaltyService
             return null;
         }
 
+        // An order brought back after a rejection has had its points returned
+        // once already; award() would take this second return for a repeat.
+        $again = PointTransaction::where('type', 'redeem_again')
+            ->where('reference_type', $order->getMorphClass())->where('reference_id', $order->getKey())->exists();
+
         $tx = $this->award(
-            $order->customer, $spent, 'refund_redeem',
+            $order->customer, $spent, $again ? 'refund_redeem_again' : 'refund_redeem',
             'Order '.$order->order_number.' cancelled — points returned', $order,
         );
 
@@ -327,6 +332,38 @@ class LoyaltyService
         }
 
         return $tx;
+    }
+
+    /**
+     * Spend an order's points again when a rejected order is brought back
+     * (TransitionOrderStatus::restoreRejected): exactly what
+     * refundRedemptionForOrder() returned, read off the ledger because the
+     * refund zeroes points_redeemed.
+     *
+     * @return int|null How many points the customer is short, or null when all is well.
+     */
+    public function respendForOrder(\App\Models\Order $order): ?int
+    {
+        return DB::transaction(function () use ($order) {
+            $returned = (int) PointTransaction::where('customer_id', $order->customer_id)->where('type', 'refund_redeem')
+                ->where('reference_type', $order->getMorphClass())->where('reference_id', $order->getKey())->sum('points');
+            if ($returned <= 0 || (int) $order->points_redeemed > 0) {
+                return null;
+            }
+
+            $customer = Customer::whereKey($order->customer_id)->lockForUpdate()->first();
+            if (($balance = (int) $customer?->points) < $returned) {
+                return $returned - max(0, $balance);
+            }
+
+            $this->award($customer, -$returned, 'redeem_again', 'Redeemed on order '.$order->order_number.' (made live again)', $order);
+            // The return counted towards lifetime points, as award() does
+            // with every credit; undone with it, or the member tier would keep them.
+            $customer->decrement('points_lifetime', min($returned, (int) $customer->points_lifetime));
+            $order->update(['points_redeemed' => $returned]);
+
+            return null;
+        });
     }
 
     // ── Weekly milestones ─────────────────────────────────────────────────────

@@ -155,6 +155,7 @@ Route::middleware('admin')->group(function () {
     Route::post('orders/held/settings', [\App\Http\Controllers\Admin\HeldOrderController::class, 'settings'])->name('orders.held.settings');
     Route::post('orders/held/{held}/approve', [\App\Http\Controllers\Admin\HeldOrderController::class, 'approve'])->name('orders.held.approve');
     Route::post('orders/held/{held}/reject', [\App\Http\Controllers\Admin\HeldOrderController::class, 'reject'])->name('orders.held.reject');
+    Route::post('orders/held/{held}/restore', [\App\Http\Controllers\Admin\HeldOrderController::class, 'restore'])->name('orders.held.restore');
     Route::get('orders/labels', [OrderController::class, 'labels'])->name('orders.labels');
     // Thank-you cards (parcel inserts) + their message templates
     Route::get('orders/cards', [OrderController::class, 'cards'])->name('orders.cards');

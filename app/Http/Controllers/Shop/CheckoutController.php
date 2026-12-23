@@ -449,7 +449,11 @@ class CheckoutController extends Controller
             // Null while the order is held for approval, and for good if it is
             // rejected (owner, 2026-12-14: "don't let Meta count them as
             // order"). An approved one is reported by the server alone.
-            'purchase' => $order->is_held ? null : [
+            //
+            // held_at, not is_held: a page reopened after a late approval, or
+            // after a rejected order was brought back, fired it from the
+            // browser too, and Meta only pairs the two within 48 hours.
+            'purchase' => $order->held_at ? null : [
                 'value' => (float) $order->total,
                 'contentIds' => $order->items->map(fn ($i) => $i->variant_id
                     ? "prod-{$i->product_id}-var-{$i->variant_id}"
