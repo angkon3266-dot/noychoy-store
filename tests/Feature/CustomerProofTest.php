@@ -76,11 +76,26 @@ class CustomerProofTest extends TestCase
         $this->order($c[2], 'Sector 7, Uttara');
         $this->order($c[3], 'Kandirpar, Cumilla', false);
         $this->order($c[4], 'Road 11, Banani', true, 'cancelled');
+        $this->order($c[5], 'Road 11, Banani');
+        $this->order($c[6], 'Middle Badda');
+        $this->order($c[7], 'DOHS Baridhara');
+        $this->order($c[8], 'Block A, Aftabnagar');
 
+        $this->order($c[9], 'Shekhertek, Mohammadpur');
+        $this->order($c[10], 'House 4, Road 2');             // Dhaka, area not named
+
+        $zones = CustomerProof::build()['zones'];
+
+        // 6, 1, 2 and 1 of 10 buyers.
         $this->assertSame([
-            ['label' => 'Gulshan & Bashundhara', 'pct' => 50, 'premium' => true],
-            ['label' => 'Uttara', 'pct' => 25, 'premium' => true],
-            ['label' => 'Outside Dhaka', 'pct' => 25, 'premium' => false],
-        ], CustomerProof::build()['zones']);
+            ['label' => 'Gulshan & Banani area', 'pct' => 60, 'premium' => true],
+            ['label' => 'Uttara', 'pct' => 10, 'premium' => true],
+            ['label' => 'Other Dhaka areas', 'pct' => 20, 'premium' => false],
+            ['label' => 'Outside Dhaka', 'pct' => 10, 'premium' => false],
+        ], $zones);
+
+        // Thirds and the like still come to 100: 11 buyers now.
+        $this->order($c[11], 'Road 27, Dhanmondi');
+        $this->assertSame(100, array_sum(array_column(CustomerProof::build()['zones'], 'pct')));
     }
 }

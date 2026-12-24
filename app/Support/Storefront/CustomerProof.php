@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Cache;
  */
 class CustomerProof
 {
-    public const CACHE_KEY = 'storefront:customer-proof';
+    public const CACHE_KEY = 'storefront:customer-proof:2';
 
     /** The day the old site's customers were imported: names and numbers only. */
     public const OLD_SITE_IMPORT = '2026-07-28';
@@ -33,10 +33,13 @@ class CustomerProof
     /** Fewer buyers than this and a percentage says nothing. */
     public const MIN_BUYERS = 50;
 
-    /** In the order shown. Label => [BdPlaces areas, a premium area]. */
+    /**
+     * In the order shown. Label => [BdPlaces areas, a premium area]. Gulshan and
+     * Banani are one bar with the neighbourhoods around them (owner,
+     * 2026-12-24), so the label says "area".
+     */
     public const ZONES = [
-        'Gulshan & Bashundhara' => [['Gulshan', 'Bashundhara'], true],
-        'Banani' => [['Banani'], true],
+        'Gulshan & Banani area' => [['Gulshan', 'Banani', 'Bashundhara', 'Badda', 'Baridhara', 'Mohakhali', 'Aftabnagar'], true],
         'Uttara' => [['Uttara'], true],
         'Dhanmondi' => [['Dhanmondi'], true],
         'Mirpur' => [['Mirpur'], false],
@@ -81,19 +84,51 @@ class CustomerProof
             ->map(fn ($o) => BdPlaces::locate(
                 trim("{$o->shipping_address} {$o->area} {$o->city} {$o->district}"),
                 $o->is_inside_dhaka,
-            ));
+            ))
+            ->where('region', '!=', 'unknown');
 
         if ($places->isEmpty()) {
             return [];
         }
 
-        $pct = fn (int $n) => (int) round($n / $places->count() * 100);
-        $zones = [];
-        foreach (self::ZONES as $label => [$areas, $premium]) {
-            $zones[] = ['label' => $label, 'pct' => $pct($places->whereIn('place', $areas)->count()), 'premium' => $premium];
+        $counts = [];
+        foreach (self::ZONES as $label => [$areas]) {
+            $counts[$label] = $places->whereIn('place', $areas)->count();
         }
-        $zones[] = ['label' => 'Outside Dhaka', 'pct' => $pct($places->where('region', 'outside')->count()), 'premium' => false];
+        $outside = $places->where('region', 'outside')->count();
+        // Everyone else in the city, including a Dhaka address that names no
+        // area, so the list covers every buyer.
+        $counts['Other Dhaka areas'] = $places->count() - $outside - array_sum($counts);
+        $counts['Outside Dhaka'] = $outside;
 
-        return array_values(array_filter($zones, fn ($z) => $z['pct'] > 0));
+        $zones = [];
+        foreach (self::percentages($counts) as $label => $pct) {
+            if ($pct > 0) {
+                $zones[] = ['label' => $label, 'pct' => $pct, 'premium' => self::ZONES[$label][1] ?? false];
+            }
+        }
+
+        return $zones;
+    }
+
+    /**
+     * Whole percentages that add up to exactly 100 (owner, 2026-12-24). Rounded
+     * one by one they can come to 99 or 101, so the points left after rounding
+     * down go to the largest remainders.
+     *
+     * @param  array<string,int>  $counts
+     * @return array<string,int>
+     */
+    protected static function percentages(array $counts): array
+    {
+        $total = array_sum($counts);
+        $pct = array_map(fn ($n) => intdiv($n * 100, $total), $counts);
+        $rest = array_map(fn ($n) => ($n * 100) % $total, $counts);
+        arsort($rest);
+        foreach (array_slice(array_keys($rest), 0, 100 - array_sum($pct)) as $label) {
+            $pct[$label]++;
+        }
+
+        return $pct;
     }
 }
