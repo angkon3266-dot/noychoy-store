@@ -630,10 +630,6 @@ class CheckoutController extends Controller
      */
     protected function trust(): array
     {
-        $reviews = \Illuminate\Support\Facades\Cache::remember('checkout.trust.reviews', 3600, fn () => [
-            'count' => \App\Models\Review::approved()->count(),
-            'avg' => round((float) \App\Models\Review::approved()->avg('rating'), 1),
-        ]);
         $span = fn ($a, $b) => (int) $a === (int) $b ? (string) (int) $a : ((int) $a).'–'.((int) $b);
         $wa = preg_replace('/\D/', '', (string) theme('whatsapp_number'));
 
@@ -645,11 +641,11 @@ class CheckoutController extends Controller
                 'outside' => DeliveryEstimate::for(false)?->label()
                     ?? $span(theme('delivery_days_min', 2), theme('delivery_days_max', 4)).' days',
             ],
-            'returnText' => (string) (Setting::get('checkout_return_text') ?: \App\Support\BuyPromise::returnDays().'-day easy return or exchange'),
+            'returnText' => (string) (Setting::get('checkout_return_text') ?: \App\Support\BuyPromise::returnLine()),
             'returnUrl' => route('page.refund'),
-            // Only once it says something: a handful of reviews, rated well.
-            'rating' => $reviews['count'] >= 5 && $reviews['avg'] >= 4
-                ? ['avg' => number_format($reviews['avg'], 1), 'count' => $reviews['count']] : null,
+            // Counted buyers, where the review score stood until 2026-12-24:
+            // most reviews are imported and tied to no order.
+            'customers' => \App\Support\Storefront\CustomerProof::forCheckout(),
             'whatsapp' => $wa !== '' ? 'https://wa.me/'.$wa.'?text='.rawurlencode('Hi! I have a question before placing my order.') : null,
         ];
     }

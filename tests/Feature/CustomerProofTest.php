@@ -1,0 +1,86 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Customer;
+use App\Models\Order;
+use App\Support\Storefront\CustomerProof;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** The checkout's "850+ customers, 21% came back, 18% in Gulshan" (owner, 2026-12-24). */
+class CustomerProofTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private int $n = 0;
+
+    private function customer(int $orders, ?string $createdAt = null): Customer
+    {
+        $c = Customer::create(['name' => 'Buyer', 'phone' => '017'.str_pad((string) ++$this->n, 8, '0', STR_PAD_LEFT), 'total_orders' => $orders]);
+        $c->forceFill(['created_at' => $createdAt ?? '2026-10-01 10:00:00'])->saveQuietly();
+
+        return $c;
+    }
+
+    private function order(Customer $c, string $address, bool $inside = true, string $status = 'delivered'): Order
+    {
+        return Order::create([
+            'order_number' => 'T'.(++$this->n), 'customer_id' => $c->id, 'customer_name' => 'Buyer', 'customer_phone' => $c->phone,
+            'shipping_address' => $address, 'is_inside_dhaka' => $inside,
+            'subtotal' => 500, 'shipping_cost' => 80, 'total' => 580, 'status' => $status,
+        ]);
+    }
+
+    public function test_says_nothing_until_there_are_enough_buyers(): void
+    {
+        for ($i = 0; $i < CustomerProof::MIN_BUYERS - 1; $i++) {
+            $this->customer(1);
+        }
+
+        $this->assertNull(CustomerProof::build());
+    }
+
+    public function test_old_site_customers_are_served_and_count_as_repeat_once_they_buy_here(): void
+    {
+        for ($i = 0; $i < 40; $i++) {
+            $this->customer(1);
+        }
+        for ($i = 0; $i < 10; $i++) {
+            $this->customer(2);
+        }
+        // From the old list: 10 have bought here since, 45 have not.
+        for ($i = 0; $i < 55; $i++) {
+            $this->customer($i < 10 ? 1 : 0, '2026-07-28 14:30:00');
+        }
+        // On file here, but every order was cancelled: not served.
+        for ($i = 0; $i < 60; $i++) {
+            $this->customer(0);
+        }
+
+        $proof = CustomerProof::build();
+
+        $this->assertSame(100, $proof['served']);            // 105, rounded down
+        $this->assertSame(33, $proof['repeat']);             // 20 of 60 buyers
+    }
+
+    public function test_zones_count_each_buyer_once_where_her_latest_order_went(): void
+    {
+        $c = [];
+        for ($i = 0; $i < 50; $i++) {
+            $c[] = $this->customer(1);
+        }
+        $this->order($c[0], 'House 1, Mirpur 10');
+        $this->order($c[0], 'Road 5, Gulshan 1');            // moved: Gulshan only
+        $this->order($c[1], 'Block C, Bashundhara R/A');
+        $this->order($c[2], 'Sector 7, Uttara');
+        $this->order($c[3], 'Kandirpar, Cumilla', false);
+        $this->order($c[4], 'Road 11, Banani', true, 'cancelled');
+
+        $this->assertSame([
+            ['label' => 'Gulshan & Bashundhara', 'pct' => 50, 'premium' => true],
+            ['label' => 'Uttara', 'pct' => 25, 'premium' => true],
+            ['label' => 'Outside Dhaka', 'pct' => 25, 'premium' => false],
+        ], CustomerProof::build()['zones']);
+    }
+}

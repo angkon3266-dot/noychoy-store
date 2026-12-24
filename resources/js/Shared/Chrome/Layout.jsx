@@ -31,11 +31,13 @@ function Chrome({ children, minimalFooter }) {
     const { props, url } = usePage();
     const { toast } = useCart();
 
-    // Premium scroll-reveal, re-armed on every page navigation.
+    // Premium scroll-reveal, re-armed on every page navigation. Never on the
+    // checkout (2026-12-24): the form is there to be used, not faded in.
     useEffect(() => {
+        if (minimalFooter) return undefined;
         const raf = requestAnimationFrame(() => initReveal());
         return () => cancelAnimationFrame(raf);
-    }, [url]);
+    }, [url, minimalFooter]);
 
     // The Blade head renders the title on first load; SPA visits must keep it
     // in sync themselves.

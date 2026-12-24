@@ -434,6 +434,8 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                 </div>
             )}
 
+            <Reassurance trust={trust} />
+
             {/* One column, and the submit button sits four fields in: the
                 fastest path to a COD order is name, number, address, thana,
                 place order. Everything that is not needed to get there — the
@@ -851,52 +853,91 @@ function OrderGlance({ items, view, walletUse, ship, deliverySaved, payable }) {
     );
 }
 
-// Under Place order (owner, 2026-11-29): the answers to "is this safe?" at the
-// moment she decides — pay on delivery, when it arrives, the return promise,
-// what other buyers rated us, and a person to ask.
-function TrustStrip({ trust, inside }) {
-    if (!trust) {
-        return (
-            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-ink-700/70">
-                <Icon name="cash" className="w-4 h-4 shrink-0" />
-                <span>Cash on delivery — no advance payment, we call to confirm.</span>
-            </p>
-        );
-    }
-    const arrives = inside ? trust.arrives?.inside : trust.arrives?.outside;
+const bnNum = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
+
+// Above the form (owner, 2026-12-24). Most shoppers who left the checkout had
+// typed nothing and stayed under twenty seconds, so what settles the decision
+// (pay on delivery, the return promise, who else buys here) is said before the
+// first field rather than under the button. Kept short: the number box has to
+// stay on the first screen.
+function Reassurance({ trust }) {
+    const served = trust?.customers?.served;
     return (
-        <div className="mt-3 rounded-2xl border border-ink-900/10 bg-mist-50/60 px-4 py-3">
-            <ul className="grid gap-2 text-xs text-ink-800 sm:grid-cols-2">
+        <section lang="bn" className="mb-6 rounded-2xl border border-gold-300 bg-gold-50/60 px-4 py-3.5 text-ink-900">
+            <h2 className="font-sans text-base font-semibold leading-snug">নিশ্চিন্তে অর্ডার করুন, আমরা আছি আপনার পাশে</h2>
+            <ul className="mt-2 space-y-1.5 text-sm leading-snug">
                 <li className="flex items-start gap-2">
-                    <Icon name="cash" className="w-4 h-4 shrink-0 text-gold-700" />
-                    <span><strong className="font-semibold">Cash on delivery</strong> — no advance, pay when it arrives</span>
+                    <Icon name="cash" className="mt-0.5 w-4 h-4 shrink-0 text-gold-700" />
+                    <span>টাকা দেবেন হাতে পেয়ে, কোনো অগ্রিম নেই</span>
                 </li>
-                {arrives && (
+                {trust?.returnText && (
                     <li className="flex items-start gap-2">
-                        <Icon name="truck" className="w-4 h-4 shrink-0 text-gold-700" />
-                        <span><strong className="font-semibold">Arrives {arrives}</strong>{inside ? ' in Dhaka' : ' outside Dhaka'}</span>
+                        <Icon name="shieldCheck" className="mt-0.5 w-4 h-4 shrink-0 text-gold-700" />
+                        <a href={trust.returnUrl} target="_blank" rel="noopener" className="underline decoration-ink-900/25 underline-offset-4 hover:decoration-ink-900">{trust.returnText}</a>
                     </li>
                 )}
-                <li className="flex items-start gap-2">
-                    <Icon name="shieldCheck" className="w-4 h-4 shrink-0 text-gold-700" />
-                    <a href={trust.returnUrl} target="_blank" rel="noopener" className="hover:underline">
-                        <strong className="font-semibold">{trust.returnText}</strong>
-                    </a>
-                </li>
-                {trust.rating && (
+                {served > 0 && (
                     <li className="flex items-start gap-2">
-                        <span className="w-4 shrink-0 text-center text-sm leading-4 text-gold-600" aria-hidden="true">★</span>
-                        <span><strong className="font-semibold">{trust.rating.avg} out of 5</strong> from {trust.rating.count.toLocaleString('en-US')} customer reviews</span>
+                        <Icon name="check" className="mt-0.5 w-4 h-4 shrink-0 text-gold-700" />
+                        <span>{bnNum(served)}+ কাস্টমার আমাদের থেকে কিনেছেন</span>
                     </li>
                 )}
             </ul>
+        </section>
+    );
+}
+
+// Under Place order: when it arrives, who already buys here and where they
+// live, and a person to ask.
+function TrustStrip({ trust, inside }) {
+    if (!trust) return null;
+    const arrives = inside ? trust.arrives?.inside : trust.arrives?.outside;
+    return (
+        <div className="mt-3 space-y-3">
+            {arrives && (
+                <p lang="bn" className="flex items-center justify-center gap-2 text-center text-sm text-ink-800">
+                    <Icon name="truck" className="w-4 h-4 shrink-0 text-gold-700" />
+                    <span>{inside ? 'ঢাকায়' : 'ঢাকার বাইরে'} পৌঁছাবে <strong className="font-semibold">{arrives}</strong></span>
+                </p>
+            )}
+            {trust.customers && <CustomerZones customers={trust.customers} />}
             {trust.whatsapp && (
-                <a href={trust.whatsapp} target="_blank" rel="noopener"
-                   className="mt-2.5 flex items-center justify-center gap-1.5 border-t border-ink-900/10 pt-2.5 text-xs font-medium text-success-700 hover:underline">
-                    <Icon name="chat" className="w-4 h-4 shrink-0" />Questions before you order? Chat with us on WhatsApp
+                <a href={trust.whatsapp} target="_blank" rel="noopener" lang="bn"
+                   className="flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium text-success-700 hover:underline">
+                    <Icon name="chat" className="w-4 h-4 shrink-0" />কোনো প্রশ্ন আছে? WhatsApp-এ লিখুন
                 </a>
             )}
         </div>
+    );
+}
+
+// Counted from real orders (Storefront\CustomerProof). The bars compare the
+// zones with each other, so the longest one fills the row; the figure beside
+// each is its true share of the buyers.
+function CustomerZones({ customers }) {
+    const { served, repeat, zones } = customers;
+    const top = Math.max(1, ...zones.map((z) => z.pct));
+    return (
+        <section aria-labelledby="co-customers" className="rounded-2xl border border-ink-900/10 bg-mist-50/60 px-4 py-4">
+            <h2 id="co-customers" lang="bn" className="font-sans text-base font-semibold leading-snug text-ink-900">{bnNum(served)}+ কাস্টমার আমাদের থেকে কিনেছেন</h2>
+            {repeat > 0 && <p lang="bn" className="mt-1 text-sm text-ink-800"><strong className="font-semibold">{bnNum(repeat)}%</strong> কাস্টমার আবার ফিরে এসে কিনেছেন</p>}
+            {zones.length > 0 && (
+                <>
+                    <ul className="mt-3 space-y-2 text-sm">
+                        {zones.map((z) => (
+                            <li key={z.label} className="grid grid-cols-[6.5rem_1fr_2.5rem] min-[380px]:grid-cols-[10rem_1fr_2.5rem] items-center gap-2.5">
+                                <span className={z.premium ? 'font-semibold text-ink-900' : 'text-ink-800'}>{z.label}</span>
+                                <span className="h-2 overflow-hidden rounded-full bg-ink-900/10" aria-hidden="true">
+                                    <span className={`block h-full rounded-full ${z.premium ? 'bg-gold-500' : 'bg-ink-900/35'}`} style={{ width: `${(z.pct / top) * 100}%` }} />
+                                </span>
+                                <span className="text-right tabular-nums text-ink-900">{z.pct}%</span>
+                            </li>
+                        ))}
+                    </ul>
+                    <p lang="bn" className="mt-3 text-xs text-ink-700/80">এই ওয়েবসাইটের অর্ডারের ঠিকানা থেকে হিসাব করা</p>
+                </>
+            )}
+        </section>
     );
 }
 
