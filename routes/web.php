@@ -331,6 +331,16 @@ Route::get('/wishlist', [\App\Http\Controllers\Shop\WishlistController::class, '
 Route::post('/wishlist/share', [\App\Http\Controllers\Shop\WishlistController::class, 'share'])->name('wishlist.share')->middleware('throttle:10,1');
 Route::get('/wishlist/{code}', [\App\Http\Controllers\Shop\WishlistController::class, 'shared'])->where('code', '[a-z0-9]{6,16}')->name('wishlist.shared');
 
+// The proof of ownership Bing asks for (App\Services\IndexNow). One address,
+// so any other .txt is still a 404.
+Route::get('/{key}.txt', fn (string $key) => $key === \App\Services\IndexNow::key()
+    ? response($key, 200, ['Content-Type' => 'text/plain; charset=UTF-8']) : abort(404))
+    ->where('key', '[a-f0-9]{32}')->withoutMiddleware('web')->name('indexnow.key');
+
+// Buying guides, written in Admin → Guides.
+Route::get('/guides', [\App\Http\Controllers\Shop\GuideController::class, 'index'])->name('guides');
+Route::get('/guides/{slug}', [\App\Http\Controllers\Shop\GuideController::class, 'show'])->name('guide.show');
+
 // Footer content pages (about / privacy / terms / refund) + contact.
 Route::get('/about', [PageController::class, 'legal'])->defaults('page', 'about')->name('page.about');
 Route::get('/privacy-policy', [PageController::class, 'legal'])->defaults('page', 'privacy')->name('page.privacy');

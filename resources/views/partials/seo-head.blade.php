@@ -15,6 +15,7 @@
       $seoBreadcrumbs   [['name' =>, 'url' =>], …]
       $seoItems         product cards to emit as an ItemList
       $seoListName      name for that ItemList
+      $seoArticle       Schema::article() node, buying guides only
 --}}
 @php
     use App\Support\Seo\Meta;
@@ -69,6 +70,9 @@
     $graph = [Schema::organization(), Schema::website()];
     if ($isProductPage) {
         $graph[] = Schema::product($product);
+    }
+    if (! empty($seoArticle)) {
+        $graph[] = $seoArticle;
     }
     if (! empty($seoBreadcrumbs)) {
         $graph[] = Schema::breadcrumbs($seoBreadcrumbs);

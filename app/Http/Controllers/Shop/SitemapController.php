@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Shop;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Collection;
+use App\Models\Guide;
 use App\Models\Product;
+use App\Services\CollectionService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -28,7 +31,7 @@ class SitemapController extends Controller
         // ignored, so turning it off left the sitemap happily serving.
         abort_unless(config('seo.sitemap_enabled', true), 404);
 
-        $xml = Cache::remember('sitemap.xml.v3', 3600, function () {
+        $xml = Cache::remember('sitemap.xml.v4', 3600, function () {
             $urls = [];
 
             $add = function (
@@ -43,7 +46,10 @@ class SitemapController extends Controller
 
             // Core pages. The homepage's lastmod is the newest published
             // product — the honest answer to "has anything changed here?".
-            $add(route('home'), Product::published()->max('updated_at'), 'daily', '1.0');
+            // max() hands back the database's own text, which is not a date the
+            // sitemap format accepts, hence the parse.
+            $newest = Product::published()->max('updated_at');
+            $add(route('home'), $newest ? Carbon::parse($newest)->toAtomString() : null, 'daily', '1.0');
             $add(route('shop'), null, 'daily', '0.9');
             $add(route('best-sellers'), null, 'daily', '0.8');
             $add(route('discover'), null, 'weekly', '0.6');
@@ -53,11 +59,20 @@ class SitemapController extends Controller
             $add(route('page.terms'), null, 'yearly', '0.2');
             $add(route('page.refund'), null, 'yearly', '0.2');
 
-            Category::active()->get(['slug', 'updated_at'])->each(function ($c) use ($add) {
+            // An empty category or collection is a page about nothing, and says
+            // noindex itself (CatalogController); it returns when it is stocked.
+            Category::active()->get(['id', 'slug', 'updated_at'])->each(function ($c) use ($add) {
+                if (! $c->shopQuery()->exists()) {
+                    return;
+                }
                 $add(route('category.show', $c->slug), $c->updated_at?->toAtomString(), 'weekly', '0.7');
             });
 
-            Collection::active()->get(['slug', 'updated_at'])->each(function ($c) use ($add) {
+            $collections = app(CollectionService::class);
+            Collection::active()->get()->each(function ($c) use ($add, $collections) {
+                if (! $collections->query($c)->exists()) {
+                    return;
+                }
                 $add(route('collection.show', $c->slug), $c->updated_at?->toAtomString(), 'weekly', '0.7');
             });
 
@@ -75,6 +90,12 @@ class SitemapController extends Controller
                         ])->all(),
                     );
                 });
+
+            if (\App\Support\GuideLinks::any()) {
+                $guides = Guide::published()->inOrder()->get(['slug', 'updated_at']);
+                $add(route('guides'), $guides->max('updated_at')?->toAtomString(), 'monthly', '0.6');
+                $guides->each(fn ($g) => $add(route('guide.show', $g->slug), $g->updated_at?->toAtomString(), 'monthly', '0.7'));
+            }
 
             // Marketing landing pages: real, indexable URLs that nothing else
             // in the sitemap pointed at, so they were invisible to search.

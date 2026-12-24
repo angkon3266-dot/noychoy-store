@@ -53,7 +53,9 @@ function Chrome({ children, minimalFooter }) {
         const title = props.seoTitle || props.pageTitle;
         if (!title || !store) return;
 
-        document.title = title.toLowerCase().includes(store.toLowerCase())
+        // Named with or without its ".com", as Meta::title() on the server.
+        const brand = store.replace(/\.[a-z]{2,6}(\.[a-z]{2})?$/i, '');
+        document.title = title.toLowerCase().includes(brand.toLowerCase())
             ? title
             : `${title} | ${store}`;
     }, [props.seoTitle, props.pageTitle, props.chrome?.storeName]);

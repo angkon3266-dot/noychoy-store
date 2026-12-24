@@ -125,3 +125,7 @@ Schedule::command('recordings:prune')->hourlyAt(25)->name('recordings-prune')->w
 // delivered, partially delivered or cancelled parcel moves its order even when
 // the courier's webhook for it never arrived (most never do).
 Schedule::command('steadfast:sync')->hourly()->name('steadfast-sync')->withoutOverlapping(120);
+
+// Daily: tell Bing which pages are new or changed (IndexNow; Google reads the
+// sitemap instead). A no-op while the shop is hidden from search engines.
+Schedule::command('seo:indexnow')->dailyAt('05:20')->name('seo-indexnow')->withoutOverlapping(120);

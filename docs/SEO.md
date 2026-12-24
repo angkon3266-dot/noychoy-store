@@ -127,39 +127,35 @@ Adds `image:image` for every product photo (Google Images cannot rank an image
 it never crawls, and these were only reachable through a React gallery),
 landing pages, and a real `lastmod` on the homepage.
 
+### Guides, duplicates, Bing (25 Dec 2026)
+
+- **Buying guides** at `/guides` (Admin → Buying guides): Article data, the full
+  text without JavaScript, links to and from the matching category.
+  `[price-table]` and `[ring-sizes]` in the text are filled from live data.
+- **`/index.php/...`** used to serve a second copy of every page; it now
+  redirects (`DropIndexPhp`). The two JSON feeds carry `X-Robots-Tag: noindex`.
+- **About, Contact, Discover and the policies** have their own descriptions
+  (`config/seo.php` → `page_descriptions`); they shared the homepage's.
+- **IndexNow**: `seo:indexnow` tells Bing daily which sitemap pages changed
+  (`--dry-run` lists them). Google does not take part.
+
 ---
 
 ## 3. What only you can do
 
 Ordered by impact. Nothing here needs a developer.
 
-### 3.1 Unblock the AI crawlers — Cloudflare, 2 minutes
+### 3.1 AI crawlers — Cloudflare, optional
 
-Cloudflare is injecting a **managed `robots.txt`** ahead of the app's, and it
-currently blocks `GPTBot`, `ClaudeBot`, `Google-Extended`, `Bytespider`,
-`Amazonbot`, `CCBot`, `meta-externalagent` and `Applebot-Extended` from the
-whole site:
+Corrected 25 Dec 2026 (this section used to say the shop was invisible to AI).
+Checked live: Googlebot, bingbot, `OAI-SearchBot`, `ChatGPT-User`,
+`PerplexityBot` and `Claude-SearchBot` all get the page. Those are the ones
+that put a shop into an AI answer. What Cloudflare blocks is `GPTBot`,
+`ClaudeBot` and `Google-Extended`, which gather training text.
 
-```
-User-agent: GPTBot
-Disallow: /
-```
-
-That is Cloudflare's default, not a decision anyone here made. It means
-ChatGPT, Claude, Perplexity and Meta AI cannot read the shop — and "where can I
-buy affordable jewellery in Dhaka with cash on delivery" is exactly the kind of
-question those tools now answer with a shortlist. Note the shop is not paid for
-being in that shortlist, which is the point.
-
-Cloudflare dashboard → the `noychoy.com` zone → **AI Crawl Control** (or
-Settings → Managed robots.txt) → turn the AI-crawler block **off**, or allow
-the ones you want. `Google-Extended` in particular affects AI Overviews, which
-sit above the normal results.
-
-Trade-off, stated plainly: allowing them means the shop's copy can be used for
-model training and grounding. For a store that wants to be recommended, that is
-the deal. If you would rather not, allow `Google-Extended`, `GPTBot` and
-`ClaudeBot` (retrieval/answering) and keep `CCBot` and `Bytespider` blocked.
+Blocking `Google-Extended` does **not** affect Google Search or AI Overviews;
+those come from the ordinary Googlebot. Allowing the training bots is a choice
+about how the shop's words are used, not a ranking fix.
 
 ### 3.2 Search Console and Bing — 20 minutes, do this first
 
@@ -176,24 +172,16 @@ Neither is set up, which means nobody here can see a single real query.
 
 Then leave them alone for three weeks. Indexing is not fast.
 
-### 3.3 Fix the category taxonomy — highest-value content work
+### 3.3 Category pages — written 25 Dec 2026
 
-The live sitemap shows the catalogue competing with itself:
+Every stocked category has a description, an SEO title and an SEO description
+(migration `2026_12_25_100100`, empty boxes only). Edit them in Admin →
+Categories. The "SEO title" and "SEO description" boxes were ignored on
+category and collection pages until that day; they now decide what Google shows.
 
-- `/category/bracelet` **and** `/category/bracelet-2`
-- `/category/women`, `/category/women-jewelry`, `/category/jewellery-for-her`
-- `/category/dummy` — a placeholder, currently in the sitemap and indexable
-
-Three near-identical pages for one intent is keyword cannibalisation: Google
-splits the signals between them and ranks none of them well. In Admin →
-Categories:
-
-- Delete `dummy`.
-- Merge the duplicates into one page each, and deactivate the losers
-  (deactivating removes them from the sitemap automatically).
-- Give every surviving category a **written description**. It is the only body
-  copy those pages have, it becomes the meta description, and it is where the
-  words a shopper actually searches for belong.
+Empty categories say `noindex` and leave the sitemap by themselves, and come
+back when a piece is added. Still worth doing: delete the ones that will never
+be stocked (`necklace-2`), and merge `pearl-edit` with `the-pearl-edit`.
 
 ### 3.4 Write for the query, not the product
 
@@ -241,17 +229,10 @@ you want the full bilingual build costed.
   visible difference between two listings. The loyalty points-for-reviews
   mechanism already exists; use it.
 
-### 3.6 Google Merchant Center — worth checking
+### 3.6 Google Merchant Center — not available
 
-Free product listings put the catalogue on the Shopping tab, Images and Lens at
-no cost. Bangladesh appears in Google's regional-availability list, but
-availability changes and beta conditions apply, so **verify inside your own
-Merchant Center account** before planning around it.
-
-The shop already generates a Meta catalogue feed at `/feed/meta.csv`. A Google
-feed is a close cousin of that controller — say the word and it is a small
-change, but it is only worth building once you have confirmed the account
-accepts Bangladesh.
+Checked 25 Dec 2026: Google's list of supported countries does not include
+Bangladesh, so free listings on the Shopping tab are not open to this shop.
 
 ### 3.7 Google Business Profile — probably not eligible
 

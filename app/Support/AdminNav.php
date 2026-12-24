@@ -59,6 +59,7 @@ class AdminNav
                 ['appearance', 'Appearance', 'M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42'],
                 ['menu', 'Menu', 'M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z'],
                 ['pages', 'Pages', 'M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z'],
+                ['guides.index', 'Buying guides', 'M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25'],
             ]],
             ['key' => 'purchasing', 'label' => 'Buying & costs', 'items' => [
                 ['purchase-orders.index', 'Purchase orders', 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'],
@@ -149,6 +150,7 @@ class AdminNav
         ['customers.outreach.templates', 'Message templates', 'Customers', 'whatsapp sms promotional promo message template campaign'],
         ['customers.occasions', 'Birthdays & anniversaries', 'Customers', 'occasion dates'],
         ['customers.import', 'Import customers', 'Customers', 'csv upload'],
+        ['guides.create', 'New buying guide', 'Online store', 'blog article seo guide write google'],
         ['messages', 'Contact messages', 'Customers', 'inbox contact form email'],
         ['offers.spin-report', 'Spin wheel report', 'Marketing', 'spin win prizes discount report'],
         ['ads.analysis', 'Meta ads analysis', 'Marketing', 'facebook ads analysis audience age gender region placement funnel creative fatigue hook roas cost per purchase cancellations campaign ad set date range'],

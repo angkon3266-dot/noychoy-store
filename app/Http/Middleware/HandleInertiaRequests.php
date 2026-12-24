@@ -205,6 +205,7 @@ class HandleInertiaRequests extends Middleware
                 'track' => route('track'),
                 'contact' => route('page.contact'),
                 'about' => route('page.about'),
+                'guides' => \App\Support\GuideLinks::any() ? route('guides') : null,
                 'privacy' => route('page.privacy'),
                 'terms' => route('page.terms'),
                 'refund' => route('page.refund'),

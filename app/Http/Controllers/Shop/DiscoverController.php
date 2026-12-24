@@ -28,6 +28,9 @@ class DiscoverController extends Controller
                 'url' => route('category.show', $c),
                 'image' => theme_asset($c->image),
             ])->values(),
-        ])->withViewData(['pageTitle' => 'Discover']);
+        ])->withViewData([
+            'pageTitle' => 'Discover',
+            'metaDescription' => \App\Support\Seo\Meta::pageDescription('discover'),
+        ]);
     }
 }

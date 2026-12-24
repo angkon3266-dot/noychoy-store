@@ -15,6 +15,7 @@ const INERTIA_PREFIXES = [
     '/login', '/register', '/password/',
     // The shareable wishlist (Nov 2026).
     '/wishlist', '/wishlist/',
+    '/guides', '/guides/',
 ];
 
 const HARD_NAV = ['/account/n/'];

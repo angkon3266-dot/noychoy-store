@@ -34,6 +34,7 @@ class PageController extends Controller
             'body' => page_content($page, 'body'),
         ])->withViewData([
             'pageTitle' => $title,
+            'metaDescription' => \App\Support\Seo\Meta::pageDescription($page),
             // The body is React-rendered, so without this the page reaches a
             // crawler as an empty div.
             'seoHeading' => $title,
@@ -77,6 +78,7 @@ class PageController extends Controller
             'contactUrl' => route('page.contact'),
         ])->withViewData([
             'pageTitle' => $title,
+            'metaDescription' => \App\Support\Seo\Meta::pageDescription('about'),
             // Without this the story reaches a crawler as an empty div — and
             // this is the page that answers "who are you?".
             'seoHeading' => $headline,
@@ -104,6 +106,7 @@ class PageController extends Controller
             'submitUrl' => route('page.contact.submit'),
         ])->withViewData([
             'pageTitle' => $title,
+            'metaDescription' => \App\Support\Seo\Meta::pageDescription('contact'),
             'seoHeading' => $title,
             'seoIntro' => page_content('contact', 'intro'),
         ]);

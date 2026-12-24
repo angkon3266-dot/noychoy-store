@@ -35,11 +35,13 @@
 
     // Top-level categories, cached — the crawlable spine of the site, present
     // on every page so no product is more than two hops from the homepage.
-    $seoNav = \Illuminate\Support\Facades\Cache::remember('seo.nav.categories', 3600, function () {
+    $seoNav = \Illuminate\Support\Facades\Cache::remember('seo.nav.categories.v2', 3600, function () {
+        // Not the empty ones: a link is a vote, and theirs are noindex pages.
         return \App\Models\Category::active()
             ->whereNull('parent_id')
             ->orderBy('position')
-            ->get(['name', 'slug'])
+            ->get(['id', 'name', 'slug'])
+            ->filter(fn ($c) => $c->shopQuery()->exists())->values()
             ->map(fn ($c) => ['name' => $c->name, 'url' => route('category.show', $c->slug)])
             ->all();
     });
@@ -101,9 +103,15 @@
         @endif
     @endif
 
+    {{-- A guide's whole text, admin-authored HTML: the tables and headings are
+         what a search engine quotes. --}}
+    @if(filled($seoHtml ?? null))
+        <div class="rich-text" style="margin:0 0 1.5rem">{!! $seoHtml !!}</div>
+    @endif
+
     @if(! empty($seoItems))
         <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.25rem;margin:1.75rem 0 .75rem">
-            {{ $isProductPage ? 'You may also like' : $heading }}
+            {{ $isProductPage ? 'You may also like' : (filled($seoHtml ?? null) ? 'Shop '.$seoListName : $heading) }}
         </h2>
         <ul style="list-style:none;padding:0;margin:0 0 1.5rem;display:grid;gap:.4rem">
             @foreach($seoItems as $item)
@@ -112,6 +120,15 @@
                     <a href="{{ $item['url'] }}" style="color:inherit">{{ $item['name'] ?? $item['url'] }}</a>
                     @if(! empty($item['price_text'])) — {{ $item['price_text'] }}@endif
                 </li>
+            @endforeach
+        </ul>
+    @endif
+
+    @if(! empty($seoGuides))
+        <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.1rem;margin:1.75rem 0 .5rem">Buying guides</h2>
+        <ul style="list-style:none;padding:0;margin:0 0 1.5rem;display:grid;gap:.4rem">
+            @foreach($seoGuides as $item)
+                <li><a href="{{ $item['url'] }}" style="color:inherit">{{ $item['title'] }}</a></li>
             @endforeach
         </ul>
     @endif
@@ -137,6 +154,7 @@
     <ul style="list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.35rem 1rem;font-size:.9rem">
         <li><a href="{{ route('shop') }}" style="color:inherit">All jewelry</a></li>
         <li><a href="{{ route('best-sellers') }}" style="color:inherit">Best sellers</a></li>
+        @if(\App\Support\GuideLinks::any())<li><a href="{{ route('guides') }}" style="color:inherit">Buying guides</a></li>@endif
         <li><a href="{{ route('page.about') }}" style="color:inherit">About us</a></li>
         <li><a href="{{ route('page.contact') }}" style="color:inherit">Contact</a></li>
         <li><a href="{{ route('page.refund') }}" style="color:inherit">Refund policy</a></li>

@@ -42,6 +42,17 @@ return [
     // description. Set SEO_TITLE_QUALIFIER in .env to bring a phrase back.
     'title_qualifier' => env('SEO_TITLE_QUALIFIER', ''),
 
+    // Descriptions of the fixed pages; :store becomes the shop's name. Kept
+    // general, so they stay true when the owner rewrites a page's text.
+    'page_descriptions' => [
+        'about' => 'Who :store is, how each piece of jewelry is chosen and checked, and what our cubic zirconia, moissanite and 925 silver really are.',
+        'contact' => 'Contact :store on WhatsApp, Messenger or email with a question about a piece, a ring size, or an order on its way to you in Bangladesh.',
+        'discover' => 'Browse :store by style and occasion: rings, earrings, necklaces, bracelets and gift ideas, with cash on delivery across Bangladesh.',
+        'privacy' => 'What personal information :store collects when you order, how it is used and shared, and how to ask us to change or delete it.',
+        'terms' => 'The terms for ordering from :store: prices in taka, cash on delivery, delivery times and product accuracy.',
+        'refund' => 'How returns, exchanges and refunds work at :store, what condition a piece must be in, and what to do if it arrives damaged or wrong.',
+    ],
+
     // ── Who the shop is (Organization / OnlineStore schema) ─────────────────
     'organization' => [
         // Street address is optional — a shop with no walk-in counter should

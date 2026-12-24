@@ -4,6 +4,7 @@ import Layout from '../Shared/Chrome/Layout';
 import ProductCard from '../Shared/ProductCard';
 import BuyPromise from '../Shared/BuyPromise';
 import Pagination from '../Shared/Pagination';
+import SmartLink from '../Shared/SmartLink';
 import Icon from '../Shared/Icons';
 import { Link } from '@inertiajs/react';
 
@@ -22,7 +23,7 @@ const PARTIAL = {
 // filter some category pages carry — App\Services\CollectionFilters).
 const FILTER_KEYS = ['attr', 'cf', 'tags', 'colors', 'price_range', 'price_min', 'price_max', 'in_stock', 'on_sale', 'category', 'collection'];
 
-export default function Catalog({ title, description = null, products, filters, sort, canFeature = false, searchQuery, noResults = null }) {
+export default function Catalog({ title, description = null, guides = [], products, filters, sort, canFeature = false, searchQuery, noResults = null }) {
     const { props, url } = usePage();
     const urls = props.chrome?.urls || {};
     const [showFilters, setShowFilters] = useState(false);
@@ -286,6 +287,17 @@ export default function Catalog({ title, description = null, products, filters, 
                     )}
                 </div>
             </div>
+
+            {guides.length > 0 && (
+                <section className="mt-14 border-t border-ink-900/[0.08] pt-8">
+                    <h2 className="font-serif text-2xl text-ink-900">Before you choose</h2>
+                    <ul className="mt-4 grid gap-x-10 gap-y-3 sm:grid-cols-2">
+                        {guides.map((g) => (
+                            <li key={g.url}><SmartLink href={g.url} className="text-[15px] underline underline-offset-4 hover:text-ink-900">{g.title}</SmartLink></li>
+                        ))}
+                    </ul>
+                </section>
+            )}
         </div>
     );
 }

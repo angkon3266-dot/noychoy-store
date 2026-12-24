@@ -546,6 +546,9 @@ Route::middleware('admin')->group(function () {
         Route::post('{section}/test', [SystemConfigController::class, 'test'])->name('test')->where('section', '[a-z-]+');
     });
 
+    // Buying guides (/guides)
+    Route::resource('guides', \App\Http\Controllers\Admin\GuideController::class)->except('show');
+
     // Content pages (footer legal pages) + contact-message inbox
     Route::get('pages', [PageController::class, 'edit'])->name('pages');
     Route::post('pages', [PageController::class, 'update'])->name('pages.update');

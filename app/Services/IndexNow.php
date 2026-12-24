@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Services;
+
+use App\Http\Controllers\Shop\SitemapController;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Tells Bing (and the engines that share its list: Yandex, Naver, Seznam) which
+ * pages are new or changed, instead of waiting for them to come and look.
+ * Google does not take part. https://www.indexnow.org/documentation
+ *
+ * Only addresses already in the public sitemap are sent, and nothing else.
+ */
+class IndexNow
+{
+    /** Kept in settings: when the last accepted list went out. */
+    public const SENT_AT = 'indexnow_sent_at';
+
+    /**
+     * The key that proves the list comes from this site, served at /{key}.txt.
+     * Public by design; made from APP_KEY one way, so there is nothing to set
+     * up and nothing to lose when the cache is cleared.
+     */
+    public static function key(): string
+    {
+        return substr(hash_hmac('sha256', 'indexnow', (string) config('app.key')), 0, 32);
+    }
+
+    /**
+     * The sitemap's pages changed since a moment (all of them without one).
+     *
+     * @return list<string>
+     */
+    public function urls(?Carbon $since = null): array
+    {
+        $xml = @simplexml_load_string(app(SitemapController::class)->index()->getContent());
+        if ($xml === false) {
+            return [];
+        }
+
+        $urls = [];
+        foreach ($xml->url as $entry) {
+            $changed = (string) $entry->lastmod;
+            if ($since && ($changed === '' || Carbon::parse($changed)->lte($since))) {
+                continue;
+            }
+            $urls[] = (string) $entry->loc;
+        }
+
+        return $urls;
+    }
+
+    /** @param  list<string>  $urls */
+    public function send(array $urls): Response
+    {
+        return Http::timeout(20)->asJson()->post('https://api.indexnow.org/indexnow', [
+            'host' => parse_url(url('/'), PHP_URL_HOST),
+            'key' => self::key(),
+            'keyLocation' => url('/'.self::key().'.txt'),
+            'urlList' => array_slice(array_values($urls), 0, 10000),
+        ]);
+    }
+}

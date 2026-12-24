@@ -111,7 +111,13 @@ class CollectionMenuTest extends TestCase
 
     public function test_collections_appear_in_the_sitemap(): void
     {
-        $this->collection();
+        $collection = $this->collection();
+        // An empty one is left out until it has a piece in it.
+        $this->assertStringNotContainsString('eid-gifts', $this->get('/sitemap.xml')->assertOk()->getContent());
+
+        $piece = \App\Models\Product::create(['name' => 'Ring', 'slug' => 'ring', 'sku' => 'r', 'price' => 500, 'status' => 'published', 'stock_quantity' => 3]);
+        $collection->products()->attach($piece->id);
+        \Illuminate\Support\Facades\Cache::flush();
 
         $this->get('/sitemap.xml')->assertOk()->assertSee(route('collection.show', 'eid-gifts'), false);
     }

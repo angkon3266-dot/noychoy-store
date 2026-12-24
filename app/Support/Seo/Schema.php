@@ -149,6 +149,31 @@ class Schema
         return $node;
     }
 
+    /**
+     * A buying guide. Written by the shop, so the author is the Organization;
+     * naming a person who did not write it would be invention.
+     *
+     * @return array<string,mixed>
+     */
+    public static function article(\App\Models\Guide $guide, ?string $image = null): array
+    {
+        $by = ['@id' => self::baseUrl().'/#organization'];
+
+        return array_filter([
+            '@type' => 'Article',
+            '@id' => $guide->url().'#article',
+            'headline' => $guide->title,
+            'description' => $guide->meta_description ?: $guide->summary,
+            'image' => $image,
+            'datePublished' => $guide->created_at?->toAtomString(),
+            'dateModified' => $guide->updated_at?->toAtomString(),
+            'inLanguage' => config('seo.html_lang', 'en-BD'),
+            'mainEntityOfPage' => $guide->url(),
+            'author' => $by,
+            'publisher' => $by,
+        ]);
+    }
+
     /** @return array<string,mixed> */
     public static function offer(Product $product): array
     {

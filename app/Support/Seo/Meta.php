@@ -63,8 +63,10 @@ class Meta
         }
 
         // An admin-written meta title that already names the brand should not
-        // have it bolted on a second time.
-        if (Str::contains(mb_strtolower($page), mb_strtolower($store))) {
+        // have it bolted on a second time — with or without the ".com" of a
+        // shop named after its address. Layout.jsx applies the same rule.
+        $brand = preg_replace('/\.[a-z]{2,6}(\.[a-z]{2})?$/i', '', $store);
+        if (Str::contains(mb_strtolower($page), mb_strtolower($brand))) {
             return $page;
         }
 
@@ -164,6 +166,17 @@ class Meta
         }
 
         return $name.' — '.$qualifier;
+    }
+
+    /**
+     * The description of a fixed page. Six of them used to share the
+     * homepage's, which tells a search engine nothing about any of them.
+     */
+    public static function pageDescription(string $page): ?string
+    {
+        $text = config('seo.page_descriptions.'.$page);
+
+        return blank($text) ? null : str_replace(':store', store_name(), $text);
     }
 
     /**

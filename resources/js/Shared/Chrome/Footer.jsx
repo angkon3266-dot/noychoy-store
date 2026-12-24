@@ -86,6 +86,7 @@ export default function Footer({ minimal = false }) {
                                 <li><a href={urls.contact} className={link}>Contact</a></li>
                                 <li><a href={urls.track} className={link}>Track order</a></li>
                                 <li><a href={urls.refund} className={link}>Refund policy</a></li>
+                                {urls.guides && <li><SmartLink href={urls.guides} className={link}>Buying guides</SmartLink></li>}
                                 <li><a href={urls.about} className={link}>About us</a></li>
                                 {footer.whatsapp && (
                                     <li>

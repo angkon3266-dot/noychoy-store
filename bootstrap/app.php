@@ -65,7 +65,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // First-party storefront traffic tracking (dashboard visitors + funnel),
         // then the Meta click id (?fbclid= → _fbc) so later events in the same
         // journey can still be attributed to the ad that started it.
-        $middleware->web(append: [
+        $middleware->web(prepend: [
+            // First of all, so a duplicate address is never counted as a visit.
+            \App\Http\Middleware\DropIndexPhp::class,
+        ], append: [
             // A shopper sees her own order even while it is held for approval;
             // the back office does not. First, so every later one agrees.
             \App\Http\Middleware\ShopperSeesHeldOrders::class,

@@ -13,18 +13,25 @@ use Illuminate\Http\JsonResponse;
  */
 class ChromeFeedController extends Controller
 {
+    /**
+     * Bing listed /recent-purchases, shoppers' first names and all, as a page
+     * (25 Dec 2026). A header, not robots.txt: a crawler kept out never learns
+     * the address is not to be listed.
+     */
+    private const NOT_A_PAGE = ['X-Robots-Tag' => 'noindex'];
+
     /** Pictures and a featured piece for the desktop mega-menu. */
     public function menuVisuals(): JsonResponse
     {
         // Private: a signed-in member's featured card carries their price.
         return response()->json(MenuVisuals::forMenu(site_menu()))
-            ->header('Cache-Control', 'private, max-age=60');
+            ->withHeaders(['Cache-Control' => 'private, max-age=60'] + self::NOT_A_PAGE);
     }
 
     /** Real orders from the past week, for the "just purchased" pop-up. */
     public function recentPurchases(): JsonResponse
     {
         return response()->json(['items' => RecentPurchases::list()])
-            ->header('Cache-Control', 'private, max-age=120');
+            ->withHeaders(['Cache-Control' => 'private, max-age=120'] + self::NOT_A_PAGE);
     }
 }

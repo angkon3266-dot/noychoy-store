@@ -64,6 +64,8 @@ class CatalogController extends Controller
         ?array $ownFilters = null,
         ?string $defaultSort = null,
         ?\Illuminate\Database\Eloquent\Model $showFirst = null,
+        // The category or collection whose SEO title and description apply.
+        ?\Illuminate\Database\Eloquent\Model $seo = null,
     ) {
         $description ??= $category?->description;
 
@@ -72,13 +74,16 @@ class CatalogController extends Controller
 
         // The search-facing title, shared with the React layout so an SPA
         // navigation writes the same <title> the server would have.
-        $resolvedSeoTitle = $seoTitle ?: \App\Support\Seo\Meta::catalogTitle($title);
+        // The page's own "SEO title" (Categories / Collections → edit) wins.
+        $resolvedSeoTitle = $seoTitle ?: ($seo?->meta_title ?: \App\Support\Seo\Meta::catalogTitle($title));
+        $guides = $category ? \App\Models\Guide::linksFor($category) : [];
 
         return \Inertia\Inertia::render('Catalog', [
             'pageTitle' => $title,
             'seoTitle' => $resolvedSeoTitle,
             'title' => $title,
             'description' => $description,
+            'guides' => $guides,
             'products' => [
                 'data' => $cards,
                 'links' => $products->linkCollection(),
@@ -100,8 +105,11 @@ class CatalogController extends Controller
             // query and "Rings" is the heading.
             'pageTitle' => $resolvedSeoTitle,
             'metaDescription' => \App\Support\Seo\Meta::catalogDescription(
-                $title, $description, $products->total(),
+                $title, $seo?->meta_description ?: $description, $products->total(),
             ),
+            // A category with nothing in it is not worth a search result.
+            'metaRobots' => $seo && $products->total() === 0 ? 'noindex, follow' : null,
+            'seoGuides' => $guides,
             // A category's own picture makes the best sharing card; the shop
             // and best-sellers grids fall back to the shop logo in the layout.
             'ogImage' => $category?->image
@@ -325,6 +333,7 @@ class CatalogController extends Controller
             ownFilters: $own->active($category) ? $own->resolve($category, $base, $request) : null,
             // Categories → edit → Show these first.
             showFirst: $category,
+            seo: $category,
         );
     }
 
@@ -354,6 +363,7 @@ class CatalogController extends Controller
             defaultSort: $collection->sort,
             // Collections → edit → Show these first.
             showFirst: $collection,
+            seo: $collection,
         );
     }
 
