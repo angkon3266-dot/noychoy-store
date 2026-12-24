@@ -29,12 +29,10 @@ final class BuyPromise
         ];
     }
 
-    /** The checkout's return line, in Bangla (owner, 2026-12-24). */
+    /** The checkout's return line (owner, 2026-12-24). */
     public static function returnLine(): string
     {
-        $days = strtr((string) self::returnDays(), ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯']);
-
-        return "পছন্দ না হলে {$days} দিনের মধ্যে সহজ রিটার্ন";
+        return "Don't love it? Easy return within ".self::returnDays().' days';
     }
 
     public static function returnDays(): int

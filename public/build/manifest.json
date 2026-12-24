@@ -629,7 +629,7 @@
     ]
   },
   "resources/css/app.css": {
-    "file": "assets/app-CMhCfE3W.css",
+    "file": "assets/app-CqRQk4S_.css",
     "name": "app",
     "names": [
       "app.css"
@@ -824,7 +824,7 @@
     ]
   },
   "resources/js/Pages/Checkout.jsx": {
-    "file": "assets/Checkout-BkT6kVwc.js",
+    "file": "assets/Checkout-BCI1RgO-.js",
     "name": "Checkout",
     "src": "resources/js/Pages/Checkout.jsx",
     "isDynamicEntry": true,
@@ -968,7 +968,7 @@
     "isEntry": true
   },
   "resources/js/inertia.jsx": {
-    "file": "assets/inertia-D5PaVDKX.js",
+    "file": "assets/inertia-DCnNNqNc.js",
     "name": "inertia",
     "src": "resources/js/inertia.jsx",
     "isEntry": true,
