@@ -16,38 +16,40 @@
 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
     {{-- On a phone the eight filters stacked full width filled the whole first
          screen before a single product showed, so below lg they fold behind
-         one button — open on arrival whenever a filter is already applied. --}}
+         one button — open on arrival whenever a filter is already applied.
+         From lg up they share one row, shrinking to fit (owner, 2026-12-24);
+         the buttons join that row once the screen is wide enough for both. --}}
     @php $filtering = collect(request()->only(['status', 'type', 'tag', 'category', 'custom', 'sort']))->filter()->isNotEmpty() || request('per_page', '20') !== '20'; @endphp
-    <form method="GET" data-list-filters data-no-lock class="flex flex-wrap gap-2" x-data="{ more: @js($filtering) }">
-        <input name="q" value="{{ request('q') }}" placeholder="Search products…" class="input py-2 w-48 max-lg:flex-1">
+    <form method="GET" data-list-filters data-no-lock class="flex flex-wrap gap-2 lg:w-full lg:flex-nowrap min-[1700px]:w-auto min-[1700px]:flex-1" x-data="{ more: @js($filtering) }">
+        <input name="q" value="{{ request('q') }}" placeholder="Search products…" class="input py-2 w-48 max-lg:flex-1 lg:w-auto lg:min-w-0 lg:flex-[1.4]">
         <button type="button" @click="more = !more" class="btn-outline lg:hidden" :aria-expanded="more.toString()">
             <span x-text="more ? 'Hide filters' : 'Filters'">Filters</span>
         </button>
         <div class="hidden w-full flex-wrap gap-2 lg:contents" :class="more && 'max-lg:flex'">
-        <select name="status" onchange="submitForm(this.form)" class="input py-2">
+        <select name="status" onchange="submitForm(this.form)" class="input py-2 lg:w-auto lg:min-w-0 lg:flex-1">
             <option value="">All status</option>
             <option value="published" @selected(request('status')=='published')>Published</option>
             <option value="draft" @selected(request('status')=='draft')>Draft</option>
         </select>
-        <select name="type" onchange="submitForm(this.form)" class="input py-2">
+        <select name="type" onchange="submitForm(this.form)" class="input py-2 lg:w-auto lg:min-w-0 lg:flex-1">
             <option value="">All types</option>
             <option value="simple" @selected(request('type')=='simple')>Simple</option>
             <option value="variable" @selected(request('type')=='variable')>Variable</option>
         </select>
-        <select name="tag" onchange="submitForm(this.form)" class="input py-2">
+        <select name="tag" onchange="submitForm(this.form)" class="input py-2 lg:w-auto lg:min-w-0 lg:flex-1">
             <option value="">All tags</option>
             @foreach($allTags as $tag)
                 <option value="{{ $tag }}" @selected(request('tag')==$tag)>{{ $tag }}</option>
             @endforeach
         </select>
-        <select name="category" onchange="submitForm(this.form)" class="input py-2" title="Filter by category">
+        <select name="category" onchange="submitForm(this.form)" class="input py-2 lg:w-auto lg:min-w-0 lg:flex-1" title="Filter by category">
             <option value="">All categories</option>
             @foreach($bulkCategories as $cat)
                 <option value="{{ $cat->id }}" @selected((string) request('category') === (string) $cat->id)>{{ $cat->name }}</option>
             @endforeach
         </select>
-        <input name="custom" value="{{ request('custom') }}" placeholder="Custom field value…" class="input py-2 w-40">
-        <select name="sort" onchange="submitForm(this.form)" class="input py-2" title="Sort products">
+        <input name="custom" value="{{ request('custom') }}" placeholder="Custom field value…" class="input py-2 w-40 lg:w-auto lg:min-w-0 lg:flex-1">
+        <select name="sort" onchange="submitForm(this.form)" class="input py-2 lg:w-auto lg:min-w-0 lg:flex-1" title="Sort products">
             <option value="">Newest first</option>
             <option value="serial" @selected(request('sort')=='serial')>Product ID (1 → N)</option>
             <option value="name" @selected(request('sort')=='name')>Name A–Z</option>
@@ -55,15 +57,15 @@
             <option value="price_desc" @selected(request('sort')=='price_desc')>Price: high to low</option>
             <option value="stock" @selected(request('sort')=='stock')>Stock: low first</option>
         </select>
-        <select name="per_page" onchange="submitForm(this.form)" class="input py-2" title="Products per page">
+        <select name="per_page" onchange="submitForm(this.form)" class="input py-2 lg:w-auto lg:min-w-0 lg:flex-1" title="Products per page">
             @foreach(['20','50','100','200','all'] as $pp)
                 <option value="{{ $pp }}" @selected((string) request('per_page', '20') === $pp)>{{ $pp === 'all' ? 'Show all' : $pp.' / page' }}</option>
             @endforeach
         </select>
-        <button class="btn-outline">Filter</button>
+        <button class="btn-outline shrink-0">Filter</button>
         </div>
     </form>
-    <div class="flex gap-2">
+    <div class="flex gap-2 lg:ml-auto">
         {{-- Carries the filters, so this exports the list actually on screen --}}
         <a href="{{ route('admin.products.export', request()->query()) }}" data-list-export class="btn-outline"
            title="Download these products as a CSV — opens in Excel">Export CSV</a>
