@@ -89,7 +89,7 @@ class CustomerProofTest extends TestCase
         // 6, 1, 2 and 1 of 10 buyers.
         $this->assertSame([
             ['label' => 'Gulshan & Banani area', 'pct' => 60, 'premium' => true],
-            ['label' => 'Uttara', 'pct' => 10, 'premium' => true],
+            ['label' => 'Uttara, Dhanmondi & Mirpur', 'pct' => 10, 'premium' => true],
             ['label' => 'Other Dhaka areas', 'pct' => 20, 'premium' => false],
             ['label' => 'Outside Dhaka', 'pct' => 10, 'premium' => false],
         ], $zones);

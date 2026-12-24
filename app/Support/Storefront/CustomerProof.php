@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Cache;
  */
 class CustomerProof
 {
-    public const CACHE_KEY = 'storefront:customer-proof:2';
+    public const CACHE_KEY = 'storefront:customer-proof:3';
 
     /** The day the old site's customers were imported: names and numbers only. */
     public const OLD_SITE_IMPORT = '2026-07-28';
@@ -40,9 +40,7 @@ class CustomerProof
      */
     public const ZONES = [
         'Gulshan & Banani area' => [['Gulshan', 'Banani', 'Bashundhara', 'Badda', 'Baridhara', 'Mohakhali', 'Aftabnagar'], true],
-        'Uttara' => [['Uttara'], true],
-        'Dhanmondi' => [['Dhanmondi'], true],
-        'Mirpur' => [['Mirpur'], false],
+        'Uttara, Dhanmondi & Mirpur' => [['Uttara', 'Dhanmondi', 'Mirpur'], true],
     ];
 
     /** @return array{served:int, repeat:int, zones:list<array{label:string, pct:int, premium:bool}>}|null */
