@@ -853,6 +853,8 @@ function OrderGlance({ items, view, walletUse, ship, deliverySaved, payable }) {
     );
 }
 
+const bnNum = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
+
 // Above the form (owner, 2026-12-24). Most shoppers who left the checkout had
 // typed nothing and stayed under twenty seconds, so what settles the decision
 // (pay on delivery, the return promise, who else buys here) is said before the
@@ -861,12 +863,12 @@ function OrderGlance({ items, view, walletUse, ship, deliverySaved, payable }) {
 function Reassurance({ trust }) {
     const served = trust?.customers?.served;
     return (
-        <section className="mb-6 rounded-2xl border border-gold-300 bg-gold-50/60 px-4 py-3.5 text-ink-900">
-            <h2 className="font-sans text-base font-semibold leading-snug">Order without hesitation. We’ve got you.</h2>
+        <section lang="bn" className="mb-6 rounded-2xl border border-gold-300 bg-gold-50/60 px-4 py-3.5 text-ink-900">
+            <h2 className="font-sans text-base font-semibold leading-snug">নিশ্চিন্তে অর্ডার করুন, আমরা আছি আপনার পাশে</h2>
             <ul className="mt-2 space-y-1.5 text-sm leading-snug">
                 <li className="flex items-start gap-2">
                     <Icon name="cash" className="mt-0.5 w-4 h-4 shrink-0 text-gold-700" />
-                    <span>Pay when it arrives, no advance</span>
+                    <span>টাকা দেবেন হাতে পেয়ে, কোনো অগ্রিম নেই</span>
                 </li>
                 {trust?.returnText && (
                     <li className="flex items-start gap-2">
@@ -877,7 +879,7 @@ function Reassurance({ trust }) {
                 {served > 0 && (
                     <li className="flex items-start gap-2">
                         <Icon name="check" className="mt-0.5 w-4 h-4 shrink-0 text-gold-700" />
-                        <span>{served.toLocaleString('en-US')}+ customers have bought from us</span>
+                        <span>{bnNum(served)}+ কাস্টমার আমাদের থেকে কিনেছেন</span>
                     </li>
                 )}
             </ul>
@@ -893,16 +895,16 @@ function TrustStrip({ trust, inside }) {
     return (
         <div className="mt-3 space-y-3">
             {arrives && (
-                <p className="flex items-center justify-center gap-2 text-center text-sm text-ink-800">
+                <p lang="bn" className="flex items-center justify-center gap-2 text-center text-sm text-ink-800">
                     <Icon name="truck" className="w-4 h-4 shrink-0 text-gold-700" />
-                    <span>Arrives <strong className="font-semibold">{arrives}</strong> {inside ? 'in Dhaka' : 'outside Dhaka'}</span>
+                    <span>{inside ? 'ঢাকায়' : 'ঢাকার বাইরে'} পৌঁছাবে <strong className="font-semibold">{arrives}</strong></span>
                 </p>
             )}
             {trust.customers && <CustomerZones customers={trust.customers} />}
             {trust.whatsapp && (
-                <a href={trust.whatsapp} target="_blank" rel="noopener"
+                <a href={trust.whatsapp} target="_blank" rel="noopener" lang="bn"
                    className="flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium text-success-700 hover:underline">
-                    <Icon name="chat" className="w-4 h-4 shrink-0" />Any questions? Chat with us on WhatsApp
+                    <Icon name="chat" className="w-4 h-4 shrink-0" />কোনো প্রশ্ন আছে? WhatsApp-এ লিখুন
                 </a>
             )}
         </div>
@@ -917,8 +919,8 @@ function CustomerZones({ customers }) {
     const top = Math.max(1, ...zones.map((z) => z.pct));
     return (
         <section aria-labelledby="co-customers" className="rounded-2xl border border-ink-900/10 bg-mist-50/60 px-4 py-4">
-            <h2 id="co-customers" className="font-sans text-base font-semibold leading-snug text-ink-900">{served.toLocaleString('en-US')}+ customers have bought from us</h2>
-            {repeat > 0 && <p className="mt-1 text-sm text-ink-800"><strong className="font-semibold">{repeat}%</strong> came back to buy again</p>}
+            <h2 id="co-customers" lang="bn" className="font-sans text-base font-semibold leading-snug text-ink-900">{bnNum(served)}+ কাস্টমার আমাদের থেকে কিনেছেন</h2>
+            {repeat > 0 && <p lang="bn" className="mt-1 text-sm text-ink-800"><strong className="font-semibold">{bnNum(repeat)}%</strong> কাস্টমার আবার ফিরে এসে কিনেছেন</p>}
             {zones.length > 0 && (
                 <>
                     <ul className="mt-3 space-y-2 text-sm">
@@ -932,7 +934,7 @@ function CustomerZones({ customers }) {
                             </li>
                         ))}
                     </ul>
-                    <p className="mt-3 text-xs text-ink-700/80">Based on delivery addresses of orders on this website</p>
+                    <p lang="bn" className="mt-3 text-xs text-ink-700/80">এই ওয়েবসাইটের অর্ডারের ঠিকানা থেকে হিসাব করা</p>
                 </>
             )}
         </section>
