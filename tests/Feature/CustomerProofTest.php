@@ -8,7 +8,7 @@ use App\Support\Storefront\CustomerProof;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** The checkout's "850+ customers, 21% came back, 18% in Gulshan" (owner, 2026-12-24). */
+/** The checkout's "1100+ customers, 21% came back, 18% in Gulshan" (owner, 2026-12-24). */
 class CustomerProofTest extends TestCase
 {
     use RefreshDatabase;
@@ -41,7 +41,7 @@ class CustomerProofTest extends TestCase
         $this->assertNull(CustomerProof::build());
     }
 
-    public function test_old_site_customers_are_served_and_count_as_repeat_once_they_buy_here(): void
+    public function test_served_grows_from_the_owners_total_and_old_customers_count_as_repeat(): void
     {
         for ($i = 0; $i < 40; $i++) {
             $this->customer(1);
@@ -60,8 +60,17 @@ class CustomerProofTest extends TestCase
 
         $proof = CustomerProof::build();
 
-        $this->assertSame(100, $proof['served']);            // 105, rounded down
+        $this->assertSame(1100, $proof['served']);           // the owner's total, old site included
         $this->assertSame(33, $proof['repeat']);             // 20 of 60 buyers
+
+        // New buyers add to it, in steps of fifty; a cancelled one does not.
+        for ($i = 0; $i < 49; $i++) {
+            $this->customer(1, '2027-01-05 10:00:00');
+        }
+        $this->customer(0, '2027-01-05 10:00:00');
+        $this->assertSame(1100, CustomerProof::build()['served']);
+        $this->customer(1, '2027-01-05 10:00:00');
+        $this->assertSame(1150, CustomerProof::build()['served']);
     }
 
     public function test_zones_count_each_buyer_once_where_her_latest_order_went(): void

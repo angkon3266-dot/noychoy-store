@@ -12,10 +12,12 @@ use Illuminate\Support\Facades\Cache;
  * Who already buys here, shown on the checkout (owner, 2026-12-24: shoppers
  * reach the checkout and leave without typing anything).
  *
- * Counted, never typed in. Every figure moves by itself as orders come in:
+ * Every figure moves by itself as orders come in:
  *
- * - served: buyers on this site plus the customer list brought over from the
- *   old one, rounded DOWN to the last fifty ("850+").
+ * - served: the owner's own total from the old site's records (SERVED_BASE)
+ *   plus everyone who first bought here after that day, rounded DOWN to the
+ *   last fifty ("1100+"). This database alone counts 856 on that day: only
+ *   part of the old customer list was ever imported.
  * - repeat: of the people who have bought on this site, the share who had
  *   bought from us before, here or on the old site.
  * - zones: where this site's buyers live, by the address of their latest
@@ -25,10 +27,16 @@ use Illuminate\Support\Facades\Cache;
  */
 class CustomerProof
 {
-    public const CACHE_KEY = 'storefront:customer-proof:3';
+    public const CACHE_KEY = 'storefront:customer-proof:4';
 
     /** The day the old site's customers were imported: names and numbers only. */
     public const OLD_SITE_IMPORT = '2026-07-28';
+
+    /** Customers served, old site included, as given by the owner on 24 Dec 2026. */
+    public const SERVED_BASE = 1100;
+
+    /** Midnight in Dhaka after that day, in UTC as the table stores it. */
+    public const SERVED_BASE_UNTIL = '2026-12-24 18:00:00';
 
     /** Fewer buyers than this and a percentage says nothing. */
     public const MIN_BUYERS = 50;
@@ -58,7 +66,8 @@ class CustomerProof
         }
 
         $old = fn (Builder $q) => $q->whereBetween('created_at', [self::OLD_SITE_IMPORT.' 00:00:00', self::OLD_SITE_IMPORT.' 23:59:59']);
-        $served = Customer::where(fn ($q) => $q->where('total_orders', '>', 0)->orWhere($old))->count();
+        $served = self::SERVED_BASE + Customer::where('total_orders', '>', 0)
+            ->where('created_at', '>=', self::SERVED_BASE_UNTIL)->count();
         $repeat = Customer::where('total_orders', '>', 0)
             ->where(fn ($q) => $q->where('total_orders', '>', 1)->orWhere($old))->count();
 
