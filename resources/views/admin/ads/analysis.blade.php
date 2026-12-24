@@ -533,12 +533,12 @@
     </div>
     @foreach(['age' => 'Age', 'gender' => 'Gender', 'placement' => 'Placement', 'region' => 'Region', 'device' => 'Device'] as $k => $col)
         <div x-show="cut === '{{ $k }}'" x-cloak>
-            @include('admin.ads._breakdown', ['bare' => true, 'col' => $col, 'rows' => $bd[$k], 'total' => $a['breakdown_totals'][$k] ?? null, 'sub' => $k === 'region' ? 'By Meta\'s division. Your own orders by district are further down.' : null])
+            @include('admin.ads._breakdown', ['bare' => true, 'col' => $col, 'rows' => $bd[$k], 'total' => $a['breakdown_totals'][$k] ?? null, 'unsplit' => in_array($k, $a['unsplit'], true), 'sub' => $k === 'region' ? 'By Meta\'s division. Your own orders by district are further down.' : null])
         </div>
     @endforeach
     <div x-show="cut === 'hour'" x-cloak>
         @php $hrs = $bd['hour']; @endphp
-        <p class="mt-2 text-[11px] text-ink-700/50">Bars: money spent in each hour (viewer's time). Dots: purchases Meta counted.</p>
+        <p class="mt-2 text-[11px] text-ink-700/50">Bars: money spent in each hour (Bangladesh time). Dots: purchases Meta counted.</p>
         @if($hrs)
             @php
                 $byH = collect($hrs)->keyBy('key');
@@ -555,7 +555,7 @@
             </svg>
             @php $cheap = collect($hrs)->filter(fn ($x) => $x['purchases'] >= 2)->sortBy('cost_per_purchase')->take(3); @endphp
             @if($cheap->isNotEmpty())<p class="mt-1 text-xs text-ink-700/70">Cheapest hours to sell: {{ $cheap->map(fn ($x) => $x['label'].' ('.money($x['cost_per_purchase']).')')->implode(', ') }}.</p>@endif
-            @include('admin.ads._breakdown', ['bare' => true, 'col' => 'Part of the day', 'rows' => $a['dayparts'], 'total' => $a['breakdown_totals']['hour'] ?? null, 'sub' => null])
+            @include('admin.ads._breakdown', ['bare' => true, 'col' => 'Part of the day', 'rows' => $a['dayparts'], 'total' => $a['breakdown_totals']['hour'] ?? null, 'unsplit' => in_array('hour', $a['unsplit'], true), 'sub' => null])
         @else
             <p class="mt-3 text-sm text-ink-700/60">{{ $hrs === null ? 'Meta didn\'t return the hourly split just now.' : 'Nothing spent in this period.' }}</p>
         @endif

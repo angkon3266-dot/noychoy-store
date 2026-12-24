@@ -115,9 +115,19 @@ class AdsAnalysisTest extends TestCase
                 ['age' => '55-64', 'gender' => 'female', 'spend' => '3000', 'impressions' => '15000', 'inline_link_clicks' => '100', 'actions' => $purchase(3), 'action_values' => $value(3)],
                 ['age' => '35-44', 'gender' => 'female', 'spend' => '1000', 'impressions' => '6000', 'inline_link_clicks' => '60', 'actions' => $purchase(4), 'action_values' => $value(4)],
             ],
+            ($q['breakdowns'] ?? '') === 'hourly_stats_aggregated_by_advertiser_time_zone' => [
+                ['hourly_stats_aggregated_by_advertiser_time_zone' => '21:00:00 - 21:59:59', 'spend' => '900', 'impressions' => '3000', 'inline_link_clicks' => '40', 'actions' => $purchase(6), 'action_values' => $value(6)],
+                ['hourly_stats_aggregated_by_advertiser_time_zone' => '03:00:00 - 03:59:59', 'spend' => '100', 'impressions' => '900', 'inline_link_clicks' => '4', 'actions' => [], 'action_values' => []],
+            ],
+            // As Meta really answers: the viewer's clock has no purchases, only an "unknown" hour of clicks.
             ($q['breakdowns'] ?? '') === 'hourly_stats_aggregated_by_audience_time_zone' => [
-                ['hourly_stats_aggregated_by_audience_time_zone' => '21:00:00 - 21:59:59', 'spend' => '900', 'impressions' => '3000', 'inline_link_clicks' => '40', 'actions' => $purchase(6), 'action_values' => $value(6)],
-                ['hourly_stats_aggregated_by_audience_time_zone' => '03:00:00 - 03:59:59', 'spend' => '100', 'impressions' => '900', 'inline_link_clicks' => '4', 'actions' => [], 'action_values' => []],
+                ['hourly_stats_aggregated_by_audience_time_zone' => '21:00:00 - 21:59:59', 'spend' => '1000', 'impressions' => '3900', 'inline_link_clicks' => '0'],
+                ['hourly_stats_aggregated_by_audience_time_zone' => 'unknown', 'spend' => '0', 'impressions' => '0', 'inline_link_clicks' => '44'],
+            ],
+            // Regions come with clicks but never with website purchases.
+            ($q['breakdowns'] ?? '') === 'region' => [
+                ['region' => 'Dhaka Division', 'spend' => '4000', 'impressions' => '20000', 'inline_link_clicks' => '200', 'actions' => [['action_type' => 'link_click', 'value' => '200']]],
+                ['region' => 'Sylhet Division', 'spend' => '1000', 'impressions' => '6000', 'inline_link_clicks' => '50', 'actions' => [['action_type' => 'link_click', 'value' => '50']]],
             ],
             ($q['breakdowns'] ?? '') === 'publisher_platform,platform_position' => [
                 ['publisher_platform' => 'facebook', 'platform_position' => 'feed', 'spend' => '3500', 'impressions' => '15000', 'inline_link_clicks' => '200', 'actions' => $purchase(16), 'action_values' => $value(16)],
@@ -438,6 +448,26 @@ class AdsAnalysisTest extends TestCase
             ->assertSee('Men 25-34: 15.65× return, ৳128 per purchase, ৳1,150 spent, ৳18,000 sales, 9 purchases')
             ->assertSee('Money vs sales')
             ->assertSee('Part of the day');
+    }
+
+    public function test_hours_carry_their_purchases_and_a_split_meta_leaves_out_is_not_shown_as_zero(): void
+    {
+        $a = app(AdsAnalysis::class)->report(DateRange::preset('7d'));
+
+        $evening = collect($a['breakdowns']['hour'])->firstWhere('key', '21');
+        $this->assertSame([6, 40], [$evening['purchases'], $evening['clicks']]);
+        $this->assertEquals(12000, $evening['value']);
+        $this->assertCount(2, $a['breakdowns']['hour']);
+
+        // Meta counted 16 purchases but gives none by region: unknown, not zero.
+        $this->assertSame(['region'], $a['unsplit']);
+        $html = $this->actingAs($this->admin())->get(route('admin.ads.analysis', ['period' => '7d']))->assertOk()
+            ->assertSee('(Bangladesh time)')->getContent();
+        $this->assertSame(1, substr_count($html, 'which of these its purchases came from'));
+        $region = strstr(strstr($html, 'which of these its purchases came from'), '</table>', true);
+        $this->assertStringContainsString('Sylhet', $region);
+        $this->assertStringNotContainsString('Too dear', $region);
+        $this->assertStringNotContainsString('Return', $region);
     }
 
     public function test_a_group_too_small_to_judge_is_not_coloured_and_unknown_people_are_named(): void

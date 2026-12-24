@@ -48,7 +48,10 @@ class AdsAnalysis
         'region' => 'region',
         'device' => 'device_platform',
         'placement' => 'publisher_platform,platform_position',
-        'hour' => 'hourly_stats_aggregated_by_audience_time_zone',
+        // The account's own clock (Asia/Dhaka). The viewer's-time version of
+        // this split never carries website purchases, and files every click
+        // under an "unknown" hour.
+        'hour' => 'hourly_stats_aggregated_by_advertiser_time_zone',
     ];
 
     public const LEVELS = ['campaign', 'adset', 'ad'];
@@ -90,7 +93,7 @@ class AdsAnalysis
         $picker = $this->ads->picker($range);
         $scope = $this->scope($picker, $level, $id);
 
-        $key = 'ads.an.'.(int) Cache::get('ads.an.gen', 0).'.'.$act.'.'.$range->cacheKey().($scope ? '.'.$scope['type'].$scope['id'] : '');
+        $key = 'ads.an.v2.'.(int) Cache::get('ads.an.gen', 0).'.'.$act.'.'.$range->cacheKey().($scope ? '.'.$scope['type'].$scope['id'] : '');
         $raw = Cache::get($key);
         if ($raw === null) {
             $raw = $this->read($act, $range, $scope);
@@ -288,6 +291,10 @@ class AdsAnalysis
             $breakdowns[$k] = isset($p['by_'.$k]) ? $this->breakdown($k, $p['by_'.$k], $share, $t) : null;
         }
 
+        // A cut with no purchases at all while the account has them is one Meta
+        // doesn't split purchases by (region): unknown, not zero.
+        $unsplit = array_keys(array_filter($breakdowns, fn ($rows) => $rows && ($now['purchases'] ?? 0) > 0 && array_sum(array_column($rows, 'purchases')) === 0));
+
         $ads = isset($p['ads']) ? $this->scoreboard($p['ads'], $out, $share, $t) : null;
         $daily = isset($p['daily']) ? $this->daily($p['daily'], $raw['daily_from'], $raw['daily_to'], $kept) : null;
         $compare = $this->compare($now, $before);
@@ -309,6 +316,7 @@ class AdsAnalysis
             'daily' => $daily,
             'weekdays' => $daily ? $this->weekdays($daily) : null,
             'breakdowns' => $breakdowns,
+            'unsplit' => $unsplit,
             'breakdown_totals' => array_map(fn ($rows) => $rows ? $this->groupTotal($rows, $share, $t) : null, $breakdowns),
             'dayparts' => $breakdowns['hour'] ? $this->dayparts($breakdowns['hour'], $share, $t) : null,
             'matrix' => $breakdowns['age_gender'] ? $this->matrix($breakdowns['age_gender'], $p['age_gender_before'] ?? null, $share, $prevShare, $t) : null,
@@ -609,7 +617,7 @@ class AdsAnalysis
         $out = [];
         foreach ($rows as $r) {
             $m = self::metrics($r);
-            if ($m['spend'] <= 0 && $m['impressions'] === 0) {
+            if (($m['spend'] <= 0 && $m['impressions'] === 0) || ($kind === 'hour' && self::rowKey($kind, $r) === '')) {
                 continue;
             }
             $out[] = ['label' => self::label($kind, $r), 'key' => self::rowKey($kind, $r)] + $m;
@@ -756,7 +764,7 @@ class AdsAnalysis
                 default => ucfirst(str_replace('_', ' ', (string) ($r['device_platform'] ?? 'Unknown'))),
             },
             'placement' => ucfirst((string) ($r['publisher_platform'] ?? '')).' · '.str_replace(['_', 'facebook ', 'instagram '], [' ', '', ''], (string) ($r['platform_position'] ?? '')),
-            'hour' => Carbon::createFromTime((int) substr((string) ($r['hourly_stats_aggregated_by_audience_time_zone'] ?? '0'), 0, 2))->format('g a'),
+            'hour' => Carbon::createFromTime((int) self::rowKey('hour', $r))->format('g a'),
             default => '?',
         };
     }
@@ -767,7 +775,7 @@ class AdsAnalysis
             'age' => (string) ($r['age'] ?? ''),
             'gender' => (string) ($r['gender'] ?? ''),
             'age_gender' => ($r['gender'] ?? '').'|'.($r['age'] ?? ''),
-            'hour' => (string) (int) substr((string) ($r['hourly_stats_aggregated_by_audience_time_zone'] ?? '0'), 0, 2),
+            'hour' => preg_match('/^\d{2}:/', (string) ($r[self::BREAKDOWNS['hour']] ?? '')) ? (string) (int) substr($r[self::BREAKDOWNS['hour']], 0, 2) : '',
             default => self::label($kind, $r),
         };
     }
