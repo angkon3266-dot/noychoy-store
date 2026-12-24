@@ -27,11 +27,11 @@ class AdminFormActionClobberTest extends TestCase
     /**
      * Forms allowed to carry such a field, and why.
      *
-     * resources/views/admin/products/index.blade.php submits through
-     * `this.$refs.bulk.submit()`. form.submit() fires no submit event, so the
-     * ajax layer never sees it and the browser uses the real action attribute.
-     * It is safe today, and listed here so that changing it to requestSubmit()
-     * has to come past this test.
+     * resources/views/admin/products/index.blade.php never submits its bulk
+     * form through the ajax layer: admin-product-list.js posts it itself and
+     * reads the address with getAttribute('action'), and the purchase-order
+     * action uses form.submit(), which fires no submit event. Listed here so
+     * that changing it to requestSubmit() has to come past this test.
      */
     private const ALLOWED = ['admin/products/index.blade.php'];
 

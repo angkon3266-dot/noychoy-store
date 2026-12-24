@@ -18,7 +18,7 @@
 const MAIN = 'main';
 const FLASH_ZONE = 'admin-flash';
 
-function toast(message, kind = 'success') {
+export function toast(message, kind = 'success', ms = 3200) {
     let el = document.getElementById('admin-toast');
 
     if (!el) {
@@ -38,7 +38,7 @@ function toast(message, kind = 'success') {
     });
 
     clearTimeout(el._timer);
-    el._timer = setTimeout(() => el.classList.add('opacity-0', 'translate-y-2'), 3200);
+    el._timer = setTimeout(() => el.classList.add('opacity-0', 'translate-y-2'), ms);
 }
 
 /**

@@ -2,13 +2,23 @@
 @section('title', 'Products')
 @section('heading', 'Products')
 
+{{-- A bulk action the server refuses says why, instead of looking saved. --}}
+@section('flash')
+    @if($errors->any())<div class="m-4 rounded-md bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">{{ $errors->first() }}</div>@endif
+@endsection
+
 @section('content')
+{{-- Nothing on this list reloads the page (owner, 2026-12-24): deleting,
+     duplicating, bulk actions, filters and page numbers all happen in place.
+     See resources/js/admin-product-list.js, which finds its way around by the
+     data-list-* and data-product-* attributes below. --}}
+<div x-data="productList({{ Js::from(route('admin.products.index')) }})" @submit="onSubmit($event)" @click="onClick($event)">
 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
     {{-- On a phone the eight filters stacked full width filled the whole first
          screen before a single product showed, so below lg they fold behind
          one button — open on arrival whenever a filter is already applied. --}}
     @php $filtering = collect(request()->only(['status', 'type', 'tag', 'category', 'custom', 'sort']))->filter()->isNotEmpty() || request('per_page', '20') !== '20'; @endphp
-    <form method="GET" class="flex flex-wrap gap-2" x-data="{ more: @js($filtering) }">
+    <form method="GET" data-list-filters data-no-lock class="flex flex-wrap gap-2" x-data="{ more: @js($filtering) }">
         <input name="q" value="{{ request('q') }}" placeholder="Search products…" class="input py-2 w-48 max-lg:flex-1">
         <button type="button" @click="more = !more" class="btn-outline lg:hidden" :aria-expanded="more.toString()">
             <span x-text="more ? 'Hide filters' : 'Filters'">Filters</span>
@@ -55,7 +65,7 @@
     </form>
     <div class="flex gap-2">
         {{-- Carries the filters, so this exports the list actually on screen --}}
-        <a href="{{ route('admin.products.export', request()->query()) }}" class="btn-outline"
+        <a href="{{ route('admin.products.export', request()->query()) }}" data-list-export class="btn-outline"
            title="Download these products as a CSV — opens in Excel">Export CSV</a>
         <a href="{{ route('admin.products.size-chart') }}" class="btn-outline" title="Your ring and bangle sizes, for &quot;Find my size&quot;">Size chart</a>
         <a href="{{ route('admin.products.import') }}" class="btn-outline">Import CSV</a>
@@ -63,26 +73,7 @@
     </div>
 </div>
 
-@php $pageIds = $products->pluck('id')->values(); @endphp
-<div x-data="{
-        sel: [],
-        catIds: [],
-        tagText: '',
-        allIds: {{ Js::from($pageIds) }},
-        toggleAll(e) { this.sel = e.target.checked ? [...this.allIds] : []; },
-        run(action) {
-            if (!this.sel.length) return;
-            if (action === 'delete' && !confirm('Delete ' + this.sel.length + ' product(s)? This cannot be undone.')) return;
-            if (action === 'category' && !this.catIds.length) { alert('Pick at least one category first.'); return; }
-            if (action === 'category' && !confirm('This will REPLACE the categories of ' + this.sel.length + ' product(s) with the ' + this.catIds.length + ' selected. Continue?')) return;
-            if (action === 'generate_serials' && !confirm('Renumber the ' + this.sel.length + ' selected product(s) as ID 1–' + this.sel.length + ', oldest first? Their current IDs will be replaced.')) return;
-            if (action.startsWith('tag_') && !this.tagText.trim()) { alert('Type a tag first, e.g. gift'); return; }
-            if (action === 'tag_replace' && !confirm('This will REPLACE every tag on ' + this.sel.length + ' product(s) with \u201C' + this.tagText.trim() + '\u201D. Continue?')) return;
-            if (action === 'tag_remove' && !confirm('Remove \u201C' + this.tagText.trim() + '\u201D from ' + this.sel.length + ' product(s)?')) return;
-            this.$refs.act.value = action;
-            this.$refs.bulk.submit();
-        }
-     }">
+<div>
 
     {{-- Bulk action bar --}}
     <div x-show="sel.length" x-cloak class="flex flex-wrap items-center gap-2 mb-3 rounded-lg bg-gold-50 border border-gold-200 px-4 py-2.5 text-sm">
@@ -140,7 +131,7 @@
         </label>
     @endif
     <div class="card overflow-x-auto">
-        <table class="w-full text-sm max-lg:block">
+        <table data-product-list class="w-full text-sm transition-opacity max-lg:block" :class="loading && 'opacity-50'">
             <thead class="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-700/60 max-lg:hidden">
                 <tr>
                     <th class="px-4 py-3 w-8"><input type="checkbox" @change="toggleAll($event)" :checked="sel.length && sel.length === allIds.length"></th>
@@ -153,7 +144,7 @@
                 </tr>
             </thead>
             @forelse($products as $product)
-            <tbody x-data="{ q: false }" class="border-b border-ink-100 max-lg:block">
+            <tbody x-data="{ q: false }" data-product-row="{{ $product->id }}" class="border-b border-ink-100 max-lg:block">
                 <tr class="hover:bg-ink-50 max-lg:grid max-lg:grid-cols-[auto_minmax(0,1fr)] max-lg:gap-x-3 max-lg:gap-y-2 max-lg:px-4 max-lg:py-3">
                     <td class="px-4 py-3 max-lg:p-0"><input type="checkbox" value="{{ $product->id }}" x-model.number="sel"></td>
                     <td class="px-4 py-3 max-lg:col-start-2 max-lg:p-0">
@@ -244,8 +235,8 @@
                     <td class="px-4 py-3 text-right whitespace-nowrap max-lg:col-start-2 max-lg:p-0 max-lg:text-left max-lg:whitespace-normal max-lg:leading-7">
                         <button type="button" @click="q=!q" class="text-gold-700 hover:underline" x-text="q ? 'Close' : 'Quick edit'"></button>
                         <a href="{{ route('admin.products.edit', $product) }}" class="text-ink-700/70 hover:underline ml-2">Edit</a>
-                        <form action="{{ route('admin.products.duplicate', $product) }}" method="POST" class="inline">@csrf<button class="text-ink-700/70 hover:underline ml-2">Duplicate</button></form>
-                        <form action="{{ route('admin.products.destroy', $product) }}" method="POST" class="inline" onsubmit="return confirm('Delete this product?')">
+                        <form action="{{ route('admin.products.duplicate', $product) }}" method="POST" data-row-action="duplicate" data-no-lock class="inline">@csrf<button class="text-ink-700/70 hover:underline ml-2">Duplicate</button></form>
+                        <form action="{{ route('admin.products.destroy', $product) }}" method="POST" data-row-action="delete" data-no-lock class="inline" onsubmit="return confirm('Delete this product?')">
                             @csrf @method('DELETE')<button class="text-red-600 hover:underline ml-2">Delete</button>
                         </form>
                     </td>
@@ -330,10 +321,11 @@
                 </tr>
             </tbody>
             @empty
-            <tbody class="max-lg:block"><tr class="max-lg:block"><td colspan="7" class="px-4 py-10 text-center text-ink-700/50 max-lg:block">No products yet. <a href="{{ route('admin.products.create') }}" class="text-gold-700 hover:underline">Add your first product</a>.</td></tr></tbody>
+            <tbody data-product-empty class="max-lg:block"><tr class="max-lg:block"><td colspan="7" class="px-4 py-10 text-center text-ink-700/50 max-lg:block">No products yet. <a href="{{ route('admin.products.create') }}" class="text-gold-700 hover:underline">Add your first product</a>.</td></tr></tbody>
             @endforelse
         </table>
     </div>
 </div>
-<div class="mt-6">{{ $products->links() }}</div>
+<div class="mt-6" data-list-pages>{{ $products->links() }}</div>
+</div>
 @endsection

@@ -520,7 +520,8 @@ class ProductController extends Controller
     {
         $product->delete();
 
-        return redirect()->route('admin.products.index')->with('success', 'Product deleted.');
+        // Back to the list as it was filtered, not to a fresh page 1.
+        return back(fallback: route('admin.products.index'))->with('success', 'Product deleted.');
     }
 
     /**
@@ -702,7 +703,7 @@ class ProductController extends Controller
     }
 
     /** Clone a product (with images & variants) as a new draft. */
-    public function duplicate(Product $product)
+    public function duplicate(Request $request, Product $product)
     {
         $product->load('images', 'variants');
 
@@ -733,6 +734,15 @@ class ProductController extends Controller
                 'price' => $v->price,
                 'stock_quantity' => $v->stock_quantity,
                 'is_active' => $v->is_active,
+            ]);
+        }
+
+        // The list stays where it is and shows the copy under the original.
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'id' => $copy->id,
+                'message' => '“'.$copy->name.'” added as a draft.',
             ]);
         }
 
@@ -1095,6 +1105,7 @@ class ProductController extends Controller
             'category' => "$count product(s) set to ".count($catIds).' selected category(ies).',
             'meta_video_on' => "Videos of $count product(s) will be sent to Meta.",
             'meta_video_off' => "Videos of $count product(s) will no longer be sent to Meta. They stay on the website.",
+            'delete' => "$count product(s) deleted.",
             default => "$count product(s) updated.",
         };
 
