@@ -408,6 +408,22 @@ class DashboardInsightsTest extends TestCase
         $this->assertSame(['pct' => 20.0, 'settled_n' => 5, 'came_back' => 1], $speed['rto']);
     }
 
+    public function test_rto_counts_a_partial_delivery_as_a_return(): void
+    {
+        foreach (['delivered', 'delivered', 'delivered', 'partial_delivered', 'cancelled'] as $courier) {
+            $order = $this->order(['status' => $courier === 'delivered' ? 'delivered' : 'cancelled'], [], now()->subDays(2));
+            $this->shipment($order, ['status' => $courier], now()->subDay());
+        }
+        // Proposed by the rider, not approved by the courier: not settled yet.
+        $waiting = $this->order(['status' => 'shipped'], [], now()->subDays(2));
+        $this->shipment($waiting, ['status' => 'partial_delivered_approval_pending'], now()->subDay());
+
+        $this->assertSame(
+            ['pct' => 40.0, 'settled_n' => 5, 'came_back' => 2],
+            $this->insights()->deliverySpeed(DateRange::preset('7d'))['rto'],
+        );
+    }
+
     public function test_delivery_speed_is_honest_when_nothing_was_delivered(): void
     {
         $speed = $this->insights()->deliverySpeed(DateRange::preset('7d'));
@@ -1039,7 +1055,7 @@ class DashboardInsightsTest extends TestCase
         $i->orderClock($range);
         $i->stockHealth($range);
 
-        $keys = ['cash.30d', 'speed.30d', 'leak.30d', 'chan.30d', 'earn.30d.12', 'earncat.30d', 'calls', 'leads.30d', 'aisms.30d', 'clock.30d', 'stock.30d'];
+        $keys = ['cash.30d', 'speed.v2.30d', 'leak.30d', 'chan.30d', 'earn.30d.12', 'earncat.30d', 'calls', 'leads.30d', 'aisms.30d', 'clock.30d', 'stock.30d'];
 
         foreach ($keys as $key) {
             $payload = $this->cachedPayload($key);

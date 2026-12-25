@@ -482,7 +482,8 @@ class DashboardInsights
      */
     public function deliverySpeed(DateRange $range): array
     {
-        return $this->remember('speed.'.$range->cacheKey(), function () use ($range) {
+        // v2: a closed window is cached for an hour, still with the old RTO.
+        return $this->remember('speed.v2.'.$range->cacheKey(), function () use ($range) {
             $firstShipment = DB::table('shipments')
                 ->selectRaw('order_id, MIN(created_at) as booked_at')
                 ->groupBy('order_id');
@@ -645,7 +646,9 @@ class DashboardInsights
 
     /**
      * Return-to-origin share: current consignments booked in the window that
-     * the courier settled as cancelled or returned, over all it settled.
+     * the courier settled as cancelled, returned or partly delivered, over all
+     * it settled. A partial delivery is a cancellation for this shop (owner, 6
+     * Oct 2026): the piece comes back and only the delivery charge is paid.
      *
      * @return array{pct:?float, settled_n:int, came_back:int}
      */
@@ -658,7 +661,7 @@ class DashboardInsights
         $cameBack = $settled->filter(function (Shipment $s) {
             $status = strtolower((string) $s->status);
 
-            return str_contains($status, 'cancel') || str_contains($status, 'return');
+            return str_contains($status, 'cancel') || str_contains($status, 'return') || str_contains($status, 'partial');
         })->count();
 
         return [
