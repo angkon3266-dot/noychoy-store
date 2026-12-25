@@ -337,6 +337,9 @@ Route::get('/{key}.txt', fn (string $key) => $key === \App\Services\IndexNow::ke
     ? response($key, 200, ['Content-Type' => 'text/plain; charset=UTF-8']) : abort(404))
     ->where('key', '[a-f0-9]{32}')->withoutMiddleware('web')->name('indexnow.key');
 
+// The shop in plain text for AI assistants (LlmsController).
+Route::get('/llms.txt', \App\Http\Controllers\Shop\LlmsController::class)->withoutMiddleware('web')->name('llms');
+
 // Addresses from the WordPress shop that stood here before; Google still asks.
 Route::permanentRedirect('/home', '/');
 Route::permanentRedirect('/all-category', '/shop');

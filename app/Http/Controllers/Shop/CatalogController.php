@@ -343,7 +343,13 @@ class CatalogController extends Controller
      */
     public function collection(Request $request, \App\Models\Collection $collection, CollectionService $collections)
     {
-        abort_unless($collection->is_active, 404);
+        if (! $collection->is_active) {
+            $into = \App\Models\Collection::active()
+                ->firstWhere('slug', config('seo.merged_collections')[$collection->slug] ?? '');
+            abort_unless($into, 404);
+
+            return redirect()->route('collection.show', $into, 301, ['Cache-Control' => 'no-store']);
+        }
 
         $base = $collections->query($collection)->search($request->query('q'));
 
@@ -373,8 +379,11 @@ class CatalogController extends Controller
         // there: ad site links, old posts, shared chats. In the first week of
         // Oct 2026 shoppers followed them into an error page 150+ times, most
         // from paid Facebook ads. Send them on, keeping the ad's tracking so
-        // the visit is still credited to it. Temporary (302): a draft can come
-        // back.
+        // the visit is still credited to it.
+        //
+        // Permanent (301), so Google drops the old address and hands its
+        // ranking on; as a 302 it kept 46 dead products (Dec 2026). A draft
+        // can still come back, so no browser may remember the move.
         //
         // To pieces like it (owner, 17 Dec 2026): its own category, with a
         // line saying why — someone who tapped an ad for a ring wants rings,
@@ -393,10 +402,10 @@ class CatalogController extends Controller
                 ->first(fn (Category $c) => $c->shopQuery()->exists());
 
             if (! $similar) {
-                return redirect()->route('shop', $tracking);
+                return redirect()->route('shop', $tracking, 301, ['Cache-Control' => 'no-store']);
             }
 
-            return redirect()->route('category.show', ['category' => $similar->slug] + $tracking)
+            return redirect()->route('category.show', ['category' => $similar->slug] + $tracking, 301, ['Cache-Control' => 'no-store'])
                 ->with('success', "That piece isn't available right now. Here are more {$similar->name} you may like.");
         }
 

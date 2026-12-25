@@ -89,26 +89,28 @@ class PageController extends Controller
     public function contact()
     {
         $title = page_content('contact', 'title');
+        $details = [
+            // No phone number: contact is WhatsApp, Messenger and email
+            // (owner, 2026-10-24). The number stays in the admin settings.
+            'email' => \App\Models\Setting::get('store_email', config('store.email')),
+            'address' => \App\Models\Setting::get('store_address', config('store.address')),
+            'whatsapp' => theme('whatsapp_number'),
+            'whatsappCatalog' => \App\Support\WhatsAppCatalog::url(),
+            'messenger' => theme('messenger_url') ?: null,
+        ];
 
         return \Inertia\Inertia::render('Contact', [
             'pageTitle' => $title,
             'title' => $title,
             'intro' => page_content('contact', 'intro'),
-            'details' => [
-                // No phone number: contact is WhatsApp, Messenger and email
-                // (owner, 2026-10-24). The number stays in the admin settings.
-                'email' => \App\Models\Setting::get('store_email', config('store.email')),
-                'address' => \App\Models\Setting::get('store_address', config('store.address')),
-                'whatsapp' => theme('whatsapp_number'),
-                'whatsappCatalog' => \App\Support\WhatsAppCatalog::url(),
-                'messenger' => theme('messenger_url') ?: null,
-            ],
+            'details' => $details,
             'submitUrl' => route('page.contact.submit'),
         ])->withViewData([
             'pageTitle' => $title,
             'metaDescription' => \App\Support\Seo\Meta::pageDescription('contact'),
             'seoHeading' => $title,
             'seoIntro' => page_content('contact', 'intro'),
+            'seoContact' => $details,
         ]);
     }
 

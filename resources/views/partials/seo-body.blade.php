@@ -59,6 +59,9 @@
             ->all();
     });
 @endphp
+{{-- email_off: Cloudflare otherwise swaps every address in here for a link
+     that crawlers find broken (/cdn-cgi/l/email-protection). --}}
+<!--email_off-->
 <div id="seo-shell" style="max-width:64rem;margin:0 auto;padding:2rem 1.25rem;font-family:var(--font-sans,system-ui,sans-serif);color:var(--color-ink-900,#2a1a00);line-height:1.6">
     <p style="font-size:.95rem;margin:0 0 1.25rem">
         <a href="{{ route('home') }}" style="color:inherit">{{ store_name() }}</a>
@@ -75,7 +78,7 @@
 
     @if($isProductPage)
         <p style="font-size:1.35rem;font-weight:600;margin:0 0 .5rem">
-            {{ config('store.currency_symbol', '৳') }}{{ number_format((float) $product->price) }}
+            {{ config('store.currency_symbol', '৳') }}{{ number_format(offer_pricing()->priceFor($product)) }}
             <span style="font-size:.85rem;font-weight:400">
                 — {{ ($product->isAvailable() || $product->isPreorder()) ? 'In stock' : 'Out of stock' }},
                 cash on delivery all over Bangladesh
@@ -94,6 +97,28 @@
                 <p style="margin:0 0 1rem">{{ $story['body'] }}</p>
             @endif
         @endforeach
+        {{-- The Details and the reviews, as the React page shows them. --}}
+        @php
+            $seoSpecs = collect($product->customFieldList())->where('show', true);
+            $seoReviews = $product->shownReviews()->filter(fn ($r) => filled($r->title) || filled($r->body));
+        @endphp
+        @if($seoSpecs->isNotEmpty())
+            <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.25rem;margin:1.25rem 0 .35rem">Details</h2>
+            <ul style="padding:0 0 0 1.1rem;margin:0 0 1rem">
+                @foreach($seoSpecs as $spec)
+                    <li>{{ $spec['label'] }}: {{ $spec['value'] }}</li>
+                @endforeach
+            </ul>
+        @endif
+        @if($seoReviews->isNotEmpty())
+            <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.25rem;margin:1.25rem 0 .35rem">Customer reviews</h2>
+            <p style="margin:0 0 .5rem">{{ $product->average_rating }} out of 5, from {{ $product->review_count }} {{ Str::plural('review', $product->review_count) }}</p>
+            <ul style="padding:0 0 0 1.1rem;margin:0 0 1rem">
+                @foreach($seoReviews as $review)
+                    <li>{{ $review->author_name }}, {{ (int) $review->rating }}/5: {{ trim($review->title.' '.$review->body) }}</li>
+                @endforeach
+            </ul>
+        @endif
     @else
         {{-- Only a page's own copy, never the meta description: repeating the
              description as body text is thin duplication, and on the homepage
@@ -101,6 +126,16 @@
         @if(filled($seoIntro ?? null))
             <p style="margin:0 0 1.25rem">{{ Str::limit(trim(strip_tags((string) $seoIntro)), 2000) }}</p>
         @endif
+    @endif
+
+    {{-- The ways to reach the shop, as the Contact page lists them. --}}
+    @if(array_filter($seoContact ?? []))
+        <ul style="list-style:none;padding:0;margin:0 0 1.5rem;display:grid;gap:.4rem">
+            @if(filled($seoContact['whatsapp']))<li>WhatsApp: <a href="https://wa.me/{{ preg_replace('/\D/', '', $seoContact['whatsapp']) }}" style="color:inherit">+{{ preg_replace('/\D/', '', $seoContact['whatsapp']) }}</a></li>@endif
+            @if(filled($seoContact['messenger']))<li><a href="{{ $seoContact['messenger'] }}" style="color:inherit">Message us on Messenger</a></li>@endif
+            @if(filled($seoContact['email']))<li>Email: <a href="mailto:{{ $seoContact['email'] }}" style="color:inherit">{{ $seoContact['email'] }}</a></li>@endif
+            @if(filled($seoContact['address']))<li>Address: {{ $seoContact['address'] }}</li>@endif
+        </ul>
     @endif
 
     {{-- A guide's whole text, admin-authored HTML: the tables and headings are
@@ -162,3 +197,4 @@
         <li><a href="{{ route('page.privacy') }}" style="color:inherit">Privacy</a></li>
     </ul>
 </div>
+<!--/email_off-->

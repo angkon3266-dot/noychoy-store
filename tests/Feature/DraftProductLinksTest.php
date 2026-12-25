@@ -34,7 +34,8 @@ class DraftProductLinksTest extends TestCase
 
         $this->get('/product/baguette-crystal-drop-bracelet?utm_source=fb-SiteLink&utm_medium=paid&fbclid=abc&color=red')
             ->assertRedirect(route('shop', ['utm_source' => 'fb-SiteLink', 'utm_medium' => 'paid', 'fbclid' => 'abc']))
-            ->assertStatus(302);
+            // Permanent for Google, forgotten by browsers: a draft can come back.
+            ->assertStatus(301)->assertHeader('Cache-Control', 'no-store, private');
     }
 
     public function test_an_archived_product_link_opens_the_shop(): void

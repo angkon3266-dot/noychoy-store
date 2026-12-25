@@ -53,6 +53,13 @@ return [
         'refund' => 'How returns, exchanges and refunds work at :store, what condition a piece must be in, and what to do if it arrives damaged or wrong.',
     ],
 
+    // A collection merged into another: once the first is switched off, its
+    // address opens the second instead of an error page. Turned back on, it is
+    // itself again. Old slug => new slug.
+    'merged_collections' => [
+        'pearl-edit' => 'the-pearl-edit',
+    ],
+
     // ── Who the shop is (Organization / OnlineStore schema) ─────────────────
     'organization' => [
         // Street address is optional — a shop with no walk-in counter should

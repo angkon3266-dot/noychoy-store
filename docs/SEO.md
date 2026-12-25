@@ -157,20 +157,18 @@ Blocking `Google-Extended` does **not** affect Google Search or AI Overviews;
 those come from the ordinary Googlebot. Allowing the training bots is a choice
 about how the shop's words are used, not a ranking fix.
 
-### 3.2 Search Console and Bing — 20 minutes, do this first
+### 3.2 Search Console (done 25 Dec 2026) and Bing
 
-Neither is set up, which means nobody here can see a single real query.
+Google Search Console holds `https://noychoy.com/` (URL-prefix property), and
+`sitemap.xml` is submitted there. The old domain is verified by a TXT record in
+Cloudflare, and its Change of address to noychoy.com was confirmed the same day:
+leave the old domain, its redirects and that record alone for at least 180 days.
 
-1. [Google Search Console](https://search.google.com/search-console) → add
-   `noychoy.com` as a **Domain** property (DNS TXT via Cloudflare).
-2. Submit `https://noychoy.com/sitemap.xml`.
-3. Use **URL Inspection → Test live URL → View tested page** on one product.
-   You should now see the heading, price and links in the raw HTML.
-4. [Bing Webmaster Tools](https://www.bing.com/webmasters) — import from GSC in
-   one click. Bing does not render JS well, so it is the clearest read on
-   whether the new server-rendered shell is doing its job.
+Still to do: [Bing Webmaster Tools](https://www.bing.com/webmasters) → import
+from Google Search Console, one click with the owner's sign-in.
 
-Then leave them alone for three weeks. Indexing is not fast.
+What to look at, once a week at most: **Pages** (indexed should rise, "Duplicate"
+and "Not found" should fall) and **Performance** (the queries people typed).
 
 ### 3.3 Category pages — written 25 Dec 2026
 
@@ -300,7 +298,7 @@ sitemap, rendered DOM). Findings and fixes:
 | No product images in sitemap | Medium | Fixed |
 | JSON-LD printed unescaped (`</script>` breakout) | Medium | Fixed — `JSON_HEX_TAG` |
 | Cloudflare blocks all AI crawlers | High | **Owner — §3.1** |
-| No Search Console / Bing property | High | **Owner — §3.2** |
+| No Search Console property | High | Fixed 25 Dec 2026; Bing import: **Owner — §3.2** |
 | Duplicate + placeholder categories | High | **Owner — §3.3** |
 | No occasion or price-band collections | High | **Owner — §3.4** |
 | Empty image alt text, no reviews | Medium | **Owner — §3.5** |

@@ -330,6 +330,12 @@ class Product extends Model
         return $reviews->isEmpty() ? null : round($reviews->avg('rating'), 1);
     }
 
+    /** The reviews the product page prints; the structured data may quote no others. */
+    public function shownReviews(): \Illuminate\Support\Collection
+    {
+        return $this->approvedReviews->take(8);
+    }
+
     public function getReviewCountAttribute(): int
     {
         return $this->relationLoaded('approvedReviews')

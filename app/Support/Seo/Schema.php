@@ -120,6 +120,9 @@ class Schema
             ? $product->images->map->url->take(6)->values()->all()
             : array_values(array_filter([$product->thumbnail]));
 
+        // The Details the page lists. "Metal: Brass" is what Google calls material.
+        $specs = collect($product->customFieldList())->where('show', true)->values();
+
         $node = array_filter([
             '@type' => 'Product',
             '@id' => route('product.show', $product).'#product',
@@ -128,8 +131,15 @@ class Schema
                 (string) ($product->meta_description ?: $product->short_description ?: $product->description)
             )), 400, ''),
             'image' => $images,
-            'sku' => $product->sku ?: null,
+            // A piece with no code of its own goes by its number in the
+            // catalogue feeds: a missing sku is a warning on every listing.
+            'sku' => $product->sku ?: meta_content_id($product),
             'mpn' => $product->sku ?: null,
+            'material' => $specs->first(fn ($s) => preg_match('/^(base )?(metal|material)$/i', $s['label']) === 1)['value'] ?? null,
+            'color' => implode(', ', array_filter((array) $product->colors, 'is_string')),
+            'additionalProperty' => $specs->map(fn ($s) => [
+                '@type' => 'PropertyValue', 'name' => $s['label'], 'value' => $s['value'],
+            ])->all(),
             'category' => $product->category?->name,
             'brand' => ['@type' => 'Brand', 'name' => store_name()],
         ], fn ($v) => $v !== null && $v !== '' && $v !== []);
@@ -144,6 +154,20 @@ class Schema
                 'bestRating' => 5,
                 'worstRating' => 1,
             ];
+
+            // Only what the page itself prints, and only reviews with words.
+            $quoted = $product->shownReviews()
+                ->filter(fn ($r) => filled($r->author_name) && (filled($r->body) || filled($r->title)))
+                ->take(5)->values();
+            if ($quoted->isNotEmpty()) {
+                $node['review'] = $quoted->map(fn ($r) => [
+                    '@type' => 'Review',
+                    'author' => ['@type' => 'Person', 'name' => $r->author_name],
+                    'datePublished' => store_time($r->created_at)?->toDateString(),
+                    'reviewBody' => trim($r->title.' '.$r->body),
+                    'reviewRating' => ['@type' => 'Rating', 'ratingValue' => (int) $r->rating, 'bestRating' => 5, 'worstRating' => 1],
+                ])->all();
+            }
         }
 
         return $node;

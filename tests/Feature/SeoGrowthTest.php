@@ -46,6 +46,94 @@ class SeoGrowthTest extends TestCase
         ]);
     }
 
+    /** The page's text before any JavaScript runs, and its Product schema. */
+    private function served(string $uri): array
+    {
+        $html = $this->get($uri)->assertOk()->getContent();
+        $shell = substr($html, strpos($html, '<div id="seo-shell"'));
+        preg_match('#<script type="application/ld\+json"[^>]*>(.*?)</script>#s', $html, $m);
+
+        return [$shell, collect(json_decode($m[1], true)['@graph'])->firstWhere('@type', 'Product')];
+    }
+
+    public function test_a_product_page_serves_its_details_and_reviews_to_a_crawler(): void
+    {
+        $this->stocked();
+        $piece = Product::firstWhere('slug', 'moissanites-piece');
+        $piece->update(['colors' => ['White', 'Silver'], 'custom_fields' => [
+            ['label' => 'Metal', 'value' => '925 Sterling Silver', 'show' => true],
+            ['label' => 'Supplier', 'value' => 'Hidden Factory', 'show' => false],
+        ]]);
+        $piece->reviews()->create(['author_name' => 'Farhana', 'rating' => 5, 'body' => 'Shines like the photo.', 'status' => 'approved']);
+        $piece->reviews()->create(['author_name' => 'Nobody Yet', 'rating' => 1, 'body' => 'Waiting for approval.', 'status' => 'pending']);
+
+        [$shell, $schema] = $this->served('/product/moissanites-piece');
+
+        $this->assertStringContainsString('Metal: 925 Sterling Silver', $shell);
+        $this->assertStringContainsString('Farhana, 5/5: Shines like the photo.', $shell);
+        $this->assertStringNotContainsString('Hidden Factory', $shell);
+        $this->assertStringNotContainsString('Waiting for approval', $shell);
+
+        $this->assertSame('925 Sterling Silver', $schema['material']);
+        $this->assertSame('White, Silver', $schema['color']);
+        $this->assertSame([['@type' => 'PropertyValue', 'name' => 'Metal', 'value' => '925 Sterling Silver']], $schema['additionalProperty']);
+        $this->assertCount(1, $schema['review']);
+        $this->assertSame('Farhana', $schema['review'][0]['author']['name']);
+        $this->assertSame(1, $schema['aggregateRating']['reviewCount']);
+    }
+
+    public function test_a_product_without_a_code_or_reviews_still_has_a_sku_and_claims_nothing(): void
+    {
+        $this->stocked();
+        $piece = Product::firstWhere('slug', 'moissanites-piece');
+        $piece->update(['sku' => null]);
+
+        [$shell, $schema] = $this->served('/product/moissanites-piece');
+
+        $this->assertSame(meta_content_id($piece->fresh()), $schema['sku']);
+        foreach (['mpn', 'material', 'additionalProperty', 'review', 'aggregateRating'] as $unknown) {
+            $this->assertArrayNotHasKey($unknown, $schema);
+        }
+        $this->assertStringNotContainsString('Customer reviews', $shell);
+    }
+
+    public function test_the_contact_page_serves_the_ways_to_reach_the_shop(): void
+    {
+        Setting::put('store_email', 'help@example.test');
+
+        $html = $this->get('/contact')->assertOk()->getContent();
+        $shell = substr($html, strpos($html, '<div id="seo-shell"'));
+
+        $this->assertStringContainsString('mailto:help@example.test', $shell);
+    }
+
+    public function test_llms_txt_describes_the_shop_and_leaves_out_what_is_empty(): void
+    {
+        $this->stocked();
+        Category::create(['slug' => 'anklets', 'name' => 'Anklets', 'is_active' => true]);
+        $guide = $this->guide();
+
+        $text = $this->get('/llms.txt')->assertOk()->assertHeader('Content-Type', 'text/plain; charset=UTF-8')->getContent();
+
+        $this->assertStringStartsWith('# '.store_name(), $text);
+        $this->assertStringContainsString('[Moissanites]('.url('/category/moissanites').')', $text);
+        $this->assertStringContainsString($guide->url(), $text);
+        $this->assertStringContainsString('cash on delivery', $text);
+        $this->assertStringNotContainsString('Anklets', $text);
+    }
+
+    public function test_a_collection_merged_into_another_opens_that_one_while_it_is_off(): void
+    {
+        $old = Collection::create(['slug' => 'pearl-edit', 'name' => 'Pearl Edit', 'type' => 'manual', 'is_active' => false]);
+        $this->get('/collection/pearl-edit')->assertNotFound();   // nothing to open yet
+
+        Collection::create(['slug' => 'the-pearl-edit', 'name' => 'The Pearl Edit', 'type' => 'manual', 'is_active' => true]);
+        $this->get('/collection/pearl-edit')->assertStatus(301)->assertRedirect(url('/collection/the-pearl-edit'));
+
+        $old->update(['is_active' => true]);
+        $this->get('/collection/pearl-edit')->assertOk();
+    }
+
     public function test_an_old_wordpress_address_moves_to_what_sells_the_same_thing(): void
     {
         foreach (['rings', 'earrings', 'necklace', '925-silver-ring', 'premium-statement-bracelet'] as $slug) {

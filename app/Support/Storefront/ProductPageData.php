@@ -166,7 +166,7 @@ class ProductPageData
                 'avg' => $product->average_rating,
                 'count' => $count,
                 'dist' => collect(range(5, 1))->mapWithKeys(fn ($s) => [$s => $reviews->where('rating', $s)->count()]),
-                'items' => $reviews->take(8)->map(fn ($r) => [
+                'items' => $product->shownReviews()->map(fn ($r) => [
                     'rating' => (int) $r->rating,
                     'author' => $r->author_name,
                     'verified' => (bool) $r->is_verified_buyer,
