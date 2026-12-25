@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/react';
 import { CartProvider, useCart } from '../CartContext';
 import AnnouncementBar from './AnnouncementBar';
 import Header from './Header';
+import CheckoutHeader from './CheckoutHeader';
 import MobileDrawer, { MobileNavProvider } from './MobileDrawer';
 import MemberBar from './MemberBar';
 import MiniCart from './MiniCart';
@@ -17,27 +18,31 @@ import { initReveal } from '../reveal';
 
 // Persistent layout: assigned via `Page.layout = (page) => <Layout>{page}</Layout>`
 // so header/drawer/mini-cart state and scroll behaviour survive navigations.
-export default function Layout({ children, minimalFooter = false }) {
+//
+// `focused` is the checkout (owner, 2026-12-25: "completely simple and
+// distraction free"): the name and a way back to the cart, the page, and the
+// copyright line. No menu, search, bars, floating buttons or bottom bar.
+export default function Layout({ children, focused = false }) {
     return (
         <CartProvider>
             <MobileNavProvider>
-                <Chrome minimalFooter={minimalFooter}>{children}</Chrome>
+                <Chrome focused={focused}>{children}</Chrome>
             </MobileNavProvider>
         </CartProvider>
     );
 }
 
-function Chrome({ children, minimalFooter }) {
+function Chrome({ children, focused }) {
     const { props, url } = usePage();
     const { toast } = useCart();
 
     // Premium scroll-reveal, re-armed on every page navigation. Never on the
     // checkout (2026-12-24): the form is there to be used, not faded in.
     useEffect(() => {
-        if (minimalFooter) return undefined;
+        if (focused) return undefined;
         const raf = requestAnimationFrame(() => initReveal());
         return () => cancelAnimationFrame(raf);
-    }, [url, minimalFooter]);
+    }, [url, focused]);
 
     // The Blade head renders the title on first load; SPA visits must keep it
     // in sync themselves.
@@ -95,27 +100,36 @@ function Chrome({ children, minimalFooter }) {
             {/* Route changes announced to screen readers. */}
             <div aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</div>
 
-            <AnnouncementBar config={props.chrome?.announcement} />
-            <Header />
-            <MobileDrawer />
-            <MemberBar config={props.chrome?.memberBar} />
-            <MiniCart />
+            {focused ? <CheckoutHeader /> : (
+                <>
+                    <AnnouncementBar config={props.chrome?.announcement} />
+                    <Header />
+                    <MobileDrawer />
+                    <MemberBar config={props.chrome?.memberBar} />
+                    <MiniCart />
+                </>
+            )}
             <FlashBanners flash={props.flash} />
-            <PushPrompt />
+            {!focused && <PushPrompt />}
 
             <main id="main" ref={mainRef} tabIndex={-1} className="flex-1 outline-none">{children}</main>
 
-            <Footer minimal={minimalFooter} />
-            <FloatingStack />
-            <PurchasePop />
-            <BottomNav />
+            <Footer minimal={focused} />
+            {!focused && (
+                <>
+                    <FloatingStack />
+                    <PurchasePop />
+                    <BottomNav />
+                    <QuickPickHost />
+                </>
+            )}
+            {/* Everywhere: the checkout's own wheel card opens it. */}
             <SpinHost />
-            <QuickPickHost />
 
             {/* Toast */}
             <div
                 aria-live="polite"
-                className={`fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[70] rounded-full bg-ink-900 text-white px-5 py-2.5 text-sm shadow-lg transition-all duration-300 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}
+                className={`fixed ${focused ? 'bottom-6' : 'bottom-20 md:bottom-6'} left-1/2 -translate-x-1/2 z-[70] rounded-full bg-ink-900 text-white px-5 py-2.5 text-sm shadow-lg transition-all duration-300 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}
             >
                 {toast}
             </div>

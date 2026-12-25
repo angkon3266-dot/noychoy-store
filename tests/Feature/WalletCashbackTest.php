@@ -126,21 +126,6 @@ class WalletCashbackTest extends TestCase
                 ->where('wallet.balanceText', money(200 + $earn)));
     }
 
-    public function test_the_checkout_gets_the_rate_to_show_what_the_order_earns(): void
-    {
-        $p = Product::create([
-            'name' => 'Checkout Ring', 'slug' => 'checkout-ring', 'status' => 'published',
-            'price' => 1200, 'manage_stock' => true, 'stock_quantity' => 5, 'in_stock' => true,
-        ]);
-        $this->post('/cart/add/'.$p->slug, ['qty' => 1]);
-
-        $this->get('/checkout')->assertInertia(fn (Assert $page) => $page->component('Checkout')
-            ->where('cashback.per', 1000)->where('cashback.amount', 50));
-
-        Setting::put('wallet_cashback_per', '0');
-        $this->get('/checkout')->assertInertia(fn (Assert $page) => $page->where('cashback', null));
-    }
-
     public function test_the_owner_sets_the_rate_and_zero_turns_it_off(): void
     {
         $admin = User::create(['name' => 'Admin', 'email' => 'a@b.test', 'password' => bcrypt('x'), 'role' => 'admin']);

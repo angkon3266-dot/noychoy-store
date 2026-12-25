@@ -211,7 +211,9 @@ class CheckoutTest extends TestCase
                 ->where('prefill.inside', true));
     }
 
-    public function test_a_saved_address_outside_dhaka_still_wins(): void
+    // ── No address filled in for her (owner, 2026-12-25) ─────────────────────
+
+    public function test_a_member_with_a_saved_address_and_past_orders_types_the_address_herself(): void
     {
         $customer = \App\Models\Customer::create([
             'name' => 'Rumana Haque', 'phone' => '01712345678', 'password' => bcrypt('secret'),
@@ -221,10 +223,32 @@ class CheckoutTest extends TestCase
             'address' => 'Station Road, Sylhet', 'is_inside_dhaka' => false, 'is_default' => true,
         ]);
         $this->addToCart($this->product());
+        $this->post('/checkout', $this->checkoutData(['phone' => '01712345678', 'address' => 'House 9, Old Road']))->assertRedirect();
+        $this->addToCart($this->product(['slug' => 'second-piece']));
 
-        $this->actingAs($customer, 'customer')->get('/checkout')->assertOk()
+        $page = $this->actingAs($customer, 'customer')->get('/checkout')->assertOk()
             ->assertInertia(fn ($page) => $page->component('Checkout')
-                ->where('prefill.inside', false));
+                ->where('prefill.phone', '01712345678')
+                ->where('prefill.address', '')
+                ->where('prefill.area', '')
+                ->where('prefill.inside', true));
+        $this->assertStringNotContainsString('Station Road', $page->getContent());
+        $this->assertStringNotContainsString('House 9', $page->getContent());
+    }
+
+    public function test_typing_a_number_that_has_ordered_before_brings_back_no_address(): void
+    {
+        $this->addToCart($this->product());
+        $this->post('/checkout', $this->checkoutData(['phone' => '01712345678', 'address' => 'House 9, Old Road']))->assertRedirect();
+        $this->addToCart($this->product(['slug' => 'second-piece']));
+
+        $res = $this->postJson(route('checkout.lead'), ['phone' => '01712345678'])
+            ->assertOk()->assertJsonPath('ok', true)->assertJsonMissingPath('returning');
+        $this->assertStringNotContainsString('House 9', $res->getContent());
+
+        // Nor can an order be written without one.
+        $this->from('/checkout')->post('/checkout', ['phone' => '01712345678', 'use_saved' => '1', 'is_inside_dhaka' => '1'])
+            ->assertSessionHasErrors(['name', 'address']);
     }
 
     // ── Coupons on the checkout page ─────────────────────────────────────────

@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\AbandonedCart;
 use App\Models\Product;
-use App\Models\Setting;
 use App\Services\CartService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -37,37 +36,6 @@ class CheckoutFieldErrorsTest extends TestCase
         app(CartService::class)->add($product, null, 1);
 
         return $product;
-    }
-
-    public function test_the_member_badge_carries_the_saving_in_taka_not_just_a_percent(): void
-    {
-        Setting::put('register_offer_percent', 3);
-        $this->seedCart(6500);
-
-        $this->get(route('checkout'))->assertInertia(
-            fn (Assert $page) => $page
-                ->component('Checkout')
-                // An object, not a bare string: "Save ৳195" is the same fact as
-                // "3% off" in the unit the customer is deciding in.
-                ->has('registerPct.pct')
-                ->has('registerPct.saving')
-                ->has('registerPct.savingText')
-                ->where('registerPct.pct', '3')
-                ->where('registerPct.saving', 195)
-        );
-    }
-
-    public function test_a_signed_in_member_gets_no_badge(): void
-    {
-        Setting::put('register_offer_percent', 3);
-        $customer = \App\Models\Customer::create([
-            'name' => 'Member', 'phone' => '01711111111', 'password' => 'secret-pass',
-        ]);
-        $this->seedCart();
-
-        $this->actingAs($customer, 'customer')
-            ->get(route('checkout'))
-            ->assertInertia(fn (Assert $page) => $page->where('registerPct', null));
     }
 
     public function test_validation_failures_come_back_keyed_by_field(): void

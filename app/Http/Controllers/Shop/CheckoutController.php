@@ -13,20 +13,25 @@ use App\Models\Visit;
 use App\Rules\BdPhone;
 use App\Services\CartService;
 use App\Services\LoyaltyService;
-use App\Services\MemberPricingService;
 use App\Services\Meta\MetaTrackingService;
 use App\Services\SteadfastService;
 use App\Services\WalletService;
 use App\Support\DeliveryEstimate;
 use App\Support\DuplicateOrders;
 use App\Support\Referral;
-use App\Support\ReturningCustomer;
 use App\Support\SpinWheel;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 class CheckoutController extends Controller
 {
+    /**
+     * Orders placed from a masked address preview, a checkout feature removed on
+     * 25 Dec 2026. Read only, so a thank-you page from before that day still
+     * keeps the name and balance it never showed to itself.
+     */
+    private const MASKED_ORDERS_KEY = 'masked_orders';
+
     public function __construct(protected CartService $cart) {}
 
     public function show(Request $request, MetaTrackingService $tracking)
@@ -54,12 +59,7 @@ class CheckoutController extends Controller
             || $request->session()->has('errors');
 
         $customer = auth('customer')->user();
-        $address = $customer?->defaultAddress;
         $draft = array_filter((array) $request->session()->get('checkout_draft', []), fn ($v) => $v !== '' && $v !== null);
-        // A member with no saved address still has the one her last order
-        // went to: the number is hers, so it fills in full (ReturningCustomer).
-        $recent = ($customer && ! $address && $customer->phone)
-            ? app(ReturningCustomer::class)->find($customer->phone) : null;
 
         // Funnel step for the dashboard's conversion report, carrying what the
         // cart was worth at this moment — the same figure the Meta
@@ -90,27 +90,7 @@ class CheckoutController extends Controller
         $loyalty = app(LoyaltyService::class);
         $custPoints = (int) ($customer->points ?? 0);
         $appliedPoints = $this->cart->redeemablePoints();
-        $regPct = (float) Setting::get('register_offer_percent', config('loyalty.register_discount_percent', 3));
         $discount = $this->cart->discount();
-
-        // What signing up is actually worth on THIS cart, in taka. "Get an extra
-        // 2% off" is an abstraction; "Save ৳130 on this order" is the same fact
-        // in the unit the customer is deciding in. Mirrors CartService's
-        // per-line loop so per-product and per-category member overrides apply
-        // — the figure cannot be derived client-side from one percentage.
-        $regSaving = 0.0;
-        if (! $customer) {
-            $pricing = app(MemberPricingService::class);
-            if ($pricing->enabled()) {
-                // The lines the cart prices (gift units out, every category in).
-                foreach ($this->cart->discountableItems() as $line) {
-                    $pct = $pricing->percentForLine((int) $line['product_id'], $line['category_ids'] ?? $line['category_id'] ?? null);
-                    if ($pct > 0) {
-                        $regSaving += $line['price'] * $line['qty'] * $pct / 100;
-                    }
-                }
-            }
-        }
 
         $compareAt = $this->cart->compareAtPrices();
 
@@ -143,7 +123,6 @@ class CheckoutController extends Controller
                 'discountText' => $discount > 0 ? money($discount) : null,
                 'discountPct' => ($discount > 0 && $this->cart->subtotal() > 0)
                     ? round($discount / $this->cart->subtotal() * 100) : 0,
-                'hints' => $this->cart->offerHints(),
                 'coupon_notice' => $this->cart->couponNotice(),
                 // Client-side shipping math inputs (same rules the server applies).
                 'sub' => (float) ($this->cart->subtotal() - $discount),
@@ -157,18 +136,19 @@ class CheckoutController extends Controller
                 'zonePicker' => \App\Support\DeliveryZone::enabled(),
                 'freeThreshold' => free_shipping_threshold(),
             ],
-            // What she typed before an order was refused and sent her to the
-            // cart (store() keeps it): the form comes back filled, not blank.
+            // Only what she typed herself on this checkout, kept through an
+            // order that was refused (store() keeps it), and a member's own
+            // name and number. Never an address from an earlier order or an
+            // account (owner, 2026-12-25: "remove the option where auto address
+            // is coming, let customer fill in the delivery details").
             'prefill' => [
                 'name' => old('name', $draft['name'] ?? $customer->name ?? ''),
                 'phone' => old('phone', $draft['phone'] ?? $customer->phone ?? ''),
-                'address' => old('address', $draft['address'] ?? $address->address ?? $recent['address'] ?? ''),
-                'area' => old('area', $draft['area'] ?? $address->area ?? $recent['area'] ?? ''),
+                'address' => old('address', $draft['address'] ?? ''),
+                'area' => old('area', $draft['area'] ?? ''),
                 // Inside Dhaka by default (owner, 2026-09-23): it is where most
-                // orders go, and the picker now sits above Place order, so the
-                // cheaper zone is the one already selected rather than a box
-                // the customer has to find. A saved address still wins.
-                'inside' => (bool) old('is_inside_dhaka', $draft['inside'] ?? $address?->is_inside_dhaka ?? $recent['inside'] ?? true),
+                // orders go, so the cheaper zone is the one already selected.
+                'inside' => (bool) old('is_inside_dhaka', $draft['inside'] ?? true),
             ],
             'loyalty' => ($customer && $loyalty->enabled() && ($custPoints > 0 || $appliedPoints > 0)) ? [
                 'points' => $custPoints,
@@ -180,18 +160,6 @@ class CheckoutController extends Controller
                 'defaultRedeem' => (int) (floor($custPoints / max(1, $loyalty->redeemStep())) * $loyalty->redeemStep()),
                 'pointsUrl' => route('cart.points'),
             ] : null,
-            // Points this order will earn once delivered — the same sum
-            // LoyaltyService::awardForOrder() pays (subtotal before discounts,
-            // times the customer's tier). Signed-in customers only: a guest
-            // order has no account to credit.
-            'earnPoints' => ($customer && $loyalty->enabled())
-                ? ((int) round($loyalty->pointsForSpend((float) $this->cart->subtotal()) * $loyalty->tierMultiplier($customer)) ?: null)
-                : null,
-            'registerPct' => (! $customer && $regPct > 0) ? [
-                'pct' => rtrim(rtrim(number_format($regPct, 2), '0'), '.'),
-                'saving' => round($regSaving, 2),
-                'savingText' => money(round($regSaving, 2)),
-            ] : null,
             'ic' => [
                 // None on a refresh: the server sent no InitiateCheckout, so
                 // the Pixel must not send a copy without a twin.
@@ -201,17 +169,12 @@ class CheckoutController extends Controller
                 'numItems' => $icCount,
             ],
             'spin' => $spin,
-            // The last-chance offer shown when she goes to leave (Offers page),
-            // and the reassurance under Place order.
+            // The last-chance offer shown when she goes to leave (Offers page).
             'exitOffer' => app(\App\Support\ExitOffer::class)->forCheckout($this->cart),
-            'trust' => $this->trust(),
             // Credit on the number already in the form (a member's own, or one
             // typed earlier). A number typed now brings its own card back from
             // the lead capture, which fires when the phone field is left.
             'wallet' => app(WalletService::class)->checkoutCard(old('phone', $customer->phone ?? $this->cart->checkoutPhone())),
-            // Wallet cashback rate (owner, 2026-12-13), so the summary can say
-            // what this order earns. Null when it is turned off.
-            'cashback' => ($rate = app(WalletService::class)->cashbackRate()) ? ['per' => $rate[0], 'amount' => $rate[1]] : null,
             'coupon' => ($c = $this->cart->coupon()) ? ['code' => $c->code] : null,
             // Free delivery already won: the zone picker is noise at that
             // point, so the page drops it (the zone still travels with the
@@ -247,23 +210,6 @@ class CheckoutController extends Controller
             }
 
             return redirect()->route('cart')->with('error', 'Your cart is empty.');
-        }
-
-        // "Deliver here" on a returning customer's masked preview: the name
-        // and address were never sent to the page, so they come from the copy
-        // this session holds for that number (ReturningCustomer). A number
-        // changed since then finds nothing here, and the fields it left blank
-        // fail as blank fields do.
-        $returning = app(ReturningCustomer::class);
-        $saved = $request->boolean('use_saved')
-            ? $returning->savedFor($request, (string) $request->input('phone'))
-            : null;
-        if ($saved) {
-            $request->merge([
-                'name' => $saved['name'],
-                'address' => $saved['address'],
-                'area' => $saved['area'] !== '' ? $saved['area'] : $request->input('area'),
-            ]);
         }
 
         $data = $request->validate([
@@ -320,13 +266,11 @@ class CheckoutController extends Controller
             // Her details wait in the session for the way back (show()): the
             // cart page in between would use up a flashed old() copy, so
             // "a price changed" used to mean typing it all again (16 Dec 2026).
-            // Never the details "Deliver here" filled in from the server's own
-            // copy: this browser was only ever shown them masked.
             $request->session()->put('checkout_draft', [
-                'name' => $saved ? '' : (string) $request->input('name', ''),
+                'name' => (string) $request->input('name', ''),
                 'phone' => $data['phone'],
-                'address' => $saved ? '' : (string) $request->input('address', ''),
-                'area' => $saved ? '' : (string) $request->input('area', ''),
+                'address' => (string) $request->input('address', ''),
+                'area' => (string) $request->input('area', ''),
                 'inside' => $request->input('is_inside_dhaka') === null ? null : $request->boolean('is_inside_dhaka'),
             ]);
 
@@ -342,19 +286,6 @@ class CheckoutController extends Controller
             [$order->order_number],
         )), -5);
         session()->put('placed_orders', $placed);
-
-        // Typed by hand on this browser: next time the number fills the form
-        // here in full. An order from a masked preview proves nothing about
-        // the number, so its thank-you page does not print the name either.
-        if ($saved) {
-            session()->put(ReturningCustomer::MASKED_ORDERS_KEY, array_slice(array_merge(
-                (array) session(ReturningCustomer::MASKED_ORDERS_KEY, []),
-                [$order->order_number],
-            ), -5));
-        } else {
-            $returning->rememberDevice($request, $data['phone']);
-        }
-        session()->forget(ReturningCustomer::SESSION_KEY);
 
         // Her session recording counts as "bought" from this moment, whether
         // or not the thank-you page's own upload makes it.
@@ -411,7 +342,7 @@ class CheckoutController extends Controller
                 ->with('error', 'Please verify with your order number and phone to view this order.');
         }
 
-        $masked = in_array($order->order_number, (array) session(ReturningCustomer::MASKED_ORDERS_KEY, []), true);
+        $masked = in_array($order->order_number, (array) session(self::MASKED_ORDERS_KEY, []), true);
 
         return Inertia::render('Confirmation', [
             'pageTitle' => 'Order Confirmed',
@@ -618,35 +549,5 @@ class CheckoutController extends Controller
                 'tracking_code' => $tracking['tracking_code'],
             ] : null,
         ])->withViewData(['pageTitle' => 'Track Order']);
-    }
-
-    /**
-     * What sits under Place order to settle the last doubts (owner,
-     * 2026-11-29): pay on delivery, when it arrives, the return promise, what
-     * other buyers rated us, and a person to ask.
-     *
-     * The return line is editable (Offers → Last-chance offer) and defaults to
-     * what the refund policy page promises.
-     */
-    protected function trust(): array
-    {
-        $span = fn ($a, $b) => (int) $a === (int) $b ? (string) (int) $a : ((int) $a).'–'.((int) $b);
-        $wa = preg_replace('/\D/', '', (string) theme('whatsapp_number'));
-
-        return [
-            // Dates when the store shows estimates, else the day ranges.
-            'arrives' => [
-                'inside' => DeliveryEstimate::for(true)?->label()
-                    ?? $span(theme('delivery_days_inside_min', 1), theme('delivery_days_inside_max', 2)).' days',
-                'outside' => DeliveryEstimate::for(false)?->label()
-                    ?? $span(theme('delivery_days_min', 2), theme('delivery_days_max', 4)).' days',
-            ],
-            'returnText' => (string) (Setting::get('checkout_return_text') ?: \App\Support\BuyPromise::returnLine()),
-            'returnUrl' => route('page.refund'),
-            // Counted buyers, where the review score stood until 2026-12-24:
-            // most reviews are imported and tied to no order.
-            'customers' => \App\Support\Storefront\CustomerProof::forCheckout(),
-            'whatsapp' => $wa !== '' ? 'https://wa.me/'.$wa.'?text='.rawurlencode('Hi! I have a question before placing my order.') : null,
-        ];
     }
 }

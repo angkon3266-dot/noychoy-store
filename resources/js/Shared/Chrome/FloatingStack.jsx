@@ -58,19 +58,9 @@ export default function FloatingStack() {
     // One button needs no launcher; two or more fold behind one on phones.
     const folded = rightCount > 1;
 
-    // The money page gets no floating chrome over its form — except the
-    // assistant, which is exactly where a "delivery charge koto?" happens.
     // Product pages lift the stacks above the sticky buy bar so nothing
-    // covers "Buy now".
-    if (component === 'Checkout') {
-        return ai ? (
-            <div className="fixed right-5 z-50 bottom-[calc(4.75rem_+_env(safe-area-inset-bottom))] md:bottom-5">
-                <button type="button" onClick={() => window.NoyChat?.toggle()} className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-ink-900 text-white shadow-lg hover:scale-105 transition p-3.5" title={ai.label} aria-label={ai.label} data-noy-chat-launcher>
-                    <Icon name="chat" className="w-full h-full" strokeWidth={1.8} />
-                </button>
-            </div>
-        ) : null;
-    }
+    // covers "Buy now". The checkout has no floating buttons at all (Layout's
+    // `focused`).
     const onProduct = component === 'Product';
     // The bar is two rows on a phone and a full row on a desktop, so both
     // stacks clear it at every width (2026-12-24: on a desktop they sat on it).

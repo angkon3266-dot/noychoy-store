@@ -134,16 +134,14 @@ class ExitOfferTest extends TestCase
         $this->assertFalse($second->customerLimitReached('01812345678'));
     }
 
-    public function test_the_checkout_carries_the_reassurance_strip(): void
+    /** Owner, 2026-12-25: nothing around the form but the form. */
+    public function test_the_checkout_carries_no_trust_panel_or_member_pitch(): void
     {
         $this->inCart();
 
         $this->get('/checkout')->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('trust.returnText', 'পছন্দ না হলে ৩ দিনের মধ্যে সহজ রিটার্ন')
-            ->has('trust.arrives.inside')
-            ->has('trust.arrives.outside')
-            ->where('trust.customers', null)   // too few buyers to say anything
-            ->missing('trust.rating'));
+            ->component('Checkout')
+            ->missing('trust')->missing('registerPct')->missing('earnPoints')->missing('cashback'));
     }
 
     public function test_the_owner_sets_it_up_on_the_offers_page(): void
@@ -152,7 +150,6 @@ class ExitOfferTest extends TestCase
 
         $this->actingAs($admin)->post(route('admin.offers.exit-offer'), [
             'enabled' => '1', 'type' => 'flat', 'value' => 120, 'minutes' => 45,
-            'return_text' => 'Return within 7 days',
         ])->assertRedirect()->assertSessionHas('success');
 
         $offer = app(ExitOffer::class);
@@ -160,7 +157,6 @@ class ExitOfferTest extends TestCase
         $this->assertSame('flat', $offer->type());
         $this->assertSame(120.0, $offer->value());
         $this->assertSame(45, $offer->validMinutes());
-        $this->assertSame('Return within 7 days', Setting::get('checkout_return_text'));
 
         $this->actingAs($admin)->get(route('admin.offers.index'))->assertOk()->assertSee('Last-chance offer at checkout');
     }

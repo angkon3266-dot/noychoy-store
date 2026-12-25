@@ -74,7 +74,6 @@ class OfferController extends Controller
                 'minutes' => app(\App\Support\ExitOffer::class)->validMinutes(),
                 'headline' => \App\Models\Setting::get('exit_offer_headline'),
                 'body' => \App\Models\Setting::get('exit_offer_body'),
-                'return_text' => \App\Models\Setting::get('checkout_return_text'),
                 // Claimed, and how many of those reached an order.
                 'claimed' => \App\Models\Coupon::where('source', \App\Support\ExitOffer::SOURCE)->count(),
                 'used' => \App\Models\Coupon::where('source', \App\Support\ExitOffer::SOURCE)->where('used_count', '>', 0)->count(),
@@ -186,7 +185,6 @@ class OfferController extends Controller
             'minutes' => ['required', 'integer', 'min:5', 'max:1440'],
             'headline' => ['nullable', 'string', 'max:60'],
             'body' => ['nullable', 'string', 'max:200'],
-            'return_text' => ['nullable', 'string', 'max:60'],
         ], [
             'value.required_unless' => 'A ৳ or % offer needs its amount.',
         ]);
@@ -202,7 +200,6 @@ class OfferController extends Controller
         \App\Models\Setting::put('exit_offer_minutes', (int) $data['minutes']);
         \App\Models\Setting::put('exit_offer_headline', $data['headline'] ?? null);
         \App\Models\Setting::put('exit_offer_body', $data['body'] ?? null);
-        \App\Models\Setting::put('checkout_return_text', $data['return_text'] ?? null);
 
         return back()->with('success', $enabled ? 'Last-chance offer saved and live on checkout.' : 'Last-chance offer saved (off).')->with('offers_card', 'exit-offer');
     }

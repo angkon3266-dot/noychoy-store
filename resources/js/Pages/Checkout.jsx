@@ -3,9 +3,7 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import Layout from '../Shared/Chrome/Layout';
 import { fetchJson, money } from '../Shared/format';
 import Icon from '../Shared/Icons';
-import MemberPill from '../Shared/MemberPill';
 import { useCart } from '../Shared/CartContext';
-import OfferCountdown from '../Shared/OfferCountdown';
 import { SpinCard, DONE_EVENT } from '../Shared/SpinWheel';
 import ExitOffer from '../Shared/ExitOffer';
 import AutoTextarea from '../Shared/AutoTextarea';
@@ -32,9 +30,8 @@ const firedCheckouts = new Set();
 // COD checkout — the money page. Faithful port of shop/checkout.blade.php:
 // live shipping-zone totals, abandoned-cart lead capture on phone blur,
 // loyalty point redemption, and the InitiateCheckout pixel event.
-export default function Checkout({ items, summary, prefill, loyalty, earnPoints, registerPct, ic, urls, coupon, freeShipping, gift, spin, wallet, exitOffer, trust, cashback }) {
+export default function Checkout({ items, summary, prefill, loyalty, ic, urls, coupon, freeShipping, gift, spin, wallet, exitOffer }) {
     const { props } = usePage();
-    const chromeUrls = props.chrome?.urls || {};
     // A number that can never pass is said at once (2026-12-01), not after a
     // round trip that on a weak mobile connection takes seconds. The server
     // still checks everything; this only answers the common typo sooner.
@@ -75,12 +72,6 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     // is left with a different one. Null when that number holds nothing.
     const [walletCard, setWalletCard] = useState(wallet || null);
     useEffect(() => { setWalletCard(wallet || null); }, [wallet]);
-    // The pieces, the savings, the delivery charge and the total now stand
-    // right above Place order (OrderGlance, owner 2026-12-24), so this card —
-    // removing a piece, the coupon, points and cashback — starts folded. It was
-    // open from 2026-09-19, when it was the only place that said them.
-    const [summaryOpen, setSummaryOpen] = useState(false);
-
     // Taking a piece out without leaving the checkout (owner, 2026-09-17).
     // The line goes through the same remove the mini-cart uses, so the header
     // count follows; then only the props that depend on the basket are
@@ -103,11 +94,10 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
         ...extra,
         onSuccess: (...a) => { setLive(null); extra.onSuccess?.(...a); },
     });
-    // The bag drawer is open on this page too (header and bottom bar), and
-    // its +, − and "Pairs beautifully with" change the cart without telling
-    // the checkout. Re-read when the bag's count no longer matches the count
-    // this page was rendered with — not on every move of it: arriving from
-    // Buy now, the bag catches up with these same props a moment after mount.
+    // The cart can still change behind this page (the spin wheel adds a gift),
+    // so re-read when the bag's count no longer matches the count this page was
+    // rendered with — not on every move of it: arriving from Buy now, the bag
+    // catches up with these same props a moment after mount.
     const renderedCount = props.cart?.count;
     useEffect(() => {
         if (renderedCount === undefined || bagCount === renderedCount || removing) return;
@@ -132,12 +122,17 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
         return () => window.removeEventListener(DONE_EVENT, done);
     }, []);
 
-    // A coupon applied or rejected answers back into this card, so never leave
-    // the verdict behind a fold the customer just closed by navigating.
-    const flash = props.flash || {};
+    // An offer that ends while she is typing takes its price with it. Nothing
+    // counts down on this page, so re-read the totals at that moment: Place
+    // order would otherwise be refused at a price that has gone.
+    const offerEnds = Math.min(...items.map((i) => i.promo?.ends || Infinity));
     useEffect(() => {
-        if (flash.success || flash.error) setSummaryOpen(true);
-    }, [flash.success, flash.error]);
+        const left = offerEnds * 1000 - Date.now();
+        // setTimeout's ceiling is ~24.8 days.
+        if (!(left > 0 && left < 2 ** 31)) return undefined;
+        const timer = setTimeout(() => refreshTotals(), left + 500);
+        return () => clearTimeout(timer);
+    }, [offerEnds]);
 
     // Removing a coupon goes through Inertia: the server answers with
     // back() → this page re-renders with the new totals + a flash message.
@@ -160,71 +155,9 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
         is_gift: false,
         card_message: '',
         use_wallet: true,
-        // "Deliver here" on a returning customer's masked preview: the server
-        // fills the name and address from its own copy (ReturningCustomer).
-        use_saved: false,
     });
-    // The form as of the latest render, for callbacks of an older one.
-    const latestForm = useRef(form.data);
-    latestForm.current = form.data;
-
-    // Returning customer (owner, 2026-12-10): the lead capture answers a
-    // number that has ordered before with its last delivery details. In full
-    // for a browser with a claim on the number, which fills the form; masked
-    // for any other, which offers "Deliver here" and keeps the details on
-    // the server. Keyed to the number it answered, so editing the number
-    // drops it.
-    const [returning, setReturning] = useState(null);
-    const [filled, setFilled] = useState(null);
-    const returningFits = !!returning && bdPhone(form.data.phone) === returning.phone;
-    const usingSaved = returningFits && returning.mode === 'saved' && form.data.use_saved;
-    const offerSaved = returningFits && returning.mode === 'saved' && !form.data.use_saved && !returning.dismissed;
-    const onReturning = (r) => {
-        if (!r) { setReturning(null); return; }
-        if (returning && returning.phone === r.phone) return;   // already answered
-        setReturning(r);
-        if (r.mode !== 'full') return;
-        // Only the boxes she has not typed in: her own words win. Read from
-        // the form as it is now, not as it was when the save was sent — she
-        // may have started on her name while the answer was on its way.
-        const now = latestForm.current;
-        const fill = {};
-        if (!(now.name || '').trim() && r.name) fill.name = r.name;
-        if (!(now.address || '').trim() && r.address) fill.address = r.address;
-        if (!(now.area || '').trim() && r.area) fill.area = r.area;
-        if (!zoneTouched.current && fill.address) fill.is_inside_dhaka = r.inside ? '1' : '0';
-        if (Object.keys(fill).length) {
-            form.setData((d) => {
-                const next = { ...d };
-                for (const [k, v] of Object.entries(fill)) {
-                    if (k === 'is_inside_dhaka' || !(d[k] || '').trim()) next[k] = v;
-                }
-                return next;
-            });
-            setFilled(fill);
-        }
-    };
-    const useSaved = (on) => {
-        form.setData((d) => ({
-            ...d,
-            use_saved: on,
-            ...(on && !zoneTouched.current ? { is_inside_dhaka: returning.inside ? '1' : '0' } : {}),
-        }));
-        if (!on) {
-            setReturning((r) => (r ? { ...r, dismissed: true } : r));
-            setTimeout(() => document.getElementById('co-name')?.focus(), 0);
-        }
-    };
-    const clearFilled = () => {
-        form.setData((d) => ({ ...d, ...Object.fromEntries(Object.keys(filled).map((k) => [k, k === 'is_inside_dhaka' ? d[k] : ''])) }));
-        setFilled(null);
-        setTimeout(() => document.getElementById('co-name')?.focus(), 0);
-    };
-    // A name or address the server could not fill (the number changed, the
-    // session expired) comes back as a blank-field error: show the boxes.
-    useEffect(() => {
-        if (form.data.use_saved && (errors.name || errors.address)) form.setData('use_saved', false);
-    }, [errors.name, errors.address]);
+    // The note box opens when asked for; nobody has to look past it.
+    const [noteOpen, setNoteOpen] = useState(false);
 
     // InitiateCheckout — same event id as the server's CAPI call (dedup).
     // Once per id: Back to the checkout remounts the page with its old props,
@@ -246,15 +179,6 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
 
     const inside = form.data.is_inside_dhaka === '1';
 
-    // The picker opens on Inside Dhaka (owner, 2026-09-23), so this is left
-    // only with the returning customer whose saved address is outside Dhaka
-    // and who then types a Dhaka one. She can still override, and the server
-    // charges by the picker either way.
-    const zoneTouched = useRef(false);
-    useEffect(() => {
-        if (zoneTouched.current) return;
-        if (/\bdhaka\b/i.test(form.data.address) && form.data.is_inside_dhaka !== '1') form.setData('is_inside_dhaka', '1');
-    }, [form.data.address]);
     // The server is the authority on free delivery (threshold, coupon, offer
     // or a per-customer perk) — mirror its verdict rather than re-deriving it.
     const view = live ? { ...summary, ...live } : summary;
@@ -270,12 +194,6 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     const walletUse = walletFits && form.data.use_wallet && walletShort < 0.005
         ? Math.round(Math.min(walletCard.balance, Math.max(0, view.sub)) * 100) / 100 : 0;
     const payable = Math.max(0, total - walletUse);
-    // Wallet cashback earned on delivery (WalletService::cashbackFor): a reward
-    // per full step of what she pays for the pieces — wallet credit used here
-    // and delivery not counted.
-    const cashbackBase = Math.max(0, view.sub - walletUse);
-    const cashbackEarn = cashback ? Math.floor((cashbackBase + 0.005) / cashback.per) * cashback.amount : 0;
-    const cashbackShort = cashback && cashbackEarn === 0 && cashbackBase > 0 ? cashback.per - cashbackBase : 0;
     // What she is saving, and the price it came off (owner, 2026-09-19: the
     // original struck through beside the total, and the saving said). The
     // same sum as the header's "saved" badge (CartService::totalSaved): the
@@ -290,11 +208,6 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     // A whole taka at least: money() rounds, and a paisa of saving would
     // strike through the very figure printed beside it.
     const saving = saved >= 1;
-    const wasPrice = saving && (
-        <s className="mr-1 font-normal opacity-70"><span className="sr-only">was </span>{money(original)}</s>
-    );
-    // Pieces, not lines: "2 items" for one product bought twice.
-    const itemCount = items.reduce((n, i) => n + i.qty, 0);
 
     // Capture the lead the moment a valid phone is typed — a COD order the
     // customer abandons is still a phone number the team can follow up.
@@ -337,7 +250,6 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                 leadRetries.current = 0;
                 if (res?.summary) setLive(res.summary);
                 if (res && 'wallet' in res) setWalletCard(res.wallet || null);
-                if (res && 'returning' in res) onReturning(res.returning);
             })
             .catch(() => {
                 // An autofilled form is never blurred, so "the next blur
@@ -353,10 +265,9 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     captureRef.current = captureLead;
 
     // The number is captured the moment it is whole, not only when she leaves
-    // the field: a returning customer's details then appear as she finishes
-    // typing it, before she has started on her name (2026-12-10).
+    // the field, so a coupon or credit on it is in the total straight away.
     // Not for the number the page opened with (a member's own): opening the
-    // checkout is not leaving a lead, and her details are already filled.
+    // checkout is not leaving a lead.
     useEffect(() => {
         if (form.data.phone === prefill.phone) return;
         if (/^01[3-9]\d{8}$/.test(bdPhone(form.data.phone))) captureLead();
@@ -397,9 +308,6 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
             phone: bdPhone(data.phone),
             use_wallet: walletUse > 0,
             shown_total: Math.round(total * 100) / 100,
-            // Only for the number the preview was for.
-            use_saved: usingSaved,
-            ...(usingSaved ? { name: '', address: '' } : {}),
         }));
         form.post(urls.store, {
             // Hold scroll only when we stay on this page; a placed order
@@ -415,8 +323,8 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
     };
 
     return (
-        <div className="mx-auto max-w-2xl px-4 py-8">
-            <h1 className="display text-4xl sm:text-5xl mb-6">Checkout</h1>
+        <div className="mx-auto max-w-xl px-4 pt-5 pb-6 sm:py-10">
+            <h1 className="display text-3xl sm:text-4xl mb-5">Checkout</h1>
 
             {Object.keys(errors).length > 0 && (
                 <div id="checkout-errors" role="alert" tabIndex={-1} className="rounded-md bg-danger-50 border border-danger-200 text-danger-800 px-4 py-3 text-sm mb-6">
@@ -434,15 +342,9 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                 </div>
             )}
 
-            <Reassurance trust={trust} />
-
-            {/* One column, and the submit button sits four fields in: the
-                fastest path to a COD order is name, number, address, thana,
-                place order. Everything that is not needed to get there — the
-                zone, the gift card, the note, the summary itself — lives below
-                the button for whoever wants it. */}
-            {/* Above the form (owner, 2026-10-31): the wheel is the first thing
-                she sees, so the prize is on the total before she starts typing. */}
+            {/* Only while the owner has the wheel on (Admin → Offers). Above the
+                form (owner, 2026-10-31), so the prize is on the total before
+                she starts typing. */}
             {spin && <div className="mb-6"><SpinCard spin={spin} /></div>}
 
             {/* Once, as she goes to leave: one reason to stay (Offers page). */}
@@ -453,390 +355,201 @@ export default function Checkout({ items, summary, prefill, loyalty, earnPoints,
                 onClaimed={() => router.reload({ only: RELOAD_ONLY, preserveScroll: true, onSuccess: () => setLive(null) })}
             />
 
-            <form onSubmit={submit} className="space-y-6">
-                <div className="card p-6 space-y-4">
-                    <h2 className="font-display text-2xl tracking-[-0.01em] text-ink-900">Delivery details</h2>
-
-                    {/* data-rec-show: the owner sees what is typed in these three
-                        in a session replay (sessionRecorder.js); every other
-                        field is recorded as asterisks. */}
-                    <div className="grid sm:grid-cols-2 gap-4">
-                        <div data-field="phone" data-rec-show>
-                            {/* The phone gets the numeric keypad — this form is filled
-                                one-thumbed on a phone, and a COD order lives or dies
-                                on this field. */}
-                            <label className="label" htmlFor="co-phone">Mobile number *</label>
-                            <input
-                                {...a11y('phone')}
-                                type="tel"
-                                value={form.data.phone}
-                                onChange={(e) => { form.setData('phone', e.target.value); if (clientErrors.phone) setClientErrors({}); }}
-                                onBlur={captureLead}
-                                placeholder="01XXXXXXXXX"
-                                className="input"
-                                required
-                                autoComplete="tel"
-                                inputMode="numeric"
-                            />
-                            {err('phone') && <p id="co-phone-error" className="text-xs text-danger-600 mt-1">{err('phone')}</p>}
-                        </div>
-                        {/* Second, after the number (2026-12-10): a returning
-                            customer's number fills this in for her. */}
-                        {!usingSaved && (
-                        <div data-field="name" data-rec-show>
-                            <label className="label" htmlFor="co-name">Full name *</label>
-                            <input {...a11y('name')} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} onBlur={captureLead} className="input" required autoComplete="name" />
-                            {err('name') && <p id="co-name-error" className="text-xs text-danger-600 mt-1">{err('name')}</p>}
-                        </div>
-                        )}
-                    </div>
-                    {offerSaved && <SavedOffer saved={returning} onUse={() => useSaved(true)} onSkip={() => useSaved(false)} />}
-                    {usingSaved && <SavedAddress saved={returning} onChange={() => useSaved(false)} />}
-                    {filled && returningFits && returning.mode === 'full' && (
-                        <p className="flex items-center gap-1.5 text-xs text-ink-700/80 motion-safe:animate-[fadeUp_.35s_ease-out_both]" aria-live="polite">
-                            <Icon name="sparkle" className="w-3.5 h-3.5 shrink-0 text-gold-600" />
-                            <span>Welcome back! We filled in your last delivery details.</span>
-                            <button type="button" onClick={clearFilled} className="underline underline-offset-2 hover:text-ink-900">Clear</button>
-                        </p>
-                    )}
-                    {walletFits && (
-                        <WalletCard
-                            card={walletCard}
-                            use={walletUse}
-                            short={walletShort}
-                            on={form.data.use_wallet}
-                            onChange={(on) => form.setData('use_wallet', on)}
-                        />
-                    )}
-                    {!usingSaved && (
-                    <div data-field="address" data-rec-show>
-                        <label className="label" htmlFor="co-address">Full address *</label>
-                        <AutoTextarea {...a11y('address')} value={form.data.address} onChange={(e) => form.setData('address', e.target.value)} onBlur={captureLead} rows={2} className="input" required autoComplete="street-address" />
-                        {err('address') && <p id="co-address-error" className="text-xs text-danger-600 mt-1">{err('address')}</p>}
-                    </div>
-                    )}
-                    {/* Free delivery leaves nothing to choose between, and the
-                        owner can switch the picker off (Admin → Settings) so
-                        one flat charge is simply added. Either way the zone
-                        still travels with the order, inferred from the address
-                        above. */}
-                    {!freeShip && view.zonePicker !== false && (
+            {/* Number, name, address, zone, what it comes to, Place order — and
+                nothing else (owner, 2026-12-25: "completely simple and
+                distraction free"). No trust panel, no customer figures, no
+                second order summary, and no old address filled in for her. On
+                a phone the fields use the full width of the page; the card
+                around them only appears where there is room for one. */}
+            <form onSubmit={submit} className="space-y-4 sm:rounded-[1.25rem] sm:border sm:border-ink-900/10 sm:bg-white sm:p-8">
+                {/* data-rec-show: the owner sees what is typed in these three
+                    in a session replay (sessionRecorder.js); every other
+                    field is recorded as asterisks. */}
+                <div data-field="phone" data-rec-show>
+                    {/* The phone gets the numeric keypad — this form is filled
+                        one-thumbed on a phone, and a COD order lives or dies
+                        on this field. */}
+                    <label className="label" htmlFor="co-phone">Mobile number *</label>
+                    <input
+                        {...a11y('phone')}
+                        type="tel"
+                        value={form.data.phone}
+                        onChange={(e) => { form.setData('phone', e.target.value); if (clientErrors.phone) setClientErrors({}); }}
+                        onBlur={captureLead}
+                        placeholder="01XXXXXXXXX"
+                        className="input"
+                        required
+                        autoComplete="tel"
+                        inputMode="numeric"
+                        enterKeyHint="next"
+                    />
+                    {err('phone') && <p id="co-phone-error" className="text-xs text-danger-600 mt-1">{err('phone')}</p>}
+                </div>
+                <div data-field="name" data-rec-show>
+                    <label className="label" htmlFor="co-name">Full name *</label>
+                    <input {...a11y('name')} value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} onBlur={captureLead} className="input" required autoComplete="name" autoCapitalize="words" enterKeyHint="next" />
+                    {err('name') && <p id="co-name-error" className="text-xs text-danger-600 mt-1">{err('name')}</p>}
+                </div>
+                <div data-field="address" data-rec-show>
+                    <label className="label" htmlFor="co-address">Full address *</label>
+                    <AutoTextarea {...a11y('address')} value={form.data.address} onChange={(e) => form.setData('address', e.target.value)} onBlur={captureLead} rows={2} className="input" required autoComplete="street-address" />
+                    {err('address') && <p id="co-address-error" className="text-xs text-danger-600 mt-1">{err('address')}</p>}
+                </div>
+                {/* Free delivery leaves nothing to choose between, and the
+                    owner can switch the picker off (Admin → Settings) so
+                    one flat charge is simply added. */}
+                {!freeShip && view.zonePicker !== false && (
                     <div data-field="is_inside_dhaka">
                         <span className="label">Delivery zone</span>
-                        <div className="flex gap-3" role="radiogroup" aria-label="Delivery zone">
-                            <label className={`flex-1 cursor-pointer rounded-2xl border px-4 py-3.5 text-sm transition-colors ${inside ? 'border-ink-900 bg-mist-50 ring-1 ring-ink-900' : 'border-ink-900/15 hover:border-ink-900/40'}`}>
-                                <input id="co-is_inside_dhaka" aria-invalid={err('is_inside_dhaka') ? 'true' : undefined} type="radio" name="is_inside_dhaka" value="1" checked={inside} onChange={() => { zoneTouched.current = true; form.setData('is_inside_dhaka', '1'); }} className="sr-only" />
-                                Inside Dhaka — ৳{view.shipInside}
-                            </label>
-                            <label className={`flex-1 cursor-pointer rounded-2xl border px-4 py-3.5 text-sm transition-colors ${!inside ? 'border-ink-900 bg-mist-50 ring-1 ring-ink-900' : 'border-ink-900/15 hover:border-ink-900/40'}`}>
-                                <input type="radio" name="is_inside_dhaka" value="0" checked={!inside} onChange={() => { zoneTouched.current = true; form.setData('is_inside_dhaka', '0'); }} className="sr-only" />
-                                Outside Dhaka — ৳{view.shipOutside}
-                            </label>
+                        <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Delivery zone">
+                            {[['1', 'Inside Dhaka', view.shipInside], ['0', 'Outside Dhaka', view.shipOutside]].map(([value, label, rate]) => {
+                                const on = form.data.is_inside_dhaka === value;
+                                return (
+                                    <label key={value} className={`cursor-pointer rounded-2xl border px-3.5 py-3 text-sm leading-snug transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ink-900/40 ${on ? 'border-ink-900 bg-mist-50 ring-1 ring-ink-900' : 'border-ink-900/15 hover:border-ink-900/40'}`}>
+                                        <input id={value === '1' ? 'co-is_inside_dhaka' : undefined} aria-invalid={err('is_inside_dhaka') ? 'true' : undefined} type="radio" name="is_inside_dhaka" value={value} checked={on} onChange={() => form.setData('is_inside_dhaka', value)} className="sr-only" />
+                                        <span className="block font-medium text-ink-900">{label}</span>
+                                        <span className="block text-ink-700/80">{money(rate)}</span>
+                                    </label>
+                                );
+                            })}
                         </div>
                         {/* The radios are sr-only, so the effect scrolls to the
                             [data-field] wrapper and focuses the input separately. */}
                         {err('is_inside_dhaka') && <p id="co-is_inside_dhaka-error" className="text-xs text-danger-600 mt-1">{err('is_inside_dhaka')}</p>}
                     </div>
-                    )}
-                    <OrderGlance items={items} view={view} walletUse={walletUse} ship={ship} deliverySaved={deliverySaved} payable={payable} />
+                )}
 
-                    {/* The button carries the total too — nobody should have
-                        to scroll or open anything to know what they are
-                        agreeing to pay. */}
-                    <div className="pt-1">
-                        <button type="submit" className="btn-primary w-full" disabled={form.processing}>
-                            {form.processing ? 'Placing order…' : <>Place order · {wasPrice}{money(payable)}</>}
-                        </button>
-                        {saving && (
-                            <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-sm font-semibold text-success-700" aria-live="polite">
-                                <Icon name="tag" className="w-4 h-4 shrink-0" />
-                                <span>You're saving {money(saved)}</span>
-                            </p>
-                        )}
-                        <TrustStrip trust={trust} inside={inside} />
-                    </div>
-
-                    {/* Gift option. Every string here is editable in
-                        Appearance → Gift orders, including the character
-                        limit. The message is stored on the order
-                        (card_message) and printed on the card the team packs. */}
-                    {gift && (
-                        <div className={`rounded-xl border p-4 transition-colors ${form.data.is_gift ? 'border-gold-400 bg-gold-50/60' : 'border-ink-100'}`}>
-                            <label className="flex items-start gap-3 cursor-pointer">
+                {/* The two optional things, one quiet line each until wanted.
+                    Every gift string is editable in Appearance → Gift orders,
+                    including the character limit. The message is stored on the
+                    order (card_message) and printed on the card the team packs. */}
+                <div>
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm text-ink-800">
+                        {gift && (
+                            <label className="flex min-h-11 cursor-pointer items-center gap-2.5">
                                 <input
                                     type="checkbox"
                                     checked={form.data.is_gift}
                                     onChange={(e) => form.setData('is_gift', e.target.checked)}
-                                    className="mt-1 h-4 w-4 accent-gold-600"
+                                    className="h-5 w-5 shrink-0 accent-ink-900"
                                 />
-                                <span>
-                                    <span className="flex items-center gap-1.5 text-sm font-semibold"><Icon name="gift" className="w-4 h-4 shrink-0" />{gift.title}</span>
-                                    <span className="block text-xs text-ink-700/70 mt-0.5">{gift.note}</span>
-                                </span>
+                                {gift.title}
                             </label>
-                            {form.data.is_gift && (
-                                <div className="mt-3" data-field="card_message">
-                                    <label className="label text-xs" htmlFor="co-card_message">{gift.messageLabel}</label>
-                                    <AutoTextarea
-                                        {...a11y('card_message')}
-                                        value={form.data.card_message}
-                                        onChange={(e) => form.setData('card_message', e.target.value.slice(0, gift.max))}
-                                        rows={3}
-                                        maxLength={gift.max}
-                                        placeholder={gift.messagePlaceholder}
-                                        className="input"
-                                    />
-                                    <div className="flex items-center justify-between mt-1 text-[11px] text-ink-700/70">
-                                        <span>{gift.messageHelp}</span>
-                                        <span className={form.data.card_message.length >= gift.max ? 'text-gold-700 font-medium' : ''}>
-                                            {form.data.card_message.length}/{gift.max}
-                                        </span>
-                                    </div>
-                                    {err('card_message') && <p id="co-card_message-error" className="text-xs text-danger-600 mt-1">{err('card_message')}</p>}
-                                </div>
-                            )}
-                        </div>
-                    )}
-
-                    <div data-field="notes">
-                        <label className="label" htmlFor="co-notes">Order note (optional)</label>
-                        <AutoTextarea {...a11y('notes')} value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} rows={2} className="input" />
-                        {err('notes') && <p id="co-notes-error" className="text-xs text-danger-600 mt-1">{err('notes')}</p>}
+                        )}
+                        {!noteOpen && !err('notes') && (
+                            <button type="button" onClick={() => { setNoteOpen(true); setTimeout(() => document.getElementById('co-notes')?.focus(), 0); }} className="min-h-11 underline decoration-ink-900/25 underline-offset-4 hover:decoration-ink-900">
+                                Add a note
+                            </button>
+                        )}
                     </div>
-                </div>
-
-                {/* Order summary — open on arrival (owner, 2026-09-19). The
-                    header keeps the two things that matter at a glance (how
-                    many items and what it comes to) and still folds the
-                    breakdown, the coupon box and the offer notices away. */}
-                <div className="card overflow-hidden">
-                    <h2>
-                        <button
-                            type="button"
-                            onClick={() => setSummaryOpen((open) => !open)}
-                            aria-expanded={summaryOpen}
-                            aria-controls="order-summary"
-                            className="w-full flex items-center justify-between gap-3 px-6 py-4 text-left"
-                        >
-                            {/* The item count drops under the title on a small
-                                phone, so a folded header with its total still
-                                fits a 320px screen. */}
-                            <span className="min-w-0 font-display text-xl font-semibold text-ink-900">
-                                <span className="whitespace-nowrap">Order details</span>
-                                <span className="block font-sans text-xs font-normal text-ink-700/70 sm:inline sm:ml-2">
-                                    {itemCount} {itemCount === 1 ? 'item' : 'items'} · change or remove
+                    {gift && form.data.is_gift && (
+                        <div className="mt-1" data-field="card_message">
+                            <p className="mb-3 text-xs text-ink-700/80">{gift.note}</p>
+                            <label className="label" htmlFor="co-card_message">{gift.messageLabel}</label>
+                            <AutoTextarea
+                                {...a11y('card_message')}
+                                value={form.data.card_message}
+                                onChange={(e) => form.setData('card_message', e.target.value.slice(0, gift.max))}
+                                rows={3}
+                                maxLength={gift.max}
+                                placeholder={gift.messagePlaceholder}
+                                className="input"
+                            />
+                            <div className="mt-1 flex items-center justify-between gap-3 text-xs text-ink-700/80">
+                                <span>{gift.messageHelp}</span>
+                                <span className={form.data.card_message.length >= gift.max ? 'text-gold-700 font-medium' : ''}>
+                                    {form.data.card_message.length}/{gift.max}
                                 </span>
-                            </span>
-                            <span className="flex shrink-0 items-center gap-2">
-                                {/* Shown while folded; open, the large Total below says it. */}
-                                {!summaryOpen && (
-                                    <span className="text-right font-semibold whitespace-nowrap">
-                                        {wasPrice && <span className="hidden sm:inline">{wasPrice}</span>}
-                                        {money(payable)}
-                                    </span>
-                                )}
-                                <Icon name="chevronDown" className={`w-4 h-4 text-ink-700/70 transition-transform ${summaryOpen ? 'rotate-180' : ''}`} />
-                            </span>
-                        </button>
-                    </h2>
-
-                    {summaryOpen && (
-                        <div id="order-summary" className="px-6 pt-1 pb-6">
-                            {flash.success && (
-                                <div className="mb-3 rounded-md bg-success-50 border border-success-200 text-success-800 px-3 py-2 text-sm">{flash.success}</div>
-                            )}
-                            {flash.error && (
-                                <div className="mb-3 rounded-md bg-danger-50 border border-danger-200 text-danger-800 px-3 py-2 text-sm">{flash.error}</div>
-                            )}
-                            {/* One row per line (restyle, 2026-12-05): thumbnail
-                                with the quantity on a badge, name over the
-                                variant, the line price on the right. */}
-                            <ul className="space-y-4 max-h-80 overflow-y-auto pt-2">
-                                {items.map((item, i) => (
-                                    <li key={item.key || i} className={`flex items-start gap-3.5 text-sm ${removing === item.key ? 'opacity-50' : ''}`}>
-                                        <div className="relative shrink-0">
-                                            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-mist-100 border border-ink-900/10 overflow-hidden">
-                                                {item.image && <img src={item.image} alt="" loading="lazy" className="w-full h-full object-cover" />}
-                                            </div>
-                                            <span className="absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full bg-ink-900 text-gold-50 text-[11px] font-semibold leading-5 text-center ring-2 ring-white" aria-hidden="true">{item.qty}</span>
-                                        </div>
-                                        <div className="min-w-0 flex-1 pt-0.5">
-                                            <p className="font-semibold text-ink-900 leading-snug line-clamp-2" title={item.name}>
-                                                {item.name}
-                                                <span className="sr-only">, quantity {item.qty}</span>
-                                            </p>
-                                            {item.attributes && <p className="mt-0.5 text-xs text-ink-700/70">{item.attributes}</p>}
-                                            {item.promo && (
-                                                <p className="mt-1 text-[11px] text-success-700">
-                                                    {item.promo.label} · you save {item.promo.saving_text}
-                                                    {item.promo.ends && <OfferCountdown ends={item.promo.ends} className="ml-1 font-semibold text-danger-600" />}
-                                                </p>
-                                            )}
-                                            {item.key && (
-                                                <button type="button" onClick={() => removeItem(item.key)} disabled={!!removing}
-                                                        aria-label={`Remove ${item.name}`}
-                                                        className="mt-0.5 -ml-1 inline-flex items-center gap-1 rounded px-1 py-1 text-xs text-ink-700/60 hover:text-danger-600 hover:underline disabled:opacity-50">
-                                                    <Icon name="close" className="w-3 h-3 shrink-0" />{removing === item.key ? 'Removing…' : 'Remove'}
-                                                </button>
-                                            )}
-                                        </div>
-                                        <span className="shrink-0 pt-0.5 text-right">
-                                            {item.compareText && <s className="block text-xs text-ink-700/50"><span className="sr-only">was </span>{item.compareText}</s>}
-                                            <span className="font-semibold text-ink-900">{item.lineText}</span>
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
-
-                            {/* No coupon box here (owner, 2026-09-23) — a code is
-                                entered on the cart page. One already applied
-                                still says so, so the discount line below is
-                                accounted for and can be undone. */}
-                            {coupon && (
-                                <div className="mt-4 pt-4 border-t border-ink-100">
-                                    <div className="flex items-center justify-between text-sm rounded-md bg-success-50 border border-success-200 px-3 py-2">
-                                        <span className="text-success-800 inline-flex items-center gap-1.5"><Icon name="tag" className="w-4 h-4 shrink-0" /><span className="min-w-0">Coupon <strong className="font-mono">{coupon.code}</strong> applied</span></span>
-                                        <button type="button" onClick={removeCoupon} disabled={couponBusy} className="text-xs text-danger-600 hover:underline disabled:opacity-50">Remove</button>
-                                    </div>
-                                </div>
-                            )}
-
-                            <dl className="space-y-2.5 text-sm border-t border-ink-900/10 mt-5 pt-4">
-                                <div className="flex justify-between"><dt className="text-ink-700/80">Subtotal</dt><dd className="text-ink-900">{view.subtotalText}</dd></div>
-                                {view.discountLines.length ? view.discountLines.map((line, i) => (
-                                    <div key={i} className="flex justify-between text-success-700"><dt>{line.label}</dt><dd>−{line.amount_text}</dd></div>
-                                )) : (view.discountText && (
-                                    <div className="flex justify-between text-success-700"><dt>Discount</dt><dd>−{view.discountText}</dd></div>
-                                ))}
-                                {walletUse > 0 && (
-                                    <div className="flex justify-between text-success-700"><dt>Wallet credit</dt><dd>−{money(walletUse)}</dd></div>
-                                )}
-                                <div className="flex justify-between">
-                                    <dt className="text-ink-700/80">Delivery</dt>
-                                    <dd className="text-ink-900">{deliverySaved > 0
-                                        ? <><s className="mr-1 text-ink-700/50"><span className="sr-only">was </span>{money(deliverySaved)}</s><span className="text-success-700">Free</span></>
-                                        : money(ship)}</dd>
-                                </div>
-                                <div className="flex items-baseline justify-between gap-3 border-t border-ink-900/10 mt-4! pt-4">
-                                    <dt className="text-base font-semibold text-ink-900">Total</dt>
-                                    <dd className="text-right">
-                                        {saving && <span className="mr-2 text-sm text-ink-700/60">{wasPrice}</span>}
-                                        <span className="font-display text-2xl sm:text-[1.75rem] font-bold tracking-tight text-ink-900">{money(payable)}</span>
-                                    </dd>
-                                </div>
-                            </dl>
-
-                            {/* The whole saving, delivery included — the same figure
-                                as the line under Place order. The percentage is
-                                off what the order would have cost. */}
-                            {saving && (
-                                <div className="mt-4 rounded-xl bg-success-50 border border-success-200 text-success-800 px-3.5 py-2.5 text-sm font-medium">
-                                    You're saving {money(saved)}{original > 0 && Math.round(saved / original * 100) > 0 ? ` (${Math.round(saved / original * 100)}% off)` : ''}
-                                </div>
-                            )}
-
-                            {view.hints.map((hint, i) => (
-                                <div key={i} className="mt-3 rounded-xl bg-warning-50 border border-warning-200 text-warning-800 px-3 py-2 text-xs flex items-center gap-1.5"><Icon name="gift" className="w-3.5 h-3.5 shrink-0" />{hint}</div>
-                            ))}
-
-                            {view.coupon_notice && (
-                                <div className="mt-3 rounded-xl bg-mist-50 border border-ink-900/10 text-ink-800 px-3 py-2 text-xs flex items-start gap-1.5">
-                                    <Icon name="bulb" className="w-3.5 h-3.5 shrink-0 mt-[1px] text-gold-700" />
-                                    <span>{view.coupon_notice}</span>
-                                </div>
-                            )}
-
-                            {/* Wallet cashback (owner, 2026-12-13): what this order
-                                puts in her wallet once delivered, or how far
-                                the first step is. */}
-                            {cashbackEarn > 0 ? (
-                                <p className="mt-4 flex items-center gap-2 rounded-xl bg-success-50 border border-success-200 px-3.5 py-2.5 text-xs text-success-800">
-                                    <Icon name="cash" className="w-4 h-4 shrink-0" />
-                                    <span>You'll get <strong className="font-semibold">{money(cashbackEarn)} cashback</strong> in your wallet when this order is delivered</span>
-                                </p>
-                            ) : cashbackShort > 0 && (
-                                <p className="mt-4 flex items-center gap-2 rounded-xl bg-mist-100 px-3.5 py-2.5 text-xs text-ink-800">
-                                    <Icon name="cash" className="w-4 h-4 shrink-0 text-gold-700" />
-                                    <span>Add {money(cashbackShort)} more to get <strong className="font-semibold text-ink-900">{money(cashback.amount)} cashback</strong> in your wallet</span>
-                                </p>
-                            )}
-
-                            {/* Real points only (LoyaltyService::awardForOrder),
-                                credited when the order is delivered. */}
-                            {earnPoints > 0 && (
-                                <p className="mt-4 flex items-center gap-2 rounded-xl bg-mist-100 px-3.5 py-2.5 text-xs text-ink-800">
-                                    <Icon name="check" className="w-4 h-4 shrink-0 text-gold-700" />
-                                    <span>You'll earn <strong className="font-semibold text-ink-900">{earnPoints.toLocaleString('en-US')} points</strong> when this order is delivered</span>
-                                </p>
-                            )}
+                            </div>
+                            {err('card_message') && <p id="co-card_message-error" className="text-xs text-danger-600 mt-1">{err('card_message')}</p>}
+                        </div>
+                    )}
+                    {(noteOpen || err('notes')) && (
+                        <div className="mt-3" data-field="notes">
+                            <label className="label" htmlFor="co-notes">Order note (optional)</label>
+                            <AutoTextarea {...a11y('notes')} value={form.data.notes} onChange={(e) => form.setData('notes', e.target.value)} rows={2} className="input" />
+                            {err('notes') && <p id="co-notes-error" className="text-xs text-danger-600 mt-1">{err('notes')}</p>}
                         </div>
                     )}
                 </div>
 
+                {/* Money she already has here: only for a number or a member
+                    that holds some. */}
+                {walletFits && (
+                    <WalletCard
+                        card={walletCard}
+                        use={walletUse}
+                        short={walletShort}
+                        on={form.data.use_wallet}
+                        onChange={(on) => form.setData('use_wallet', on)}
+                    />
+                )}
                 {loyalty && <Points loyalty={loyalty} onChanged={refreshTotals} />}
 
-                {registerPct && (
-                    /* The pill and ONE paragraph holding the whole sentence are
-                       the only flex items. Bare text either side of an element
-                       child becomes its own anonymous flex item, and with
-                       `items-center` each one is then a rigid column that wraps
-                       independently — which is why this row used to read "Get
-                       an" / "2%" / "off — plus…" stacked. `min-w-0` lets that
-                       span shrink below its min-content width so the text
-                       reflows normally. Same shape as Product.jsx:336. */
-                    <div className="rounded-md bg-ink-900 text-white px-3 py-2.5 text-xs">
-                        <div className="flex items-start gap-2">
-                            <MemberPill />
-                            <p className="min-w-0 leading-relaxed">
-                                {registerPct.saving >= 50 ? (
-                                    <>Save <strong className="font-semibold">{registerPct.savingText}</strong> on this order</>
-                                ) : (
-                                    <>Get <strong className="font-semibold">{registerPct.pct}%</strong> off this order</>
-                                )}
-                                <span className="text-white/65"> — member price, plus loyalty points on every order.</span>
-                            </p>
-                        </div>
-                        <a href={chromeUrls.register} className="mt-2 inline-flex items-center gap-1 rounded bg-white/10 px-2.5 py-1 font-medium hover:bg-white/20">
-                            Create account <span aria-hidden="true">→</span>
-                        </a>
-                    </div>
-                )}
+                <OrderSummary
+                    items={items} view={view} walletUse={walletUse} ship={ship} deliverySaved={deliverySaved}
+                    payable={payable} saved={saving ? saved : 0} original={original}
+                    coupon={coupon} couponBusy={couponBusy} onRemoveCoupon={removeCoupon}
+                    removing={removing} onRemove={removeItem}
+                />
+
+                {/* The button carries the total too — nobody should have to
+                    scroll to know what they are agreeing to pay. */}
+                <button type="submit" className="btn-primary w-full !min-h-[3.25rem] !text-base" disabled={form.processing}>
+                    {form.processing ? 'Placing order…' : <>Place order · {money(payable)}</>}
+                </button>
             </form>
         </div>
     );
 }
 
-// Right above Place order (owner, 2026-12-24): what she is ordering and what it
-// comes to, at a glance — photo, quantity, subtotal, delivery, total. Reads the
-// same figures as the button and the Order details card below, so the three can
-// never disagree.
-function OrderGlance({ items, view, walletUse, ship, deliverySaved, payable }) {
-    const shown = items.slice(0, 3);
-    const more = items.length - shown.length;
+// The one order summary (owner, 2026-12-25), right above Place order: every
+// piece with its own Remove, what came off, delivery and the total. The
+// "Order details" card that said the same again under the button is gone.
+function OrderSummary({ items, view, walletUse, ship, deliverySaved, payable, saved, original, coupon, couponBusy, onRemoveCoupon, removing, onRemove }) {
     const lines = view.discountLines.length
         ? view.discountLines
         : (view.discountText ? [{ label: 'Discount', amount_text: view.discountText }] : []);
+    const textBtn = 'underline decoration-ink-900/25 underline-offset-4 hover:text-danger-600 disabled:opacity-50';
     return (
-        <section aria-label="Order summary" className="rounded-2xl border border-ink-900/15 bg-mist-50 px-4 py-4 text-sm">
+        <section aria-label="Order summary" className="rounded-2xl bg-mist-50 px-4 py-4 text-sm">
             <ul className="space-y-3">
-                {shown.map((item, i) => (
-                    <li key={item.key || i} className="flex items-center gap-3">
+                {items.map((item, i) => (
+                    <li key={item.key || i} className={`flex items-start gap-3 ${removing === item.key ? 'opacity-50' : ''}`}>
                         <span className="h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-mist-200">
-                            {item.image && <img src={item.image} alt="" className="h-full w-full object-cover" />}
+                            {item.image && <img src={item.image} alt="" width="48" height="56" decoding="async" className="h-full w-full object-cover" />}
                         </span>
                         <span className="min-w-0 flex-1">
-                            <span className="block truncate text-ink-900">{item.name}</span>
-                            <span className="block text-xs text-ink-700/80">{item.attributes ? `${item.attributes} · ` : ''}Qty {item.qty}</span>
+                            <span className="line-clamp-2 leading-snug text-ink-900">{item.name}</span>
+                            <span className="flex flex-wrap items-center gap-x-3 text-xs text-ink-700/80">
+                                <span>{item.attributes ? `${item.attributes} · ` : ''}Qty {item.qty}</span>
+                                {item.key && (
+                                    <button type="button" onClick={() => onRemove(item.key)} disabled={!!removing} aria-label={`Remove ${item.name}`} className={`-my-1 min-h-9 px-1 ${textBtn}`}>
+                                        {removing === item.key ? 'Removing…' : 'Remove'}
+                                    </button>
+                                )}
+                            </span>
                         </span>
-                        <span className="shrink-0 text-ink-900">{item.lineText}</span>
+                        <span className="shrink-0 text-right text-ink-900">
+                            {item.compareText && <s className="block text-xs text-ink-700/70"><span className="sr-only">was </span>{item.compareText}</s>}
+                            {item.lineText}
+                        </span>
                     </li>
                 ))}
             </ul>
-            {more > 0 && <p className="mt-2 text-xs text-ink-700/80">and {more} more {more === 1 ? 'piece' : 'pieces'}, listed below</p>}
             <dl className="mt-3 space-y-1.5 border-t border-ink-900/10 pt-3">
                 <div className="flex justify-between gap-3"><dt className="text-ink-700/80">Subtotal</dt><dd className="text-ink-900">{view.subtotalText}</dd></div>
                 {lines.map((line, i) => (
-                    <div key={i} className="flex justify-between gap-3 text-success-700"><dt>{line.label}</dt><dd>−{line.amount_text}</dd></div>
+                    <div key={i} className="flex justify-between gap-3 text-success-700">
+                        <dt>
+                            {line.label}
+                            {/* A code is entered on the cart page; here it can be undone. */}
+                            {coupon && line.label === `Coupon ${coupon.code}` && (
+                                <button type="button" onClick={onRemoveCoupon} disabled={couponBusy} aria-label={`Remove coupon ${coupon.code}`} className={`-my-2 ml-2 min-h-9 px-1 text-xs text-ink-700/80 ${textBtn}`}>Remove</button>
+                            )}
+                        </dt>
+                        <dd className="shrink-0">−{line.amount_text}</dd>
+                    </div>
                 ))}
                 {walletUse > 0 && (
                     <div className="flex justify-between gap-3 text-success-700"><dt>Wallet credit</dt><dd>−{money(walletUse)}</dd></div>
@@ -845,141 +558,25 @@ function OrderGlance({ items, view, walletUse, ship, deliverySaved, payable }) {
                     <dt className="text-ink-700/80">Delivery</dt>
                     <dd className="text-ink-900">{ship > 0
                         ? money(ship)
-                        : <>{deliverySaved > 0 && <s className="mr-1 text-ink-700/50"><span className="sr-only">was </span>{money(deliverySaved)}</s>}<span className="text-success-700">Free</span></>}</dd>
+                        : <>{deliverySaved > 0 && <s className="mr-1 text-ink-700/70"><span className="sr-only">was </span>{money(deliverySaved)}</s>}<span className="text-success-700">Free</span></>}</dd>
                 </div>
-                <div className="flex justify-between gap-3 pt-1 text-base font-semibold text-ink-900" aria-live="polite"><dt>Total</dt><dd>{money(payable)}</dd></div>
             </dl>
-        </section>
-    );
-}
-
-const bnNum = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
-
-// Above the form (owner, 2026-12-24). Most shoppers who left the checkout had
-// typed nothing and stayed under twenty seconds, so what settles the decision
-// (pay on delivery, the return promise, who else buys here) is said before the
-// first field rather than under the button. Kept short: the number box has to
-// stay on the first screen.
-function Reassurance({ trust }) {
-    const served = trust?.customers?.served;
-    return (
-        <section lang="bn" className="mb-6 rounded-2xl border border-gold-300 bg-gold-50/60 px-4 py-3.5 text-ink-900">
-            <h2 className="font-sans text-base font-semibold leading-snug">নিশ্চিন্তে অর্ডার করুন, আমরা আছি আপনার পাশে</h2>
-            <ul className="mt-2 space-y-1.5 text-sm leading-snug">
-                <li className="flex items-start gap-2">
-                    <Icon name="cash" className="mt-0.5 w-4 h-4 shrink-0 text-gold-700" />
-                    <span>টাকা দেবেন হাতে পেয়ে, কোনো অগ্রিম নেই</span>
-                </li>
-                {trust?.returnText && (
-                    <li className="flex items-start gap-2">
-                        <Icon name="shieldCheck" className="mt-0.5 w-4 h-4 shrink-0 text-gold-700" />
-                        <a href={trust.returnUrl} target="_blank" rel="noopener" className="underline decoration-ink-900/25 underline-offset-4 hover:decoration-ink-900">{trust.returnText}</a>
-                    </li>
-                )}
-                {served > 0 && (
-                    <li className="flex items-start gap-2">
-                        <Icon name="check" className="mt-0.5 w-4 h-4 shrink-0 text-gold-700" />
-                        <span>{bnNum(served)}+ কাস্টমার আমাদের থেকে কিনেছেন</span>
-                    </li>
-                )}
-            </ul>
-        </section>
-    );
-}
-
-// Under Place order: when it arrives, who already buys here and where they
-// live, and a person to ask.
-function TrustStrip({ trust, inside }) {
-    if (!trust) return null;
-    const arrives = inside ? trust.arrives?.inside : trust.arrives?.outside;
-    return (
-        <div className="mt-3 space-y-3">
-            {arrives && (
-                <p lang="bn" className="flex items-center justify-center gap-2 text-center text-sm text-ink-800">
-                    <Icon name="truck" className="w-4 h-4 shrink-0 text-gold-700" />
-                    <span>{inside ? 'ঢাকায়' : 'ঢাকার বাইরে'} পৌঁছাবে <strong className="font-semibold">{arrives}</strong></span>
+            <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-ink-900/10 pt-3" aria-live="polite">
+                <p className="text-ink-900"><strong className="text-base font-semibold">Total</strong> <span className="whitespace-nowrap text-xs text-ink-700/80">Cash on delivery</span></p>
+                <p className="text-right text-lg font-semibold leading-tight text-ink-900">
+                    {saved > 0 && <s className="mr-1.5 text-sm font-normal text-ink-700/70"><span className="sr-only">was </span>{money(original)}</s>}
+                    {money(payable)}
                 </p>
-            )}
-            {trust.customers && <CustomerZones customers={trust.customers} />}
-            {trust.whatsapp && (
-                <a href={trust.whatsapp} target="_blank" rel="noopener" lang="bn"
-                   className="flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium text-success-700 hover:underline">
-                    <Icon name="chat" className="w-4 h-4 shrink-0" />কোনো প্রশ্ন আছে? WhatsApp-এ লিখুন
-                </a>
-            )}
-        </div>
-    );
-}
-
-// Counted from real orders (Storefront\CustomerProof). The bars compare the
-// zones with each other, so the longest one fills the row; the figure beside
-// each is its true share of the buyers.
-function CustomerZones({ customers }) {
-    const { served, repeat, zones } = customers;
-    const top = Math.max(1, ...zones.map((z) => z.pct));
-    return (
-        <section aria-labelledby="co-customers" className="rounded-2xl border border-ink-900/10 bg-mist-50/60 px-4 py-4">
-            <h2 id="co-customers" lang="bn" className="font-sans text-base font-semibold leading-snug text-ink-900">{bnNum(served)}+ কাস্টমার আমাদের থেকে কিনেছেন</h2>
-            {repeat > 0 && <p lang="bn" className="mt-1 text-sm text-ink-800"><strong className="font-semibold">{bnNum(repeat)}%</strong> কাস্টমার আবার ফিরে এসে কিনেছেন</p>}
-            {zones.length > 0 && (
-                <>
-                    <ul className="mt-3 space-y-2 text-sm">
-                        {zones.map((z) => (
-                            <li key={z.label} className="grid grid-cols-[6.5rem_1fr_2.5rem] min-[380px]:grid-cols-[10rem_1fr_2.5rem] items-center gap-2.5">
-                                <span className={z.premium ? 'font-semibold text-ink-900' : 'text-ink-800'}>{z.label}</span>
-                                <span className="h-2 overflow-hidden rounded-full bg-ink-900/10" aria-hidden="true">
-                                    <span className={`block h-full rounded-full ${z.premium ? 'bg-gold-500' : 'bg-ink-900/35'}`} style={{ width: `${(z.pct / top) * 100}%` }} />
-                                </span>
-                                <span className="text-right tabular-nums text-ink-900">{z.pct}%</span>
-                            </li>
-                        ))}
-                    </ul>
-                    <p lang="bn" className="mt-3 text-xs text-ink-700/80">এই ওয়েবসাইটের অর্ডারের ঠিকানা থেকে হিসাব করা</p>
-                </>
-            )}
+            </div>
+            {saved > 0 && <p className="mt-0.5 text-right font-medium text-success-700">You're saving {money(saved)}</p>}
+            {/* Why a code she entered is not in the figures above. */}
+            {view.coupon_notice && <p className="mt-2 text-xs text-ink-800">{view.coupon_notice}</p>}
         </section>
     );
 }
 
 // Credit the shop put on this number. On by default — it is her money — and
 // one tick box to keep it for later.
-// A number that has ordered here before, on a browser with no claim on it:
-// the name and address masked, so she can recognise them and nobody else can
-// read them (ReturningCustomer).
-function SavedOffer({ saved, onUse, onSkip }) {
-    return (
-        <div className="rounded-xl border border-gold-300 bg-gold-50/60 p-4 motion-safe:animate-[fadeUp_.35s_ease-out_both]" aria-live="polite">
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-ink-900">
-                <Icon name="sparkle" className="w-4 h-4 shrink-0 text-gold-600" />
-                Welcome back! Deliver to your last address?
-            </p>
-            <p className="mt-1.5 text-sm text-ink-800 break-words">
-                <span className="font-medium">{saved.nameMasked}</span>
-                <span className="block text-ink-700/80">{saved.addressMasked}</span>
-            </p>
-            <p className="mt-1 text-xs text-ink-700/60">Hidden for your privacy. We use the full address you gave us last time.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={onUse} className="btn-primary !py-2 !px-4 text-sm">Deliver here</button>
-                <button type="button" onClick={onSkip} className="rounded-full border border-ink-900/15 px-4 py-2 text-sm hover:border-ink-900/40">Use a new address</button>
-            </div>
-        </div>
-    );
-}
-
-// "Deliver here" chosen: this stands in for the name and address boxes.
-function SavedAddress({ saved, onChange }) {
-    return (
-        <div data-field="address" className="flex items-start gap-3 rounded-xl border border-success-200 bg-success-50 p-4 motion-safe:animate-[fadeUp_.35s_ease-out_both]">
-            <Icon name="pin" className="w-4 h-4 mt-0.5 shrink-0 text-success-700" />
-            <div className="min-w-0 flex-1 text-sm">
-                <p className="font-semibold text-ink-900">Delivering to your saved address</p>
-                <p className="mt-0.5 text-ink-800 break-words">{saved.nameMasked}<span className="block text-ink-700/80">{saved.addressMasked}</span></p>
-            </div>
-            <button type="button" onClick={onChange} className="shrink-0 text-sm underline underline-offset-2 text-ink-700 hover:text-ink-900">Change</button>
-        </div>
-    );
-}
-
 function WalletCard({ card, use, short, on, onChange }) {
     const left = Math.max(0, card.balance - use);
     if (short >= 0.005) {
@@ -1080,4 +677,4 @@ function Points({ loyalty, onChanged }) {
     );
 }
 
-Checkout.layout = (page) => <Layout minimalFooter>{page}</Layout>;
+Checkout.layout = (page) => <Layout focused>{page}</Layout>;
