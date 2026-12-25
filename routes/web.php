@@ -337,6 +337,13 @@ Route::get('/{key}.txt', fn (string $key) => $key === \App\Services\IndexNow::ke
     ? response($key, 200, ['Content-Type' => 'text/plain; charset=UTF-8']) : abort(404))
     ->where('key', '[a-f0-9]{32}')->withoutMiddleware('web')->name('indexnow.key');
 
+// Addresses from the WordPress shop that stood here before; Google still asks.
+Route::permanentRedirect('/home', '/');
+Route::permanentRedirect('/all-category', '/shop');
+Route::permanentRedirect('/wishlist-2', '/wishlist');
+Route::get('/product-category/{path?}', [\App\Http\Controllers\Shop\OldShopController::class, 'category'])->where('path', '.*');
+Route::get('/womens/{path?}', [\App\Http\Controllers\Shop\OldShopController::class, 'category'])->where('path', '.*');
+
 // Buying guides, written in Admin → Guides.
 Route::get('/guides', [\App\Http\Controllers\Shop\GuideController::class, 'index'])->name('guides');
 Route::get('/guides/{slug}', [\App\Http\Controllers\Shop\GuideController::class, 'show'])->name('guide.show');

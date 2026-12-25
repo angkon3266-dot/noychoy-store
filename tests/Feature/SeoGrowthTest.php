@@ -46,6 +46,39 @@ class SeoGrowthTest extends TestCase
         ]);
     }
 
+    public function test_an_old_wordpress_address_moves_to_what_sells_the_same_thing(): void
+    {
+        foreach (['rings', 'earrings', 'necklace', '925-silver-ring', 'premium-statement-bracelet'] as $slug) {
+            $this->stocked($slug, $slug);
+        }
+
+        foreach ([
+            '/home' => '/',
+            '/all-category' => '/shop',
+            '/wishlist-2' => '/wishlist',
+            '/product-category' => '/shop',
+            '/product-category/womens' => '/shop',
+            '/womens' => '/shop',
+            '/product-category/womens/womens-ring' => '/category/rings',
+            '/product-category/womens/womens-earring/womens-luxury-earrings' => '/category/earrings',
+            '/product-category/womens/womens-ring/womens-925-silver-ring' => '/category/925-silver-ring',
+            '/product-category/womens/womens-bracelet/womens-premium-bracelet' => '/category/premium-statement-bracelet',
+            '/product-category/item/necklace' => '/category/necklace',
+            '/womens/necklaces' => '/category/necklace',
+        ] as $old => $new) {
+            $this->get($old)->assertStatus(301)->assertRedirect(url($new));
+        }
+
+        // Nothing like it here, so it says so rather than sending people somewhere odd.
+        foreach (['/product-category/mens/mens-bracelets', '/womens/watches/luxury', '/womens/anklets',
+            '/product-category/pre-booking', '/mens/rings'] as $gone) {
+            $this->get($gone)->assertNotFound();
+        }
+
+        // Its category was deleted or switched off: never a redirect to a 404.
+        $this->get('/womens/bracelets')->assertNotFound();
+    }
+
     public function test_an_index_php_address_moves_to_the_clean_one(): void
     {
         $this->stocked();
