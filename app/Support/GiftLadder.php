@@ -498,9 +498,10 @@ class GiftLadder
             'next' => $next,
             'summary' => implode(' · ', array_map(fn ($t) => $t['label'], $unlocked)),
             // Free delivery is money the customer keeps, so it counts towards
-            // what the ladder has saved her — valued at the lower zone rate.
-            'saved_text' => ($saved = $r['value'] + ($r['free_delivery'] ? $cart->deliveryRate() : 0.0)) > 0
-                ? money($saved) : null,
+            // what the ladder has saved her — valued at the lower zone rate. On
+            // its own it is not announced as a saving (CartService::totalSaved).
+            'saved_text' => $r['value'] >= 1
+                ? money($r['value'] + ($r['free_delivery'] ? $cart->deliveryRate() : 0.0)) : null,
             'free_delivery' => $r['free_delivery'],
             'gift' => [
                 'pick_needed' => $r['gift_pending'],

@@ -168,7 +168,7 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                             <dt className="text-ink-700/70">Delivery</dt>
                             <dd className="text-ink-700/70 text-right">
                                 {summary.free_shipping
-                                    ? <span className="text-success-700 font-medium">Free{summary.delivery_saved_text ? <span className="font-normal"> — {summary.delivery_saved_text}+ saved</span> : ''}</span>
+                                    ? <span className="text-success-700 font-medium">{summary.delivery_saved_text && <s className="mr-1 font-normal text-ink-700/70"><span className="sr-only">was </span>{summary.delivery_saved_text}</s>}Free</span>
                                     : summary.ship_flat_text
                                         ? summary.ship_flat_text
                                         : <>{summary.ship_inside_text} inside Dhaka<br /><span className="text-xs">{summary.ship_outside_text} outside</span></>}

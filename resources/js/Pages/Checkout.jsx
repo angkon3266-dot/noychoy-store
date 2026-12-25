@@ -203,11 +203,14 @@ export default function Checkout({ items, summary, prefill, loyalty, ic, urls, c
     // lower of the two rates, as the badge counts it, since the zone is not
     // asked for then.
     const deliverySaved = freeShip ? Math.min(view.shipInside, view.shipOutside) : 0;
-    const saved = (view.compareSaving || 0) + Math.max(0, (view.rawSubtotal ?? view.sub) - view.sub) + deliverySaved;
+    const piecesSaved = (view.compareSaving || 0) + Math.max(0, (view.rawSubtotal ?? view.sub) - view.sub);
+    const saved = piecesSaved + deliverySaved;
     const original = total + saved;
-    // A whole taka at least: money() rounds, and a paisa of saving would
-    // strike through the very figure printed beside it.
-    const saving = saved >= 1;
+    // Only when something came off the pieces (owner, 2026-12-25): free
+    // delivery alone is said on its own line, not as "You're saving". A whole
+    // taka at least: money() rounds, and a paisa of saving would strike
+    // through the very figure printed beside it.
+    const saving = piecesSaved >= 1;
 
     // Capture the lead the moment a valid phone is typed — a COD order the
     // customer abandons is still a phone number the team can follow up.

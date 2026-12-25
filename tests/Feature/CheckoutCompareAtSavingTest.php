@@ -44,6 +44,23 @@ class CheckoutCompareAtSavingTest extends TestCase
             ->where('items.2.compareText', null));
     }
 
+    /** Owner, 2026-12-25: "if only delivery charge is free, don't show you are saving amount". */
+    public function test_free_delivery_alone_is_not_announced_as_a_saving(): void
+    {
+        \App\Models\Setting::put('free_shipping_threshold', 1000);
+        $cart = app(CartService::class);
+        $cart->add($this->product('plain', 1500, null), null, 1);
+
+        $this->assertTrue($cart->hasFreeShipping());
+        $this->assertGreaterThan(0, $cart->deliverySaving());
+        $this->assertSame(0.0, $cart->discount());
+        $this->assertSame(0.0, $cart->totalSaved());
+
+        // Something off a piece as well: both count.
+        $cart->add($this->product('studs', 4330, 5000), null, 1);
+        $this->assertSame(round(670 + $cart->deliverySaving(), 2), $cart->totalSaved());
+    }
+
     public function test_a_markdown_ended_since_the_add_no_longer_counts(): void
     {
         $studs = $this->product('studs', 4330, 5000);

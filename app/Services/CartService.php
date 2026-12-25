@@ -1346,10 +1346,16 @@ class CartService
      * PLUS the delivery charge once delivery is free. Deliberately separate
      * from discount(), which is money that comes off the order total —
      * delivery is a line of its own, and adding it there would bill wrong.
+     *
+     * Free delivery on its own is not a saving to announce (owner, 2026-12-25:
+     * "if only delivery charge is free, don't show you are saving amount") —
+     * the delivery line already says Free. Checkout.jsx follows the same rule.
      */
     public function totalSaved(): float
     {
-        return round($this->compareAtSaving() + $this->discount() + $this->deliverySaving(), 2);
+        $pieces = $this->compareAtSaving() + $this->discount();
+
+        return $pieces < 1 ? 0.0 : round($pieces + $this->deliverySaving(), 2);
     }
 
     /**
