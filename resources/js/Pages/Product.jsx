@@ -459,7 +459,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                                 <img
                                     src={s.url}
                                     alt={s.alt || product.name}
-                                    {...(s.thumb ? { srcSet: `${s.thumb} 450w, ${s.url} 1200w`, sizes: '(min-width: 1024px) 50vw, 100vw' } : {})}
+                                    {...(s.srcset ? { srcSet: s.srcset, sizes: '(min-width: 1024px) 50vw, 100vw' } : {})}
                                     {...(i === 0 ? { fetchPriority: 'high' } : { loading: 'lazy' })}
                                     decoding="async"
                                     className="h-full w-full object-cover cursor-zoom-in"

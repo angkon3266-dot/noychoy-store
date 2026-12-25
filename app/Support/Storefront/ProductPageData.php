@@ -72,6 +72,9 @@ class ProductPageData
                     // Thumbnail strip and srcset: the originals are up to
                     // 1600px and were being downloaded for a 64px thumb.
                     'thumb' => image_variant($i->url),
+                    // With the 900 too: a phone was given the full 1600 px
+                    // photo for a 700 px slot (25 Dec 2026).
+                    'srcset' => image_srcset($i->url),
                     'alt' => $i->alt,
                 ])->values(),
                 // Every video is a card in the gallery again (owner,

@@ -82,6 +82,23 @@ class SeoGrowthTest extends TestCase
         $this->assertSame(1, $schema['aggregateRating']['reviewCount']);
     }
 
+    public function test_a_phone_is_offered_the_middle_size_of_the_main_photo(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        foreach (['ring', 'ring@450', 'ring@900'] as $file) {
+            \Illuminate\Support\Facades\Storage::disk('public')->put("products/$file.webp", 'x');
+        }
+        $this->stocked();
+        Product::firstWhere('slug', 'moissanites-piece')->images()->create(['path' => 'products/ring.webp', 'is_primary' => true, 'position' => 0]);
+
+        $html = $this->get('/product/moissanites-piece')->assertOk()->getContent();
+
+        // The preload and the gallery must name the same candidates, or the phone fetches two photos.
+        $this->assertMatchesRegularExpression('/imagesrcset="[^"]*ring@450\.webp 450w, [^"]*ring@900\.webp 900w, [^"]*ring\.webp 1600w"/', $html);
+        $this->get('/product/moissanites-piece')->assertInertia(fn ($page) => $page
+            ->where('product.images.0.srcset', fn ($set) => str_contains($set, 'ring@900.webp 900w')));
+    }
+
     public function test_a_product_without_a_code_or_reviews_still_has_a_sku_and_claims_nothing(): void
     {
         $this->stocked();

@@ -532,8 +532,8 @@ class CatalogController extends Controller
                 : [],
             // The main product photo is the LCP element here.
             'preloadImage' => $mainImage = $product->images->first()?->url,
-            'preloadSrcset' => ($mainImage && ($v = image_variant($mainImage)))
-                ? $v.' 450w, '.$mainImage.' 1200w' : null,
+            // The gallery's own srcset, so the photo preloaded is the one used.
+            'preloadSrcset' => image_srcset($mainImage),
             'preloadSizes' => '(min-width: 1024px) 50vw, 100vw',
         ]);
     }
