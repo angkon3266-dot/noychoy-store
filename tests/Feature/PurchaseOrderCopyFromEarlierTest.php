@@ -148,4 +148,25 @@ class PurchaseOrderCopyFromEarlierTest extends TestCase
         $this->getJson(route('admin.purchase-orders.earlier'))->assertRedirect();
         $this->getJson(route('admin.purchase-orders.items', $po))->assertRedirect();
     }
+
+    /**
+     * Alibaba shows the server a captcha, so the form offers a bookmark that
+     * copies the product from the owner's own browser (2026-12-07). Its code
+     * is percent-encoded so a bookmark keeps its % and # intact.
+     */
+    public function test_the_form_offers_the_alibaba_bookmark(): void
+    {
+        $html = $this->actingAs($this->admin())
+            ->get(route('admin.purchase-orders.create'))
+            ->assertOk()
+            ->assertSee('Copy to NoyChoy PO')
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/href="javascript:%28function/', $html);
+        preg_match('/href="(javascript:[^"]+)"/', $html, $m);
+        $code = rawurldecode(html_entity_decode(substr($m[1], 11), ENT_QUOTES));
+        $this->assertStringContainsString('NOYCHOY-PO:', $code);
+        $this->assertStringContainsString('productLadderPrices', $code);
+        $this->assertStringNotContainsString("\n", $code);
+    }
 }
