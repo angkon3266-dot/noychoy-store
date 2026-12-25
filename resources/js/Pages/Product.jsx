@@ -1849,9 +1849,10 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
     return (
         <>
             <div className={`fixed bottom-14 md:bottom-0 inset-x-0 z-40 glass border-t border-ink-900/[0.06] shadow-[0_-12px_30px_-20px_rgb(0_0_0/0.25)] transition-[transform,opacity] duration-500 ease-[var(--ease-lux)] ${visible ? 'translate-y-0' : 'translate-y-[120%] opacity-0 pointer-events-none'}`} aria-hidden={visible ? undefined : 'true'}>
-                {/* On a phone: the price and the terms on one row, then Add to
-                    cart beside Buy now, both full buttons (owner, 2026-12-24:
-                    the phone bar only offered Buy now). One row from md up. */}
+                {/* On a phone: the price, then Add to cart beside Buy now, both
+                    full buttons (owner, 2026-12-24: the phone bar only offered
+                    Buy now). One row from md up. No terms line and no WhatsApp
+                    link here (owner, 2026-12-25); the buy box keeps both. */}
                 <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-2.5 md:py-3 flex flex-col gap-2 md:flex-row md:items-center md:gap-5">
                     <div className="min-w-0 md:flex-1">
                         <div className="flex items-baseline justify-between gap-3 md:justify-start">
@@ -1861,11 +1862,7 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
                                 {money(pay)}
                                 {pay < full && <span className="ml-1.5 text-xs font-normal text-ink-500 line-through">{money(full)}</span>}
                             </span>
-                            {ui.whatsapp && (
-                                <a href={ui.whatsapp.url} target="_blank" rel="noopener" className="md:hidden relative shrink-0 text-xs font-medium text-[#0f766a] underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3">Ask on WhatsApp</a>
-                            )}
                         </div>
-                        <BuyPromise amount={full} className="text-[11.5px] leading-4 text-ink-700/85 md:text-xs" />
                     </div>
                     <div className="flex gap-2 md:w-[420px]">
                     <button type="button" onClick={addToCart} disabled={blocked} className="btn-outline flex-1 whitespace-nowrap !px-3">Add to cart</button>
