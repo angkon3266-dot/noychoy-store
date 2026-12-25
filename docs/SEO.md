@@ -136,7 +136,7 @@ landing pages, and a real `lastmod` on the homepage.
   redirects (`DropIndexPhp`). The two JSON feeds carry `X-Robots-Tag: noindex`.
 - **About, Contact, Discover and the policies** have their own descriptions
   (`config/seo.php` → `page_descriptions`); they shared the homepage's.
-- **IndexNow**: `seo:indexnow` tells Bing daily which sitemap pages changed
+- **IndexNow** (Yandex is tried when Bing refuses; the engines share lists): `seo:indexnow` tells Bing daily which sitemap pages changed
   (`--dry-run` lists them). Google does not take part.
 
 ---

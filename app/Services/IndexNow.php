@@ -20,6 +20,14 @@ class IndexNow
     public const SENT_AT = 'indexnow_sent_at';
 
     /**
+     * Where the list can be handed in, tried in turn until one takes it. The
+     * engines pass lists on to each other, so one is enough. The shared door
+     * and Bing's own answered 429 to this server from the first send (24-25
+     * Dec 2026) while Yandex took the same list.
+     */
+    public const DOORS = ['https://api.indexnow.org/indexnow', 'https://yandex.com/indexnow'];
+
+    /**
      * The key that proves the list comes from this site, served at /{key}.txt.
      * Public by design; made from APP_KEY one way, so there is nothing to set
      * up and nothing to lose when the cache is cleared.
@@ -53,10 +61,33 @@ class IndexNow
         return $urls;
     }
 
-    /** @param  list<string>  $urls */
+    /**
+     * The answer of the first engine to take the list, or the last refusal.
+     *
+     * @param  list<string>  $urls
+     */
     public function send(array $urls): Response
     {
-        return Http::timeout(20)->asJson()->post('https://api.indexnow.org/indexnow', [
+        foreach (self::DOORS as $i => $door) {
+            try {
+                $response = $this->post($door, $urls);
+                if (in_array($response->status(), [200, 202], true)) {
+                    return $response;
+                }
+            } catch (\Throwable $e) {
+                if ($i === array_key_last(self::DOORS)) {
+                    throw $e;
+                }
+            }
+        }
+
+        return $response;
+    }
+
+    /** @param  list<string>  $urls */
+    private function post(string $door, array $urls): Response
+    {
+        return Http::timeout(20)->asJson()->post($door, [
             'host' => parse_url(url('/'), PHP_URL_HOST),
             'key' => self::key(),
             'keyLocation' => url('/'.self::key().'.txt'),

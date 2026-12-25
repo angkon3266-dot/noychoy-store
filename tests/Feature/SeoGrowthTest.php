@@ -366,10 +366,21 @@ class SeoGrowthTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_when_bing_refuses_the_list_goes_in_through_yandex(): void
+    {
+        $this->stocked();
+        $this->app['env'] = 'production';
+        Http::fake(['api.indexnow.org/*' => Http::response('busy', 429), 'yandex.com/*' => Http::response('', 202)]);
+
+        $this->artisan('seo:indexnow')->assertSuccessful();
+        Http::assertSentCount(2);
+        $this->assertNotNull(Setting::get(IndexNow::SENT_AT));
+    }
+
     public function test_a_refused_list_is_sent_again_and_a_test_copy_sends_nothing(): void
     {
         $this->stocked();
-        Http::fake(['api.indexnow.org/*' => Http::response('no', 403)]);
+        Http::fake(['*' => Http::response('no', 403)]);
 
         $this->artisan('seo:indexnow')->assertSuccessful();
         Http::assertNothingSent();
