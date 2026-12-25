@@ -401,7 +401,7 @@ class GrowthInsightsTest extends TestCase
 
     // ── What gets refused ───────────────────────────────────────────────────
 
-    public function test_refusals_split_cancelled_early_from_came_back_and_rank_pieces(): void
+    public function test_refusals_split_cancelled_from_came_back_and_rank_pieces(): void
     {
         $bad = $this->product(['name' => 'Big necklace']);
         $good = $this->product(['name' => 'Small studs']);
@@ -416,14 +416,19 @@ class GrowthInsightsTest extends TestCase
         $this->ship($back);
         $back2 = $this->order(['status' => 'cancelled', 'total' => 3500], [['product_id' => $bad->id]]);
         $this->ship($back2);
-        $this->order(['status' => 'cancelled', 'total' => 3100], [['product_id' => $bad->id]]);   // never shipped
+        Shipment::where('order_id', $back2->id)->update(['status' => 'partial_delivered']);
+        // Booked and called off: the courier never reported it back.
+        $this->ship($this->order(['status' => 'cancelled', 'total' => 3100], [['product_id' => $bad->id]]));
         $this->order(['status' => 'processing'], [['product_id' => $bad->id]]);                  // not settled
 
         $out = $this->growth()->refusals($this->range());
 
         $this->assertSame(9, $out['shop']['resolved']);
         $this->assertSame(2, $out['shop']['came_back']);
-        $this->assertSame(1, $out['shop']['cancelled_early']);
+        $this->assertSame(1, $out['shop']['cancelled']);
+        // The Returns list counts the same way.
+        $list = $this->growth()->productReturns($this->range())['shop'];
+        $this->assertSame([2, 1, 6], [$list['came_back'], $list['cancelled'], $list['delivered']]);
 
         $first = $out['products'][0];
         $this->assertSame('Big necklace', $first['name']);

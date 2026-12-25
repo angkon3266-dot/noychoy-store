@@ -2,8 +2,8 @@
     @php $rf = $deep['refusals']; $s = $rf['shop']; @endphp
     {{-- Which pieces and which order sizes get refused (owner, 2026-12-17).
          Counted on orders placed in the window that have settled. "Came back"
-         went out with the courier and returned — both ways paid; "cancelled
-         early" never left. --}}
+         is the Returns list's rule (GrowthInsights::outcome): the courier
+         reported it, or the order is marked Returned. --}}
     <div class="card p-3 sm:p-5">
         <h2 class="font-semibold text-sm sm:text-base">What gets refused</h2>
         <p class="text-[11px] text-ink-700/50 mt-0.5">Orders placed {{ $per }} that have settled</p>
@@ -21,8 +21,8 @@
                     <div class="text-[11px] text-ink-700/60">came back from courier</div>
                 </div>
                 <div class="rounded-lg bg-ink-50 p-2">
-                    <div class="text-lg font-semibold tabular-nums">{{ $s['cancelled_early'] }}</div>
-                    <div class="text-[11px] text-ink-700/60">cancelled before shipping</div>
+                    <div class="text-lg font-semibold tabular-nums">{{ $s['cancelled'] }}</div>
+                    <div class="text-[11px] text-ink-700/60">cancelled, no return</div>
                 </div>
             </div>
             <p class="mt-1.5 text-[11px] text-ink-700/50 tabular-nums">{{ money($s['value_lost']) }} of orders refused · {{ $s['resolved'] }} settled</p>

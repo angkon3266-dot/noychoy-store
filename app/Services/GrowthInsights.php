@@ -366,32 +366,24 @@ class GrowthInsights extends DashboardInsights
 
     /**
      * Settled orders in the window — delivered or refused — by product and by
-     * order size. A refused order is split into "cancelled before it went
-     * out" (no consignment) and "came back from the courier" (it was booked:
-     * the parcel travelled both ways and the courier still charges).
+     * order size. A refused order is split into "came back from the courier"
+     * (the parcel travelled both ways and the courier still charges) and
+     * cancelled, by the Returns list's rule (owner, 2026-12-25): outcome().
      *
      * @return array{shop: array, products: array<int, array>, bands: array<int, array>}
      */
     public function refusals(DateRange $range): array
     {
-        return $this->remember('gr.refusals.'.$range->cacheKey(), function () use ($range) {
+        // v2: a closed window is cached for an hour, still counted the old way.
+        return $this->remember('gr.refusals.v2.'.$range->cacheKey(), function () use ($range) {
             $orders = $range->constrain(Order::query(), 'orders.created_at')
                 ->whereIn('orders.status', ['delivered', ...self::REFUSED])
-                ->select('orders.id', 'orders.status', 'orders.total')
-                ->selectRaw('CASE WHEN EXISTS ('.$this->existsSql().') THEN 1 ELSE 0 END as was_shipped')
-                ->get();
+                ->with('shipment')
+                ->get(['orders.id', 'orders.status', 'orders.total']);
 
-            $classify = function ($o) {
-                if ($o->status === 'delivered') {
-                    return 'delivered';
-                }
-
-                return (int) $o->was_shipped === 1 ? 'came_back' : 'cancelled_early';
-            };
-
-            $tally = fn () => ['delivered' => 0, 'came_back' => 0, 'cancelled_early' => 0, 'value_lost' => 0.0];
+            $tally = fn () => ['delivered' => 0, 'came_back' => 0, 'cancelled' => 0, 'value_lost' => 0.0];
             $finish = function (array $t) {
-                $refused = $t['came_back'] + $t['cancelled_early'];
+                $refused = $t['came_back'] + $t['cancelled'];
                 $resolved = $t['delivered'] + $refused;
 
                 return $t + [
@@ -413,7 +405,7 @@ class GrowthInsights extends DashboardInsights
             $outcome = [];
 
             foreach ($orders as $o) {
-                $k = $classify($o);
+                $k = self::outcome($o);
                 $outcome[$o->id] = $k;
                 $shop[$k]++;
                 if ($k !== 'delivered') {
@@ -474,10 +466,7 @@ class GrowthInsights extends DashboardInsights
      * which product comes back most, and how often). One row per product id;
      * an order counts once for each different piece in it.
      *
-     * Stricter than refusals() on purpose: a parcel "came back" only when the
-     * courier says so of the order's current consignment (cancelled or partly
-     * delivered) or the order is marked Returned. One booked and then called
-     * off before the courier reported anything is among the cancelled.
+     * What counts as coming back is outcome(), shared with refusals().
      *
      * `alone` are the returns where the piece was the only one in the order,
      * so nothing else can have been the reason.
@@ -494,12 +483,7 @@ class GrowthInsights extends DashboardInsights
                 ->whereIn('orders.status', ['delivered', ...self::REFUSED])
                 ->with('shipment')
                 ->get(['orders.id', 'orders.status'])
-                ->mapWithKeys(fn (Order $o) => [$o->id => match (true) {
-                    $o->status === 'delivered' => 'delivered',
-                    in_array($o->status, ['returned', 'partially_delivered'], true),
-                    Order::statusForCourierStatus($o->shipment?->status) === 'cancelled' => 'came_back',
-                    default => 'cancelled',
-                }])
+                ->mapWithKeys(fn (Order $o) => [$o->id => self::outcome($o)])
                 ->all();
 
             $finish = function (array $t) {
@@ -542,10 +526,21 @@ class GrowthInsights extends DashboardInsights
         }, $range->cacheSeconds());
     }
 
-    /** "Was booked with a courier" as a correlated subquery on orders.id. */
-    protected function existsSql(): string
+    /**
+     * How a settled order ended: delivered, came_back or cancelled. It came
+     * back only when the courier says so of the current consignment (cancelled
+     * or partly delivered) or the order is marked Returned; one booked and
+     * then called off with no word from the courier is a cancellation. Load
+     * `shipment` first.
+     */
+    protected static function outcome(Order $order): string
     {
-        return 'SELECT 1 FROM shipments WHERE shipments.order_id = orders.id AND shipments.consignment_id IS NOT NULL';
+        return match (true) {
+            $order->status === 'delivered' => 'delivered',
+            in_array($order->status, ['returned', 'partially_delivered'], true),
+            Order::statusForCourierStatus($order->shipment?->status) === 'cancelled' => 'came_back',
+            default => 'cancelled',
+        };
     }
 
     // ── 3. Product page conversion ──────────────────────────────────────────
