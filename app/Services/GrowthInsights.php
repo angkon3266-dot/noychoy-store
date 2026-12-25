@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
  *   adReturns()         what each Meta ad cost against the orders it brought,
  *                       and against the ones actually delivered
  *   refusals()          which pieces and which order sizes get refused
+ *   productReturns()    the Returns list: every piece, how often it came back
  *   productConversion() views → cart → order for every product
  *   boughtTogether()    pieces that end up in the same order
  *   cohorts()           do customers come back, by month and by first source
@@ -464,6 +465,79 @@ class GrowthInsights extends DashboardInsights
                 'shop' => $finish($shop),
                 'products' => array_slice($rows, 0, 10),
                 'bands' => array_map($finish, $bands),
+            ];
+        }, $range->cacheSeconds());
+    }
+
+    /**
+     * Every ordered piece's parcels, for the Returns list (owner, 2026-12-25:
+     * which product comes back most, and how often). One row per product id;
+     * an order counts once for each different piece in it.
+     *
+     * Stricter than refusals() on purpose: a parcel "came back" only when the
+     * courier says so of the order's current consignment (cancelled or partly
+     * delivered) or the order is marked Returned. One booked and then called
+     * off before the courier reported anything is among the cancelled.
+     *
+     * `alone` are the returns where the piece was the only one in the order,
+     * so nothing else can have been the reason.
+     *
+     * @return array{
+     *   shop: array{delivered:int, came_back:int, cancelled:int, parcels:int, rate:?float},
+     *   products: array<int, array{delivered:int, came_back:int, alone:int, cancelled:int, parcels:int, rate:?float, few:bool}>
+     * }
+     */
+    public function productReturns(DateRange $range): array
+    {
+        return $this->remember('gr.returns.'.$range->cacheKey(), function () use ($range) {
+            $outcomes = $range->constrain(Order::query(), 'orders.created_at')
+                ->whereIn('orders.status', ['delivered', ...self::REFUSED])
+                ->with('shipment')
+                ->get(['orders.id', 'orders.status'])
+                ->mapWithKeys(fn (Order $o) => [$o->id => match (true) {
+                    $o->status === 'delivered' => 'delivered',
+                    in_array($o->status, ['returned', 'partially_delivered'], true),
+                    Order::statusForCourierStatus($o->shipment?->status) === 'cancelled' => 'came_back',
+                    default => 'cancelled',
+                }])
+                ->all();
+
+            $finish = function (array $t) {
+                $t['parcels'] = $t['delivered'] + $t['came_back'];
+                $t['rate'] = self::share($t['came_back'], $t['parcels']);
+
+                return $t;
+            };
+
+            $shop = ['delivered' => 0, 'came_back' => 0, 'cancelled' => 0];
+            foreach ($outcomes as $outcome) {
+                $shop[$outcome]++;
+            }
+
+            $products = [];
+            foreach (array_chunk(array_keys($outcomes), 500) as $chunk) {
+                $lines = OrderItem::query()->whereIn('order_id', $chunk)->get(['order_id', 'product_id']);
+                foreach ($lines->groupBy('order_id') as $orderId => $items) {
+                    // Two sizes of one ring are one piece here; a line whose
+                    // product is gone for good still makes the order a mixed one.
+                    $pieces = $items->pluck('product_id')->unique();
+                    foreach ($pieces->filter() as $pid) {
+                        $products[(int) $pid] ??= ['delivered' => 0, 'came_back' => 0, 'alone' => 0, 'cancelled' => 0];
+                        $products[(int) $pid][$outcomes[$orderId]]++;
+                        if ($outcomes[$orderId] === 'came_back' && $pieces->count() === 1) {
+                            $products[(int) $pid]['alone']++;
+                        }
+                    }
+                }
+            }
+
+            return [
+                'shop' => $finish($shop),
+                'products' => array_map(function (array $t) use ($finish) {
+                    $t = $finish($t);
+
+                    return $t + ['few' => $t['parcels'] < self::MIN_RESOLVED];
+                }, $products),
             ];
         }, $range->cacheSeconds());
     }

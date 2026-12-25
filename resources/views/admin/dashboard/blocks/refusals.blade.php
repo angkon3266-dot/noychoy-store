@@ -63,6 +63,9 @@
             @else
                 <p class="text-xs text-ink-700/50">No piece has 5 settled orders in this window yet — try a longer one.</p>
             @endif
+            @if(auth()->user()?->canAccess('products'))
+                <a href="{{ route('admin.products.returns') }}" class="mt-3 inline-block text-xs text-gold-700 hover:underline">Returns for every product →</a>
+            @endif
         @endif
     </div>
 @endif

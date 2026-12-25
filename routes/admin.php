@@ -66,6 +66,7 @@ Route::middleware('admin')->group(function () {
     Route::post('products/import', [ProductController::class, 'import'])->name('products.import.store');
     // Above `products/{product}/…` so "export" is never read as a slug.
     Route::get('products/export', [ProductController::class, 'export'])->name('products.export');
+    Route::get('products/returns', [\App\Http\Controllers\Admin\ProductReturnsController::class, 'index'])->name('products.returns');
     // The owner's ring and bangle size charts, read by "Find my size".
     Route::get('products/size-chart', [\App\Http\Controllers\Admin\SizeChartController::class, 'edit'])->name('products.size-chart');
     Route::post('products/size-chart', [\App\Http\Controllers\Admin\SizeChartController::class, 'update'])->name('products.size-chart.update');
