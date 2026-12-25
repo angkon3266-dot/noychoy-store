@@ -434,6 +434,14 @@ if (! function_exists('home_content_heading')) {
             );
         }
 
+        // "Jewelry in Bangladesh — Earrings, Necklace Sets & Bridal Jewelry"
+        // filled a phone's whole first screen (owner, 2026-12-25). What follows
+        // the dash is set small under the headline: the same words in the same
+        // <h1> for a search engine, a headline for a shopper.
+        if (preg_match('/^(.{6,}?)\s+[—–]\s+(.{3,})$/us', $safe, $m) && substr_count($m[1], '<span') === substr_count($m[1], '</span')) {
+            $safe = $m[1].'<i class="sr-only"> — </i><small class="hero-tail">'.$m[2].'</small>';
+        }
+
         return $safe;
     }
 }

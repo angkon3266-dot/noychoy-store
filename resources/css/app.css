@@ -398,3 +398,20 @@ html {
     .marquee-track { animation: none; }
     .lux-btn:hover, .lux-btn-light:hover, [data-shop] .btn-primary:hover, [data-shop] .btn-dark:hover { transform: none; }
 }
+
+/* The part of a homepage headline after its dash (home_content_heading()). */
+.hero-tail {
+    display: block; margin-top: .9rem; max-width: 30rem;
+    font-family: var(--font-sans); font-size: 1rem; line-height: 1.5rem; font-weight: 500; letter-spacing: 0;
+}
+.hero-tail span { display: inline !important; font-style: normal !important; color: inherit !important; }
+@media (min-width: 1024px) { .hero-tail { font-size: 1.2rem; line-height: 1.8rem; } }
+
+/* An iPhone zooms the page in on any field whose text is under 16px, and does
+   not zoom back out (whole-site test, 2026-12-25). Unlayered, so it wins over
+   .input and the text-* utilities; fields already set larger are left alone. */
+@media (pointer: coarse), (max-width: 767px) {
+    [data-shop] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="submit"], [type="button"]), textarea, select):not([class*="text-2xl"], [class*="text-lg"]) {
+        font-size: 16px;
+    }
+}

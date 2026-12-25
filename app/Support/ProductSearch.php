@@ -65,27 +65,69 @@ class ProductSearch
     }
 
     /**
+     * What to look for, one entry per typed word: the word itself, or what a
+     * Bangla or Banglish word stands for (BanglaWords). Any one of an entry's
+     * words will do. Empty when nothing narrows the shop down ("গহনার দাম").
+     *
+     * @return list<array{words: list<string>, whole: bool, kind: bool}>
+     */
+    protected static function parts(?string $term): array
+    {
+        $parts = [];
+
+        foreach (static::tokens(BanglaWords::joinPairs(trim(mb_strtolower((string) $term)))) as $token) {
+            if ($found = BanglaWords::find($token)) {
+                // Whole words here: আংটি is a ring, not an ear-ring.
+                $parts[implode('|', $found['words'])] = ['words' => $found['words'], 'whole' => true, 'kind' => $found['kind']];
+            } elseif (! BanglaWords::isFiller($token)) {
+                $parts[$token] = ['words' => [$token], 'whole' => false, 'kind' => false];
+            }
+        }
+
+        return array_values($parts);
+    }
+
+    /**
+     * LIKE patterns for a word: anywhere, or only where a word begins.
+     *
+     * @return list<string>
+     */
+    protected static function patterns(string $word, bool $whole): array
+    {
+        return $whole
+            ? [$word.'%', '% '.$word.'%', '%,'.$word.'%', '%-'.$word.'%', '%('.$word.'%', "%\n".$word.'%', '%>'.$word.'%']
+            : ['%'.$word.'%'];
+    }
+
+    /**
      * Constrain a query to products matching the term.
      *
      * @param  bool  $all  true = every word must match (precise), false = any word (broad)
      */
     public static function apply(Builder $query, ?string $term, bool $all = true): Builder
     {
-        $tokens = static::tokens($term);
+        $parts = static::parts($term);
 
-        if (empty($tokens)) {
+        if (empty($parts)) {
             return $query;
         }
 
-        return $query->where(function ($outer) use ($tokens, $all) {
-            foreach ($tokens as $i => $token) {
-                $match = fn ($q) => $q
-                    ->where('name', 'like', "%{$token}%")
-                    ->orWhere('sku', 'like', "%{$token}%")
-                    ->orWhere('short_description', 'like', "%{$token}%")
-                    ->orWhere('tags', 'like', "%{$token}%")
-                    ->orWhere('description', 'like', "%{$token}%")
-                    ->orWhereHas('category', fn ($c) => $c->where('name', 'like', "%{$token}%"));
+        return $query->where(function ($outer) use ($parts, $all) {
+            foreach ($parts as $i => $part) {
+                $match = function ($q) use ($part) {
+                    // A kind of jewelry is only what the piece is called or
+                    // filed under; a necklace whose text mentions a ring is not one.
+                    $fields = $part['kind'] ? ['name', 'tags'] : ['name', 'sku', 'short_description', 'tags', 'description'];
+
+                    foreach ($part['words'] as $word) {
+                        foreach (static::patterns($word, $part['whole']) as $like) {
+                            foreach ($fields as $field) {
+                                $q->orWhere($field, 'like', $like);
+                            }
+                            $q->orWhereHas('category', fn ($c) => $c->where('name', 'like', $like));
+                        }
+                    }
+                };
 
                 // AND between words, OR within a word's fields.
                 if ($all || $i === 0) {
@@ -106,9 +148,9 @@ class ProductSearch
      */
     public static function orderByRelevance(Builder $query, ?string $term): Builder
     {
-        $tokens = static::tokens($term);
+        $parts = static::parts($term);
 
-        if (empty($tokens)) {
+        if (empty($parts)) {
             return $query;
         }
 
@@ -130,15 +172,12 @@ class ProductSearch
         $bindings[] = $phrase;
 
         // Then each word, weighted by which field it turned up in.
-        foreach ($tokens as $token) {
-            $cases[] = 'CASE WHEN LOWER(products.name) LIKE ? THEN 30 ELSE 0 END';
-            $bindings[] = '%'.$token.'%';
-
-            $cases[] = 'CASE WHEN LOWER(products.tags) LIKE ? THEN 12 ELSE 0 END';
-            $bindings[] = '%'.$token.'%';
-
-            $cases[] = 'CASE WHEN LOWER(products.short_description) LIKE ? THEN 6 ELSE 0 END';
-            $bindings[] = '%'.$token.'%';
+        foreach ($parts as $part) {
+            foreach (['name' => 30, 'tags' => 12, 'short_description' => 6] as $field => $points) {
+                $likes = array_merge(...array_map(fn ($word) => static::patterns($word, $part['whole']), $part['words']));
+                $cases[] = 'CASE WHEN '.implode(' OR ', array_fill(0, count($likes), "LOWER(products.{$field}) LIKE ?"))." THEN {$points} ELSE 0 END";
+                array_push($bindings, ...$likes);
+            }
         }
 
         return $query->orderByRaw('('.implode(' + ', $cases).') DESC', $bindings);
@@ -170,8 +209,9 @@ class ProductSearch
         $changed = false;
 
         foreach ($tokens as $token) {
-            // Already a real word in the catalogue — leave it alone.
-            if (in_array($token, $vocabulary, true)) {
+            // Already a real word in the catalogue, or a Bangla one we know —
+            // leave it alone.
+            if (in_array($token, $vocabulary, true) || BanglaWords::find($token) || BanglaWords::isFiller($token)) {
                 $suggested[] = $token;
 
                 continue;

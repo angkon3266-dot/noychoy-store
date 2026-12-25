@@ -41,6 +41,45 @@ class ProductSearchTest extends TestCase
         return Product::published()->search($q)->pluck('name')->all();
     }
 
+    // ── Bangla and Banglish (25 Dec 2026) ───────────────────────────────────
+
+    public function test_bangla_words_find_the_english_catalogue(): void
+    {
+        $rings = Category::create(['slug' => 'fashion-ring', 'name' => 'Fashion Ring', 'is_active' => true]);
+        $ears = Category::create(['slug' => 'earrings', 'name' => 'Earrings', 'is_active' => true]);
+        $this->product('Blooming Garden Ring', ['category_id' => $rings->id, 'tags' => 'cz,red']);
+        // Says "ring" only inside "earring", and in its text: not an আংটি.
+        $this->product('Pearl Drop Earrings', ['category_id' => $ears->id, 'description' => 'Pairs well with a ring.']);
+        $this->product('Tennis Bracelet');
+        $this->product('Teardrop Necklace and Earrings Set', ['tags' => 'necklace set']);
+
+        foreach ([
+            'আংটি' => ['Blooming Garden Ring'],
+            'আঙটি' => ['Blooming Garden Ring'],
+            'আংটির দাম কত' => ['Blooming Garden Ring'],
+            'লাল আংটি' => ['Blooming Garden Ring'],
+            'angti price' => ['Blooming Garden Ring'],
+            'চুড়ি' => ['Tennis Bracelet'],
+            "চু\u{09A1}\u{09BC}ি" => ['Tennis Bracelet'],
+            'churi' => ['Tennis Bracelet'],
+            'মুক্তার কানের দুল' => ['Pearl Drop Earrings'],
+            'নেকলেস' => ['Teardrop Necklace and Earrings Set'],
+            'গলার হার' => ['Teardrop Necklace and Earrings Set'],
+        ] as $typed => $found) {
+            $this->assertSame($found, $this->results($typed), $typed);
+        }
+
+        foreach (['কানের দুল', 'দুলগুলো', 'kaner dul', 'ইয়ার রিং', 'ঝুমকা'] as $typed) {
+            $this->assertEqualsCanonicalizing(['Pearl Drop Earrings', 'Teardrop Necklace and Earrings Set'], $this->results($typed), $typed);
+        }
+
+        // Only "jewelry", so all of it; an unknown word still finds nothing.
+        $this->assertCount(4, $this->results('গহনা'));
+        $this->assertSame([], $this->results('ঘড়ি'));
+        $this->assertNull(ProductSearch::didYouMean('চুড়ি'));
+        $this->get('/shop?q='.urlencode('আংটি'))->assertInertia(fn (Assert $p) => $p->where('products.total', 1));
+    }
+
     // ── The case that was completely broken ────────────────────────────────
 
     public function test_two_words_in_any_order_find_the_product(): void

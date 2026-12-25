@@ -86,7 +86,7 @@ export default function FloatingStack() {
                 {/* Not on product pages (owner, Nov 2026): it sat on the size
                     buttons, and the page's own share went at the same time. */}
                 {floats.share && !onProduct && (
-                    <div className="w-11 h-11 rounded-full bg-white shadow-lg border border-ink-100 flex items-center justify-center hover:border-gold-300 transition">
+                    <div className="hidden md:flex w-11 h-11 rounded-full bg-white shadow-lg border border-ink-100 items-center justify-center hover:border-gold-300 transition">
                         <ShareButton compact label="Share this page" placement="up-right" />
                     </div>
                 )}

@@ -366,6 +366,35 @@ class SeoGrowthTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_the_delivery_price_told_to_google_is_the_one_checkout_bills(): void
+    {
+        $this->stocked();
+        Setting::put('shipping_inside', 80);
+        Setting::put('shipping_outside', 80);
+        Setting::put('shipping_zone_picker', false);
+        Cache::flush();
+
+        $rates = array_map(fn ($d) => $d['shippingRate']['value'], \App\Support\Seo\Schema::shippingDetails());
+        $this->assertSame(['80.00', '80.00'], $rates);
+        $text = $this->get('/llms.txt')->assertOk()->getContent();
+        $this->assertStringContainsString('inside Dhaka: '.money(80), $text);
+        $this->assertStringContainsString('outside Dhaka: '.money(80), $text);
+    }
+
+    public function test_the_words_after_the_dash_stay_in_the_headline_but_small(): void
+    {
+        Setting::put('home_content', ['hero_heading' => 'Jewelry in Bangladesh — Earrings & Sets', 'hero_highlight' => 'Sets']);
+        Cache::flush();
+
+        $html = home_content_heading('x');
+        $this->assertSame('Jewelry in Bangladesh — Earrings & Sets', html_entity_decode(strip_tags($html)));
+        $this->assertStringContainsString('<small class="hero-tail">Earrings &amp; <span class="x">Sets</span></small>', $html);
+
+        Setting::put('home_content', ['hero_heading' => 'Jewelry that tells your story', 'hero_highlight' => '']);
+        Cache::flush();
+        $this->assertStringNotContainsString('hero-tail', home_content_heading());
+    }
+
     public function test_when_bing_refuses_the_list_goes_in_through_yandex(): void
     {
         $this->stocked();

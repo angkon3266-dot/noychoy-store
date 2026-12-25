@@ -3,6 +3,7 @@
 namespace App\Support\Seo;
 
 use App\Models\Product;
+use App\Support\DeliveryZone;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -261,8 +262,7 @@ class Schema
     public static function shippingDetails(): array
     {
         $currency = config('store.currency', 'BDT');
-        $rates = (array) config('store.shipping');
-
+        // What checkout bills (admin settings), not the defaults it started from.
         $make = fn (float $rate, ?string $region, int $minDays, int $maxDays) => [
             '@type' => 'OfferShippingDetails',
             'shippingRate' => [
@@ -290,13 +290,13 @@ class Schema
 
         return [
             $make(
-                (float) ($rates['inside_dhaka'] ?? 0),
+                DeliveryZone::rate(true),
                 'Dhaka',
                 (int) theme('delivery_days_inside_min', 1),
                 (int) theme('delivery_days_inside_max', 2),
             ),
             $make(
-                (float) ($rates['outside_dhaka'] ?? 0),
+                DeliveryZone::rate(false),
                 null,
                 (int) theme('delivery_days_min', 2),
                 (int) theme('delivery_days_max', 4),

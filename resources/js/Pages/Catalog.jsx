@@ -4,6 +4,7 @@ import Layout from '../Shared/Chrome/Layout';
 import ProductCard from '../Shared/ProductCard';
 import BuyPromise from '../Shared/BuyPromise';
 import Pagination from '../Shared/Pagination';
+import ShareButton from '../Shared/ShareButton';
 import SmartLink from '../Shared/SmartLink';
 import Icon from '../Shared/Icons';
 import { Link } from '@inertiajs/react';
@@ -27,6 +28,7 @@ export default function Catalog({ title, description = null, guides = [], produc
     const { props, url } = usePage();
     const urls = props.chrome?.urls || {};
     const [showFilters, setShowFilters] = useState(false);
+    const longCopy = !!description && !searchQuery && description.length > 120;
 
     // Ticks show at once; the server's answer then replaces them. Without
     // this the boxes were uncontrolled (defaultChecked) and a filter removed
@@ -123,9 +125,13 @@ export default function Catalog({ title, description = null, guides = [], produc
                 <div className="mt-4 flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
                     <div className="max-w-3xl">
                         <h1 className="display text-[2.6rem] sm:text-6xl lg:text-7xl">{title}</h1>
-                        {description && <p className="text-ink-700/75 mt-4 text-[15px] leading-relaxed max-w-2xl">{description}</p>}
+                        {description && !longCopy && <p className="text-ink-700/75 mt-4 text-[15px] leading-relaxed max-w-2xl">{description}</p>}
                     </div>
-                    <p className="text-[13px] text-ink-700/70 tabular-nums">{products.total} {products.total === 1 ? 'piece' : 'pieces'}</p>
+                    <div className="flex items-center gap-3">
+                        <p className="text-[13px] text-ink-700/70 tabular-nums">{products.total} {products.total === 1 ? 'piece' : 'pieces'}</p>
+                        {/* On a phone the floating share button sat on the prices, so it lives here instead. */}
+                        {props.chrome?.floats?.share && <span className="md:hidden"><ShareButton compact label="Share this page" placement="down-right" /></span>}
+                    </div>
                 </div>
             </header>
 
@@ -288,6 +294,10 @@ export default function Catalog({ title, description = null, guides = [], produc
                 </div>
             </div>
 
+            {/* A longer introduction waits under the pieces: up top it pushed
+                them off a phone's first screen (owner, 2026-12-25). */}
+            {longCopy && <About title={title} text={description} />}
+
             {guides.length > 0 && (
                 <section className="mt-14 border-t border-ink-900/[0.08] pt-8">
                     <h2 className="font-serif text-2xl text-ink-900">Before you choose</h2>
@@ -299,6 +309,21 @@ export default function Catalog({ title, description = null, guides = [], produc
                 </section>
             )}
         </div>
+    );
+}
+
+/** The category's own words, three lines of them until asked for the rest. */
+function About({ title, text }) {
+    const [open, setOpen] = useState(false);
+
+    return (
+        <section className="mt-14 border-t border-ink-900/[0.08] pt-8">
+            <h2 className="font-serif text-2xl text-ink-900">About {title}</h2>
+            <p id="about-copy" className={`mt-4 max-w-3xl whitespace-pre-line text-[15px] leading-relaxed text-ink-700/75 ${open ? '' : 'line-clamp-3'}`}>{text}</p>
+            <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="about-copy" className="mt-1 py-2 text-[14px] font-medium text-ink-900 underline underline-offset-4">
+                {open ? 'Show less' : 'Read more'}
+            </button>
+        </section>
     );
 }
 

@@ -8,6 +8,7 @@ use App\Models\Collection;
 use App\Models\Guide;
 use App\Models\Setting;
 use App\Services\CollectionService;
+use App\Support\DeliveryZone;
 use App\Support\GuideLinks;
 use App\Support\Seo\Meta;
 use Illuminate\Support\Facades\Cache;
@@ -26,14 +27,13 @@ class LlmsController extends Controller
     {
         abort_if(config('seo.robots') === 'noindex', 404);
 
-        $text = Cache::remember('seo.llms.v1', 3600, fn () => $this->text($collections));
+        $text = Cache::remember('seo.llms.v2', 3600, fn () => $this->text($collections));
 
         return response($text, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
     }
 
     private function text(CollectionService $collections): string
     {
-        $rates = (array) config('store.shipping');
         $days = fn (string $min, string $max, int $a, int $b) => theme($min, $a).'–'.theme($max, $b).' days';
 
         $out = ['# '.store_name(), ''];
@@ -44,8 +44,8 @@ class LlmsController extends Controller
         array_push($out, '## Ordering', '',
             '- Delivers across Bangladesh; prices are in Bangladeshi taka (BDT).',
             '- Payment: cash on delivery.',
-            '- Delivery inside Dhaka: '.money((float) ($rates['inside_dhaka'] ?? 0)).', '.$days('delivery_days_inside_min', 'delivery_days_inside_max', 1, 2).'.',
-            '- Delivery outside Dhaka: '.money((float) ($rates['outside_dhaka'] ?? 0)).', '.$days('delivery_days_min', 'delivery_days_max', 2, 4).'.',
+            '- Delivery inside Dhaka: '.money(DeliveryZone::rate(true)).', '.$days('delivery_days_inside_min', 'delivery_days_inside_max', 1, 2).'.',
+            '- Delivery outside Dhaka: '.money(DeliveryZone::rate(false)).', '.$days('delivery_days_min', 'delivery_days_max', 2, 4).'.',
         );
         if (($return = (int) config('seo.return_days')) > 0) {
             $out[] = '- Returns: within '.$return.' days of delivery, on the terms of the [refund policy]('.route('page.refund').').';
