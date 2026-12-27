@@ -410,8 +410,9 @@ class PurchaseOrderController extends Controller
         }
 
         try {
-            $html = Http::timeout(8)
-                ->withHeaders(['User-Agent' => 'Mozilla/5.0'])->get($url)->body();
+            // A pasted supplier link: only a public web address is opened,
+            // never this server or the host's own network (SafeRemoteFetch).
+            $html = (string) \App\Support\SafeRemoteFetch::get($url, 8);
             if (preg_match('/<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']/i', $html, $m)
                 || preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']/i', $html, $m)) {
                 return response()->json(['ok' => true, 'image' => $m[1]]);

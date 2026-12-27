@@ -371,6 +371,18 @@ class AdminHardening20261227Test extends TestCase
 
     // ── 6. Smaller guards ────────────────────────────────────────────────────
 
+    public function test_a_supplier_link_that_points_inside_the_server_is_never_opened(): void
+    {
+        Http::fake(['*' => Http::response('<meta property="og:image" content="https://example.com/a.jpg">', 200)]);
+
+        foreach (['http://127.0.0.1/admin', 'http://169.254.169.254/latest/meta-data', 'http://localhost:6379/'] as $url) {
+            $this->actingAs($this->user('admin'))->postJson(route('admin.purchase-orders.fetch-image'), ['url' => $url])
+                ->assertOk()->assertJson(['ok' => false]);
+        }
+
+        Http::assertNothingSent();
+    }
+
     public function test_an_image_url_that_is_not_a_public_web_address_is_never_fetched(): void
     {
         Storage::fake('public');
