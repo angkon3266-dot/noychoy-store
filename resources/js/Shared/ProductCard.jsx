@@ -43,7 +43,7 @@ export default function ProductCard({ product: p, priority = false }) {
         const outline = onImage
             ? 'bg-white/85 text-ink-900 hover:bg-white backdrop-blur'
             : 'border border-ink-900/15 text-ink-900 hover:border-ink-900';
-        const solid = 'brand-grad text-white hover:brightness-110';
+        const solid = 'sun-grad hover:brightness-105';
         const btn = 'flex items-center justify-center gap-1.5 rounded-xl h-10 px-3 whitespace-nowrap text-[12.5px] font-semibold transition duration-300';
 
         if (soldOut) {
@@ -118,7 +118,7 @@ export default function ProductCard({ product: p, priority = false }) {
                     ) : p.preorder ? (
                         <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-semibold tracking-[0.06em] uppercase text-promo-700 backdrop-blur">Pre-order</span>
                     ) : p.on_sale ? (
-                        <span className="rounded-full brand-grad px-2.5 py-1 text-[11px] font-semibold text-white">−{p.discount_percent}%</span>
+                        <span className="rounded-full sun-grad px-2.5 py-1 text-[11px] font-bold">−{p.discount_percent}%</span>
                     ) : null}
                 </div>
                 {/* The warranty, seen from the grid (owner, 2026-11-27). */}

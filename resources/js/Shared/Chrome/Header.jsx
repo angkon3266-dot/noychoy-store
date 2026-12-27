@@ -6,6 +6,7 @@ import Icon from '../Icons';
 import SearchBox from './SearchBox';
 import NotificationsBell from './NotificationsBell';
 import PinnedMessage from './PinnedMessage';
+import Wordmark from './Wordmark';
 import { useCart } from '../CartContext';
 import { useMobileNav } from './MobileDrawer';
 import { HeartGlyph, useLoved } from '../Loved';
@@ -59,9 +60,6 @@ export default function Header() {
         return () => window.removeEventListener('keydown', esc);
     }, [searchOpen, openMenu]);
 
-    // The Figma wordmark is the name alone: "NoyChoy", not "NoyChoy.com".
-    const brand = (storeName || '').replace(/\.[a-z]{2,6}(\.[a-z]{2})?$/i, '');
-
     // No display utility in here: each use says grid / hidden sm:grid itself,
     // so two display classes never compete on one element.
     const iconBtn = 'relative place-items-center items-center justify-center w-10 h-10 rounded-full text-[#17283d] hover:bg-[#17283d]/[0.06] transition-colors duration-300';
@@ -84,7 +82,7 @@ export default function Header() {
                             picture, when there is one, stands in for it. */}
                         <SmartLink href={urls.home || '/'} className="shrink-0 hidden lg:flex items-center gap-2" aria-label={`${storeName} — home`}>
                             {logo.desktop && <img src={logo.desktop} alt="" height={30} decoding="async" fetchPriority="high" className="h-[30px] w-auto" />}
-                            <span className="font-display text-[26px] leading-[38px] text-navy whitespace-nowrap">{brand}</span>
+                            <Wordmark name={storeName} className="text-[28px] leading-[38px] text-navy" />
                         </SmartLink>
                         {logo.center ? (
                             <SmartLink href={logo.centerLink} className="lg:hidden flex min-h-11 min-w-0 items-center" aria-label={`${storeName} — home`}>
@@ -92,8 +90,8 @@ export default function Header() {
                             </SmartLink>
                         ) : (
                             <SmartLink href={urls.home || '/'} className="lg:hidden flex min-h-11 min-w-0 items-center gap-1.5" aria-label={`${storeName} — home`}>
-                                {logo.mobile && <img src={logo.mobile} alt="" height={24} decoding="async" fetchPriority="high" className="h-6 w-auto shrink-0" />}
-                                <span className="truncate font-display text-[22px] leading-[30px] text-navy">{brand}</span>
+                                {logo.mobile && <img src={logo.mobile} alt="" height={24} decoding="async" fetchPriority="high" className="h-6 w-auto shrink-0 max-[349px]:hidden" />}
+                                <Wordmark name={storeName} className="text-[19px] leading-[30px] text-navy min-[350px]:text-[21px] min-[380px]:text-[23px]" />
                             </SmartLink>
                         )}
 
@@ -117,7 +115,7 @@ export default function Header() {
                             <SpinMenuButton className="hidden xl:inline-flex items-center gap-2 mr-2 rounded-full bg-navy px-4 h-9 text-[13px] font-semibold text-[#fcfaf6] hover:bg-[#223852] transition-colors" />
                             {menu.cta && (
                                 <a href={menu.cta.url} className="hidden xl:inline-flex items-center gap-2 mr-2 rounded-full border border-navy/20 px-4 h-9 text-[13px] font-semibold text-[#17283d] hover:bg-[#17283d] hover:text-[#fcfaf6] hover:border-[#17283d] transition-colors duration-300">
-                                    <span className="w-1.5 h-1.5 rounded-full bg-[#d9ba82]" aria-hidden="true" />
+                                    <span className="w-1.5 h-1.5 rounded-full bg-orange" aria-hidden="true" />
                                     {menu.cta.label}
                                 </a>
                             )}
@@ -145,12 +143,12 @@ export default function Header() {
                                     )}
                                 </a>
                             )}
-                            <button type="button" onClick={() => loved.setOpen(true)} aria-haspopup="dialog" className="inline-flex h-11 items-center gap-1 rounded-full px-1.5 text-[13px] font-medium text-navy transition-colors hover:text-bronze sm:px-2.5" aria-label={`Loved items, ${loved.count}`}>
+                            <button type="button" onClick={() => loved.setOpen(true)} aria-haspopup="dialog" className="inline-flex h-11 items-center gap-1 rounded-full px-1.5 text-[13px] font-medium text-navy transition-colors hover:text-ember sm:px-2.5" aria-label={`Loved items, ${loved.count}`}>
                                 <HeartGlyph on={loved.count > 0} className="h-[21px] w-[21px]" />
                                 <span className="tabular-nums" aria-hidden="true">({loved.count})</span>
                             </button>
                             {/* `key`: the number pops each time it changes. */}
-                            <button type="button" onClick={openDrawer} aria-haspopup="dialog" className="brand-grad inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_-12px_rgb(23_40_61/0.8)] transition duration-200 hover:-translate-y-px hover:shadow-[0_14px_26px_-12px_rgb(23_40_61/0.9)] active:scale-95 sm:px-[18px]" aria-label={count > 0 ? `Cart, ${count} item${count === 1 ? '' : 's'}` : 'Cart, empty'}>
+                            <button type="button" onClick={openDrawer} aria-haspopup="dialog" className="sun-grad inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-bold shadow-[0_10px_22px_-12px_rgb(234_122_14/0.9)] transition duration-200 hover:-translate-y-px hover:shadow-[0_14px_26px_-12px_rgb(234_122_14/1)] active:scale-95 sm:px-[18px]" aria-label={count > 0 ? `Cart, ${count} item${count === 1 ? '' : 's'}` : 'Cart, empty'}>
                                 Cart <span key={count} className="pop-in tabular-nums" aria-hidden="true">{count}</span>
                             </button>
                             {/* The menu button; the admin's own icon when one is set. */}
@@ -208,9 +206,9 @@ export default function Header() {
                     inert={tucked}
                     className={`absolute inset-x-0 top-full border-b border-line/70 bg-cream/95 px-4 pb-3 backdrop-blur-lg transition duration-300 ease-[var(--ease-lux)] sm:px-8 lg:hidden ${tucked ? '-translate-y-full opacity-0' : ''}`}
                 >
-                    <button type="button" onClick={() => { setSearchOpen(true); setOpenMenu(null); }} className="flex h-11 w-full items-center justify-between rounded-full bg-sand/80 pl-5 pr-4 text-left text-[15px] text-soft">
+                    <button type="button" onClick={() => { setSearchOpen(true); setOpenMenu(null); }} className="flex h-11 w-full items-center justify-between rounded-full bg-sand/80 pl-5 pr-1.5 text-left text-[15px] text-soft">
                         <span className="truncate">Search earrings, rings, necklaces…</span>
-                        <Icon name="search" className="h-[18px] w-[18px] shrink-0 text-navy" strokeWidth={1.8} />
+                        <span className="sun-grad grid h-8 w-8 shrink-0 place-items-center rounded-full"><Icon name="search" className="h-4 w-4" strokeWidth={2.2} /></span>
                     </button>
                 </div>
             )}
@@ -315,8 +313,8 @@ function DesktopItem({ item, open, current, onOpen, onCloseAll, onToggle, hover 
     const on = open || current;
     // The underline draws from the centre; it stays drawn on the open item
     // and on the page you are on.
-    const base = `relative inline-flex items-center whitespace-nowrap h-11 px-2 min-[1180px]:px-2.5 xl:px-3.5 text-[14px] leading-5 font-medium tracking-[-0.005em] text-navy hover:text-bronze transition-colors duration-200
-        after:content-[''] after:absolute after:left-2.5 after:right-2.5 xl:after:left-3.5 xl:after:right-3.5 after:bottom-1.5 after:h-0.5 after:rounded-full after:bg-bronze after:origin-center after:transition-transform after:duration-500 after:ease-[var(--ease-lux)]
+    const base = `relative inline-flex items-center whitespace-nowrap h-11 px-2 min-[1180px]:px-2.5 xl:px-3.5 text-[14px] leading-5 font-medium tracking-[-0.005em] text-navy hover:text-ember transition-colors duration-200
+        after:content-[''] after:absolute after:left-2.5 after:right-2.5 xl:after:left-3.5 xl:after:right-3.5 after:bottom-1.5 after:h-0.5 after:rounded-full after:bg-orange after:origin-center after:transition-transform after:duration-500 after:ease-[var(--ease-lux)]
         ${on ? 'after:scale-x-100' : 'after:scale-x-0 hover:after:scale-x-100'}`;
 
     if (type === 'link') {
@@ -375,7 +373,7 @@ function MegaPanel({ item, index, visuals, onClose }) {
                                         <ul className="space-y-1.5">
                                             {col.links.map((l, j) => (
                                                 <li key={j}>
-                                                    <SmartLink href={l.url} onClick={onClose} {...linkProps(l)} className="inline-block text-[14px] text-soft transition duration-200 hover:translate-x-[3px] hover:text-bronze">{l.label}</SmartLink>
+                                                    <SmartLink href={l.url} onClick={onClose} {...linkProps(l)} className="inline-block text-[14px] text-soft transition duration-200 hover:translate-x-[3px] hover:text-ember">{l.label}</SmartLink>
                                                 </li>
                                             ))}
                                         </ul>
@@ -386,7 +384,7 @@ function MegaPanel({ item, index, visuals, onClose }) {
                             <ul className="mt-6 space-y-1.5">
                                 {links.map((l, i) => (
                                     <li key={i}>
-                                        <SmartLink href={l.url} onClick={onClose} {...linkProps(l)} className="group/l inline-flex items-baseline gap-2 text-[14px] text-soft transition duration-200 hover:translate-x-[3px] hover:text-bronze">
+                                        <SmartLink href={l.url} onClick={onClose} {...linkProps(l)} className="group/l inline-flex items-baseline gap-2 text-[14px] text-soft transition duration-200 hover:translate-x-[3px] hover:text-ember">
                                             <span>{l.label}</span>
                                             {tile(l.url)?.count > 0 && <span className="text-[11px] text-ink-400 tabular-nums">{tile(l.url).count}</span>}
                                         </SmartLink>

@@ -96,6 +96,26 @@ class CollectionMenuTest extends TestCase
             ->assertDontSee('"name":"Hidden"', false);
     }
 
+    public function test_each_menu_entry_has_an_icon_from_its_words_or_the_admins_pick(): void
+    {
+        $this->actingAs($this->admin())->post('/admin/menu', [
+            'menu_desktop_trigger' => 'hover',
+            'menu_json' => json_encode([
+                ['label' => 'Earrings', 'type' => 'link', 'url' => '/a'],
+                ['label' => 'Rings', 'type' => 'link', 'url' => '/b', 'icon' => 'crown'],
+                ['label' => 'Shop All', 'type' => 'link', 'url' => '/shop', 'icon' => '<script>'],
+            ]),
+        ])->assertRedirect();
+
+        $this->assertSame([null, 'crown', null], array_column(site_menu(), 'icon'));
+        $this->assertSame(['earrings', 'crown', 'discover'], array_column(site_menu(), 'glyph'));
+
+        $words = ['Moissanite' => 'diamond', 'Necklace' => 'necklace', 'Bracelet' => 'bracelet', 'Rings' => 'ring', 'Gift for Her' => 'gift', 'Party Drops' => 'earrings', 'Anything else' => 'sparkle'];
+        foreach ($words as $label => $icon) {
+            $this->assertSame($icon, \App\Support\MenuIcon::for($label), $label);
+        }
+    }
+
     public function test_a_custom_target_never_keeps_a_stale_collection_id(): void
     {
         $c = $this->collection();

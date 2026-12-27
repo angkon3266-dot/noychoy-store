@@ -113,7 +113,7 @@ class HandleInertiaRequests extends Middleware
                 'color' => theme('announcement_color'),
                 'link' => theme('announcement_link'),
                 'seconds' => max(2, (int) (theme('announcement_speed') ?? 6)),
-                // 'gradient' (the shop's navy to bronze) or 'colour' (the two
+                // 'gradient' (the shop's navy to orange) or 'colour' (the two
                 // colours above). The button needs words; it goes to the link.
                 'style' => theme('announcement_style'),
                 'button' => theme('announcement_button'),

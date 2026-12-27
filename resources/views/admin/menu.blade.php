@@ -25,10 +25,7 @@
                 <div class="card overflow-hidden">
                     {{-- Row header --}}
                     <div class="flex items-center gap-2 px-4 py-3 bg-ink-50">
-                        <div class="flex flex-col text-ink-700/40">
-                            <button type="button" @click="move(i,-1)" class="hover:text-ink-700 leading-none">▲</button>
-                            <button type="button" @click="move(i,1)" class="hover:text-ink-700 leading-none">▼</button>
-                        </div>
+                        @include('admin.partials.move-arrows', ['list' => 'items', 'index' => 'i'])
                         <button type="button" @click="toggle(i)" class="flex-1 text-left font-medium flex items-center gap-2">
                             <span x-text="item.label || '(no label)'"></span>
                             <span class="badge bg-ink-100 text-ink-600 text-[10px] capitalize" x-text="item.type"></span>
@@ -76,6 +73,16 @@
                             </div>
                         </div>
 
+                        <div>
+                            <label class="label">Icon in the phone menu</label>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button type="button" @click="item.icon = null" class="h-10 px-3 rounded-md border text-sm" :class="!item.icon ? 'border-gold-500 bg-gold-50 text-gold-800' : 'border-ink-100'">Automatic</button>
+                                @foreach($icons as $name => $svg)
+                                    <button type="button" @click="item.icon = '{{ $name }}'" class="grid h-10 w-10 place-items-center rounded-md border" :class="item.icon === '{{ $name }}' ? 'border-gold-500 bg-gold-50 text-gold-800' : 'border-ink-100 text-ink-700'" title="{{ ucfirst($name) }}" aria-label="{{ ucfirst($name) }}">{!! $svg !!}</button>
+                                @endforeach
+                            </div>
+                        </div>
+
                         <div class="grid sm:grid-cols-2 gap-3">
                             <div><label class="label">Badge (optional)</label><input x-model="item.badge" class="input" placeholder="New / Sale"></div>
                             <div class="flex items-end gap-4">
@@ -89,20 +96,21 @@
                             <label class="label">Dropdown links</label>
                             <template x-for="(c, j) in item.children" :key="j">
                                 <div class="flex flex-wrap sm:flex-nowrap gap-2 items-center">
-                                    <input x-model="c.label" class="input py-1.5 basis-full sm:basis-auto" placeholder="Label">
-                                    <select x-model="c.target" @change="applyTarget(c)" class="input py-1.5 w-28 shrink-0">
+                                    <input x-model="c.label" class="input py-1.5 order-1 flex-1 basis-[52%] min-w-0 sm:order-none sm:basis-auto" placeholder="Label">
+                                    <select x-model="c.target" @change="applyTarget(c)" class="input py-1.5 w-28 shrink-0 order-3 sm:order-none">
                                         <option value="custom">URL</option>
                                         <option value="collection">Collection</option>
                                     </select>
-                                    <input x-show="c.target!=='collection'" x-model="c.url" class="input py-1.5 flex-1 min-w-0" placeholder="URL">
-                                    <select x-show="c.target==='collection'" x-model="c.collection_id" @change="applyTarget(c)" class="input py-1.5 flex-1 min-w-0">
+                                    <input x-show="c.target!=='collection'" x-model="c.url" class="input py-1.5 flex-1 min-w-0 order-3 sm:order-none" placeholder="URL">
+                                    <select x-show="c.target==='collection'" x-model="c.collection_id" @change="applyTarget(c)" class="input py-1.5 flex-1 min-w-0 order-3 sm:order-none">
                                         <option value="">Choose…</option>
                                         <template x-for="c2 in collections" :key="c2.id">
                                             <option :value="c2.id" x-text="c2.name" :selected="String(c2.id) === String(c.collection_id)"></option>
                                         </template>
                                     </select>
-                                    <label class="text-xs flex items-center gap-1"><input type="checkbox" x-model="c.new_tab"> ↗</label>
-                                    <button type="button" @click="removeChild(item,j)" class="text-red-600">×</button>
+                                    <label class="text-xs flex items-center gap-1 order-3 sm:order-none"><input type="checkbox" x-model="c.new_tab"> ↗</label>
+                                    @include('admin.partials.move-arrows', ['class' => 'order-2 sm:order-none', 'list' => 'item.children', 'index' => 'j'])
+                                    <button type="button" @click="removeChild(item,j)" class="order-2 px-1 text-lg leading-none text-red-600 sm:order-none" aria-label="Remove">×</button>
                                 </div>
                             </template>
                             <button type="button" @click="addChild(item)" class="text-sm text-gold-700 hover:underline">+ Add link</button>
@@ -118,23 +126,25 @@
                                 <div class="rounded-lg border border-ink-100 p-3 space-y-2">
                                     <div class="flex gap-2 items-center">
                                         <input x-model="col.heading" class="input py-1.5 font-medium" placeholder="Column heading (e.g. Rings)">
+                                        @include('admin.partials.move-arrows', ['list' => 'item.columns', 'index' => 'k'])
                                         <button type="button" @click="removeColumn(item,k)" class="text-red-600">×</button>
                                     </div>
                                     <template x-for="(l, m) in col.links" :key="m">
                                         <div class="flex flex-wrap sm:flex-nowrap gap-2 items-center pl-3">
-                                            <input x-model="l.label" class="input py-1.5 basis-full sm:basis-auto" placeholder="Link label">
-                                            <select x-model="l.target" @change="applyTarget(l)" class="input py-1.5 w-28 shrink-0">
+                                            <input x-model="l.label" class="input py-1.5 order-1 flex-1 basis-[52%] min-w-0 sm:order-none sm:basis-auto" placeholder="Link label">
+                                            <select x-model="l.target" @change="applyTarget(l)" class="input py-1.5 w-28 shrink-0 order-3 sm:order-none">
                                         <option value="custom">URL</option>
                                         <option value="collection">Collection</option>
                                     </select>
-                                    <input x-show="l.target!=='collection'" x-model="l.url" class="input py-1.5 flex-1 min-w-0" placeholder="URL">
-                                    <select x-show="l.target==='collection'" x-model="l.collection_id" @change="applyTarget(l)" class="input py-1.5 flex-1 min-w-0">
+                                    <input x-show="l.target!=='collection'" x-model="l.url" class="input py-1.5 flex-1 min-w-0 order-3 sm:order-none" placeholder="URL">
+                                    <select x-show="l.target==='collection'" x-model="l.collection_id" @change="applyTarget(l)" class="input py-1.5 flex-1 min-w-0 order-3 sm:order-none">
                                         <option value="">Choose…</option>
                                         <template x-for="c2 in collections" :key="c2.id">
                                             <option :value="c2.id" x-text="c2.name" :selected="String(c2.id) === String(l.collection_id)"></option>
                                         </template>
                                     </select>
-                                            <button type="button" @click="removeLink(col,m)" class="text-red-600">×</button>
+                                            @include('admin.partials.move-arrows', ['class' => 'order-2 sm:order-none', 'list' => 'col.links', 'index' => 'm'])
+                                            <button type="button" @click="removeLink(col,m)" class="order-2 px-1 text-lg leading-none text-red-600 sm:order-none" aria-label="Remove">×</button>
                                         </div>
                                     </template>
                                     <button type="button" @click="addLink(col)" class="text-xs text-gold-700 hover:underline pl-3">+ Add link</button>

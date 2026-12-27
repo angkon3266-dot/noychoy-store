@@ -89,8 +89,14 @@
        follow the admin's brand colour, which is orange in production. */
     --color-navy: #17283d;
     --color-navy-2: #223852;
-    --color-bronze: #795a30;
-    --color-sun: #d9ba82;
+    /* The logo's orange (owner, 27 Dec 2026: "the other orange color from logo
+       to be more prominent"). Navy words go on it: white on it is 2.4:1. Ember
+       is the same orange dark enough to read as small text on cream (5.4:1),
+       glow the one for text on navy, peach the tint behind icons. */
+    --color-orange: #f38b18;
+    --color-ember: #a84d08;
+    --color-glow: #f9b567;
+    --color-peach: #fdf0e0;
     --color-cream: #fcfaf6;
     --color-sand: #f2eadf;
     --color-line: #ded5c5;
@@ -438,9 +444,15 @@ html {
     letter-spacing: -0.03em;
 }
 .nc-ui .display { line-height: 1.12; }
+/* The shop's name keeps its own typeface everywhere (owner, 27 Dec 2026). */
+.wordmark { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif; font-weight: 500; letter-spacing: -.035em; white-space: nowrap; }
+.wordmark-tld { font-size: .62em; letter-spacing: -.01em; }
 .nc-ui .eyebrow { letter-spacing: 0.12em; font-weight: 600; }
 
-.brand-grad { background-image: linear-gradient(110deg, #17283d 0%, #2f4560 45%, #795a30 100%); }
+/* Two gradients. brand-grad: navy into deep orange, for bands with white words.
+   sun-grad: the logo's orange, for things to press and badges; navy words. */
+.brand-grad { background-image: linear-gradient(105deg, #17283d 0%, #3d3743 36%, #b85609 100%); }
+.sun-grad { background-image: linear-gradient(110deg, #f8a945 0%, #f38b18 55%, #ea7a0e 100%); color: #17283d; }
 
 /* The buy buttons: dark Add to cart, gradient Buy now with a sweep of light. */
 .nc-btn {
@@ -455,15 +467,16 @@ html {
 .nc-btn:hover { background-color: #223852; transform: translateY(-2px); }
 .nc-btn:active { transform: scale(.975); transition-duration: .08s; }
 .nc-btn:disabled { opacity: .5; transform: none; cursor: not-allowed; }
-.nc-btn:focus-visible { outline: 3px solid #d9ba82; outline-offset: 2px; }
+.nc-btn:focus-visible { outline: 3px solid #f38b18; outline-offset: 2px; }
 .nc-btn-buy {
-    background-image: linear-gradient(110deg, #17283d 0%, #2f4560 45%, #795a30 100%);
-    box-shadow: 0 16px 30px -16px rgb(121 90 48 / .75), inset 0 1px 0 rgb(255 255 255 / .22);
+    color: #17283d; font-weight: 700; background-color: #f38b18;
+    background-image: linear-gradient(110deg, #f8a945 0%, #f38b18 55%, #ea7a0e 100%);
+    box-shadow: 0 16px 30px -16px rgb(234 122 14 / .8), inset 0 1px 0 rgb(255 255 255 / .35);
 }
-.nc-btn-buy:hover { box-shadow: 0 22px 36px -16px rgb(121 90 48 / .85), inset 0 1px 0 rgb(255 255 255 / .22); }
+.nc-btn-buy:hover { background-color: #f38b18; box-shadow: 0 22px 36px -16px rgb(234 122 14 / .9), inset 0 1px 0 rgb(255 255 255 / .35); }
 .nc-btn-buy::after {
     content: ''; position: absolute; inset: 0 auto 0 -60%; width: 45%; z-index: -1; transform: skewX(-20deg);
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / .3), transparent);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / .45), transparent);
 }
 .nc-btn-buy:hover::after, .nc-btn-buy:focus-visible::after { left: 125%; transition: left .7s ease; }
 .nc-btn-light { background: #fff; color: #17283d; border: 1.5px solid #ded5c5; }
@@ -505,7 +518,7 @@ html {
 .nc-side .nc-side-handle:hover, .nc-side .nc-side-handle:focus-visible, .nc-side[data-out] .nc-side-handle { transform: none; }
 .nc-side-handle::before {
     content: ''; position: absolute; top: 50%; width: 4px; height: 104px; margin-top: -52px; border-radius: 9px;
-    background: linear-gradient(180deg, #17283d, #795a30 60%, #d9ba82);
+    background: linear-gradient(180deg, #17283d, #f38b18 55%, #f9b567);
 }
 .nc-side[data-side="left"] .nc-side-handle::before { right: 3px; }
 .nc-side[data-side="right"] .nc-side-handle::before { left: 3px; }

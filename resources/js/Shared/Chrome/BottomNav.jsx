@@ -32,7 +32,7 @@ export default function BottomNav() {
                         <span className="relative">
                             <Icon name="bag" className="w-[22px] h-[22px]" strokeWidth={1.5} />
                             {count > 0 && (
-                                <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-bronze text-white text-[10px] font-semibold tabular-nums grid place-items-center ring-2 ring-white">{count}</span>
+                                <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-orange text-navy text-[10px] font-semibold tabular-nums grid place-items-center ring-2 ring-white">{count}</span>
                             )}
                         </span>
                         Cart

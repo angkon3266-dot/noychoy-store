@@ -93,7 +93,7 @@ export default function MiniCart() {
                                 {item.image && <img src={item.image} className="w-full h-full object-cover" alt="" />}
                             </SmartLink>
                             <div className="flex-1 min-w-0">
-                                <SmartLink href={item.url} onClick={() => setDrawer(false)} className="block text-[14px] font-medium leading-snug text-navy line-clamp-2 hover:text-bronze">{item.name}</SmartLink>
+                                <SmartLink href={item.url} onClick={() => setDrawer(false)} className="block text-[14px] font-medium leading-snug text-navy line-clamp-2 hover:text-ember">{item.name}</SmartLink>
                                 {item.options && <p className="text-xs text-ink-700/70 mt-0.5">{item.options}</p>}
                                 <p className={`text-[14px] font-semibold text-ink-900 mt-1 transition-opacity ${item.pending ? 'opacity-40' : ''}`}>{item.price_text}</p>
                                 {item.promo && (

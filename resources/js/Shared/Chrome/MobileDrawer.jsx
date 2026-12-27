@@ -7,6 +7,7 @@ import SmartLink from '../SmartLink';
 import { trapTab } from '../focusTrap';
 import { useOverlay } from '../overlay';
 import { HeartGlyph, useLoved } from '../Loved';
+import Wordmark from './Wordmark';
 
 // Off-canvas mobile nav. Open state lives in a module-level store shared with
 // the Header via context — the React equivalent of Alpine's $store.mobileNav.
@@ -111,30 +112,34 @@ export default function MobileDrawer() {
                 onTouchEnd={() => { touchX.current = null; }}
             >
                 <div className="flex h-16 shrink-0 items-center justify-between border-b border-line/70 pl-5 pr-3">
-                    <span className="font-head text-[13px] font-bold uppercase tracking-[0.06em] text-navy">Shop {(storeName || '').replace(/\.[a-z]{2,6}(\.[a-z]{2})?$/i, '')}</span>
+                    <span className="flex items-center gap-2">
+                        {logo.mobile && <img src={logo.mobile} alt="" height={24} decoding="async" className="h-6 w-auto" />}
+                        <Wordmark name={storeName} className="text-[23px] text-navy" />
+                    </span>
                     <button type="button" onClick={close} aria-label="Close menu" className="grid h-11 w-11 place-items-center rounded-full border border-line text-navy transition active:rotate-90">
                         <Icon name="close" className="w-4 h-4" strokeWidth={2} />
                     </button>
                 </div>
 
                 <nav aria-label="Main" className="flex-1 overflow-y-auto overscroll-contain px-3 py-3">
-                    <SmartLink href={urls.home || '/'} onClick={close} className={ROW}><span className="flex-1">Home</span><Arrow /></SmartLink>
+                    <SmartLink href={urls.home || '/'} onClick={close} className={ROW}><Tile name="home" /><span className="flex-1">Home</span><Arrow /></SmartLink>
                     {(menu.items || []).map((item, i) => (
                         <MobileItem key={i} item={item} onNavigate={close} />
                     ))}
                     <button type="button" onClick={() => { close(); loved.setOpen(true); }} className={`${ROW} w-full text-left`}>
-                        <span className="flex flex-1 items-center gap-2">Loved items <HeartGlyph on={loved.count > 0} className="h-4 w-4" /></span>
+                        <span className={TILE}><HeartGlyph on={loved.count > 0} className="h-[18px] w-[18px]" /></span>
+                        <span className="flex-1">Loved items</span>
                         <span className="text-[13px] font-medium tabular-nums text-soft">{loved.count}</span>
                     </button>
-                    <SpinMenuButton onClick={close} className="brand-grad mt-3 flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left font-head text-[16px] font-bold text-white" />
+                    <SpinMenuButton onClick={close} className="sun-grad mt-3 flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left font-head text-[16px] font-bold" />
                     {menu.cta && (
-                        <SmartLink href={menu.cta.url} onClick={close} className="nc-btn w-full mt-3">{menu.cta.label}</SmartLink>
+                        <SmartLink href={menu.cta.url} onClick={close} className="nc-btn nc-btn-buy w-full mt-3">{menu.cta.label}</SmartLink>
                     )}
 
                     <p className="mt-5 px-3 pb-1 font-head text-[11px] font-bold uppercase tracking-[0.08em] text-soft">Your account</p>
                     {acctLinks.map(([href, label, icon]) => (
                         <SmartLink key={label} href={href} onClick={close} className="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-navy transition-[background-color,padding] duration-200 active:bg-sand/70 active:pl-4">
-                            <Icon name={icon} className="w-[18px] h-[18px] text-soft" strokeWidth={1.6} />
+                            <span className="grid w-9 place-items-center"><Icon name={icon} className="w-[18px] h-[18px] text-ember" strokeWidth={1.6} /></span>
                             {label}
                         </SmartLink>
                     ))}
@@ -160,7 +165,12 @@ export default function MobileDrawer() {
     );
 }
 
-const ROW = 'flex min-h-12 items-center gap-2 rounded-xl px-3 font-head text-[16px] font-semibold tracking-[-0.01em] text-navy transition-[background-color,padding] duration-200 hover:bg-sand/60 hover:pl-4 active:bg-sand active:pl-4';
+const ROW = 'flex min-h-[52px] items-center gap-3 rounded-xl px-3 font-head text-[16px] font-semibold tracking-[-0.01em] text-navy transition-[background-color,padding] duration-200 hover:bg-sand/60 hover:pl-4 active:bg-sand active:pl-4';
+
+// Each entry's own icon on an orange tint (owner, 27 Dec 2026). Which one: the
+// admin's pick, or App\Support\MenuIcon's from the words.
+const TILE = 'grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-peach text-ember';
+const Tile = ({ name }) => <span className={TILE}><Icon name={name || 'sparkle'} className="h-[19px] w-[19px]" strokeWidth={1.7} /></span>;
 
 const Arrow = () => (
     <svg aria-hidden="true" className="h-4 w-4 shrink-0 text-soft/70" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-6-6 6 6-6 6" /></svg>
@@ -174,7 +184,7 @@ function MobileItem({ item, onNavigate }) {
     if (type === 'link') {
         return (
             <SmartLink href={item.url} {...(item.new_tab ? { target: '_blank', rel: 'noopener' } : {})} onClick={onNavigate} className={ROW}>
-                <span className="flex flex-1 items-center gap-2">{item.label}{badge}</span><Arrow />
+                <Tile name={item.glyph} /><span className="flex flex-1 items-center gap-2">{item.label}{badge}</span><Arrow />
             </SmartLink>
         );
     }
@@ -184,12 +194,13 @@ function MobileItem({ item, onNavigate }) {
             {/* Tapping a parent expands its submenu; the category page itself is
                 reached via the "View all …" link at the bottom of the panel. */}
             <button type="button" onClick={() => setSub(!sub)} aria-expanded={sub} aria-label={`Toggle ${item.label}`} className={`${ROW} w-full text-left ${sub ? 'bg-sand/60 pl-4' : ''}`}>
+                <Tile name={item.glyph} />
                 <span className="flex flex-1 items-center gap-2">{item.label}{badge}</span>
                 <Icon name="chevronDown" className={`h-4 w-4 shrink-0 text-soft transition-transform duration-300 ${sub ? 'rotate-180' : ''}`} strokeWidth={2} />
             </button>
             <div className={`grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${sub ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`} inert={!sub}>
                 <div className="overflow-hidden">
-                    <div className="mb-2 ml-4 mt-1 border-l border-line pl-2">
+                    <div className="mb-2 ml-[30px] mt-1 border-l-2 border-orange/40 pl-3">
                         {type === 'mega' ? (item.columns || []).map((col, i) => (
                             <div key={i} className="contents">
                                 {col.heading && <p className="px-3 pt-3 eyebrow">{col.heading}</p>}
@@ -201,7 +212,7 @@ function MobileItem({ item, onNavigate }) {
                             <SmartLink key={i} href={child.url} {...(child.new_tab ? { target: '_blank', rel: 'noopener' } : {})} onClick={onNavigate} className="flex min-h-11 items-center rounded-lg px-3 text-[14.5px] font-medium text-soft transition-[background-color,padding,color] duration-200 active:bg-sand/70 active:pl-4 active:text-navy">{child.label}</SmartLink>
                         ))}
                         {item.url && (
-                            <SmartLink href={item.url} {...(item.new_tab ? { target: '_blank', rel: 'noopener' } : {})} onClick={onNavigate} className="flex min-h-11 items-center px-3 text-[13.5px] font-semibold text-bronze">View all {item.label} →</SmartLink>
+                            <SmartLink href={item.url} {...(item.new_tab ? { target: '_blank', rel: 'noopener' } : {})} onClick={onNavigate} className="flex min-h-11 items-center px-3 text-[13.5px] font-semibold text-ember">View all {item.label} →</SmartLink>
                         )}
                     </div>
                 </div>

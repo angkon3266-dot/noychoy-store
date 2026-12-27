@@ -232,7 +232,7 @@ export default function QuickCheckoutHost() {
             >
                 <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line/70 px-5 pt-4 pb-3.5 sm:px-7 sm:pt-6">
                     <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-bronze">Cash on delivery</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ember">Cash on delivery</p>
                         <h2 id="qc-title" className="mt-0.5 text-[1.45rem] leading-tight text-navy sm:text-[1.6rem]">Complete your order</h2>
                     </div>
                     <button type="button" onClick={close} disabled={leaving} aria-label="Close checkout" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line text-navy transition hover:rotate-90 hover:bg-sand disabled:opacity-40">

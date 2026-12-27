@@ -515,7 +515,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                     scrolled. On the photo they are seen with it. Phones only:
                     on a wide screen the buy box beside the photo says both. */}
                 {discountPct > 0 && (
-                    <span className="lg:hidden absolute top-3 left-3 z-10 rounded-full brand-grad px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm pointer-events-none">
+                    <span className="lg:hidden absolute top-3 left-3 z-10 rounded-full sun-grad px-3 py-1.5 text-[12px] font-bold shadow-sm pointer-events-none">
                         {discountPct}% OFF
                     </span>
                 )}
@@ -551,7 +551,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                             onClick={() => scrollTo(i)}
                             aria-label={`View photo ${s.n}`}
                             aria-current={active === i ? 'true' : undefined}
-                            className={`aspect-square overflow-hidden rounded-[14px] bg-sand/50 transition duration-300 ${active === i ? 'ring-2 ring-bronze ring-offset-2 ring-offset-gold-50' : 'opacity-60 hover:opacity-100'}`}
+                            className={`aspect-square overflow-hidden rounded-[14px] bg-sand/50 transition duration-300 ${active === i ? 'ring-2 ring-orange ring-offset-2 ring-offset-gold-50' : 'opacity-60 hover:opacity-100'}`}
                         >
                             <img src={s.thumb || s.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                         </button>
@@ -564,7 +564,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                             onClick={() => { scrollTo(i); if (s.embed) setEmbedOn(i); else players.current[i]?.prime(); }}
                             aria-label={`Play video ${s.n}`}
                             aria-current={active === i ? 'true' : undefined}
-                            className={`relative aspect-square overflow-hidden rounded-[14px] bg-ink-900 transition duration-300 ${active === i ? 'ring-2 ring-bronze ring-offset-2 ring-offset-gold-50' : 'hover:opacity-90'}`}
+                            className={`relative aspect-square overflow-hidden rounded-[14px] bg-ink-900 transition duration-300 ${active === i ? 'ring-2 ring-orange ring-offset-2 ring-offset-gold-50' : 'hover:opacity-90'}`}
                         >
                             {s.poster && <img src={s.poster} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-75" />}
                             <span className="absolute inset-0 grid place-items-center">
@@ -909,7 +909,7 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 Share, Drop a hint — and the owner found it busy; Share went,
                 and the hint got words that say what it is for. */}
             <div className="mb-2 flex items-center justify-between gap-3">
-                {product.category ? <p className="min-w-0 truncate text-[12px] font-semibold uppercase tracking-[0.08em] text-bronze">{product.category.name}</p> : <span />}
+                {product.category ? <p className="min-w-0 truncate text-[12px] font-semibold uppercase tracking-[0.08em] text-ember">{product.category.name}</p> : <span />}
                 <div className="-my-2 -mr-2 flex shrink-0 items-center gap-1">
                     <GiftAsk product={product} storeName={chrome?.storeName} lang={lang} />
                     <LoveButton id={product.id} url={product.love_url} loved={loved} count={lovesCount} />
@@ -940,13 +940,13 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 "what is it?" explainer. Above the price since 27 Dec 2026. */}
             <PieceCard card={pieceCard} guide={product.guide} lang={guideLang} setLang={setGuideLang} />
 
-            <div className="mt-5 rounded-[20px] border border-line/80 bg-cream bg-[radial-gradient(circle_at_100%_0%,rgb(217_186_130/0.3),transparent_58%)] px-4 py-4 sm:px-5">
+            <div className="mt-5 rounded-[20px] border border-line/80 bg-cream bg-[radial-gradient(circle_at_100%_0%,rgb(243_139_24/0.2),transparent_58%)] px-4 py-4 sm:px-5">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <span className="font-head text-[1.95rem] font-bold leading-none tracking-[-0.035em] text-navy tabular-nums">{purchase.priceText()}</span>
                     {purchase.compareText() && (
                         <>
                             <span className="text-[15px] text-soft line-through">{purchase.compareText()}</span>
-                            <span className="rounded-full brand-grad px-2.5 py-1 text-[11.5px] font-semibold text-white">Save {purchase.discountPct}%</span>
+                            <span className="rounded-full sun-grad px-2.5 py-1 text-[11.5px] font-bold">Save {purchase.discountPct}%</span>
                         </>
                     )}
                     {purchase.offerPercent > 0 && (
@@ -965,7 +965,7 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 {/* The reward ladder on the price — one line, not a panel. */}
                 {ladderText && (
                     <p className="mt-3 flex items-start gap-1.5 border-t border-line/60 pt-3 text-[13px] font-medium leading-snug text-navy" lang={lang} aria-live="polite">
-                        <Icon name="gift" className="w-4 h-4 shrink-0 mt-px text-bronze" strokeWidth={1.8} />
+                        <Icon name="gift" className="w-4 h-4 shrink-0 mt-px text-ember" strokeWidth={1.8} />
                         <span>{ladderText}</span>
                     </p>
                 )}
@@ -1118,7 +1118,7 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 </>
             )}
 
-            <TrustPanel product={product} amount={purchase.price * purchase.qty} metal={pieceCard?.items?.find((i) => /metal|material/i.test(`${i.key} ${i.label}`))?.value} />
+            <TrustPanel />
 
             {ui.whatsapp && (
                 /* A text link, second to the two buttons (owner, 2026-12-24). */
@@ -1187,20 +1187,17 @@ function QtyBox({ qty, setQty }) {
 }
 
 /**
- * The three promises under the buy buttons (owner, 27 Dec 2026). The bold
- * lines are his words, editable in Appearance; the small print under each only
- * repeats what the store already states elsewhere: the piece's own metal, the
- * written return policy, and the delivery charge the cart will bill.
+ * The three promises under the buy buttons (owner, 27 Dec 2026), in his words,
+ * editable in Appearance. Nothing under them: "Don't have to mention anything
+ * under the trust banner like brass or something" (same day).
  */
-function TrustPanel({ product, amount, metal }) {
-    const { props } = usePage();
-    const { trust, promise, urls } = props.chrome || {};
+function TrustPanel() {
+    const { trust } = usePage().props.chrome || {};
     if (!trust) return null;
-    const delivery = promise?.freeFrom && amount >= promise.freeFrom ? promise.free : promise?.delivery;
     const rows = [
-        { icon: 'shieldCheck', title: trust.quality, note: metal || product.warranty },
-        { icon: 'trackBox', title: trust.returns, note: urls?.refund ? <SmartLink href={urls.refund} className="underline decoration-line underline-offset-[3px] hover:text-navy">Read how it works</SmartLink> : null },
-        { icon: 'cash', title: trust.cod, note: ['Pay when it arrives', delivery].filter(Boolean).join(' · ') },
+        { icon: 'shieldCheck', title: trust.quality },
+        { icon: 'trackBox', title: trust.returns },
+        { icon: 'cash', title: trust.cod },
     ].filter((r) => r.title);
     if (!rows.length) return null;
 
@@ -1208,11 +1205,8 @@ function TrustPanel({ product, amount, metal }) {
         <ul className="mt-4 grid gap-3.5 rounded-[18px] border border-line/60 bg-cream p-4 sm:p-[18px]" aria-label="Shop with confidence">
             {rows.map((r) => (
                 <li key={r.icon} className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-bronze shadow-[0_6px_16px_-10px_rgb(23_40_61/0.5)] ring-1 ring-line/50"><Icon name={r.icon} className="h-5 w-5" strokeWidth={1.7} /></span>
-                    <span className="min-w-0">
-                        <span className="block text-[14px] font-semibold leading-snug text-navy">{r.title}</span>
-                        {r.note && <span className="block text-[12.5px] leading-snug text-soft">{r.note}</span>}
-                    </span>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-ember shadow-[0_6px_16px_-10px_rgb(23_40_61/0.5)] ring-1 ring-line/50"><Icon name={r.icon} className="h-5 w-5" strokeWidth={1.7} /></span>
+                    <span className="min-w-0 text-[14px] font-semibold leading-snug text-navy">{r.title}</span>
                 </li>
             ))}
         </ul>
@@ -1328,7 +1322,7 @@ function AttributePickers({ purchase, sizeAttr = null, onFindSize }) {
                                     disabled={!inStock}
                                     onClick={() => purchase.selectAttr(attr.name, val)}
                                     aria-pressed={isSel}
-                                    className={`rounded-[14px] border-[1.5px] bg-white min-h-12 min-w-12 px-4 text-[14px] font-medium transition duration-200 ${isSel ? 'border-bronze text-navy shadow-[0_0_0_3px_rgb(217_186_130/0.4)]' : 'border-line text-navy hover:border-navy'} ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
+                                    className={`rounded-[14px] border-[1.5px] bg-white min-h-12 min-w-12 px-4 text-[14px] font-medium transition duration-200 ${isSel ? 'border-orange text-navy shadow-[0_0_0_3px_rgb(243_139_24/0.25)]' : 'border-line text-navy hover:border-navy'} ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
                                 >
                                     {val}
                                 </button>
@@ -1599,7 +1593,8 @@ function StoryVideo({ media, alt }) {
  * back and forth: shut 09-10, open 09-14, shut 09-17), care since 09-22,
  * reviews since 11-27.
  *
- *   - The first tab the product has is the one showing; a tap switches.
+ *   - The first tab is the one showing; a tap switches. Reviews lead when the
+ *     piece has any, else the description (owner, 27 Dec 2026).
  *   - Every panel stays in the DOM behind `hidden`, as the folds did, so
  *     search engines still read the description and a tap fetches nothing.
  *   - `#reviews` is this section: the buy box's star link and "Be the first
@@ -1609,9 +1604,10 @@ function StoryVideo({ media, alt }) {
 function InfoTabs(props) {
     const { product, reviews, care, tab, setTab } = props;
     const tabs = [
+        reviews.count > 0 && { key: 'reviews', label: 'Reviews' },
         product.description && { key: 'description', label: 'Description' },
         care && { key: 'care', label: 'Care instructions', short: 'Care' },
-        { key: 'reviews', label: 'Reviews' },
+        !(reviews.count > 0) && { key: 'reviews', label: 'Reviews' },
     ].filter(Boolean);
     const active = tabs.some((t) => t.key === tab) ? tab : tabs[0].key;
 
@@ -1646,7 +1642,7 @@ function InfoTabs(props) {
                         tabIndex={active === t.key ? 0 : -1}
                         onClick={() => setTab(t.key)}
                         className={`relative shrink-0 flex items-baseline gap-2 pb-3 font-head font-bold tracking-[-0.02em] text-[1.05rem] sm:text-[1.35rem] whitespace-nowrap transition-colors duration-300
-                            after:content-[''] after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-bronze after:origin-left after:transition-transform after:duration-300
+                            after:content-[''] after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-orange after:origin-left after:transition-transform after:duration-300
                             ${active === t.key ? 'text-ink-900 after:scale-x-100' : 'text-ink-700/55 hover:text-ink-900 after:scale-x-0'}`}
                     >
                         {t.short ? <><span className="sm:hidden">{t.short}</span><span className="hidden sm:inline">{t.label}</span></> : t.label}
@@ -1733,7 +1729,7 @@ function Reviews({ product, reviews, storeReviews = [], ui, flash, onSubmitted, 
                                     <div key={star} className="flex items-center gap-2 text-xs">
                                         <span className="w-6 text-ink-700/70">{star}★</span>
                                         <div className="flex-1 h-2 rounded-full bg-ink-100 overflow-hidden">
-                                            <div className="h-full bg-ink-900" style={{ width: `${reviews.count ? Math.round(n / reviews.count * 100) : 0}%` }} />
+                                            <div className="h-full bg-orange" style={{ width: `${reviews.count ? Math.round(n / reviews.count * 100) : 0}%` }} />
                                         </div>
                                         <span className="w-6 text-right text-ink-700/70">{n}</span>
                                     </div>

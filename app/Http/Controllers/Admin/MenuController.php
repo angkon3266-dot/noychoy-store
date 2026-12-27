@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Collection;
 use App\Models\Setting;
+use App\Support\MenuIcon;
+use App\Support\StorefrontIcons;
 use Illuminate\Http\Request;
 
 class MenuController extends Controller
@@ -22,6 +24,7 @@ class MenuController extends Controller
             'collections' => Collection::active()->orderBy('name')->get(['id', 'name', 'slug'])
                 ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'url' => route('collection.show', $c->slug)])
                 ->values(),
+            'icons' => MenuIcon::choices(),
             'theme' => theme(),
         ]);
     }
@@ -121,6 +124,7 @@ class MenuController extends Controller
                 'type' => $type,
                 'new_tab' => (bool) ($item['new_tab'] ?? false),
                 'badge' => mb_substr(trim((string) ($item['badge'] ?? '')), 0, 30) ?: null,
+                'icon' => in_array($item['icon'] ?? null, StorefrontIcons::names(), true) ? $item['icon'] : null,
                 'view_all_mobile' => (bool) ($item['view_all_mobile'] ?? false),
                 'children' => $children,
                 'columns' => $columns,

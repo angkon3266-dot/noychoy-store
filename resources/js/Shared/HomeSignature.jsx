@@ -33,7 +33,7 @@ function Arrow({ className = 'w-[17px] h-[17px]' }) {
     );
 }
 
-function Eyebrow({ num, children, className = 'text-[#795a30]' }) {
+function Eyebrow({ num, children, className = 'text-ember' }) {
     if (!children) return null;
     return (
         <p className={`font-sans text-[11px] font-semibold uppercase leading-4 tracking-[0.18em] whitespace-pre-wrap ${className}`}>
@@ -101,15 +101,15 @@ export function SgHero({ hero, shortcuts = [] }) {
             <div className={`${wrap} pt-3 lg:pt-6`}>
                 <div className="flex flex-col bg-[#17283d] lg:grid lg:min-h-[572px] lg:grid-cols-[588fr_708fr]">
                     <div className="flex flex-col justify-center gap-4 px-6 pt-[31px] pb-[34px] lg:gap-[22px] lg:pt-14 lg:pb-14 lg:pl-16 lg:pr-[60px]">
-                        <Eyebrow className="text-[#d9ba82]">{hero.eyebrow}</Eyebrow>
+                        <Eyebrow className="text-glow">{hero.eyebrow}</Eyebrow>
                         <h1
-                            className="max-w-[464px] font-display font-normal text-[#fcfaf6] text-[52px] leading-[54px] tracking-[-0.045em] sm:text-[64px] sm:leading-[68px] lg:text-[85px] lg:leading-[90px] lg:pb-2.5 [&_span]:block [&_span]:italic [&_span]:!text-[#d9ba82]"
+                            className="max-w-[464px] font-display font-normal text-[#fcfaf6] text-[52px] leading-[54px] tracking-[-0.045em] sm:text-[64px] sm:leading-[68px] lg:text-[85px] lg:leading-[90px] lg:pb-2.5 [&_span]:block [&_span]:italic [&_span]:!text-glow"
                             dangerouslySetInnerHTML={{ __html: hero.headingHtml }}
                         />
                         {hero.subtitle && <p className="max-w-[464px] font-sans text-[15px] leading-[24px] text-[#fcfaf6]/90 lg:text-[17px] lg:leading-[27px]">{hero.subtitle}</p>}
                         {hero.ctaText && (
                             <div className="mt-1 flex flex-wrap gap-2.5 sm:gap-3">
-                                <SmartLink href={hero.ctaLink} className="inline-flex items-center gap-2.5 sm:gap-4 bg-[#d9ba82] px-[18px] sm:px-[22px] py-[15px] font-sans text-[14px] font-semibold leading-[19px] text-[#17283d] transition-colors hover:bg-[#e6cd9f]">
+                                <SmartLink href={hero.ctaLink} className="inline-flex items-center gap-2.5 sm:gap-4 bg-orange px-[18px] sm:px-[22px] py-[15px] font-sans text-[14px] font-semibold leading-[19px] text-[#17283d] transition-colors hover:bg-[#f7a23b]">
                                     {hero.ctaText} <Arrow />
                                 </SmartLink>
                                 {hero.secondaryText && (
@@ -257,7 +257,7 @@ function SgCard({ p }) {
             </div>
             <div className="flex flex-1 flex-col gap-2 px-3 pt-3 pb-4 lg:px-[15px] lg:pt-[14px] lg:pb-[17px]">
                 <h3 className={`font-sans text-[14px] font-semibold leading-[19px] lg:text-[16px] lg:leading-[21px] line-clamp-2 ${NAVY}`}>{p.name}</h3>
-                <p className="mt-auto flex flex-wrap items-baseline gap-x-2 font-sans text-[15px] leading-5 text-[#795a30]">
+                <p className="mt-auto flex flex-wrap items-baseline gap-x-2 font-sans text-[15px] leading-5 text-ember">
                     <span>{p.has_variants ? 'From ' : ''}{price}</span>
                     {was && <s className="text-[13px] text-[#55554f]/75">{was}</s>}
                 </p>
@@ -306,7 +306,7 @@ export function SgSpotlight({ spot, num }) {
                             dangerouslySetInnerHTML={{ __html: spot.headingHtml }}
                         />
                         {spot.text && <p className="max-w-[522px] font-sans text-[15px] leading-6 text-[#55554f] lg:text-[16px] lg:leading-[25px]">{spot.text}</p>}
-                        {spot.fromLabel && <p className="font-sans text-[15px] leading-5 text-[#795a30]">{spot.fromLabel}</p>}
+                        {spot.fromLabel && <p className="font-sans text-[15px] leading-5 text-ember">{spot.fromLabel}</p>}
                         <div>
                             <SmartLink href={spot.ctaLink} className="mt-1 inline-flex items-center gap-4 bg-[#17283d] px-5 py-[14px] font-sans text-[14px] font-semibold leading-[19px] text-[#fcfaf6] transition-colors hover:bg-[#223852]">
                                 {spot.ctaText} <Arrow />
@@ -379,7 +379,7 @@ export function SgReviews({ reviews, section = {} }) {
                 >
                     {list.map((r, k) => (
                         <figure key={k} className={`flex shrink-0 snap-start flex-col gap-[9px] bg-[#fcfaf6] p-[19px] md:w-auto lg:gap-3 lg:px-[29px] lg:pt-[25px] lg:pb-[27px] ${list.length > 1 ? 'w-[82%]' : 'w-full'}`}>
-                            <p className="font-sans text-[14px] leading-5 tracking-[0.2em] text-[#795a30]" aria-label={`${r.rating} out of 5 stars`}>{'★'.repeat(Math.max(1, Math.min(5, r.rating || 5)))}</p>
+                            <p className="font-sans text-[14px] leading-5 tracking-[0.2em] text-ember" aria-label={`${r.rating} out of 5 stars`}>{'★'.repeat(Math.max(1, Math.min(5, r.rating || 5)))}</p>
                             <blockquote className={`font-display text-[21px] leading-[29px] lg:text-[25px] lg:leading-[35px] line-clamp-4 ${NAVY}`}>“{r.quote}”</blockquote>
                             <figcaption className="mt-auto flex items-center gap-3 pt-2 font-sans">
                                 {r.image && (

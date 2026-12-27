@@ -115,7 +115,7 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                                 {item.image && <img src={item.image} className="w-full h-full object-cover" alt="" />}
                             </div>
                             <div className="flex-1 basis-[calc(100%-6rem)] sm:basis-0 min-w-0">
-                                <Link href={item.url} className="text-[14.5px] font-medium leading-snug text-navy hover:text-bronze">{item.name}</Link>
+                                <Link href={item.url} className="text-[14.5px] font-medium leading-snug text-navy hover:text-ember">{item.name}</Link>
                                 {item.attributes && <p className="text-xs text-ink-700/70">{item.attributes}</p>}
                                 <p className="text-sm text-ink-900 font-semibold mt-1">{item.price_text}</p>
                                 {item.offer && (

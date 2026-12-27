@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import Icon from '../Icons';
 import SmartLink from '../SmartLink';
+import Wordmark from './Wordmark';
 
 // The checkout's header (owner, 2026-12-25): the shop's name, so she knows
 // where she is, and the way back to her cart. Not sticky — with a phone's
@@ -8,7 +9,6 @@ import SmartLink from '../SmartLink';
 export default function CheckoutHeader() {
     const { props } = usePage();
     const { logo = {}, urls = {}, storeName } = props.chrome || {};
-    const brand = (storeName || '').replace(/\.[a-z]{2,6}(\.[a-z]{2})?$/i, '');
 
     return (
         <header className="border-b border-[#ded5c5] bg-[#fcfaf6]">
@@ -23,7 +23,7 @@ export default function CheckoutHeader() {
                         : (
                             <>
                                 {logo.mobile && <img src={logo.mobile} alt="" height={24} decoding="async" className="h-6 w-auto" />}
-                                <span className="font-display text-[23px] leading-[30px] tracking-[-0.04em] text-[#17283d] whitespace-nowrap">{brand}</span>
+                                <Wordmark name={storeName} className="text-[23px] leading-[30px] text-navy" />
                             </>
                         )}
                 </SmartLink>
