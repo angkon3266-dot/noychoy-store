@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import Layout from '../Shared/Chrome/Layout';
 import CheckoutForm from '../Shared/CheckoutForm';
@@ -14,6 +14,9 @@ const RELOAD_ONLY = ['items', 'summary', 'coupon', 'freeShipping', 'gift', 'loya
 export default function Checkout(props) {
     const { props: page } = usePage();
     const phone = usePhone();
+    // The girl beside the cart answers a shopper who comes back from here
+    // without ordering (Shared/Mascot/Stage: "co"); the thank-you page clears it.
+    useEffect(() => { try { sessionStorage.setItem('nc_m_co', '1'); } catch (e) { /* private mode */ } }, []);
 
     const host = {
         errors: page.errors,

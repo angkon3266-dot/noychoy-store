@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useCart } from '../CartContext';
 import { useMobileNav } from '../Chrome/MobileDrawer';
 import { fetchJson } from '../format';
@@ -35,6 +35,13 @@ import './mascot.css';
  *                           tossed to the cart, where it circles until the
  *                           first piece goes in and it comes off by itself
  *   an order placed         jumps into the cart button and dances there
+ *   a screen left still     (20 s) asks why, leads the way to the premium
+ *                           necklaces, and makes delivery free there
+ *   back from the checkout  sets the cart button alight, fireworks fill the
+ *                           screen, and delivery is free (Support/MascotDelivery)
+ *
+ * She talks like a friend who works in the shop: Banglish, short, teasing,
+ * and about what the shopper is actually doing.
  *
  * Where she may be: the header, the right-hand edge of the screen, and the
  * bottom bar (in it, on it, under its icons). Never over the page itself.
@@ -47,25 +54,45 @@ import './mascot.css';
  * ?mascot=<scene> plays one scene.
  */
 
+// What she says: [the shop in English (Banglish, as the shop's shoppers write
+// it), the shop in Bangla]. Several of a kind means she picks one.
 const SAY = {
-    hi: ['Hi!', 'হাই!'],
-    tada: ['Ta-da!', 'টা-ডা!'],
-    magic: ['Magic!!', 'Magic!!'],
-    buy: ['Love this one!', 'এটা দারুণ!'],
-    pretty: ['So pretty!', 'কী সুন্দর!'],
-    yay: ['Yay!', 'ইয়ে!'],
-    reward: ['Reward unlocked!', 'রিওয়ার্ড আনলক!'],
-    freeDelivery: ['Free delivery!', 'ফ্রি ডেলিভারি!'],
-    forgot: ['Your cart misses you…', 'কার্টটা ভুলে যেও না…'],
-    oops: ['Oh! Hello!', 'ওহ! হ্যালো!'],
-    shopAll: ['Everything is in here!', 'সব কিছু এখানে!'],
-    // The owner's own words for it.
-    gift: ['Ei nao {amt} gift, tao kichu kino!', 'এই নাও {amt} গিফট, তাও কিছু কিনো!'],
-    giftWaiting: ['Your {amt} is waiting here!', 'তোমার {amt} এখানেই আছে!'],
-    giftUsed: ['{amt} off, done!', '{amt} ছাড় হয়ে গেল!'],
+    hi: [['Hi! Ami achi kintu!', 'Hello hello!', 'Ei je, eshe gecho!'], ['হাই! আমি আছি কিন্তু!', 'এই যে, এসে গেছ!']],
+    tada: [['Ta-da!'], ['টা-ডা!']],
+    magic: [['Magic!!', 'Jadu!'], ['ম্যাজিক!!', 'জাদু!']],
+    buy: [['Eta kintu darun!', 'Eta tomake manabe!', 'Ami hole etai nitam!', 'Love this one!'], ['এটা কিন্তু দারুণ!', 'এটা তোমাকে মানাবে!', 'আমি হলে এটাই নিতাম!']],
+    pretty: [['Ish, ki shundor!', 'Amakeo manacche, na?'], ['ইশ, কী সুন্দর!', 'আমাকেও মানাচ্ছে, না?']],
+    yay: [['Yay! Darun choice!', 'Wah, ki pochondo!', 'Eita best chilo!'], ['ইয়ে! দারুণ চয়েস!', 'বাহ, কী পছন্দ!']],
+    reward: [['Reward unlock hoye gelo!'], ['রিওয়ার্ড আনলক হয়ে গেল!']],
+    freeDelivery: [['Delivery free hoye gelo!'], ['ডেলিভারি ফ্রি হয়ে গেল!']],
+    forgot: [['Cart ta kintu opekkha korche…', 'Cart ta bhule jeo na, please…'], ['কার্টটা কিন্তু অপেক্ষা করছে…', 'কার্টটা ভুলে যেও না, প্লিজ…']],
+    oops: [['Oh! Ghumiye porechilam!', 'Ei! Ami jege achi!'], ['ওহ! ঘুমিয়ে পড়েছিলাম!', 'এই! আমি জেগে আছি!']],
+    shopAll: [['Shob kichu ekhane!', 'Ekhane tip dao, shob pabe!'], ['সব কিছু এখানে!']],
+    // The owner's own words for these three.
+    gift: [['Ei nao {amt} gift, tao kichu kino!'], ['এই নাও {amt} গিফট, তাও কিছু কিনো!']],
+    stopped: [['Ki holo, theme gele keno? Darao, premium kichu necklace dekhai!'], ['কী হলো, থেমে গেলে কেন? দাঁড়াও, প্রিমিয়াম কিছু নেকলেস দেখাই!']],
+    stoppedStay: [['Ki holo, theme gele keno? Darao, ekta jadu dekhai!'], ['কী হলো, থেমে গেলে কেন? দাঁড়াও, একটা জাদু দেখাই!']],
+    come: [['Esho esho!', 'Cholo!'], ['এসো এসো!', 'চলো!']],
+    look: [['Dekho dekho, shob premium!', 'Egulo dekhecho? Darun na?'], ['দেখো দেখো, সব প্রিমিয়াম!']],
+    back: [['Arey, fire ele je?', 'Ki holo, order korle na?'], ['আরে, ফিরে এলে যে?', 'কী হলো, অর্ডার করলে না?']],
+    trick: [['Darao, ekta jadu dekhai…', 'Accha thamo, ekta kichu kori…'], ['দাঁড়াও, একটা জাদু দেখাই…']],
+    freeDone: [['Delivery free kore dilam! Ebar order ta kore felo!', 'Nao, delivery charge maaf! Ebar niye nao!'], ['ডেলিভারি ফ্রি করে দিলাম! এবার অর্ডারটা করে ফেলো!']],
+    bannerTitle: [['Free delivery'], ['ফ্রি ডেলিভারি']],
+    bannerSub: [['Delivery free kore dilam!'], ['ডেলিভারি ফ্রি করে দিলাম!']],
+    tagFree: [['Free delivery'], ['ফ্রি ডেলিভারি']],
+    giftWaiting: [['Tomar {amt} kintu ekhanei ache!', 'Dekho, {amt} rekhe dilam tomar jonno!'], ['তোমার {amt} কিন্তু এখানেই আছে!']],
+    giftUsed: [['{amt} kome gelo, dekhecho?', '{amt} off, done!'], ['{amt} কমে গেল, দেখেছ?']],
+    // Small talk, by where the shopper is.
+    chatHome: [['Aj ki khujcho? Ami achi!', 'Notun gulo dekhecho?'], ['আজ কী খুঁজছ? আমি আছি!']],
+    chatList: [['Kon ta nibe bolo to?', 'Ami hole shob nitam!', 'Aro niche aro ache!'], ['কোনটা নেবে বলো তো?', 'আমি হলে সব নিতাম!']],
+    chatProduct: [['Chobi gulo shob dekhecho?', 'Eta kintu taratari shesh hoy!'], ['ছবিগুলো সব দেখেছ?']],
+    chatCart: [['Choice ta kintu shundor!', 'Ar ekta nile kemon hoy?'], ['চয়েসটা কিন্তু সুন্দর!']],
+    chatNight: [['Eto raat e shopping? Ami o jege achi!'], ['এত রাতে শপিং? আমিও জেগে আছি!']],
 };
 
-const SIZE = 50;               // her width in px; she is 1.25 times as tall
+const BASE = 51;               // her width in px on a 390px phone; she is 1.25 times as tall
+/** She grows and shrinks with the screen, then by the owner's percentage (Appearance). */
+const sizeFor = (percent = 100) => Math.round(BASE * Math.max(0.9, Math.min(1.45, window.innerWidth / 390)) * (Math.max(50, Math.min(200, Number(percent) || 100)) / 100));
 const FEET = 0.955;            // how far down her box her feet are
 const WALK = 62;               // px a second
 
@@ -84,15 +111,6 @@ const seen = {
     get: (k) => { try { return Number(sessionStorage.getItem(`nc_m_${k}`) || 0); } catch (e) { return 0; } },
     bump: (k) => { try { sessionStorage.setItem(`nc_m_${k}`, String(seen.get(k) + 1)); } catch (e) { /* private mode */ } },
     reset: (k) => { try { sessionStorage.removeItem(`nc_m_${k}`); } catch (e) { /* private mode */ } },
-    /** When this visit began: her gift waits on how long that is. */
-    since() {
-        try {
-            const t = Number(sessionStorage.getItem('nc_m_t0'));
-            if (t) return t;
-            sessionStorage.setItem('nc_m_t0', String(Date.now()));
-        } catch (e) { /* private mode */ }
-        return Date.now();
-    },
 };
 
 export default function Stage() {
@@ -116,21 +134,26 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
     const [inCart, setInCart] = useState(null);   // { x, y } over the cart button after an order
     const [orbAt, setOrbAt] = useState(null);     // the cart button: where her coin circles
     const [given, setGiven] = useState(null);     // the gift, from the moment she hands it over
+    const [freed, setFreed] = useState(false);    // delivery, from the moment she makes it free
+    const [fire, setFire] = useState(false);      // the cart button alight
+    const [flash, setFlash] = useState(false);    // the screen dimmed for the fireworks
+    const [banner, setBanner] = useState(null);   // { title, sub } across the middle of it
+    const [size, setSize] = useState(() => sizeFor(gift.size));
 
     // The server is the truth about the gift on every new page.
-    useEffect(() => { setGiven(null); }, [url]);
+    useEffect(() => { setGiven(null); setFreed(false); }, [url]);
     const held = gift.held || given;
+    const delivered = !!gift.delivery?.held || freed;
 
     // Everything the scenes read while they run, kept current without
     // restarting them.
     const live = useRef({});
-    live.current = { component, cart, menuOpen, lang, gift, held };
-    const S = useRef({ size: SIZE, pos: { x: 0, y: 0 }, hidden: true, flip: false, token: null, rank: -1, anims: new Set(), bits: new Set(), touched: Date.now(), since: Date.now(), nextIdle: 0, last: '' }).current;
+    live.current = { component, cart, menuOpen, lang, gift, held, delivered };
+    const S = useRef({ size, pos: { x: 0, y: 0 }, hidden: true, flip: false, token: null, rank: -1, anims: new Set(), bits: new Set(), touched: Date.now(), since: Date.now(), nextIdle: 0, last: '' }).current;
 
     // ── The stage's own tools ───────────────────────────────────────────
-    // She hangs from the bottom of the stage: when a phone's address bar
-    // folds away and the screen grows, she stays with the bottom bar.
-    const tr = (p, extra = '') => `translate3d(${Math.round(p.x)}px,${Math.round(p.y - window.innerHeight)}px,0)${extra}`;
+    const tr = (p, extra = '') => `translate3d(${Math.round(p.x)}px,${Math.round(p.y)}px,0)${extra}`;
+    const line = (key, amt = '') => pick((SAY[key] || [[key], [key]])[live.current.lang] || SAY[key][0]).replace('{amt}', amt);
     const tools = useRef(null);
     if (!tools.current) {
         const h = () => S.size * 1.25;
@@ -222,7 +245,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             )),
             wait: (ms) => new Promise((done) => { S.release = done; S.timer = setTimeout(done, ms); }),
             say(key, ms = 1700, amt = '') {
-                const text = (SAY[key] || [key, key])[live.current.lang].replace('{amt}', amt);
+                const text = line(key, amt);
                 setSaid({ text, x: S.pos.x + S.size / 2, y: S.pos.y });
                 clearTimeout(S.sayTimer);
                 S.sayTimer = setTimeout(() => setSaid(null), ms);
@@ -267,6 +290,55 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                     )).then(() => T.drop(el));
                 }
             },
+            /** One firework: a rocket up from the cart button, then its burst. */
+            rocket(to, delay = 0, colours = ['#ffd23e', '#ff8a1e', '#ff5a7a', '#7fe0d0', '#fff']) {
+                const o = T.orb();
+                const from = o ? { x: o.left + o.width / 2, y: o.top + 4 } : { x: window.innerWidth / 2, y: window.innerHeight };
+                const el = T.bit('nc-rocket', { opacity: 0 });
+                const ms = rand(460, 620);
+                const tilt = (Math.atan2(to.x - from.x, from.y - to.y) * 180) / Math.PI;
+                T.run(el.animate(
+                    [{ transform: `translate(${from.x}px,${from.y}px) rotate(${tilt}deg)`, opacity: 1 }, { transform: `translate(${to.x}px,${to.y}px) rotate(${tilt}deg)`, opacity: 1, offset: 0.92 }, { transform: `translate(${to.x}px,${to.y}px) rotate(${tilt}deg)`, opacity: 0 }],
+                    { duration: ms, delay, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' },
+                )).then(() => T.drop(el));
+                const colour = pick(colours);
+                const count = 26;
+                for (let i = 0; i < count; i += 1) {
+                    const a = (Math.PI * 2 * i) / count + rand(-0.12, 0.12);
+                    const d = i % 2 ? rand(70, 132) : rand(34, 78);
+                    const p = T.bit('nc-spark', { color: i % 4 === 0 ? '#fff' : colour, opacity: 0 });
+                    T.run(p.animate(
+                        [
+                            { transform: `translate(${to.x}px,${to.y}px) scale(.3)`, opacity: 1 },
+                            { transform: `translate(${to.x + Math.cos(a) * d}px,${to.y + Math.sin(a) * d}px) scale(1)`, opacity: 1, offset: 0.45, easing: 'cubic-bezier(.4,0,.9,.6)' },
+                            { transform: `translate(${to.x + Math.cos(a) * d * 1.12}px,${to.y + Math.sin(a) * d * 1.12 + rand(26, 52)}px) scale(.35)`, opacity: 0 },
+                        ],
+                        { duration: rand(950, 1350), delay: delay + ms - 30, easing: 'cubic-bezier(.1,.8,.3,1)', fill: 'forwards' },
+                    )).then(() => T.drop(p));
+                }
+            },
+            /** The blast: a ring of light thrown out from the cart button. */
+            blast() {
+                const o = T.orb();
+                if (!o) return;
+                const x = o.left + o.width / 2;
+                const y = o.top + o.height / 2;
+                for (let i = 0; i < 2; i += 1) {
+                    const el = T.bit('nc-ring', { opacity: 0 });
+                    T.run(el.animate(
+                        [{ transform: `translate(${x - 20}px,${y - 20}px) scale(.4)`, opacity: 0.95 }, { transform: `translate(${x - 20}px,${y - 20}px) scale(${i ? 30 : 22})`, opacity: 0 }],
+                        { duration: 900, delay: i * 180, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' },
+                    )).then(() => T.drop(el));
+                }
+            },
+            /** A sky full of them. */
+            fireworks(count = 6) {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                for (let i = 0; i < count; i += 1) {
+                    T.rocket({ x: w * (0.14 + (0.72 * ((i * 0.37 + rand(0, 0.25)) % 1))), y: h * (0.12 + 0.58 * ((i * 0.53 + rand(0, 0.2)) % 1)) }, i * rand(150, 240));
+                }
+            },
             /** Notes drifting up from her as she hums. */
             notes(n = 3) {
                 for (let i = 0; i < n; i += 1) {
@@ -302,7 +374,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         const el = actor.current;
         if (el && S.anims.size) {
             const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
-            S.pos = { x: m.m41, y: m.m42 + window.innerHeight };
+            S.pos = { x: m.m41, y: m.m42 };
             el.style.transform = tr(S.pos);
         }
         S.anims.forEach((a) => a.cancel());
@@ -362,6 +434,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             S.anims.forEach((a) => a.cancel()); S.anims.clear();
             S.bits.forEach((el) => el.remove()); S.bits.clear();
             setSaid(null); setZzz(null); setUnder(null);
+            setFire(false); setFlash(false); setBanner(null);
         };
         (async () => {
             try {
@@ -374,11 +447,65 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             } finally {
                 if (S.token === token) {
                     tidy();
-                    S.token = null; S.rank = -1; S.since = Date.now();
+                    S.token = null; S.rank = -1;
+                    // A glance or a tapping foot is not an outing: only those count as "just did something".
+                    if (name !== 'idle') S.since = Date.now();
                     S.nextIdle = Date.now() + rand(2600, 5200);
                 }
             }
         })();
+        return true;
+    };
+
+    /**
+     * Delivery made free, and shown: the cart button catches fire, the screen
+     * dims, fireworks go up from the flames and the words stand across the
+     * middle. False when there was nothing to give (given already, or
+     * delivery is free for another reason).
+     */
+    const freeDelivery = async (go) => {
+        const offer = live.current.gift.delivery?.offer;
+        if (!offer || live.current.delivered || S.freed) return false;
+        const res = await go(fetchJson(offer.url, { method: 'POST' }).catch(() => null));
+        if (!res?.ok) return false;
+        S.freed = true;
+
+        // A spark flicked across to the cart.
+        const o = T.orb();
+        T.gaze(2, -1);
+        T.set({ pose: 'toss', face: 'cheeky', flip: false });
+        if (o) {
+            const a = { x: S.pos.x + S.size * 0.72, y: S.pos.y + 2 };
+            const b = { x: o.left + o.width / 2 - 3, y: o.top + o.height * 0.3 };
+            const spark = T.bit('nc-spark', { color: '#ffb02e' });
+            await go(T.run(spark.animate(
+                [{ transform: `translate(${a.x}px,${a.y}px) scale(1)` }, { transform: `translate(${(a.x + b.x) / 2}px,${Math.min(a.y, b.y) - 26}px) scale(1.6)` }, { transform: `translate(${b.x}px,${b.y}px) scale(1)` }],
+                { duration: 420, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'forwards' },
+            )));
+            T.drop(spark);
+        }
+        setFire(true);
+        T.set({ pose: 'cheer', face: 'wow' });
+        await go(T.wait(1400));
+        setFlash(true);
+        T.blast();
+        T.fireworks(8);
+        await go(T.wait(650));
+        setBanner({ title: line('bannerTitle'), sub: line('bannerSub') });
+        T.set({ pose: 'dance', face: 'joy' });
+        await go(T.wait(1000));
+        T.fireworks(8);
+        await go(T.wait(1500));
+        T.fireworks(7);
+        await go(T.wait(1700));
+        setFire(false); setFlash(false); setBanner(null);
+        setFreed(true);
+        // The bag and the checkout now charge nothing for delivery: show it.
+        try { live.current.cart.refresh?.(); } catch (e) { /* the next page shows it */ }
+        T.gaze(0, 0);
+        T.set({ pose: 'clap', face: 'joy' });
+        T.say('freeDone', 3000);
+        await go(T.wait(2800));
         return true;
     };
 
@@ -429,8 +556,24 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
 
         /** The small things she does while she waits. */
         idle: () => play('idle', 0, async (go) => {
-            const act = pick(['glance', 'glance', 'tap', 'think', 'hum', 'smile', 'smile', 'wave'].filter((a) => a !== S.lastIdle));
+            const acts = ['glance', 'glance', 'tap', 'think', 'hum', 'smile', 'smile', 'wave'];
+            // A word now and then, about where the shopper is. Not many: a friend, not a salesman.
+            if (seen.get('chat') < 5 && Date.now() - S.touched < 12000 && Date.now() - (S.chatAt || 0) > 40000) acts.push('chat', 'chat');
+            const act = pick(acts.filter((a) => a !== S.lastIdle));
             S.lastIdle = act;
+            if (act === 'chat') {
+                const L = live.current;
+                const hour = new Date().getHours();
+                const key = hour < 5 && !S.saidNight ? 'chatNight' : L.cart.count > 0 ? 'chatCart' : L.component === 'Product' ? 'chatProduct' : L.component === 'Home' ? 'chatHome' : 'chatList';
+                if (key === 'chatNight') S.saidNight = true;
+                S.chatAt = Date.now(); seen.bump('chat');
+                T.set({ pose: pick(['wave', 'lean-think', 'lean']), face: pick(['joy', 'cheeky', 'wink']) });
+                T.say(key, 2600);
+                await go(T.wait(2700));
+                T.gaze(0, 0);
+                T.set({ pose: 'lean', face: 'happy' });
+                return;
+            }
             if (act === 'glance') {
                 const [x, y] = pick([[-2.2, 0], [2.2, 0], [0, -2.2], [1.6, -1.6], [-1.6, -1.6]]);
                 T.gaze(x, y);
@@ -725,6 +868,68 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             await go(T.wait(500));
         }),
 
+        /**
+         * The screen has stood still: she asks why, and leads the way to the
+         * premium necklaces, where delivery becomes free. On a product page,
+         * or already there, she stays and does it on the spot: nobody is
+         * pulled away from a piece they are looking at.
+         */
+        tour: () => play('tour', 2, async (go) => {
+            const L = live.current;
+            const tour = L.gift.delivery?.tour;
+            const there = tour ? new URL(tour.url, window.location.origin) : null;
+            const stay = !there || there.pathname === window.location.pathname || L.component === 'Product';
+            if (!T.atHome()) await goHome(go, 110);
+            T.set({ pose: 'lean-think', face: 'curious', flip: false });
+            T.gaze(0, -2.2);
+            await go(T.wait(700));
+            T.gaze(0, 0);
+            T.set({ pose: 'wave', face: 'wow' });
+            T.say(stay ? 'stoppedStay' : 'stopped', 4200);
+            await go(T.wait(2600));
+            T.set({ pose: 'idle', face: 'cheeky' });
+            await go(T.wait(1500));
+            if (stay) { await freeDelivery(go); return; }
+            T.set({ pose: 'cheer', face: 'joy' });
+            T.say('come', 1200);
+            await go(T.wait(900));
+            seen.bump('tourgo');
+            router.visit(there.pathname + there.search);
+            // The page changes under her; the new one carries on from "arrived".
+            await go(T.wait(6000));
+        }),
+
+        /** On the page she led the shopper to. */
+        arrived: () => play('arrived', 2, async (go) => {
+            if (!T.atHome()) await goHome(go, 150);
+            T.gaze(0, -2.4);
+            T.set({ pose: 'point-l', face: 'joy', flip: false, point: 150 });
+            T.say('look', 2400);
+            await go(T.wait(2300));
+            T.set({ point: 58 });
+            await freeDelivery(go);
+        }),
+
+        /** Back from the checkout without ordering: the cart alight, and free delivery. */
+        fire: () => play('fire', 3, async (go) => {
+            if (!T.atHome()) await goHome(go, 150);
+            T.gaze(0, -1.5);
+            T.set({ pose: 'idle', face: 'wow', flip: false });
+            T.say('back', 2000);
+            await go(T.wait(2000));
+            T.gaze(0, 0);
+            T.set({ pose: 'lean-think', face: 'cheeky' });
+            T.say('trick', 1700);
+            await go(T.wait(1700));
+            if (await freeDelivery(go)) return;
+            // Nothing left to give: she can only ask.
+            T.set({ pose: 'point-r', face: 'plead', point: 84 });
+            T.say('forgot', 2800);
+            await go(T.wait(2600));
+            T.set({ pose: 'idle', face: 'sad', point: 58 });
+            await go(T.wait(700));
+        }),
+
         /** An order is placed: into the cart button she goes, and dances. */
         intoCart: () => play('intoCart', 3, async (go) => {
             const o = T.orb();
@@ -752,8 +957,12 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         let lastY = window.scrollY;
         let eyes;
         const touched = (e) => {
+            const away = Date.now() - S.touched;
             S.touched = Date.now();
             if (S.token?.asleep && S.token.wake) { S.token.asleep = false; S.token.wake(); }
+            // Her gift went to a screen nobody was holding: say so now that somebody is.
+            if (S.giftUnseen && S.token?.name === 'gift') S.giftUnseen = false;
+            if (S.giftUnseen && !S.token && !S.hidden && away > 8000) { S.giftUnseen = false; scenes.giftWaiting(); }
             if (e.type !== 'scroll' || S.token || S.hidden) return;
             const y = window.scrollY;
             if (Math.abs(y - lastY) < 24) return;
@@ -765,32 +974,52 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         const opts = { passive: true, capture: true };
         const events = ['scroll', 'pointerdown', 'pointermove', 'keydown', 'touchstart'];
         events.forEach((e) => window.addEventListener(e, touched, opts));
-        return () => { clearTimeout(eyes); events.forEach((e) => window.removeEventListener(e, touched, opts)); };
+        // Time spent in another app is not a shopper standing still.
+        const seenAgain = () => { if (!document.hidden) S.touched = Date.now(); };
+        document.addEventListener('visibilitychange', seenAgain);
+        // The pop-up checkout opening counts as going to the checkout.
+        const toCheckout = () => { if (!seen.get('co')) seen.bump('co'); };
+        window.addEventListener('quick-checkout:open', toCheckout);
+        return () => {
+            clearTimeout(eyes);
+            events.forEach((e) => window.removeEventListener(e, touched, opts));
+            document.removeEventListener('visibilitychange', seenAgain);
+            window.removeEventListener('quick-checkout:open', toCheckout);
+        };
     }, []);
 
     // The screen changed size (a phone's address bar folding away, a turn of
     // the phone): at home she simply stays at home.
     useEffect(() => {
         const fit = () => {
+            // The sheet is exactly one screen tall, so a place on it is a place on the screen.
+            stage.current?.style.setProperty('--nc-vh', `${window.innerHeight}px`);
+            const next = sizeFor(live.current.gift.size);
+            if (next !== S.size) { S.size = next; setSize(next); }
             const home = T.home();
             if (home && !S.token && !S.hidden) T.place(home.x, home.y);
         };
+        fit();
         window.addEventListener('resize', fit);
         window.visualViewport?.addEventListener('resize', fit);
         return () => { window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); };
-    }, []);
+    }, [gift.size]);
 
     // One heartbeat decides everything that is not a reaction.
     useEffect(() => {
         const page = { at: Date.now(), nudged: false, mirrored: false, tricks: 0 };
         S.page = page;
-        const began = seen.since();
         if (live.current.cart.count > 0 && !S.cartAt) S.cartAt = Date.now();
         setInCart(null);
+        // The page changed under the scene that changed it.
+        if (S.token?.name === 'tour') stop();
 
         const tick = setInterval(() => {
             const L = live.current;
             const now = Date.now();
+            // Been to the checkout: remembered until an order, or until she has answered it.
+            if (L.component === 'Checkout' && !seen.get('co')) seen.bump('co');
+            if (L.component === 'Confirmation') seen.reset('co');
             const home = T.home();
             // A page with no bottom bar (the checkout): she is not on it.
             if (!home) {
@@ -836,9 +1065,24 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             if (busy) { S.since = now; return; }
 
             const shopping = !['Cart', 'Checkout'].includes(L.component);
-            // Her gift: a long look round, and nothing in the bag.
-            if (L.gift.offer && !L.held && !S.gifted && shopping && L.cart.count === 0 && now - began > L.gift.offer.after * 1000 && here > 5000 && quiet < 20000 && rested > 4000) {
-                S.gifted = true; scenes.gift(); return;
+            // She led the shopper here: carry on where she left off.
+            if (seen.get('tourgo')) { if (here > 900) { seen.reset('tourgo'); scenes.arrived(); } return; }
+            // Back from the checkout, and no order: the cart alight.
+            if (seen.get('co') && here > 1200) {
+                seen.reset('co');
+                if (!seen.get('fire')) { seen.bump('fire'); scenes.fire(); return; }
+            }
+            const field = document.activeElement;
+            const typing = !!field && ['INPUT', 'TEXTAREA', 'SELECT'].includes(field.tagName);
+            const watching = [...document.querySelectorAll('video')].some((v) => !v.paused && !v.muted && !v.ended);
+            // A still screen: she asks why, and leads the way.
+            const tour = L.gift.delivery?.tour;
+            if (tour && !seen.get('tour') && shopping && !typing && !watching && quiet > tour.after * 1000 && rested > 5000 && here > 5000) {
+                seen.bump('tour'); scenes.tour(); return;
+            }
+            // Her gift: the screen untouched for a while, and nothing in the bag.
+            if (L.gift.offer && !L.held && !S.gifted && shopping && !typing && L.cart.count === 0 && quiet > L.gift.offer.after * 1000 && rested > 4000 && here > 3000) {
+                S.gifted = true; S.giftUnseen = true; scenes.gift(); return;
             }
             // Not once she has put it in the cart: that is no time to push.
             if (L.component === 'Product' && !page.nudged && !page.added && here > 9000 && quiet > 1500 && quiet < 30000 && seen.get('nudge') < 4) {
@@ -853,7 +1097,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             if (L.held && L.cart.count === 0 && shopping && rested > 45000 && quiet < 15000 && seen.get('giftWaiting') < 2) {
                 seen.bump('giftWaiting'); scenes.giftWaiting(); return;
             }
-            if (quiet > 45000 && rested > 20000 && seen.get('doze') < 3) { seen.bump('doze'); scenes.doze(); return; }
+            if (quiet > 100000 && rested > 20000 && seen.get('doze') < 3) { seen.bump('doze'); scenes.doze(); return; }
             if (rested > S.nextTrick && quiet < 25000 && page.tricks < 2 && seen.get('trick') < 12) {
                 const name = pick(['faces', 'crawl', 'stroll', 'climb', 'magic', 'faces', 'stroll'].filter((n) => n !== S.lastTrick));
                 S.lastTrick = name; S.nextTrick = rand(48000, 78000);
@@ -922,32 +1166,44 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
 
     return (
         <>
-            <div ref={stage} className="nc-stage" aria-hidden="true">
-                <div ref={actor} className={`nc-actor ${look.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-size': `${SIZE}px`, opacity: 0 }}>
+            <div className="nc-stage" aria-hidden="true">
+            <div ref={stage} className="nc-sheet">
+                {flash && <div className="nc-flash" />}
+                <div ref={actor} className={`nc-actor ${look.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-size': `${size}px`, opacity: 0 }}>
                     <Girl pose={look.pose} face={look.face} outfit={look.outfit} style={{ '--nc-point': `${look.point}deg` }} />
                 </div>
                 {/* Her gift, at the cart: circling while the bag is empty, a
                     tag once it has come off what is in it. */}
-                {held && orbAt && (
+                {(held || delivered || fire) && orbAt && (
                     <div className="nc-gift" style={{ transform: `translate(${orbAt.x}px,${orbAt.y}px)`, '--nc-r': `${orbAt.r}px` }}>
-                        {cart.count > 0
+                        {fire && (
+                            <span className="nc-fire">
+                                {[[0, -8, 26, '.4s', '2px'], [-13, -4, 18, '.34s', '-2px'], [12, -5, 20, '.46s', '1px'], [-22, 2, 13, '.3s', '-1px'], [21, 1, 14, '.38s', '2px'], [-5, -20, 12, '.28s', '1px']].map(([x, y, sz, d, sway], k) => (
+                                    <i key={k} style={{ '--x': `${x}px`, '--y': `${y}px`, '--s': `${sz}px`, '--d': d, '--sway': sway }} />
+                                ))}
+                            </span>
+                        )}
+                        {held && (cart.count > 0
                             ? <b className="nc-gift-tag">−{held.text}</b>
-                            : <span className="nc-gift-orbit"><i className="nc-gift-coin">৳</i></span>}
+                            : <span className="nc-gift-orbit"><i className="nc-gift-coin">৳</i></span>)}
+                        {delivered && !fire && <b className="nc-tag-free" lang={lang ? 'bn' : 'en'}>{line('tagFree')}</b>}
                     </div>
                 )}
+                {banner && <div className="nc-banner" lang={lang ? 'bn' : 'en'}><b>{banner.title}</b><span>{banner.sub}</span></div>}
                 {said && <div ref={bubble} key={said.text} className="nc-say" lang={lang ? 'bn' : 'en'}>{said.text}</div>}
                 {zzz && <div className="nc-zzz" style={{ transform: `translate(${zzz.x}px,${zzz.y}px)` }}><i>Z</i><i>z</i><i>z</i></div>}
+                {inCart && (
+                    <div className="nc-incart" style={{ '--nc-w': `${Math.round(size * 0.76)}px`, left: `${inCart.x - size * 0.38}px`, top: `${inCart.y - size * 0.95}px` }}>
+                        <Girl pose="dance" face="joy" outfit="gown" />
+                    </div>
+                )}
+            </div>
             </div>
             {under && createPortal(
-                <div className={`nc-crosser ${under.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-from': `${under.from}px`, '--nc-to': `${under.to}px`, '--nc-cross': `${under.ms}ms` }}>
+                <div className={`nc-crosser ${under.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-w': `${Math.round(size * 0.8)}px`, '--nc-from': `${under.from}px`, '--nc-to': `${under.to}px`, '--nc-cross': `${under.ms}ms` }}>
                     <Girl pose="crawl" face="cheeky" outfit="gown" />
                 </div>,
                 under.slot,
-            )}
-            {inCart && (
-                <div className="nc-incart" aria-hidden="true" style={{ left: `${inCart.x - 19}px`, top: `${inCart.y - 47}px` }}>
-                    <Girl pose="dance" face="joy" outfit="gown" />
-                </div>
             )}
         </>
     );

@@ -246,6 +246,8 @@ class CartService
         // restoreSaved() recognises a new session, and a bag just emptied by
         // an order must not be looked up again on the next page.
         session()->forget([$this->couponKey, $this->pointsKey]);
+        // The girl's free delivery was for this bag: an order (or emptying it) spends it.
+        app(\App\Support\MascotDelivery::class)->forget();
         session([$this->sessionKey => []]);
         $this->forgetMemo();
         $this->persist();
@@ -1196,7 +1198,7 @@ class CartService
         if (! $coupon->free_shipping) {
             return 0.0;
         }
-        if ($this->hasFreeShippingOffer() || $this->hasCustomerFreeShipping() || $this->ladderFreeDelivery()) {
+        if ($this->hasFreeShippingOffer() || $this->hasCustomerFreeShipping() || $this->ladderFreeDelivery() || $this->hasMascotFreeDelivery()) {
             return 0.0;
         }
         $threshold = free_shipping_threshold();
@@ -1373,10 +1375,20 @@ class CartService
         return $lines;
     }
 
-    /** True if free delivery is currently unlocked (coupon, offer, ladder rung or threshold). */
+    /**
+     * Free delivery the girl gave this visitor (Support/MascotDelivery): a
+     * promise on the session, read here so the bag, the checkout and the
+     * order all charge the same.
+     */
+    public function hasMascotFreeDelivery(): bool
+    {
+        return app(\App\Support\MascotDelivery::class)->held();
+    }
+
+    /** True if free delivery is currently unlocked (coupon, offer, ladder rung, the girl's promise or threshold). */
     public function hasFreeShipping(): bool
     {
-        if ($this->coupon()?->free_shipping || $this->hasFreeShippingOffer() || $this->hasCustomerFreeShipping() || $this->ladderFreeDelivery()) {
+        if ($this->coupon()?->free_shipping || $this->hasFreeShippingOffer() || $this->hasCustomerFreeShipping() || $this->ladderFreeDelivery() || $this->hasMascotFreeDelivery()) {
             return true;
         }
         $threshold = free_shipping_threshold();
@@ -1424,7 +1436,7 @@ class CartService
     {
         // Free shipping from a coupon, an active offer or an unlocked ladder
         // rung overrides everything.
-        if ($this->coupon()?->free_shipping || $this->hasFreeShippingOffer() || $this->hasCustomerFreeShipping() || $this->ladderFreeDelivery()) {
+        if ($this->coupon()?->free_shipping || $this->hasFreeShippingOffer() || $this->hasCustomerFreeShipping() || $this->ladderFreeDelivery() || $this->hasMascotFreeDelivery()) {
             return 0.0;
         }
         $threshold = free_shipping_threshold();

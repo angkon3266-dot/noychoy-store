@@ -246,6 +246,10 @@ Route::post('/checkout/exit-offer', \App\Http\Controllers\Shop\ExitOfferControll
 // bag (Support/MascotGift): minted once, so a double tap must not mint two.
 Route::post('/gift/claim', \App\Http\Controllers\Shop\MascotGiftController::class)->name('mascot.gift')
     ->middleware('throttle:6,10')->block(15, 20);
+// Free delivery when she makes it so: a shopper back from the checkout, or
+// one she has led to the necklaces (Support/MascotDelivery).
+Route::post('/gift/delivery', [\App\Http\Controllers\Shop\MascotGiftController::class, 'delivery'])->name('mascot.delivery')
+    ->middleware('throttle:6,10');
 
 // Rebuilds a saved cart from the abandoned-cart reminder SMS. Signed, because
 // a cart's contents are the shopper's business and the id is guessable.

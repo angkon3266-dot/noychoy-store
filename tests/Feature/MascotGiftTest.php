@@ -36,11 +36,11 @@ class MascotGiftTest extends TestCase
         Setting::flushMemo();
     }
 
-    public function test_she_has_fifty_taka_to_give_after_two_minutes_by_default(): void
+    public function test_she_has_fifty_taka_to_give_after_one_idle_minute_by_default(): void
     {
         $this->get('/shop')->assertInertia(fn (Assert $page) => $page
             ->where('chrome.mascot.offer.amount', 50)
-            ->where('chrome.mascot.offer.after', 120)
+            ->where('chrome.mascot.offer.after', 60)
             ->where('chrome.mascot.offer.url', route('mascot.gift'))
             ->where('chrome.mascot.held', null));
     }

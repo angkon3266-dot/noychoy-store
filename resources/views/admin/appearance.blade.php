@@ -700,15 +700,42 @@
                         <input name="mascot_gift_amount" type="number" min="0" max="1000" step="1" value="{{ $theme['mascot_gift_amount'] ?? 50 }}" class="input">
                     </div>
                     <div>
-                        <label class="label text-xs">After (minutes)</label>
-                        <input name="mascot_gift_minutes" type="number" min="0.5" max="60" step="0.5" value="{{ $theme['mascot_gift_minutes'] ?? 2 }}" class="input">
+                        <label class="label text-xs">After idle (minutes)</label>
+                        <input name="mascot_gift_minutes" type="number" min="0.5" max="60" step="0.5" value="{{ $theme['mascot_gift_minutes'] ?? 1 }}" class="input">
                     </div>
                     <div>
                         <label class="label text-xs">Good for (hours)</label>
                         <input name="mascot_gift_hours" type="number" min="1" max="720" step="1" value="{{ $theme['mascot_gift_hours'] ?? 24 }}" class="input">
                     </div>
                 </div>
-                <p class="text-xs text-ink-700/60 mt-2">Given so far: <strong>{{ number_format($giftTally['given']) }}</strong> · spent on an order: <strong>{{ number_format($giftTally['used']) }}</strong></p>
+                <p class="text-xs text-ink-700/60 mt-2">"Idle" means the screen has not been touched, with the cart empty. Given so far: <strong>{{ number_format($giftTally['given']) }}</strong> · spent on an order: <strong>{{ number_format($giftTally['used']) }}</strong></p>
+            </div>
+            {{-- Free delivery from her (Support/MascotDelivery). --}}
+            <div class="mt-3 rounded-lg border border-ink-100 px-3 py-3 text-sm">
+                <label class="flex items-start gap-2">
+                    <input type="checkbox" name="mascot_delivery" value="1" class="mt-0.5" @checked($theme['mascot_delivery'] ?? true)>
+                    <span><span class="font-medium">Free delivery from her</span><span class="block text-xs text-ink-700/60 mt-0.5">A shopper who opens the checkout and comes back without ordering sees her set the cart alight, fireworks fill the screen, and delivery becomes free for that order. Once per phone browser in 30 days, good for as many hours as her gift.</span></span>
+                </label>
+                <label class="flex items-start gap-2 mt-3">
+                    <input type="checkbox" name="mascot_tour" value="1" class="mt-0.5" @checked($theme['mascot_tour'] ?? true)>
+                    <span><span class="font-medium">She leads a shopper who has stopped</span><span class="block text-xs text-ink-700/60 mt-0.5">When the screen has stood still she asks why ("Ki holo, theme gele keno?"), opens the page below and makes delivery free there. Once a visit. On a product page she stays put and gives the free delivery where the shopper is, so nobody is pulled away from a piece they are looking at.</span></span>
+                </label>
+                <div class="grid grid-cols-3 gap-3 mt-3 max-w-xl">
+                    <div>
+                        <label class="label text-xs">Still for (seconds)</label>
+                        <input name="mascot_tour_seconds" type="number" min="8" max="600" step="1" value="{{ $theme['mascot_tour_seconds'] ?? 20 }}" class="input">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="label text-xs">Page she opens</label>
+                        <input name="mascot_tour_url" type="text" maxlength="255" value="{{ $theme['mascot_tour_url'] ?? '' }}" placeholder="{{ parse_url((string) app(\App\Support\MascotDelivery::class)->tourUrl(), PHP_URL_PATH) ?: '/category/necklace' }}" class="input">
+                    </div>
+                </div>
+                <p class="text-xs text-ink-700/60 mt-2">Leave the page blank for the premium necklace category. Write it as it appears after noychoy.com, starting with a slash.</p>
+            </div>
+            <div class="mt-3 max-w-xs">
+                <label class="label text-xs">Her size (%)</label>
+                <input name="mascot_size" type="number" min="50" max="200" step="1" value="{{ $theme['mascot_size'] ?? 100 }}" class="input">
+                <p class="text-xs text-ink-700/60 mt-1">100 is her normal size. She already grows on wider phones and shrinks on narrow ones; this makes her bigger or smaller everywhere.</p>
             </div>
         </div>
         <div class="mt-4 max-w-xs">

@@ -14,11 +14,17 @@
    sits just above the header and the bottom bar and under every drawer and
    pop-up, so those simply cover her. */
 
-.nc-stage { position: fixed; inset: 0; z-index: 44; pointer-events: none; overflow: hidden; contain: layout style; }
+/* Pinned to the BOTTOM edge, with no height of its own, exactly as the bottom
+   bar is. A phone browser slides bottom-pinned things along with its own
+   toolbars as they fold away; a layer pinned to all four edges is left
+   behind until the scroll ends, which is how she came to float above the bar
+   while a page was being scrolled (owner's recording, 27 Dec 2026). The sheet
+   inside is one screen tall, so everything on it is still placed from the
+   top-left corner of the screen. */
+.nc-stage { position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 0; z-index: 44; pointer-events: none; }
+.nc-sheet { position: absolute; left: 0; right: 0; bottom: 0; height: var(--nc-vh, 100vh); overflow: hidden; }
 .nc-stage * { pointer-events: none !important; }
-/* Hung from the bottom of the stage (Stage.jsx subtracts the screen's height),
-   so she stays with the bottom bar when a phone's address bar folds away. */
-.nc-actor { position: absolute; left: 0; top: 100%; width: var(--nc-size, 50px); will-change: transform, opacity; filter: drop-shadow(0 2px 2px rgb(13 24 41 / .2)); }
+.nc-actor { position: absolute; left: 0; top: 0; width: var(--nc-size, 50px); will-change: transform, opacity; filter: drop-shadow(0 2px 2px rgb(13 24 41 / .2)); }
 /* Turning round is a quick squash through her middle, not a mirror flip. */
 .nc-actor > .nc-fig { transition: transform .26s cubic-bezier(.4,0,.2,1); }
 .nc-actor-flip > .nc-fig { transform: scaleX(-1); }
@@ -182,7 +188,7 @@
 @keyframes ncf-crawl { 0%, 100% { transform: rotate(-78deg) translateY(0); } 50% { transform: rotate(-84deg) translateY(-2px); } }
 @keyframes ncf-paddle { from { transform: rotate(39deg); } to { transform: rotate(-39deg); } }
 
-.nc-crosser { position: absolute; left: 0; bottom: -6px; width: 40px; animation: ncf-cross var(--nc-cross, 4.3s) linear both; }
+.nc-crosser { position: absolute; left: 0; bottom: -6px; width: var(--nc-w, 40px); animation: ncf-cross var(--nc-cross, 4.3s) linear both; }
 @keyframes ncf-cross { from { transform: translateX(var(--nc-from, -56px)); } to { transform: translateX(var(--nc-to, 100vw)); } }
 
 /* ── Pointing at something: "this one" ────────────────────────────────── */
@@ -289,12 +295,45 @@
     box-shadow: 0 0 0 1.5px #fff, 0 6px 12px -6px rgb(13 24 41 / .6); animation: ncf-tag .5s cubic-bezier(.3,1.6,.5,1) both;
 }
 @keyframes ncf-tag { from { opacity: 0; transform: translateY(10px) scale(.4); } to { opacity: 1; transform: none; } }
+/* Delivery she has made free: a second tag, over the cart button. */
+.nc-tag-free {
+    position: absolute; left: 0; bottom: calc(var(--nc-r, 31px) + 1px); translate: -50% 0; white-space: nowrap; padding: 3px 7px; border-radius: 99px;
+    background: #17283d; color: #fdf3dc; font: 800 9.5px/1 var(--font-ui, system-ui, sans-serif); letter-spacing: .02em;
+    box-shadow: 0 0 0 1.5px #fff, 0 6px 12px -6px rgb(13 24 41 / .6); animation: ncf-tag .5s cubic-bezier(.3,1.6,.5,1) both;
+}
+
+/* ── The cart alight, and the sky after it ────────────────────────────── */
+.nc-fire { position: absolute; left: 0; top: 0; width: 0; height: 0; animation: ncf-fire-in .4s cubic-bezier(.3,1.5,.5,1) both; transform-origin: 0 0; }
+.nc-fire::before { content: ''; position: absolute; left: -34px; top: -44px; width: 68px; height: 68px; border-radius: 50%; background: radial-gradient(circle, rgb(255 170 40 / .75), rgb(255 90 20 / .35) 45%, transparent 70%); animation: ncf-glow .45s ease-in-out infinite alternate; }
+.nc-fire i {
+    position: absolute; left: calc(var(--x) - var(--s) / 2); top: calc(var(--y) - var(--s)); width: var(--s); height: var(--s);
+    border-radius: 50% 0 50% 50%; rotate: -45deg; transform-origin: 30% 70%;
+    background: radial-gradient(circle at 30% 70%, #fff7c2 0 12%, #ffd23e 30%, #ff8a1e 58%, #e5391b 88%);
+    animation: ncf-flame var(--d, .42s) ease-in-out infinite alternate;
+}
+@keyframes ncf-fire-in { from { opacity: 0; scale: .2; } to { opacity: 1; scale: 1; } }
+@keyframes ncf-flame { from { scale: .82; translate: 0 2px; } to { scale: 1.2; translate: var(--sway, 1px) -4px; } }
+@keyframes ncf-glow { from { opacity: .6; scale: .9; } to { opacity: 1; scale: 1.12; } }
+.nc-flash { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, rgb(13 24 41 / .72), rgb(13 24 41 / .5)); animation: ncf-flash .45s ease-out both; }
+@keyframes ncf-flash { from { opacity: 0; } to { opacity: 1; } }
+.nc-spark { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 9px 2px currentColor; }
+.nc-ring { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #ffd23e; box-shadow: 0 0 10px 2px rgb(255 160 40 / .8), inset 0 0 8px rgb(255 220 120 / .8); }
+.nc-rocket { width: 3px; height: 16px; border-radius: 3px; background: linear-gradient(#fff7c2, #ffb02e 60%, transparent); box-shadow: 0 0 8px 1px #ffb02e; }
+.nc-banner { position: absolute; left: 50%; top: 40%; width: max-content; max-width: calc(100vw - 32px); translate: -50% -50%; display: grid; justify-items: center; gap: 10px; text-align: center; animation: ncf-banner .6s cubic-bezier(.3,1.6,.5,1) both; }
+.nc-banner b {
+    font: 900 clamp(34px, 11vw, 54px)/1 var(--font-display, var(--font-ui, system-ui, sans-serif)); letter-spacing: -.01em; text-transform: uppercase;
+    background: linear-gradient(180deg, #fff7c2, #ffd23e 45%, #f38b18); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 0 #7a3a02) drop-shadow(0 8px 18px rgb(0 0 0 / .55));
+}
+.nc-banner span { padding: 7px 14px; border-radius: 99px; background: #fff; color: #17283d; font: 800 14px/1.2 var(--font-ui, system-ui, sans-serif); box-shadow: 0 10px 24px -10px rgb(0 0 0 / .7); }
+@keyframes ncf-banner { from { opacity: 0; scale: .4; } to { opacity: 1; scale: 1; } }
+
 .nc-coin-fly { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff6c4, #f2b632 55%, #b3730a); box-shadow: 0 0 0 1px #b3730a, 0 4px 8px -2px rgb(13 24 41 / .5); }
 .nc-note { font: 700 13px/1 system-ui, sans-serif; color: #f38b18; }
 
 /* ── What she says, and what flies around her ─────────────────────────── */
 .nc-say {
-    position: absolute; left: 0; top: 0; white-space: nowrap;
+    position: absolute; left: 0; top: 0; width: max-content; max-width: min(236px, calc(100vw - 20px)); text-wrap: balance;
     padding: 6px 11px; border-radius: 14px; background: #fff; color: #17283d;
     font: 700 12.5px/1.2 var(--font-ui, system-ui, sans-serif); letter-spacing: -.005em;
     box-shadow: 0 10px 26px -12px rgb(23 40 61 / .55), 0 0 0 1px rgb(23 40 61 / .08);
@@ -335,7 +374,7 @@
 }
 
 /* The cart button after an order: she is in there, dancing. */
-.nc-incart { position: fixed; z-index: 44; pointer-events: none; width: 38px; animation: ncf-incart 6.5s ease-in-out both; transform-origin: 50% 100%; }
+.nc-incart { position: absolute; pointer-events: none; width: var(--nc-w, 38px); animation: ncf-incart 6.5s ease-in-out both; transform-origin: 50% 100%; }
 @keyframes ncf-incart { 0% { opacity: 0; transform: translateY(18px) scale(.5); } 8%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(14px) scale(.6); } }
 
 /* The checkout: the bag tips, and the pieces come out one after another. */

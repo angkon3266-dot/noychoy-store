@@ -44,10 +44,13 @@ class MascotGift
         return max(0, min(1000, (float) (theme('mascot_gift_amount') ?? 50)));
     }
 
-    /** How long she lets a shopper look round, empty-handed, before she gives it. */
+    /**
+     * How long the screen stands untouched, the bag empty, before she gives
+     * it (owner, 27 Dec 2026: "after one idle minute she gives the ৳50").
+     */
     public function afterSeconds(): int
     {
-        return (int) max(20, min(3600, round((float) (theme('mascot_gift_minutes') ?? 2) * 60)));
+        return (int) max(20, min(3600, round((float) (theme('mascot_gift_minutes') ?? 1) * 60)));
     }
 
     public function validHours(): int

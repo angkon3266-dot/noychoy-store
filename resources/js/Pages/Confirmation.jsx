@@ -11,6 +11,8 @@ const Party = lazy(() => import('../Shared/Mascot').then((m) => ({ default: m.Pa
 export default function Confirmation({ order, purchase, trackUrl, estimate, storePhone, wallet }) {
     const { props } = usePage();
     const phone = usePhone();
+    // An order was placed: the checkout was not walked away from.
+    useEffect(() => { try { sessionStorage.removeItem('nc_m_co'); } catch (e) { /* private mode */ } }, []);
     const urls = props.chrome?.urls || {};
 
     // Purchase Pixel — eventID is the order number so Meta dedups it against

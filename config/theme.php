@@ -130,13 +130,24 @@ return [
         'mascot_girl' => true,
         'mascot_runner' => true,
         'mascot_party' => true,
-        // Her gift to a shopper who looks round with an empty bag
-        // (Support/MascotGift): how much, after how many minutes, good for
-        // how many hours.
+        // Her size on a phone, as a percentage: she already grows and shrinks
+        // with the width of the screen, and this is on top of that.
+        'mascot_size' => 100,
+        // Her gift to a shopper with an empty bag who has stopped touching
+        // the screen (Support/MascotGift): how much, after how many idle
+        // minutes, good for how many hours.
         'mascot_gift' => true,
         'mascot_gift_amount' => 50,
-        'mascot_gift_minutes' => 2,
+        'mascot_gift_minutes' => 1,
         'mascot_gift_hours' => 24,
+        // Free delivery from her (Support/MascotDelivery): to a shopper who
+        // comes back from the checkout, and to one whose screen has stood
+        // still for mascot_tour_seconds, whom she first takes to
+        // mascot_tour_url (blank = the premium necklace category).
+        'mascot_delivery' => true,
+        'mascot_tour' => true,
+        'mascot_tour_seconds' => 20,
+        'mascot_tour_url' => '',
         'exit_intent' => false,
         'exit_intent_code' => null,
 

@@ -126,7 +126,7 @@ export default function Header() {
                                 href={urls.shop}
                                 data-mascot-top
                                 className={`lg:hidden inline-flex h-8 items-center whitespace-nowrap rounded-full bg-navy px-3 text-[12px] font-semibold tracking-[0.01em] text-[#fcfaf6] active:bg-[#223852] ${menu.showSearch ? 'max-[389px]:hidden' : ''}`}
-                                lang={chrome.lang}
+                                lang="en"
                             >
                                 {t(chrome.lang, 'header.shopAll')}
                             </SmartLink>
