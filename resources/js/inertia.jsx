@@ -2,6 +2,7 @@
 // this bundle only loads on routes whose controllers return Inertia::render().
 // First: its Back-button listener has to be in place before Inertia's.
 import { overlayVisitReplaces } from './Shared/overlay';
+import { slidesIn } from './Shared/PageGhost';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
@@ -77,6 +78,16 @@ const whenIdle = () => (window.requestIdleCallback ? requestIdleCallback(warm, {
 if (document.readyState === 'complete') whenIdle();
 else window.addEventListener('load', whenIdle, { once: true });
 
+// An in-page link ("#reviews") glides; everything else, a new page's jump to
+// its top above all, is at once. `scroll-behavior: smooth` on the page itself
+// made every new page run up through its own middle first (27 Dec 2026).
+document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href^="#"]');
+    if (!a || a.hash.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.documentElement.style.scrollBehavior = 'smooth';
+    setTimeout(() => { document.documentElement.style.scrollBehavior = ''; }, 800);
+}, true);
+
 createInertiaApp({
     // Lazy, so Vite emits one chunk per page: a first-time visitor downloads
     // the shell plus the page they asked for, not all 23 pages. The shared
@@ -91,10 +102,11 @@ createInertiaApp({
                 && !options.only?.length && !options.except?.length && !options.preserveState;
             return {
                 ...options,
-                // A new page cross-fades in under a header that stays put
-                // (app.css, "App feel"). Not a filter, a sort or a refreshed
-                // total: those change the page she is on.
-                ...(change ? { viewTransition: true } : {}),
+                // A new page fades in under a header that stays put (app.css,
+                // "App feel"), unless it slides in (PageGhost): one movement
+                // is enough. Not a filter, a sort or a refreshed total: those
+                // change the page she is on.
+                ...(change && !slidesIn(href) ? { viewTransition: true } : {}),
                 // Followed from inside the bag or the menu: see overlay.js.
                 ...(overlayVisitReplaces() ? { replace: true } : {}),
             };

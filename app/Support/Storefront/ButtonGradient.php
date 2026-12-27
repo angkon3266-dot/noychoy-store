@@ -3,14 +3,15 @@
 namespace App\Support\Storefront;
 
 /**
- * The colour of the things to press: Buy now, Cart, the discount badges. Two
- * colours, one fading into the other, chosen in Admin → Appearance → Branding
- * (owner, 27 Dec 2026: "change this gradient to orange to off white and build
- * option to change this in admin").
+ * The colour of the things to press: Buy now, the bag, the discount badges. Two
+ * colours, one fading into the other, or the first one alone, chosen in Admin →
+ * Appearance → Branding (owner, 27 Dec 2026: "change this gradient to orange to
+ * off white and build option to change this in admin", then "add a way to change
+ * font colour of the buy now button too, add option to add solid colour").
  *
  * app.css paints `.sun-grad` and `.nc-btn-buy` from the custom properties
- * written here. The words on them are worked out rather than chosen, so no pair
- * of colours can leave a Buy now nobody can read.
+ * written here. The words are navy or white, whichever reads better, until the
+ * owner picks a colour; the admin says so when a pick is hard to read.
  */
 class ButtonGradient
 {
@@ -24,9 +25,10 @@ class ButtonGradient
     public static function css(): string
     {
         $from = self::hex(theme('button_from'), self::FROM);
-        $to = self::hex(theme('button_to'), self::TO);
+        $to = theme('button_style') === 'solid' ? $from : self::hex(theme('button_to'), self::TO);
+        $ink = self::hex(theme('button_ink'), self::ink($from, $to));
 
-        return "--sun-from: {$from}; --sun-to: {$to}; --sun-ink: ".self::ink($from, $to).';';
+        return "--sun-from: {$from}; --sun-to: {$to}; --sun-ink: {$ink};";
     }
 
     /** Navy or white: whichever reads better on the worse of the two colours. */

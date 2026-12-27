@@ -9,7 +9,7 @@ import PinnedMessage from './PinnedMessage';
 import Wordmark from './Wordmark';
 import { useCart } from '../CartContext';
 import { useMobileNav } from './MobileDrawer';
-import { BagCount, MenuGlyph, bagLabel, useFloatingNav } from './FloatingNav';
+import { Count, MenuGlyph, bagLabel } from './FloatingNav';
 import { HeartGlyph, useLoved } from '../Loved';
 import { t } from '../i18n';
 
@@ -34,7 +34,6 @@ export default function Header() {
     const [scrolled, setScrolled] = useState(false);
     const [tucked, setTucked] = useState(false);
     const loved = useLoved();
-    const floating = useFloatingNav();
     const [openMenu, setOpenMenu] = useState(null);
 
     useEffect(() => {
@@ -148,18 +147,15 @@ export default function Header() {
                                 <HeartGlyph on={loved.count > 0} className="h-[21px] w-[21px]" />
                                 <span className="tabular-nums" aria-hidden="true">({loved.count})</span>
                             </button>
-                            {/* The bag and the menu button leave for the corner of the
-                                screen while they float (FloatingNav). On a desktop the bag keeps its
-                                place, or the menu beside it would shift. */}
-                            <button type="button" onClick={openDrawer} aria-haspopup="dialog" title="Cart" className={`${iconBtn} ${floating.bag ? 'hidden lg:grid lg:invisible' : 'grid'}`} aria-label={bagLabel(count)}>
+                            <button type="button" onClick={openDrawer} aria-haspopup="dialog" title="Cart" className={`${iconBtn} grid`} aria-label={bagLabel(count)}>
                                 <Icon name="bag" className="w-[22px] h-[22px]" strokeWidth={1.6} />
-                                <BagCount count={count} className="right-0 top-0 bg-orange text-navy ring-cream" />
+                                <Count count={count} className="right-0 top-0 bg-orange text-navy ring-cream" />
                             </button>
                             {/* The menu button; the admin's own icon when one is set. */}
                             <button
                                 type="button"
                                 onClick={nav.toggle}
-                                className={`lg:hidden ${floating.menu ? 'hidden' : 'grid'} h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors duration-200 ${nav.open ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy'}`}
+                                className={`lg:hidden grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors duration-200 ${nav.open ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy'}`}
                                 aria-label={nav.open ? 'Close menu' : 'Menu'}
                                 aria-expanded={nav.open}
                             >
@@ -185,7 +181,7 @@ export default function Header() {
 
                 {/* Search overlay */}
                 {menu.showSearch && searchOpen && (
-                    <div className="absolute inset-x-0 top-full pop-in">
+                    <div data-header-panel className="absolute inset-x-0 top-full pop-in">
                         <div className="bg-[#fcfaf6] border-t border-[#ded5c5] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.35)]">
                             <div className="mx-auto max-w-3xl px-4 lg:px-0 py-6 md:py-10">
                                 <SearchBox lux autoFocus onNavigate={() => setSearchOpen(false)} />
@@ -217,7 +213,7 @@ export default function Header() {
                 </div>
             )}
             {(searchOpen || active) && (
-                <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => { setSearchOpen(false); setOpenMenu(null); }} onMouseEnter={() => menu.trigger === 'hover' && !searchOpen && setOpenMenu(null)} className="fixed inset-0 -z-10 bg-ink-900/20 backdrop-blur-[2px] cursor-default" />
+                <button data-header-panel type="button" tabIndex={-1} aria-hidden="true" onClick={() => { setSearchOpen(false); setOpenMenu(null); }} onMouseEnter={() => menu.trigger === 'hover' && !searchOpen && setOpenMenu(null)} className="fixed inset-0 -z-10 bg-ink-900/20 backdrop-blur-[2px] cursor-default" />
             )}
         </header>
         {/* The search field's place at the top of the page. The header itself
@@ -351,7 +347,7 @@ function MegaPanel({ item, index, visuals, onClose }) {
     const linkProps = (l) => (l.new_tab ? { target: '_blank', rel: 'noopener' } : {});
 
     return (
-        <div className="hidden lg:block absolute inset-x-0 top-full pop-in">
+        <div data-header-panel className="hidden lg:block absolute inset-x-0 top-full pop-in">
             <div className="bg-white border-t border-line shadow-[0_40px_80px_-40px_rgb(0_0_0/0.35)]">
                 <div className="mx-auto max-w-[1440px] px-10 py-9 grid grid-cols-12 gap-8 xl:gap-10">
                     {/* Name, its links, shop all */}

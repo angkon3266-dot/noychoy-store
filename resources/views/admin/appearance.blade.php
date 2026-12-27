@@ -126,39 +126,65 @@
         </div>
     </div>
 
-    {{-- Button gradient (owner, 27 Dec 2026). The words' colour is worked out by
-         ButtonGradient::ink(); the sample below does the same sum. --}}
+    {{-- Button colours (owner, 27 Dec 2026). ButtonGradient::ink() works out the
+         words' colour; the sample below does the same sum. --}}
     @php $sun = ['from' => \App\Support\Storefront\ButtonGradient::FROM, 'to' => \App\Support\Storefront\ButtonGradient::TO]; @endphp
-    <div class="card p-6" id="button-gradient" x-show="tab==='branding'"
+    <div class="card p-6" id="button-colours" x-show="tab==='branding'"
          x-data="{
+            style: @js(($theme['button_style'] ?? 'gradient') === 'solid' ? 'solid' : 'gradient'),
             from: @js($theme['button_from'] ?? $sun['from']), to: @js($theme['button_to'] ?? $sun['to']),
+            own: @js(filled($theme['button_ink'] ?? null)), word: @js($theme['button_ink'] ?? '#17283d'),
             lum(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((t, c, i) => t + c * [.2126, .7152, .0722][i], 0) },
             contrast(a, b) { const [x, y] = [this.lum(a), this.lum(b)]; return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) },
-            worst(ink) { return Math.min(this.contrast(ink, this.from), this.contrast(ink, this.to)) },
-            get ink() { return this.worst('#17283d') >= this.worst('#ffffff') ? '#17283d' : '#ffffff' },
-            get look() { return `background:linear-gradient(110deg, ${this.from} 12%, ${this.to} 100%);color:${this.ink};box-shadow:inset 0 0 0 1px ${this.from}` },
+            get end() { return this.style === 'solid' ? this.from : this.to },
+            worst(ink) { return Math.min(this.contrast(ink, this.from), this.contrast(ink, this.end)) },
+            get ink() { return this.own ? this.word : (this.worst('#17283d') >= this.worst('#ffffff') ? '#17283d' : '#ffffff') },
+            get look() { return `background:linear-gradient(110deg, ${this.from} 12%, ${this.end} 100%);color:${this.ink};box-shadow:inset 0 0 0 1px ${this.from}` },
+            code(e, key) { const v = e.target.value.trim(); if (/^#[0-9a-f]{6}$/i.test(v)) this[key] = v; else e.target.value = this[key] },
          }">
-        <h2 class="font-semibold mb-1">Button gradient</h2>
-        <p class="text-xs text-ink-700/60 mb-4">The colours of Buy now, Cart, the search button and the discount badges. The first colour fades into the second. Pick the same colour twice for one flat colour.</p>
-        <div class="grid sm:grid-cols-2 gap-6">
-            @foreach(['from' => 'First colour', 'to' => 'Fades into'] as $end => $label)
-                <div>
-                    <label class="label" for="button-{{ $end }}">{{ $label }}</label>
-                    <div class="flex items-center gap-2">
-                        <input id="button-{{ $end }}" type="color" name="button_{{ $end }}" x-model="{{ $end }}" class="h-10 w-14 rounded border border-ink-100">
-                        <input type="text" :value="{{ $end }}" @change="/^#[0-9a-f]{6}$/i.test($event.target.value.trim()) ? {{ $end }} = $event.target.value.trim() : $event.target.value = {{ $end }}" aria-label="{{ $label }}, as a code" class="input py-1.5 w-28 font-mono text-xs uppercase">
-                    </div>
-                </div>
+        <h2 class="font-semibold mb-1">Button colours</h2>
+        <p class="text-xs text-ink-700/60 mb-4">For Buy now, the floating bag, the search button and the discount badges.</p>
+        <div class="flex flex-wrap gap-2 text-sm mb-5">
+            @foreach(['gradient' => 'Gradient', 'solid' => 'One solid colour'] as $value => $label)
+                <label class="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 cursor-pointer" :class="style === '{{ $value }}' ? 'border-gold-500 ring-1 ring-gold-400' : 'border-ink-200'">
+                    <input type="radio" name="button_style" value="{{ $value }}" x-model="style">{{ $label }}
+                </label>
             @endforeach
+        </div>
+        <div class="grid sm:grid-cols-3 gap-6">
+            <div>
+                <label class="label" for="button-from" x-text="style === 'solid' ? 'Button colour' : 'First colour'">First colour</label>
+                <div class="flex items-center gap-2">
+                    <input id="button-from" type="color" name="button_from" x-model="from" class="h-10 w-14 rounded border border-ink-100">
+                    <input type="text" :value="from" @change="code($event, 'from')" aria-label="First colour, as a code" class="input py-1.5 w-28 font-mono text-xs uppercase">
+                </div>
+            </div>
+            <div x-show="style === 'gradient'">
+                <label class="label" for="button-to">Fades into</label>
+                <div class="flex items-center gap-2">
+                    <input id="button-to" type="color" name="button_to" x-model="to" class="h-10 w-14 rounded border border-ink-100">
+                    <input type="text" :value="to" @change="code($event, 'to')" aria-label="Fades into, as a code" class="input py-1.5 w-28 font-mono text-xs uppercase">
+                </div>
+            </div>
+            <div>
+                <label class="label" for="button-word">Colour of the words</label>
+                <select id="button-word" class="input py-1.5" :value="own ? 'own' : 'auto'" @change="word = ink; own = $event.target.value === 'own'">
+                    <option value="auto">Automatic (navy or white)</option>
+                    <option value="own">My own colour</option>
+                </select>
+                <div class="flex items-center gap-2 mt-2" x-show="own" x-cloak>
+                    <input type="color" x-model="word" aria-label="Colour of the words" class="h-10 w-14 rounded border border-ink-100">
+                    <input type="text" :value="word" @change="code($event, 'word')" aria-label="Colour of the words, as a code" class="input py-1.5 w-28 font-mono text-xs uppercase">
+                </div>
+                <input type="hidden" name="button_ink" :value="own ? word : ''">
+            </div>
         </div>
         <div class="mt-5 flex flex-wrap items-center gap-3">
             <span class="grid h-11 w-40 place-items-center rounded-xl text-sm font-semibold" :style="look">Buy now</span>
-            <span class="grid h-10 place-items-center rounded-full px-4 text-sm font-semibold" :style="look">Cart 2</span>
             <span class="rounded-full px-2.5 py-1 text-xs font-bold" :style="look">−7%</span>
-            <button type="button" class="text-xs text-gold-700 underline" @click="from = @js($sun['from']); to = @js($sun['to'])">Back to orange and off-white</button>
+            <button type="button" class="text-xs text-gold-700 underline" @click="style = 'gradient'; from = @js($sun['from']); to = @js($sun['to']); own = false">Back to orange and off-white</button>
         </div>
-        <p class="text-xs text-ink-700/60 mt-3" x-show="worst(ink) < 4.5" x-cloak>The words will be hard to read on these two colours. Try colours that are closer in brightness.</p>
-        <p class="text-xs text-ink-700/50 mt-3">The words turn navy or white by themselves, whichever reads better.</p>
+        <p class="text-xs text-red-700 mt-3" x-show="worst(ink) < 4.5" x-cloak>The words are hard to read on these colours. Try a darker or lighter colour for the words.</p>
     </div>
 
     {{-- The two photos of a product card (SecondPhoto.jsx) --}}
@@ -781,6 +807,17 @@
                 <div><label class="label" for="{{ $trustKey }}">{{ $trustLabel }}</label><input id="{{ $trustKey }}" name="{{ $trustKey }}" maxlength="60" value="{{ $theme[$trustKey] ?? '' }}" class="input" placeholder="{{ config('theme.defaults.'.$trustKey) }}"></div>
             @endforeach
         </div>
+    </div>
+
+    {{-- Which tab leads (InfoTabs in Product.jsx) --}}
+    <div class="card p-6" x-show="tab==='branding'">
+        <h2 class="font-semibold mb-1">Product page: what opens first</h2>
+        <p class="text-xs text-ink-700/60 mb-4">Description, Care and Reviews are tabs under each product. This one is open when a shopper arrives.</p>
+        <label class="label" for="product-first-tab">Open first</label>
+        <select id="product-first-tab" name="product_first_tab" class="input max-w-xs">
+            <option value="description" @selected(($theme['product_first_tab'] ?? 'description') !== 'reviews')>Description</option>
+            <option value="reviews" @selected(($theme['product_first_tab'] ?? 'description') === 'reviews')>Reviews, when the product has any</option>
+        </select>
     </div>
 
     {{-- Product page points --}}
