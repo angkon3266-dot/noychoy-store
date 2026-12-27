@@ -4,6 +4,37 @@ import { bunny } from 'laravel-vite-plugin/fonts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 
+/**
+ * Online store → Text size (App\Support\Storefront\TextSizes): every absolute
+ * font-size and line-height in the built app.css becomes
+ * calc(<size> * var(--nc-fs, 1)), so one custom property scales text whether it
+ * was written in px, rem or as a Tailwind class. Sizes relative to their parent
+ * (em, %, inherit) are left alone: scaling those would count the parent twice.
+ * With the property unset the fallback is 1 and nothing changes.
+ */
+function scalableText() {
+    const absolute = /^(?:-?\d*\.?\d+(?:px|rem)|var\(--text-[\w-]+\)|calc\(var\(--spacing\) ?\* ?[\d.]+\))$/;
+    const scale = (css) => css.replace(
+        /((?:^|[;{])(?:font-size|line-height|--tw-leading)):([^;}]+?)(\s*!important)?(?=[;}])/g,
+        (whole, prop, value, important = '') => (absolute.test(value.trim())
+            ? `${prop}:calc(${value.trim()}*var(--nc-fs,1))${important}`
+            : whole),
+    );
+
+    return {
+        name: 'nc-scalable-text',
+        apply: 'build',
+        enforce: 'post',
+        generateBundle(_, bundle) {
+            for (const file of Object.values(bundle)) {
+                if (file.type === 'asset' && /(^|\/)app-[^/]*\.css$/.test(file.fileName)) {
+                    file.source = scale(String(file.source));
+                }
+            }
+        },
+    };
+}
+
 export default defineConfig({
     plugins: [
         laravel({
@@ -41,6 +72,7 @@ export default defineConfig({
         }),
         tailwindcss(),
         react(),
+        scalableText(),
     ],
     build: {
         rollupOptions: {

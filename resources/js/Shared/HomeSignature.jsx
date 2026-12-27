@@ -3,7 +3,6 @@ import SmartLink from './SmartLink';
 import SecondPhoto from './SecondPhoto';
 import { HomeBlock } from './HomeBlocks';
 import AutoVideo from './AutoVideo';
-import BuyPromise from './BuyPromise';
 
 // The "Signature" homepage design (owner, 2026-12-14: "I need to redesign the
 // noychoy.com homepage - here's an idea in figma"). Built from the owner's
@@ -121,10 +120,10 @@ export function SgHero({ hero, shortcuts = [] }) {
                             </div>
                         )}
                         {/* The offer, not only the mood (owner, 2026-12-24): what
-                            it starts at, and what buying here costs and risks. */}
+                            it starts at. The cash-on-delivery and delivery
+                            charge line came off the homepage on 27 Dec 2026. */}
                         <div className="font-sans text-[13px] leading-[21px] text-[#fcfaf6]/90">
                             <p>{hero.fromText ? `From ${hero.fromText}, delivered across Bangladesh` : 'Delivered across Bangladesh'}</p>
-                            <BuyPromise className="text-[#e6cd9f]" />
                         </div>
                     </div>
 

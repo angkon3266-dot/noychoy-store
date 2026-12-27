@@ -126,6 +126,8 @@
     </style>
     {{-- A homepage-builder preview is the owner looking at a draft: nothing
          reaches Meta or Google from it. --}}
+    {{-- Online store → Text size: empty until the owner changes a size. --}}
+    @if($textSizeCss = \App\Support\Storefront\TextSizes::css())<style id="nc-text-sizes">{!! $textSizeCss !!}</style>@endif
     @unless($noTracking ?? false)
         @include('partials.meta-pixel')
         @include('partials.google-tag')

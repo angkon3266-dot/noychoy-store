@@ -425,6 +425,9 @@ Route::middleware('admin')->group(function () {
     // The pop-up docked on the edge of the shop (new arrivals, a collection…).
     Route::get('appearance/side-pop', [\App\Http\Controllers\Admin\SidePopController::class, 'index'])->name('appearance.side-pop');
     Route::post('appearance/side-pop', [\App\Http\Controllers\Admin\SidePopController::class, 'update'])->name('appearance.side-pop.update');
+    // How big the shop's words are, page by page (App\Support\Storefront\TextSizes).
+    Route::get('appearance/text-size', [\App\Http\Controllers\Admin\TextSizeController::class, 'index'])->name('appearance.text-size');
+    Route::post('appearance/text-size', [\App\Http\Controllers\Admin\TextSizeController::class, 'update'])->name('appearance.text-size.update');
 
     // Navigation menu builder
     Route::get('menu', [MenuController::class, 'index'])->name('menu');

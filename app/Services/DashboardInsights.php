@@ -728,8 +728,8 @@ class DashboardInsights
                 ->groupBy('order_items.order_id')
                 ->pluck('qty', 'order_id');
 
-            $shipInside = (float) Setting::get('shipping_inside', config('store.shipping.inside_dhaka'));
-            $shipOutside = (float) Setting::get('shipping_outside', config('store.shipping.outside_dhaka'));
+            $shipInside = \App\Support\DeliveryZone::rate(true);
+            $shipOutside = \App\Support\DeliveryZone::rate(false);
 
             $revenue = 0.0;
             $discount = 0.0;

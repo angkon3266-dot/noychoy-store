@@ -44,9 +44,21 @@ class LlmsController extends Controller
         array_push($out, '## Ordering', '',
             '- Delivers across Bangladesh; prices are in Bangladeshi taka (BDT).',
             '- Payment: cash on delivery.',
-            '- Delivery inside Dhaka: '.money(DeliveryZone::rate(true)).', '.$days('delivery_days_inside_min', 'delivery_days_inside_max', 1, 2).'.',
-            '- Delivery outside Dhaka: '.money(DeliveryZone::rate(false)).', '.$days('delivery_days_min', 'delivery_days_max', 2, 4).'.',
         );
+        // One charge for the whole country reads as one fact, not as two zones
+        // that happen to cost the same.
+        if (DeliveryZone::rate(true) === DeliveryZone::rate(false)) {
+            array_push($out,
+                '- Delivery charge: '.money(DeliveryZone::rate(true)).' everywhere in Bangladesh.',
+                '- Delivery time inside Dhaka: '.$days('delivery_days_inside_min', 'delivery_days_inside_max', 1, 2).'.',
+                '- Delivery time outside Dhaka: '.$days('delivery_days_min', 'delivery_days_max', 2, 4).'.',
+            );
+        } else {
+            array_push($out,
+                '- Delivery inside Dhaka: '.money(DeliveryZone::rate(true)).', '.$days('delivery_days_inside_min', 'delivery_days_inside_max', 1, 2).'.',
+                '- Delivery outside Dhaka: '.money(DeliveryZone::rate(false)).', '.$days('delivery_days_min', 'delivery_days_max', 2, 4).'.',
+            );
+        }
         if (($return = (int) config('seo.return_days')) > 0) {
             $out[] = '- Returns: within '.$return.' days of delivery, on the terms of the [refund policy]('.route('page.refund').').';
         }

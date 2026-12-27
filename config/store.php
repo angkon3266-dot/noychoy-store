@@ -19,8 +19,8 @@ return [
 
     // Flat-rate COD shipping (BDT). Overridable per-order in admin.
     'shipping' => [
-        'inside_dhaka' => (float) env('SHIPPING_INSIDE_DHAKA', 70),
-        'outside_dhaka' => (float) env('SHIPPING_OUTSIDE_DHAKA', 130),
+        'inside_dhaka' => (float) env('SHIPPING_INSIDE_DHAKA', 80),
+        'outside_dhaka' => (float) env('SHIPPING_OUTSIDE_DHAKA', 80),
         // null = disabled. Subtotal at/above this ships free.
         'free_threshold' => env('FREE_SHIPPING_THRESHOLD') !== null && env('FREE_SHIPPING_THRESHOLD') !== ''
             ? (float) env('FREE_SHIPPING_THRESHOLD')

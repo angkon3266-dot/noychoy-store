@@ -143,7 +143,9 @@ class ProductFeedController extends Controller
     {
         $brand = config('meta.defaults.brand') ?: store_name();
         $currency = config('store.currency', 'BDT');
-        $shipping = (float) Setting::get('shipping_inside', config('store.shipping.inside_dhaka'));
+        // What the checkout bills, flat charge included (DeliveryZone), not the
+        // raw inside-Dhaka setting.
+        $shipping = \App\Support\DeliveryZone::rate(true);
 
         $headers = [
             'Content-Type' => 'application/xml; charset=utf-8',

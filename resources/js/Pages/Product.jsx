@@ -953,12 +953,12 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 category line, "Ask for it as a gift" and the promises under
                 the buttons went the same day. */}
             <div className="flex items-start justify-between gap-3">
-                <h1 className="display min-w-0 text-[1.65rem] text-navy sm:text-[2.1rem] lg:text-[2.35rem] xl:text-[2.6rem]">{product.name}</h1>
+                <h1 data-fs="product-title" className="display min-w-0 text-[1.65rem] text-navy sm:text-[2.1rem] lg:text-[2.35rem] xl:text-[2.6rem]">{product.name}</h1>
                 <LoveButton id={product.id} url={product.love_url} loved={loved} count={lovesCount} />
             </div>
 
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <span className="font-head text-[1.7rem] font-bold leading-none tracking-[-0.035em] text-navy tabular-nums">{purchase.priceText()}</span>
+                <span data-fs="product-price" className="font-head text-[1.7rem] font-bold leading-none tracking-[-0.035em] text-navy tabular-nums">{purchase.priceText()}</span>
                 {purchase.compareText() && (
                     <>
                         <span className="text-[15px] text-soft line-through">{purchase.compareText()}</span>
@@ -1209,15 +1209,15 @@ function StockChip({ product, purchase }) {
 }
 
 function QtyBox({ qty, setQty }) {
-    const btn = 'grid h-full w-10 place-items-center text-navy transition-colors hover:bg-sand active:bg-line/60 disabled:opacity-30 disabled:hover:bg-transparent';
+    const btn = 'grid h-full w-9 place-items-center text-navy transition-colors hover:bg-sand active:bg-line/60 disabled:opacity-30 disabled:hover:bg-transparent';
     return (
-        <div className="flex h-14 w-[124px] shrink-0 items-center justify-between overflow-hidden rounded-2xl border-[1.5px] border-line bg-white" role="group" aria-label="Quantity">
+        <div className="flex h-12 w-[104px] shrink-0 items-center justify-between self-center overflow-hidden rounded-[14px] border border-line bg-white" role="group" aria-label="Quantity">
             <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} disabled={qty <= 1} aria-label="Decrease quantity" className={btn}>
-                <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M5 12h14" /></svg>
+                <svg aria-hidden="true" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M5 12h14" /></svg>
             </button>
-            <span key={qty} className="nc-tick min-w-6 text-center text-[16px] font-semibold tabular-nums text-navy" aria-live="polite">{qty}</span>
+            <span key={qty} className="nc-tick min-w-5 text-center text-[15px] font-semibold tabular-nums text-navy" aria-live="polite">{qty}</span>
             <button type="button" onClick={() => setQty(Math.min(99, qty + 1))} disabled={qty >= 99} aria-label="Increase quantity" className={btn}>
-                <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>
+                <svg aria-hidden="true" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>
             </button>
         </div>
     );

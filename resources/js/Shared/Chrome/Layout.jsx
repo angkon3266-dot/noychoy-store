@@ -22,6 +22,12 @@ import QuickCheckoutHost from '../QuickCheckout';
 import PageGhost from '../PageGhost';
 import SidePop from '../SidePop';
 
+// TextSizes::COMPONENT_PAGES, for <main data-fs-page>.
+const PAGE_GROUPS = {
+    Home: 'home', Catalog: 'shop', Discover: 'shop', Wishlist: 'shop', Product: 'product',
+    Cart: 'cart', Checkout: 'checkout', Confirmation: 'thanks',
+};
+
 // Persistent layout: assigned via `Page.layout = (page) => <Layout>{page}</Layout>`
 // so header/drawer/mini-cart state and scroll behaviour survive navigations.
 //
@@ -102,6 +108,12 @@ function Chrome({ children, focused }) {
     // Appearance → "Menu and product page font" switches it off.
     const ui = props.chrome?.modernFont === false ? '' : 'nc-ui';
 
+    // Online store → Text size: which group of pages this is (its own text
+    // size, and its own font if the owner chose one). TextSizes::PAGES.
+    const group = PAGE_GROUPS[component] || 'other';
+    const fonts = props.chrome?.pageFonts;
+    const pageUi = fonts ? (fonts[group] ? 'nc-ui' : '') : (component === 'Home' ? '' : ui);
+
     return (
         <div className="min-h-screen flex flex-col bg-gold-50 text-ink-800">
             {/* First tab stop on every page: keyboard users should not have to
@@ -119,7 +131,7 @@ function Chrome({ children, focused }) {
             {focused ? <CheckoutHeader /> : (
                 // No box of its own: the header is sticky against the page.
                 // PageGhost copies what stands in it.
-                <div data-site-top className={`contents ${ui}`}>
+                <div data-site-top data-fs-page="chrome" className={`contents ${ui}`}>
                     <AnnouncementBar config={props.chrome?.announcement} />
                     <Header />
                     <MobileDrawer />
@@ -131,11 +143,11 @@ function Chrome({ children, focused }) {
             <FlashBanners flash={props.flash} />
             {!focused && <PushPrompt />}
 
-            <main id="main" ref={mainRef} tabIndex={-1} className={`flex-1 outline-none ${component === 'Home' ? '' : ui}`}>{children}</main>
+            <main id="main" ref={mainRef} tabIndex={-1} data-fs-page={group} className={`flex-1 outline-none ${pageUi}`}>{children}</main>
 
             <Footer minimal={focused} />
             {!focused && (
-                <div className={`contents ${ui}`}>
+                <div data-fs-page="chrome" className={`contents ${ui}`}>
                     <PageGhost />
                     <FloatingStack />
                     <PurchasePop />

@@ -377,8 +377,17 @@ class SeoGrowthTest extends TestCase
         $rates = array_map(fn ($d) => $d['shippingRate']['value'], \App\Support\Seo\Schema::shippingDetails());
         $this->assertSame(['80.00', '80.00'], $rates);
         $text = $this->get('/llms.txt')->assertOk()->getContent();
+        // One charge for the whole country is told as one fact (27 Dec 2026).
+        $this->assertStringContainsString('Delivery charge: '.money(80).' everywhere in Bangladesh', $text);
+        $this->assertStringNotContainsString('outside Dhaka: '.money(80), $text);
+
+        // Two zones that cost different amounts are still told apart.
+        Setting::put('shipping_outside', 130);
+        Setting::put('shipping_zone_picker', true);
+        Cache::flush();
+        $text = $this->get('/llms.txt')->assertOk()->getContent();
         $this->assertStringContainsString('inside Dhaka: '.money(80), $text);
-        $this->assertStringContainsString('outside Dhaka: '.money(80), $text);
+        $this->assertStringContainsString('outside Dhaka: '.money(130), $text);
     }
 
     public function test_the_words_after_the_dash_stay_in_the_headline_but_small(): void

@@ -45,7 +45,7 @@ export default function ProductCard({ product: p, priority = false }) {
             ? 'bg-white/85 text-ink-900 hover:bg-white backdrop-blur'
             : 'border border-ink-900/15 text-ink-900 hover:border-ink-900';
         const solid = 'sun-grad hover:brightness-105';
-        const btn = 'flex items-center justify-center gap-1.5 rounded-xl h-10 px-3 whitespace-nowrap text-[12.5px] font-semibold transition duration-300';
+        const btn = 'nc-card-btn flex items-center justify-center gap-1.5 rounded-xl h-10 px-3 whitespace-nowrap text-[12.5px] font-semibold transition duration-300';
 
         if (soldOut) {
             return <button type="button" disabled className={`${btn} w-full ${onImage ? 'bg-white/80 text-ink-500' : 'border border-ink-900/10 text-ink-400'} cursor-not-allowed`}>Sold out</button>;
@@ -160,7 +160,7 @@ export default function ProductCard({ product: p, priority = false }) {
             </div>
 
             <Link href={p.url} className="block pt-3.5">
-                <h3 className="font-sans text-[13.5px] leading-snug text-ink-800 line-clamp-2 transition-colors group-hover:text-ink-900">{p.name}</h3>
+                <h3 data-fs="card-name" className="font-sans text-[13.5px] leading-snug text-ink-800 line-clamp-2 transition-colors group-hover:text-ink-900">{p.name}</h3>
                 {p.rating != null && (
                     <div className="mt-1.5 flex items-center gap-1 text-[11px] text-ink-500" aria-label={`Rated ${p.rating} out of 5 from ${p.review_count} reviews`}>
                         <Star className="w-3 h-3 text-gold-500" />

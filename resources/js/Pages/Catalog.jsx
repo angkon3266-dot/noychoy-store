@@ -124,7 +124,7 @@ export default function Catalog({ title, description = null, guides = [], produc
                 {searchQuery && <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-ember">Search</p>}
                 <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
                     <div className="max-w-3xl">
-                        <h1 className="display text-navy text-[2.1rem] sm:text-5xl lg:text-[3.6rem]">{title}</h1>
+                        <h1 data-fs="shop-heading" className="display text-navy text-[2.1rem] sm:text-5xl lg:text-[3.6rem]">{title}</h1>
                         {description && !longCopy && <p className="text-soft mt-2.5 text-[15px] leading-relaxed max-w-2xl">{description}</p>}
                     </div>
                     {/* The floating share button sat on the prices (phone) and on the filter boxes (desktop), so it lives here instead. */}
@@ -345,7 +345,7 @@ function PictureRow({ pictures }) {
                         ? <img src={tile.image} alt="" loading={i < 6 ? 'eager' : 'lazy'} decoding="async" width="112" height="112" className="aspect-square w-full bg-sand/60 object-cover" />
                         : <span className={`grid aspect-square w-full place-items-center ${tile ? 'bg-sand text-ember' : 'sun-grad'}`}><Icon name="diamond" className="h-7 w-7" strokeWidth={1.3} /></span>}
                 </span>
-                <span className={`mt-2.5 block text-[13px] font-semibold leading-tight line-clamp-2 ${on ? 'text-ember' : 'text-navy'}`}>{label}</span>
+                <span data-fs="shop-pictures" className={`mt-2.5 block text-[13px] font-semibold leading-tight line-clamp-2 ${on ? 'text-ember' : 'text-navy'}`}>{label}</span>
                 <span className="mt-0.5 block text-[12px] tabular-nums text-soft">{count}<span className="sr-only"> pieces</span></span>
                 <span aria-hidden="true" className={`mx-auto mt-2 block h-0.5 w-full origin-left rounded bg-orange transition-transform duration-300 ${on ? 'scale-x-100' : 'scale-x-0'}`} />
             </>

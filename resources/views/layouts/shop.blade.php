@@ -118,11 +118,13 @@
             .announce-track:nth-child(2){ display:none; }
         }
     </style>
+    {{-- Online store → Text size: empty until the owner changes a size. --}}
+    @if($textSizeCss = \App\Support\Storefront\TextSizes::css())<style id="nc-text-sizes">{!! $textSizeCss !!}</style>@endif
     @include('partials.meta-pixel')
     @include('partials.google-tag')
     @include('partials.visit-seen')
 </head>
-<body class="min-h-screen flex flex-col" data-shop>
+<body class="min-h-screen flex flex-col" data-shop data-fs-page="other">
     @php
         $announce = theme();
         $announceMsgs = announcement_messages();

@@ -625,7 +625,9 @@ class AssistantService
         $facts = [
             "Store: {$store}, an online jewelry store in Bangladesh. Website: ".rtrim((string) config('app.url'), '/').'.',
             'Payment: cash on delivery only — the customer pays the courier on receipt. There is no online or advance payment yet.',
-            "Delivery: nationwide via Steadfast courier. Charges: {$inside} inside Dhaka, {$outside} outside Dhaka"
+            'Delivery: nationwide via Steadfast courier. '.($inside === $outside
+                ? "The delivery charge is {$inside} everywhere in Bangladesh, the same inside and outside Dhaka"
+                : "Charges: {$inside} inside Dhaka, {$outside} outside Dhaka")
                 .($free ? ', free delivery on orders of '.money($free).' or more' : '').'.',
             "Typical delivery time after confirmation: {$daysIn[0]}–{$daysIn[1]} days inside Dhaka, {$daysOut[0]}–{$daysOut[1]} days outside Dhaka (no Friday deliveries).",
             'After an order is placed the team confirms it by phone or SMS before dispatch.',

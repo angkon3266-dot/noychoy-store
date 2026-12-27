@@ -380,7 +380,7 @@ export default function CheckoutForm({ host, popup = false, loading = false, lea
                 a phone the fields use the full width of the page; the card
                 around them only appears where there is room for one. */}
             <form onSubmit={submit} className={`space-y-4 ${popup ? '' : 'sm:rounded-[1.25rem] sm:border sm:border-line sm:bg-white sm:p-8'}`}>
-                <Step n="1">Your details</Step>
+                <Step>Your details</Step>
                 {/* data-rec-show: the owner sees what is typed in these three
                     in a session replay (sessionRecorder.js); every other
                     field is recorded as asterisks. */}
@@ -419,7 +419,7 @@ export default function CheckoutForm({ host, popup = false, loading = false, lea
                     one flat charge is simply added. */}
                 {!freeShip && view.zonePicker !== false && (
                     <div data-field="is_inside_dhaka">
-                        <Step n="2">Delivery</Step>
+                        <Step>Delivery</Step>
                         <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Delivery zone">
                             {[['1', 'Inside Dhaka', view.shipInside], ['0', 'Outside Dhaka', view.shipOutside]].map(([value, label, rate]) => {
                                 const on = form.data.is_inside_dhaka === value;
@@ -508,7 +508,7 @@ export default function CheckoutForm({ host, popup = false, loading = false, lea
                 )}
                 {loyalty && <Points loyalty={loyalty} onChanged={refreshTotals} />}
 
-                <Step n={!freeShip && view.zonePicker !== false ? '3' : '2'}>Your order</Step>
+                <Step>Your order</Step>
                 <OrderSummary loading={loading}
                     items={items} view={view} walletUse={walletUse} ship={ship} deliverySaved={deliverySaved}
                     payable={payable} saved={saving ? saved : 0} original={original}
@@ -529,13 +529,10 @@ export default function CheckoutForm({ host, popup = false, loading = false, lea
     );
 }
 
-function Step({ n, children }) {
-    return (
-        <h3 className="flex items-center gap-2 pt-1 pb-1 font-head text-[15px] font-bold tracking-[-0.01em] text-navy">
-            <span aria-hidden="true" className="grid h-[22px] w-[22px] place-items-center rounded-full bg-navy text-[11px] font-semibold text-white">{n}</span>
-            {children}
-        </h3>
-    );
+// No 1, 2, 3 discs in front (owner, 27 Dec 2026): the form is short enough to
+// read as one thing.
+function Step({ children }) {
+    return <h3 className="pt-1 pb-1 font-head text-[15px] font-bold tracking-[-0.01em] text-navy">{children}</h3>;
 }
 
 // The one order summary (owner, 2026-12-25), right above Place order: every

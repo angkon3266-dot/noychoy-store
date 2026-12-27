@@ -306,7 +306,6 @@ function BuyBoxBlock({ block }) {
                                 {block.cta_label}
                             </button>
                         )}
-                        <p className="text-xs text-ink-700/70 mt-2">Cash on delivery · pay when it arrives</p>
                     </div>
                 ))}
             </div>

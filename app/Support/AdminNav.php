@@ -58,6 +58,7 @@ class AdminNav
             ]],
             ['key' => 'store', 'label' => 'Online store', 'icon' => 'M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72l1.189-1.19A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72M6.75 18h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .414.336.75.75.75z', 'items' => [
                 ['appearance', 'Appearance', 'M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42'],
+                ['appearance.text-size', 'Text size', 'M3.75 18.75l4.5-12 4.5 12M5.25 14.75h6M14.25 18.75l3-8 3 8M15.2 16.25h4.1'],
                 ['appearance.side-pop', 'Side pop-up', 'M3 4.5h18v15H3v-15zM8.25 4.5v15M12 9h5.25M12 12.75h5.25'],
                 ['menu', 'Menu', 'M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z'],
                 ['pages', 'Pages', 'M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z'],
@@ -195,6 +196,8 @@ class AdminNav
         ['appearance', 'Marketing & tracking', 'Appearance', 'pixel google analytics gtag tracking code', 'find=Marketing & tracking', 'branding'],
         ['menu', 'Floating buttons', 'Menu', 'floating sticky bag cart loved heart menu button hamburger', 'find=Floating buttons', null],
         ['appearance.side-pop', 'New arrivals pop-up', 'Side pop-up', 'popup pop up side panel drawer deal message picture', null, null],
+        ['appearance.text-size', 'Font size', 'Text size', 'font size text bigger smaller larger mobile phone auto adjust fit buy now add to cart button title heading price', null, null],
+        ['appearance.text-size', 'Font for each page', 'Text size', 'font family typeface per page product shop homepage checkout', null, null],
         ['appearance', 'Footer', 'Appearance', 'footer social links about copyright', 'find=Footer', 'branding'],
         ['appearance', 'Product page points', 'Appearance', 'product page bullet points pdp', 'find=Product page points', 'branding'],
         ['appearance', 'Product page care instructions', 'Appearance', 'care instructions product page', 'find=Product page care instructions', 'branding'],

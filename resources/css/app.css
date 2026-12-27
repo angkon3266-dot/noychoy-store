@@ -607,6 +607,8 @@ html.nc-app { scroll-behavior: auto; }
    .input and the text-* utilities; fields already set larger are left alone. */
 @media (pointer: coarse), (max-width: 767px) {
     [data-shop] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="submit"], [type="button"]), textarea, select):not([class*="text-2xl"], [class*="text-lg"]) {
-        font-size: 16px;
+        /* max(), so Online store → Text size can make fields bigger but never
+           smaller than the 16px that keeps an iPhone from zooming. */
+        font-size: max(16px, calc(16px * var(--nc-fs, 1)));
     }
 }

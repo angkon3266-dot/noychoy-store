@@ -106,6 +106,9 @@ class HandleInertiaRequests extends Middleware
             // Appearance → "Menu and product page font": the modern pair, or
             // the shop's own two fonts everywhere.
             'modernFont' => theme('storefront_font', 'modern') === 'modern',
+            // Online store → Text size: which page groups are set in the modern
+            // pair. Layout.jsx turns the page's component into its group.
+            'pageFonts' => \App\Support\Storefront\TextSizes::modernFonts(),
             'announcement' => theme('announcement_enabled') && $announceMsgs ? [
                 'messages' => $announceMsgs,
                 'speed' => max(10, count($announceMsgs) * (int) (theme('announcement_speed') ?? 6)),
