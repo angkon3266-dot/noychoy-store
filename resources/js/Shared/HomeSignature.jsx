@@ -208,7 +208,7 @@ export function SgCategories({ section, num }) {
                                     <img
                                         src={cat.image}
                                         {...(cat.srcset ? { srcSet: cat.srcset, sizes: '(min-width: 1024px) 22vw, 46vw' } : {})}
-                                        alt={cat.name || ''} loading="lazy" decoding="async"
+                                        alt="" loading="lazy" decoding="async"
                                         className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
                                     />
                                 )}

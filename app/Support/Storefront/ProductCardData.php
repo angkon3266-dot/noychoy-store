@@ -12,6 +12,13 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
  */
 class ProductCardData
 {
+    /**
+     * How wide a card's photo is drawn in the shop grid. Shared/ProductCard.jsx
+     * writes the same words on its <img>; the listing's preload repeats them,
+     * and the two must stay word for word alike.
+     */
+    public const SIZES = '(min-width: 1024px) 24vw, (min-width: 768px) 30vw, 50vw';
+
     public static function make(Product $p): array
     {
         // The listed price: less the live offer every shopper gets, with the

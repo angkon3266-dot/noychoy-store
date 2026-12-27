@@ -79,6 +79,10 @@ class CatalogController extends Controller
         $guides = $category ? \App\Models\Guide::linksFor($category) : [];
         $groups = $ownFilters['groups'] ?? $this->filters->groups($request, clone $base, $filterKey);
 
+        // The card the preload below names: the first one, on the first page,
+        // and only when it has the sizes its <img> will ask for.
+        $lead = $products->currentPage() === 1 && filled($cards[0]['srcset'] ?? null) ? $cards[0] : null;
+
         return \Inertia\Inertia::render('Catalog', [
             'pageTitle' => $title,
             'seoTitle' => $resolvedSeoTitle,
@@ -123,6 +127,14 @@ class CatalogController extends Controller
             'seoHeading' => $title,
             'seoIntro' => $description,
             'seoItems' => $cards,
+            // The first card's photo is the largest thing a phone paints here,
+            // and the browser only learned of it once React had drawn the
+            // grid (Lighthouse, 27 Dec 2026: "request is not discoverable in
+            // the initial document"). Named exactly as ProductCard.jsx asks
+            // for it, or the browser would fetch one size and show another.
+            'preloadImage' => $lead['thumb'] ?? null,
+            'preloadSrcset' => $lead['srcset'] ?? null,
+            'preloadSizes' => \App\Support\Storefront\ProductCardData::SIZES,
             'seoListName' => $title,
             'seoBreadcrumbs' => array_values(array_filter([
                 ['name' => 'Home', 'url' => route('home')],

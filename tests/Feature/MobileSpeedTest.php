@@ -67,6 +67,47 @@ class MobileSpeedTest extends TestCase
             ->where('products.data.0.hover_srcset', null));
     }
 
+    // ── The listing's first card ─────────────────────────────────────────────
+
+    /**
+     * 27 Dec 2026: on /shop the largest paint is the first card's photo, and
+     * the browser only heard of it once React had drawn the grid. The preload
+     * has to name the very sizes the card's <img> asks for.
+     */
+    public function test_a_listing_preloads_its_first_cards_photo_as_the_card_asks_for_it(): void
+    {
+        Storage::fake('public');
+        $product = $this->product();
+        ProductImage::create(['product_id' => $product->id, 'path' => $this->image('products/lead.webp'), 'is_primary' => true, 'position' => 0]);
+        app(ImageOptimizer::class)->variant('products/lead.webp', 450);
+        app(ImageOptimizer::class)->variant('products/lead.webp', 900);
+
+        $html = $this->get('/shop')->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression(
+            '/<link rel="preload" as="image" href="[^"]*products\/lead\.webp"[^>]*imagesrcset="[^"]*lead@450\.webp 450w[^"]*lead@900\.webp 900w[^"]*"/s',
+            $html,
+        );
+        $this->assertStringContainsString('imagesizes="'.\App\Support\Storefront\ProductCardData::SIZES.'"', $html);
+
+        // The words on the card itself: change one and the other has to follow.
+        $this->assertStringContainsString(
+            "sizes: '".\App\Support\Storefront\ProductCardData::SIZES."'",
+            file_get_contents(resource_path('js/Shared/ProductCard.jsx')),
+        );
+    }
+
+    public function test_a_later_page_of_a_listing_preloads_nothing(): void
+    {
+        // Its own file name: image_variant() remembers a lookup for the whole test run.
+        Storage::fake('public');
+        $product = $this->product();
+        ProductImage::create(['product_id' => $product->id, 'path' => $this->image('products/later.webp'), 'is_primary' => true, 'position' => 0]);
+        app(ImageOptimizer::class)->variant('products/later.webp', 450);
+
+        $this->assertStringNotContainsString('<link rel="preload" as="image"', $this->get('/shop?page=2')->assertOk()->getContent());
+    }
+
     // ── Hero clip poster ─────────────────────────────────────────────────────
 
     public function test_a_still_beside_the_hero_clip_is_its_poster_and_the_preloaded_image(): void

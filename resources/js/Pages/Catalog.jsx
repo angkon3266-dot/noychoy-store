@@ -229,6 +229,8 @@ export default function Catalog({ title, description = null, guides = [], produc
 
                 {/* Products */}
                 <div className="min-w-0">
+                    {/* Each card's name is an h3: this is the heading they sit under. */}
+                    <h2 className="sr-only">{title}: the pieces</h2>
                     {products.data.length === 0 ? (
                         /* A search that found nothing used to end the visit:
                            one generic line and a button back to the top. Now it

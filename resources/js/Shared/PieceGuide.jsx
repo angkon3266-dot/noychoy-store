@@ -109,10 +109,14 @@ export default function PieceCard({ card, guide, lang = 'en', setLang }) {
             )}
             <dl className="grid grid-cols-2 gap-2.5">
                 {shown.map((row) => (
-                    <div key={row.key} className={`flex min-w-0 items-center gap-2.5 rounded-[14px] border border-line/70 bg-white p-2.5 ${row.key === 'certificate' ? 'col-span-2' : ''}`}>
-                        <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-peach text-ember"><Icon name={tileIcon(row.label)} className="h-[18px] w-[18px]" strokeWidth={1.7} /></span>
-                        <div className="min-w-0">
-                            <dt className="text-[11.5px] leading-tight text-soft">{row.label}</dt>
+                    /* A <dl> may hold only groups of <dt> and <dd>: the icon
+                       sits inside the <dt>, pinned to the tile's left, so the
+                       tile looks as it did and reads as a list. */
+                    <div key={row.key} className={`relative flex min-h-[56px] min-w-0 flex-col justify-center rounded-[14px] border border-line/70 bg-white py-2.5 pl-[54px] pr-2.5 ${row.key === 'certificate' ? 'col-span-2' : ''}`}>
+                            <dt className="text-[11.5px] leading-tight text-soft">
+                                <span aria-hidden="true" className="absolute left-2.5 top-1/2 grid h-[34px] w-[34px] -translate-y-1/2 place-items-center rounded-[10px] bg-peach text-ember"><Icon name={tileIcon(row.label)} className="h-[18px] w-[18px]" strokeWidth={1.7} /></span>
+                                {row.label}
+                            </dt>
                             <dd className="mt-0.5 text-[13px] font-semibold leading-snug text-navy [overflow-wrap:anywhere]">
                                 {explains(row) ? (
                                     <button
@@ -126,7 +130,6 @@ export default function PieceCard({ card, guide, lang = 'en', setLang }) {
                                     </button>
                                 ) : row.value}
                             </dd>
-                        </div>
                     </div>
                 ))}
             </dl>

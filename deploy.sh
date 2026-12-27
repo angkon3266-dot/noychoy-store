@@ -37,6 +37,14 @@ if ! php artisan optimize; then
     php artisan optimize:clear
 fi
 
+# Small copies of any photo that has none yet (what srcset serves to a phone).
+# Only missing ones are made, so most deploys this reads the list and does
+# nothing. It is the nightly images:variants job run once more, so a fix to
+# picture sizes shows the same hour and not the next morning. Never fails a
+# deploy: the site is already up by this line.
+echo "→ Filling in missing picture sizes…"
+php artisan images:variants || echo "⚠ images:variants did not finish — tonight's scheduled run will retry."
+
 echo "✓ Deploy complete."
 echo
 echo "IMPORTANT — the CLI steps above do NOT clear the LiteSpeed page cache or the"

@@ -77,6 +77,16 @@
     ExpiresByType image/png "access plus 1 month"
     ExpiresByType image/jpeg "access plus 1 month"
     ExpiresByType image/svg+xml "access plus 1 month"
+
+    # The server sends scripts as text/javascript, which the application/
+    # javascript line above never matched: every script went out with the
+    # host's own seven days while the stylesheet beside it had a year
+    # (measured 27 Dec 2026). Only the build's hashed files get the year —
+    # sw.js keeps its short life, since its address never changes.
+    <FilesMatch "-[A-Za-z0-9_-]{8,}\.js$">
+        ExpiresByType text/javascript "access plus 1 year"
+        ExpiresByType application/javascript "access plus 1 year"
+    </FilesMatch>
 </IfModule>
 
 # Compress text responses (LiteSpeed/Apache).

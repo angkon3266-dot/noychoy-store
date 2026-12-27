@@ -69,9 +69,23 @@ function Chrome({ children, focused }) {
     useEffect(() => {
         if (!phone || (!mascot.girl && !mascot.runner)) return undefined;
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
-        const start = () => loadMascot().then(() => setLively(true), () => {});
-        const idle = window.requestIdleCallback ? window.requestIdleCallback(start, { timeout: 2500 }) : setTimeout(start, 1500);
-        return () => (window.requestIdleCallback ? window.cancelIdleCallback(idle) : clearTimeout(idle));
+        // After the page itself has loaded, and then in a quiet moment: her
+        // script and her first drawing used to start while the photos and the
+        // tracking scripts were still arriving, on the phone's one busy thread.
+        let idle = 0;
+        let off = false;
+        const start = () => { if (!off) loadMascot().then(() => { if (!off) setLively(true); }, () => {}); };
+        const wait = () => {
+            if (off) return;
+            idle = window.requestIdleCallback ? window.requestIdleCallback(start, { timeout: 3000 }) : setTimeout(start, 1500);
+        };
+        if (document.readyState === 'complete') wait();
+        else window.addEventListener('load', wait, { once: true });
+        return () => {
+            off = true;
+            window.removeEventListener('load', wait);
+            if (idle) (window.requestIdleCallback ? window.cancelIdleCallback(idle) : clearTimeout(idle));
+        };
     }, [phone, mascot.girl, mascot.runner]);
     // The bag says it itself, and the note would lie on its checkout button.
     const toast = drawer ? null : said;
