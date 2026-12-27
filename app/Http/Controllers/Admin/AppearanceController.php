@@ -106,6 +106,7 @@ class AppearanceController extends Controller
             'announcement_style' => ['nullable', 'in:gradient,colour'],
             'announcement_button' => ['nullable', 'string', 'max:24'],
             'storefront_font' => ['nullable', 'in:modern,classic'],
+            'trust_on_product' => ['nullable', 'boolean'],
             'trust_quality' => ['nullable', 'string', 'max:60'],
             'trust_returns' => ['nullable', 'string', 'max:60'],
             'trust_cod' => ['nullable', 'string', 'max:60'],
@@ -345,7 +346,7 @@ class AppearanceController extends Controller
         Setting::put('home_content', $home);
 
         // Booleans (checkboxes)
-        foreach (['whatsapp_catalog', 'announcement_enabled', 'pinned_enabled', 'pinned_dismissible', 'free_shipping_bar', 'show_recently_viewed', 'show_reviews', 'show_frequently_bought', 'urgency_low_stock', 'show_delivery_estimate', 'sticky_buy_bar', 'exit_intent', 'show_call_button', 'show_whatsapp_button', 'show_messenger_button', 'show_share_button', 'show_purchase_pop', 'cbar_enabled', 'footer_show_trust', 'card_uppercase', 'card_show_logo', 'gift_enabled'] as $bool) {
+        foreach (['whatsapp_catalog', 'announcement_enabled', 'pinned_enabled', 'pinned_dismissible', 'free_shipping_bar', 'show_recently_viewed', 'show_reviews', 'show_frequently_bought', 'urgency_low_stock', 'show_delivery_estimate', 'sticky_buy_bar', 'exit_intent', 'show_call_button', 'show_whatsapp_button', 'show_messenger_button', 'show_share_button', 'show_purchase_pop', 'cbar_enabled', 'footer_show_trust', 'trust_on_product', 'card_uppercase', 'card_show_logo', 'gift_enabled'] as $bool) {
             $current[$bool] = $request->boolean($bool);
         }
 

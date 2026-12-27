@@ -1,21 +1,28 @@
 import { usePage } from '@inertiajs/react';
 import Icon, { WhatsApp } from '../Icons';
 import { useCart } from '../CartContext';
+import { HeartGlyph, useLoved } from '../Loved';
 import SmartLink from '../SmartLink';
+import { CartRing, Count, MenuGlyph, bagLabel } from './FloatingNav';
 import { useMobileNav } from './MobileDrawer';
 
-// Mobile bottom navigation: Home · Menu · Cart · WhatsApp (owner, 27 Dec 2026;
-// Discover and Sign in stood there before and are in the menu now). A shop
-// with its WhatsApp button switched off keeps the account in the fourth place.
+// Mobile bottom navigation: Home · Menu · (Cart) · Loved · WhatsApp (owner,
+// 27 Dec 2026: "move the loved icon at the bottom menu. Make cart at the
+// middle with a round outline"). The cart glows, a light running round it,
+// while there is something in it. A shop with its WhatsApp button switched off
+// keeps the account in the last place.
 export default function BottomNav() {
-    const { props } = usePage();
+    const { props, component } = usePage();
     const chrome = props.chrome || {};
     const urls = chrome.urls || {};
     const whatsapp = chrome.floats?.whatsapp;
-    const { count, openDrawer } = useCart();
+    // On a product the message already names it.
+    const chat = (component === 'Product' && props.ui?.whatsapp?.url) || (whatsapp && `https://wa.me/${whatsapp.replace(/\D/g, '')}`);
+    const { count, openDrawer, landed } = useCart();
+    const loved = useLoved();
     const nav = useMobileNav();
 
-    const item = 'flex flex-col items-center gap-1 pt-2 pb-1.5 text-[10.5px] font-medium tracking-[0.02em] text-navy';
+    const item = 'flex flex-col items-center justify-end gap-1 pb-1.5 text-[10.5px] font-medium tracking-[0.02em] text-navy';
 
     return (
         <>
@@ -25,26 +32,32 @@ export default function BottomNav() {
                 className="nc-vt-bottom md:hidden fixed bottom-0 inset-x-0 z-40 glass border-t border-line/70"
                 style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
             >
-                <div className="grid grid-cols-4">
+                <div className="grid h-14 grid-cols-5">
                     <SmartLink href={urls.home || '/'} className={item}>
                         <Icon name="home" className="w-[22px] h-[22px]" strokeWidth={1.5} />
                         Home
                     </SmartLink>
                     <button type="button" onClick={nav.toggle} aria-expanded={nav.open} className={item}>
-                        <Icon name="menu" className="w-[22px] h-[22px]" strokeWidth={1.5} />
+                        <MenuGlyph className="h-[22px] w-[22px]" strokeWidth={1.6} />
                         Menu
                     </button>
-                    <button type="button" onClick={openDrawer} className={`relative ${item}`}>
-                        <span className="relative">
-                            <Icon name="bag" className="w-[22px] h-[22px]" strokeWidth={1.5} />
-                            {count > 0 && (
-                                <span className="absolute -top-1.5 -right-2 min-w-[18px] h-[18px] px-1 rounded-full bg-orange text-navy text-[10px] font-semibold tabular-nums grid place-items-center ring-2 ring-white">{count}</span>
-                            )}
+                    <button type="button" onClick={openDrawer} aria-haspopup="dialog" aria-label={bagLabel(count)} className={item}>
+                        <span data-cart-icon className={`nc-orb ${count > 0 ? 'nc-orb-on' : ''}`}>
+                            <CartRing landed={landed} />
+                            <span key={landed} className={landed ? 'nc-orb-bump' : ''}><Icon name="bag" className="h-[23px] w-[23px]" strokeWidth={1.6} /></span>
+                            <Count count={count} className="-right-1.5 -top-0.5 z-[2] bg-navy text-white ring-white" />
                         </span>
                         Cart
                     </button>
-                    {whatsapp ? (
-                        <a href={`https://wa.me/${whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener" className={item}>
+                    <button type="button" onClick={() => loved.setOpen(true)} aria-haspopup="dialog" aria-label={`Loved items, ${loved.count}`} className={item}>
+                        <span className="relative">
+                            <HeartGlyph on={loved.count > 0} className="h-[22px] w-[22px]" />
+                            <Count count={loved.count} className="-right-2.5 -top-1.5 bg-orange text-navy ring-white" />
+                        </span>
+                        Loved
+                    </button>
+                    {chat && whatsapp ? (
+                        <a href={chat} target="_blank" rel="noopener" className={item}>
                             <WhatsApp className="w-[22px] h-[22px] text-[#1da851]" />
                             WhatsApp
                         </a>

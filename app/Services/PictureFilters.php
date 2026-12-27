@@ -25,8 +25,9 @@ use Illuminate\Support\Facades\Cache;
  *   - Any other page, a search included: no row.
  *
  * Each tile is a link, with how many pieces its page holds. One that leads to
- * no pieces, or somewhere else (Contact), is left out. The photo is the
- * best-loved piece of that group, and never the same piece twice in one row.
+ * no pieces, or somewhere else (Contact), is left out. The photo is the one
+ * the owner gave the category or collection; without one, the best-loved piece
+ * of that group, and never the same piece twice in one row.
  */
 class PictureFilters
 {
@@ -82,7 +83,8 @@ class PictureFilters
         }
 
         $tiles = array_slice($tiles, 0, self::MAX, true);
-        $photos = $this->photos(array_map(fn ($t) => $t['members'], $tiles));
+        $own = $this->own(array_column($tiles, 'url'));
+        $photos = $own + $this->photos(array_map(fn ($t) => $t['members'], array_diff_key($tiles, $own)));
 
         return [
             'all' => ['count' => $total, 'url' => $url, 'active' => true],
@@ -162,6 +164,35 @@ class PictureFilters
 
         return $category ? Cache::remember('storefront.pictures.category.'.StorefrontFilters::version().'.'.$category->id, 600,
             fn () => $category->shopQuery()->pluck('products.id', 'products.id')->map(fn () => true)->all()) : [];
+    }
+
+    /**
+     * The pictures set in Admin → Categories and Admin → Collections, for the
+     * links that lead to one of them and nothing narrower.
+     *
+     * @param  array<int, string>  $urls
+     * @return array<string, string> address => picture
+     */
+    protected function own(array $urls): array
+    {
+        $slugs = ['category' => [], 'collection' => []];
+        foreach ($urls as $url) {
+            [$path, $picked] = $this->parts($url);
+            if (! $picked && preg_match('~^(category|collection)/([^/]+)$~', $path, $m)) {
+                $slugs[$m[1]][] = $m[2];
+            }
+        }
+
+        $own = [];
+        foreach (['category' => Category::class, 'collection' => Collection::class] as $kind => $model) {
+            foreach ($slugs[$kind] ? $model::whereIn('slug', $slugs[$kind])->whereNotNull('image')->pluck('image', 'slug') : [] as $slug => $image) {
+                if ($url = theme_asset($image)) {
+                    $own[$kind.'/'.$slug] = image_variant($url, 450) ?: $url;
+                }
+            }
+        }
+
+        return $own;
     }
 
     /**

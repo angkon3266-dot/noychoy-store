@@ -201,7 +201,12 @@ class CartController extends Controller
         }
 
         if ($request->wantsJson()) {
-            return response()->json($this->miniPayload(['added' => $product->name]));
+            $photo = $product->thumbnail;
+
+            return response()->json($this->miniPayload([
+                'added' => $product->name,
+                'added_image' => $photo ? (image_variant($photo, 450) ?: $photo) : null,
+            ]));
         }
 
         return back()->with('success', $product->name.' added to cart.');

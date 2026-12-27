@@ -212,6 +212,8 @@ class ProductPageData
             'vcEventId' => $vcEventId,
             'ui' => [
                 'stickyBar' => (bool) theme('sticky_buy_bar'),
+                // The three promises under the buy buttons.
+                'trust' => (bool) theme('trust_on_product', false),
                 // Which tab a piece with reviews opens on.
                 'reviewsFirst' => theme('product_first_tab', 'description') === 'reviews',
                 'whatsapp' => theme('show_pdp_whatsapp') && theme('whatsapp_number') ? [

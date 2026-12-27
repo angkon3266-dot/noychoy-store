@@ -9,14 +9,13 @@ import PinnedMessage from './PinnedMessage';
 import Wordmark from './Wordmark';
 import { useCart } from '../CartContext';
 import { useMobileNav } from './MobileDrawer';
-import { Count, MenuGlyph, bagLabel } from './FloatingNav';
+import { CartRing, Count, MenuGlyph, bagLabel } from './FloatingNav';
 import { HeartGlyph, useLoved } from '../Loved';
 import { t } from '../i18n';
 
 // The storefront header (redesigned 2026-10-24; restyled 27 Dec 2026 after the
-// owner's reference: the loved-items number, a bag with its count, a round menu button that turns into a cross,
-// and on phones a search field that is simply there. It folds away as she
-// scrolls down and is back the moment she scrolls up).
+// owner's reference). On phones: menu, name, search; the cart and loved items
+// are in the bottom bar (BottomNav).
 //
 // Glass bar that tightens once the page scrolls; the desktop menu opens full-
 // width panels instead of small dropdowns; search is a full-width overlay with
@@ -27,25 +26,16 @@ export default function Header() {
     const { props, url } = usePage();
     const chrome = props.chrome || {};
     const { logo = {}, menuIcon = {}, menu = {}, urls = {}, storeName } = chrome;
-    const { count, openDrawer } = useCart();
+    const { count, openDrawer, landed } = useCart();
     const nav = useMobileNav();
     const [searchOpen, setSearchOpen] = useState(false);
     const [imgOk, setImgOk] = useState(true);
     const [scrolled, setScrolled] = useState(false);
-    const [tucked, setTucked] = useState(false);
     const loved = useLoved();
     const [openMenu, setOpenMenu] = useState(null);
 
     useEffect(() => {
-        let last = window.scrollY;
-        const onScroll = () => {
-            const y = window.scrollY;
-            setScrolled(y > 12);
-            // A few pixels either way is a thumb settling, not a direction.
-            if (y < 80) setTucked(false);
-            else if (Math.abs(y - last) > 8) setTucked(y > last);
-            if (Math.abs(y - last) > 8) last = y;
-        };
+        const onScroll = () => setScrolled(window.scrollY > 12);
         onScroll();
         window.addEventListener('scroll', onScroll, { passive: true });
         return () => window.removeEventListener('scroll', onScroll);
@@ -68,28 +58,45 @@ export default function Header() {
     const visuals = useMenuVisuals(chrome.menuVisualsUrl, openMenu !== null);
 
     return (
-        <>
         <header className="nc-vt-header sticky top-0 z-40" onMouseLeave={() => menu.trigger === 'hover' && setOpenMenu(null)}>
             {/* Inside the sticky header, so it floats with it (owner, 2026-09-19). */}
             <PinnedMessage config={chrome.pinned} />
             {/* The Figma header (2026-12-14): a cream bar with a hairline
                 divider inside the page margins, navy type. */}
-            <div className={`relative z-[1] border-b bg-cream/95 backdrop-blur-lg transition-[box-shadow,border-color] duration-300 ${menu.showSearch && !tucked ? 'border-line/70 max-lg:border-transparent' : 'border-line/70'} ${scrolled || active || searchOpen ? 'shadow-[0_12px_30px_-24px_rgb(23_40_61/0.35)]' : ''}`}>
+            <div className={`relative z-[1] border-b bg-cream/95 backdrop-blur-lg transition-[box-shadow,border-color] duration-300 border-line/70 ${scrolled || active || searchOpen ? 'shadow-[0_12px_30px_-24px_rgb(23_40_61/0.35)]' : ''}`}>
                 <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 min-[1440px]:px-[72px]">
                     <div className="relative flex h-16 items-center gap-2 lg:h-[72px] lg:gap-4">
+                        {/* Phones and tablets: the menu on the left, the name in the
+                            middle, search on the right (owner, 27 Dec 2026). The
+                            admin's own menu icon when one is set. */}
+                        <button type="button" onClick={nav.toggle} className="lg:hidden -ml-2.5 grid h-11 w-11 shrink-0 place-items-center text-navy" aria-label={nav.open ? 'Close menu' : 'Menu'} aria-expanded={nav.open}>
+                            {menuIcon.url && imgOk ? (
+                                <img
+                                    src={menuIcon.url}
+                                    alt=""
+                                    width={menuIcon.height}
+                                    height={menuIcon.height}
+                                    decoding="async"
+                                    className="menu-ico max-h-7 max-w-7 object-contain transition-transform duration-300"
+                                    style={{ transform: `rotate(${nav.open ? menuIcon.rotation : 0}deg)` }}
+                                    onError={() => setImgOk(false)}
+                                />
+                            ) : <MenuGlyph />}
+                        </button>
+
                         {/* Logo: the uploaded mark beside the name. It leads the
-                            bar at every width; on phones the admin's centre
-                            picture, when there is one, stands in for it. */}
+                            bar on a computer and stands in its middle on a phone,
+                            or the admin's centre picture does, when there is one. */}
                         <SmartLink href={urls.home || '/'} className="shrink-0 hidden lg:flex items-center gap-2" aria-label={`${storeName} — home`}>
                             {logo.desktop && <img src={logo.desktop} alt="" height={30} decoding="async" fetchPriority="high" className="h-[30px] w-auto" />}
                             <Wordmark name={storeName} className="text-[28px] leading-[38px] text-navy" />
                         </SmartLink>
                         {logo.center ? (
-                            <SmartLink href={logo.centerLink} className="lg:hidden flex min-h-11 min-w-0 items-center" aria-label={`${storeName} — home`}>
-                                <img src={logo.center} alt="" height={logo.centerH} decoding="async" className="logo-center w-auto max-w-full object-contain object-left" />
+                            <SmartLink href={logo.centerLink} className="lg:hidden absolute left-1/2 flex min-h-11 max-w-[56%] -translate-x-1/2 items-center" aria-label={`${storeName} — home`}>
+                                <img src={logo.center} alt="" height={logo.centerH} decoding="async" className="logo-center w-auto max-w-full object-contain" />
                             </SmartLink>
                         ) : (
-                            <SmartLink href={urls.home || '/'} className="lg:hidden flex min-h-11 min-w-0 items-center gap-1.5" aria-label={`${storeName} — home`}>
+                            <SmartLink href={urls.home || '/'} className="lg:hidden absolute left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-1.5" aria-label={`${storeName} — home`}>
                                 {logo.mobile && <img src={logo.mobile} alt="" height={24} decoding="async" fetchPriority="high" className="h-6 w-auto shrink-0 max-[349px]:hidden" />}
                                 <Wordmark name={storeName} className="text-[19px] leading-[30px] text-navy min-[350px]:text-[21px] min-[380px]:text-[23px]" />
                             </SmartLink>
@@ -121,56 +128,36 @@ export default function Header() {
                             )}
                             <SmartLink href={urls.track} className="hidden min-[1440px]:inline mr-1 px-1 text-[13px] font-medium text-soft transition-colors hover:text-navy whitespace-nowrap">Track order</SmartLink>
                             {menu.showSearch && (
-                                <button type="button" onClick={() => { setSearchOpen(!searchOpen); setOpenMenu(null); }} className={`${iconBtn} hidden lg:inline-flex 2xl:w-44 2xl:justify-start 2xl:gap-2 2xl:bg-sand/70 2xl:px-4`} aria-label="Search" aria-expanded={searchOpen}>
-                                    <Icon name={searchOpen ? 'close' : 'search'} className="w-5 h-5 2xl:w-4 2xl:h-4" strokeWidth={1.7} />
+                                <button type="button" onClick={() => { setSearchOpen(!searchOpen); setOpenMenu(null); }} className={`${iconBtn} inline-flex max-lg:order-last max-lg:-mr-2.5 max-lg:h-11 max-lg:w-11 2xl:w-44 2xl:justify-start 2xl:gap-2 2xl:bg-sand/70 2xl:px-4`} aria-label="Search" aria-expanded={searchOpen}>
+                                    <Icon name={searchOpen ? 'close' : 'search'} className="w-5 h-5 max-lg:h-[22px] max-lg:w-[22px] 2xl:w-4 2xl:h-4" strokeWidth={1.7} />
                                     <span className="hidden 2xl:inline text-[13px] text-soft">Search jewelry</span>
                                 </button>
                             )}
                             {props.customer ? (
                                 <>
-                                    <span className="max-[389px]:hidden"><NotificationsBell /></span>
-                                    <a href={urls.account} className={`${iconBtn} hidden sm:grid`} title="My account" aria-label="My account">
+                                    <span className="max-md:hidden"><NotificationsBell /></span>
+                                    <a href={urls.account} className={`${iconBtn} hidden md:grid`} title="My account" aria-label="My account">
                                         <Icon name="user" className="w-[21px] h-[21px]" strokeWidth={1.5} />
                                     </a>
                                 </>
                             ) : (
                                 /* The bare icon said nothing about what joining is worth;
                                    the label puts the member price on every page. */
-                                <a href={props.chrome?.membership?.pct ? urls.register : urls.login} className={`${iconBtn} hidden sm:inline-flex sm:w-auto sm:px-2.5 gap-1.5`} title={props.chrome?.membership?.pct ? `Join free — members save ${props.chrome.membership.pct}%` : 'Login'} aria-label="Sign in or join">
+                                <a href={props.chrome?.membership?.pct ? urls.register : urls.login} className={`${iconBtn} hidden md:inline-flex sm:w-auto sm:px-2.5 gap-1.5`} title={props.chrome?.membership?.pct ? `Join free — members save ${props.chrome.membership.pct}%` : 'Login'} aria-label="Sign in or join">
                                     <Icon name="user" className="w-[21px] h-[21px]" strokeWidth={1.5} />
                                     {props.chrome?.membership?.pct && (
                                         <span className="hidden min-[1440px]:inline text-[13px] text-soft whitespace-nowrap" lang={chrome.lang}>{t(chrome.lang, 'header.join', { pct: props.chrome.membership.pct })}</span>
                                     )}
                                 </a>
                             )}
-                            <button type="button" onClick={() => loved.setOpen(true)} aria-haspopup="dialog" className="inline-flex h-11 items-center gap-1 rounded-full px-1.5 text-[13px] font-medium text-navy transition-colors hover:text-ember sm:px-2.5" aria-label={`Loved items, ${loved.count}`}>
+                            <button type="button" onClick={() => loved.setOpen(true)} aria-haspopup="dialog" className="hidden h-11 items-center gap-1 rounded-full px-1.5 text-[13px] font-medium text-navy transition-colors hover:text-ember sm:px-2.5 md:inline-flex" aria-label={`Loved items, ${loved.count}`}>
                                 <HeartGlyph on={loved.count > 0} className="h-[21px] w-[21px]" />
                                 <span className="tabular-nums" aria-hidden="true">({loved.count})</span>
                             </button>
-                            <button type="button" onClick={openDrawer} aria-haspopup="dialog" title="Cart" className={`${iconBtn} grid`} aria-label={bagLabel(count)}>
+                            <button type="button" onClick={openDrawer} aria-haspopup="dialog" title="Cart" data-cart-icon className={`${iconBtn} hidden md:grid`} aria-label={bagLabel(count)}>
+                                <CartRing landed={landed} />
                                 <Icon name="bag" className="w-[22px] h-[22px]" strokeWidth={1.6} />
                                 <Count count={count} className="right-0 top-0 bg-orange text-navy ring-cream" />
-                            </button>
-                            {/* The menu button; the admin's own icon when one is set. */}
-                            <button
-                                type="button"
-                                onClick={nav.toggle}
-                                className={`lg:hidden grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors duration-200 ${nav.open ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy'}`}
-                                aria-label={nav.open ? 'Close menu' : 'Menu'}
-                                aria-expanded={nav.open}
-                            >
-                                {menuIcon.url && imgOk ? (
-                                    <img
-                                        src={menuIcon.url}
-                                        alt=""
-                                        width={menuIcon.height}
-                                        height={menuIcon.height}
-                                        decoding="async"
-                                        className={`menu-ico max-h-7 max-w-7 object-contain transition-transform duration-300 ${nav.open ? 'invert' : ''}`}
-                                        style={{ transform: `rotate(${nav.open ? menuIcon.rotation : 0}deg)` }}
-                                        onError={() => setImgOk(false)}
-                                    />
-                                ) : <MenuGlyph open={nav.open} />}
                             </button>
                         </div>
                     </div>
@@ -198,35 +185,13 @@ export default function Header() {
                     </div>
                 )}
             </div>
-            {/* Phones: the search field itself, not an icon for it. It hangs
-                under the bar and slides behind it on the way down the page. */}
-            {menu.showSearch && (
-                <div
-                    data-search-bar
-                    inert={tucked}
-                    className={`absolute inset-x-0 top-full border-b border-line/70 bg-cream/95 px-4 pb-3 backdrop-blur-lg transition duration-300 ease-[var(--ease-lux)] sm:px-8 lg:hidden ${tucked ? '-translate-y-full opacity-0' : ''}`}
-                >
-                    <button type="button" onClick={() => { setSearchOpen(true); setOpenMenu(null); }} className="flex h-11 w-full items-center justify-between rounded-full bg-sand/80 pl-5 pr-1.5 text-left text-[15px] text-soft">
-                        <span className="truncate">Search earrings, rings, necklaces…</span>
-                        <span className="sun-grad grid h-8 w-8 shrink-0 place-items-center rounded-full"><Icon name="search" className="h-4 w-4" strokeWidth={2.2} /></span>
-                    </button>
-                </div>
-            )}
             {(searchOpen || active) && (
                 <button data-header-panel type="button" tabIndex={-1} aria-hidden="true" onClick={() => { setSearchOpen(false); setOpenMenu(null); }} onMouseEnter={() => menu.trigger === 'hover' && !searchOpen && setOpenMenu(null)} className="fixed inset-0 -z-10 bg-ink-900/20 backdrop-blur-[2px] cursor-default" />
             )}
         </header>
-        {/* The search field's place at the top of the page. The header itself
-            must keep one height: when it folded the field away, the page got
-            shorter, the browser moved the scroll to make up for it, and that
-            read as a scroll the other way, so it opened and shut on its own
-            (owner, 27 Dec 2026: "the screen flickers near the search area"). */}
-        {menu.showSearch && <div aria-hidden="true" className="h-14 bg-cream lg:hidden" />}
-        </>
     );
 }
 
-/** Three lines that fold into a cross. */
 function isCurrent(href, url) {
     if (!href) return false;
     try {

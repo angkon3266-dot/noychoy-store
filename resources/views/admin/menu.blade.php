@@ -177,10 +177,10 @@
             </div>
             <div class="card p-6 space-y-3">
                 <h2 class="font-semibold">Floating buttons</h2>
-                <p class="text-xs text-ink-700/60">A floating button follows shoppers down the page, in the bottom right corner. The header always keeps its own bag, loved items and menu button.</p>
+                <p class="text-xs text-ink-700/60">A floating button follows shoppers down the page, in the bottom right corner. Tablets and computers only: on phones all three are always in the bar at the bottom.</p>
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="float_bag" value="1" @checked($theme['float_bag'] ?? true)> Bag</label>
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="float_loved" value="1" @checked($theme['float_loved'] ?? true)> Loved items</label>
-                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="float_menu" value="1" @checked($theme['float_menu'] ?? true)> Menu button (phones and tablets)</label>
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="float_menu" value="1" @checked($theme['float_menu'] ?? true)> Menu button (tablets)</label>
             </div>
             <div class="card p-6">
                 <button class="btn-primary w-full">Save menu</button>

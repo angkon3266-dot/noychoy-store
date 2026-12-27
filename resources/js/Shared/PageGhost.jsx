@@ -54,9 +54,8 @@ export const slidesIn = (href) => {
 export const tappedImage = () => (tapped?.image && new URL(tapped.href).pathname === window.location.pathname ? tapped.image : null);
 
 // A picture of the bars above every page, as they stand at a page's top: the
-// message bar back and the search field out, though she has scrolled past both.
-// Without them the page she lands on sat a hundred pixels lower than the
-// stand-in, and jumped.
+// message bar back, though she has scrolled past it. Without it the page she
+// lands on sat lower than the stand-in, and jumped.
 function chromeAtTop() {
     return [...document.querySelectorAll('[data-site-top] > *')]
         .filter((el) => el.offsetHeight > 0 && getComputedStyle(el).position !== 'fixed')
@@ -64,8 +63,6 @@ function chromeAtTop() {
             const copy = el.cloneNode(true);
             copy.querySelectorAll('[data-header-panel]').forEach((panel) => panel.remove());
             copy.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
-            const search = copy.querySelector('[data-search-bar]');
-            search?.classList.remove('-translate-y-full', 'opacity-0');
             return copy;
         });
 }
@@ -125,10 +122,9 @@ export default function PageGhost() {
                             {card.many && <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-6 lg:mt-4 lg:gap-3">{[0, 1, 2, 3].map((i) => <Bar key={i} className="aspect-square !rounded-[14px]" />)}</div>}
                         </div>
                         <div className="lg:col-span-5">
-                            <Bar className="mb-3 mt-1.5 h-3.5 w-24" />
-                            {card.name ? <p className="display text-[1.65rem] text-navy sm:text-[2.1rem] lg:text-[2.35rem]">{card.name}</p> : <Bar className="h-8 w-4/5" />}
-                            <div className="mt-5 rounded-[20px] border border-line/80 bg-cream px-5 py-4">
-                                {card.price ? <p className="font-head text-[1.95rem] font-bold leading-none tracking-[-0.035em] text-navy">{card.price}</p> : <Bar className="h-8 w-32" />}
+                            {card.name ? <p className="display pr-12 text-[1.65rem] text-navy sm:text-[2.1rem] lg:text-[2.35rem] xl:text-[2.6rem]">{card.name}</p> : <Bar className="h-8 w-4/5" />}
+                            <div className="mt-3">
+                                {card.price ? <p className="font-head text-[1.7rem] font-bold leading-none tracking-[-0.035em] text-navy">{card.price}</p> : <Bar className="h-8 w-32" />}
                             </div>
                             <div className="mt-6 flex gap-2.5"><Bar className="h-14 w-[124px] !rounded-2xl" /><Bar className="h-14 flex-1 !rounded-2xl" /></div>
                             <Bar className="mt-2.5 h-14 w-full !rounded-2xl" />

@@ -10,6 +10,7 @@ import MiniCart from './MiniCart';
 import Footer from './Footer';
 import FloatingStack from './FloatingStack';
 import BottomNav from './BottomNav';
+import BagThrow from './BagThrow';
 import PushPrompt from './PushPrompt';
 import PurchasePop from './PurchasePop';
 import { SpinHost } from '../SpinWheel';
@@ -140,6 +141,7 @@ function Chrome({ children, focused }) {
                     <PurchasePop />
                     <SidePop config={props.chrome?.sidePop} />
                     <BottomNav />
+                    <BagThrow />
                     <QuickPickHost />
                     <QuickCheckoutHost />
                 </div>

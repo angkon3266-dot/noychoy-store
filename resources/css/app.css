@@ -505,6 +505,22 @@ html.nc-app { scroll-behavior: auto; }
 @media (min-width: 640px) { .nc-closing .nc-sheet { animation: nc-rise .18s ease-in reverse both; } }
 .nc-skel { border-radius: .5rem; background: #ece5d9; animation: nc-pulse 1.3s ease-in-out infinite; }
 
+/* The cart in the middle of the phone's bottom bar: a ringed circle that sits
+   a little above the rest. With something in it, a light runs round the ring
+   and the circle glows; as a piece lands, a ring spreads from it (BagThrow). */
+.nc-orb { position: relative; display: grid; place-items: center; width: 50px; height: 50px; margin-top: -20px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2px var(--color-navy), 0 0 0 4px var(--color-cream); transition: box-shadow .3s ease; }
+.nc-orb-on { color: var(--sun-ink); background: linear-gradient(135deg, var(--sun-from) 20%, var(--sun-to) 130%); box-shadow: inset 0 0 0 1px var(--sun-from), 0 0 0 4px var(--color-cream), 0 8px 20px -6px var(--sun-from); }
+.nc-orb-on::before { content: ''; position: absolute; inset: -4px; border-radius: 999px; background: conic-gradient(transparent 20%, var(--sun-from) 62%, var(--color-navy) 78%, transparent 80%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); animation: nc-orbit 2.6s linear infinite; }
+.nc-orb-on::after { content: ''; position: absolute; z-index: -1; inset: -10px; border-radius: 999px; background: radial-gradient(closest-side, var(--sun-from), transparent); opacity: .3; animation: nc-glow 2.6s ease-in-out infinite; }
+/* Only a clip that keeps her waiting says so. */
+.nc-video-wait { animation: nc-fade .2s ease .25s both; }
+.nc-orb-bump { display: grid; animation: nc-bump .5s cubic-bezier(.22,1,.36,1); }
+.nc-cart-ring { position: absolute; inset: 0; border-radius: 999px; box-shadow: 0 0 0 3px var(--sun-from); pointer-events: none; animation: nc-ring .75s cubic-bezier(.22,1,.36,1) both; }
+@keyframes nc-orbit { to { transform: rotate(1turn); } }
+@keyframes nc-glow { 50% { opacity: .55; transform: scale(1.08); } }
+@keyframes nc-bump { 30% { transform: scale(1.35) rotate(-8deg); } 60% { transform: scale(.92) rotate(4deg); } }
+@keyframes nc-ring { from { opacity: .9; } to { opacity: 0; transform: scale(2.1); } }
+
 /* Rows that arrive one after another: style="--i: n". */
 @keyframes nc-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .nc-in { animation: nc-in .42s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(var(--i, 0) * 55ms); }
@@ -577,6 +593,8 @@ html.nc-app { scroll-behavior: auto; }
 @media (min-width: 1024px) { .nc-push { animation: nc-fade .18s ease both; box-shadow: none; } }
 
 @media (prefers-reduced-motion: reduce) {
+    .nc-orb-on::before, .nc-orb-on::after, .nc-orb-bump, .nc-cart-ring { animation: none; }
+    .nc-cart-ring { display: none; }
     .nc-push, .nc-push-out, .nc-fade, .nc-sheet, .nc-skel, .nc-in, .nc-tick, .nc-side-panel, .nc-closing .nc-fade, .nc-closing .nc-sheet, .nc-closing .nc-side-panel { animation-duration: .01ms; animation-delay: 0s; }
     .nc-side-handle, .nc-side-words { transition: none; }
     .nc-btn:hover, .nc-btn:active { transform: none; }
