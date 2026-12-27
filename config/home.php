@@ -167,8 +167,10 @@ return [
         'promise_image' => null,                // falls back to the newest product photo
 
         // Trust badges (bottom strip)
-        'badge1_title' => 'Cash on Delivery',
-        'badge1_text' => 'Pay when you receive',
+        // The first one is empty since 27 Dec 2026 (it said "Cash on
+        // Delivery"); a badge without a title is left out of the row.
+        'badge1_title' => null,
+        'badge1_text' => null,
         'badge2_title' => 'Nationwide Shipping',
         'badge2_text' => 'Delivered via Steadfast',
         'badge3_title' => 'Quality Assured',

@@ -22,6 +22,14 @@ class HomepageWithoutCodMigrationTest extends TestCase
         return require database_path('migrations/'.self::FILE);
     }
 
+    /** The "Our promise" badges as the homepage gets them. */
+    private function badges(): array
+    {
+        $data = \App\Support\Storefront\HomePageData::make(collect(), collect(), collect(), collect(), collect());
+
+        return collect($data['promise']['badges'])->all();
+    }
+
     private function store(): void
     {
         Setting::put('home_content', [
@@ -89,5 +97,34 @@ class HomepageWithoutCodMigrationTest extends TestCase
 
         $this->assertNull(Setting::get('home_content'));
         $this->assertNull(Setting::get('theme'));
+    }
+
+    public function test_the_promise_badge_goes_and_the_row_shows_the_two_that_are_left(): void
+    {
+        Setting::put('home_content', [
+            'show_promise' => true,
+            'badge1_title' => 'Cash on Delivery', 'badge1_text' => 'Pay when you receive',
+            'badge2_title' => 'Nationwide Shipping', 'badge2_text' => 'Delivered via Steadfast',
+            'badge3_title' => 'Quality Assured', 'badge3_text' => 'Handpicked pieces',
+        ]);
+
+        $badge = require database_path('migrations/2026_12_27_231000_promise_badge_without_cash_on_delivery.php');
+        $badge->up();
+        Setting::flushMemo();
+
+        $this->assertSame([
+            ['title' => 'Nationwide Shipping', 'text' => 'Delivered via Steadfast'],
+            ['title' => 'Quality Assured', 'text' => 'Handpicked pieces'],
+        ], $this->badges());
+
+        $badge->down();
+        Setting::flushMemo();
+        $this->assertSame('Cash on Delivery', Setting::get('home_content')['badge1_title']);
+        $this->assertSame('Pay when you receive', Setting::get('home_content')['badge1_text']);
+    }
+
+    public function test_a_shop_that_never_wrote_its_badges_shows_no_cash_on_delivery_one(): void
+    {
+        $this->assertSame(['Nationwide Shipping', 'Quality Assured'], array_column($this->badges(), 'title'));
     }
 }

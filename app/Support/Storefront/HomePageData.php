@@ -96,10 +96,13 @@ class HomePageData
                 'text' => home_content('promise_text'),
                 'image' => ($promiseImg = theme_asset(home_content('promise_image')) ?: $newArrivals->first()?->thumbnail),
                 'imageSrcset' => image_srcset($promiseImg),
+                // A badge with no title is not shown. They used to fall back
+                // to "COD · Pay on delivery" and so could never be removed
+                // (owner, 27 Dec 2026: no cash on delivery writing here).
                 'badges' => collect(range(1, 3))->map(fn ($b) => [
-                    'title' => home_content('badge'.$b.'_title') ?: ['COD', 'Fast', 'Quality'][$b - 1],
-                    'text' => home_content('badge'.$b.'_text') ?: ['Pay on delivery', 'Nationwide', 'Hand-finished'][$b - 1],
-                ])->values(),
+                    'title' => trim((string) home_content('badge'.$b.'_title')),
+                    'text' => trim((string) home_content('badge'.$b.'_text')),
+                ])->filter(fn ($badge) => $badge['title'] !== '')->values(),
             ],
             'newArrivals' => [
                 'show' => (bool) home_content('show_new_arrivals'),
@@ -353,6 +356,7 @@ class HomePageData
             'sound' => (bool) (home_content('spotlight_sound') ?? true),
             'image' => $image,
             'image900' => $image ? image_variant($image, 900) : null,
+            'image450' => $image ? image_variant($image, 450) : null,
             'stats' => collect(home_content('spotlight_stats') ?? [])
                 ->filter(fn ($s) => filled($s['value'] ?? null))->take(4)->values()
                 ->map(fn ($s) => ['value' => $s['value'], 'label' => $s['label'] ?? null]),
