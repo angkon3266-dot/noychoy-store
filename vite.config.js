@@ -3,6 +3,7 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { writeFileSync } from 'node:fs';
 
 /**
  * Online store → Text size (App\Support\Storefront\TextSizes): every absolute
@@ -31,6 +32,36 @@ function scalableText() {
                     file.source = scale(String(file.source));
                 }
             }
+        },
+    };
+}
+
+/**
+ * public/build/.htaccess: a year's cache for the build's scripts.
+ *
+ * The host answers a script with seven days unless told otherwise, and on this
+ * LiteSpeed the telling only works as a plain ExpiresByType line: the same line
+ * inside <FilesMatch> in public/.htaccess was ignored (tried 27 Dec 2026), and
+ * so are that file's Header rules. A plain line there would also cover sw.js,
+ * whose address never changes. Here it covers this folder alone, where every
+ * file name carries a hash of its contents. Written by the build because the
+ * build empties this folder first.
+ */
+function longLivedScripts() {
+    return {
+        name: 'nc-long-lived-scripts',
+        apply: 'build',
+        closeBundle() {
+            writeFileSync('public/build/.htaccess', [
+                '# Written by vite.config.js (longLivedScripts). Do not edit: the build replaces it.',
+                '# Every file in this folder is named by a hash of its contents.',
+                '<IfModule mod_expires.c>',
+                '    ExpiresActive On',
+                '    ExpiresByType text/javascript "access plus 1 year"',
+                '    ExpiresByType application/javascript "access plus 1 year"',
+                '</IfModule>',
+                '',
+            ].join('\n'));
         },
     };
 }
@@ -67,6 +98,7 @@ export default defineConfig({
         tailwindcss(),
         react(),
         scalableText(),
+        longLivedScripts(),
     ],
     build: {
         rollupOptions: {
