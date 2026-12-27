@@ -1,7 +1,0 @@
-# Written by vite.config.js (longLivedScripts). Do not edit: the build replaces it.
-# Every file in this folder is named by a hash of its contents.
-<IfModule mod_expires.c>
-    ExpiresActive On
-    ExpiresByType text/javascript "access plus 1 year"
-    ExpiresByType application/javascript "access plus 1 year"
-</IfModule>
