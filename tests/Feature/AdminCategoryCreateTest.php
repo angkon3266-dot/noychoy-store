@@ -61,4 +61,18 @@ class AdminCategoryCreateTest extends TestCase
             'google_category' => 'Apparel & Accessories > Jewelry > Rings',
         ]);
     }
+
+    /** On a phone the table is wider than its card: clipping it hid the Edit button (owner, 2026-12-27). */
+    public function test_the_list_never_clips_its_edit_button_on_a_phone(): void
+    {
+        $category = Category::create(['name' => 'Rings', 'is_active' => true]);
+
+        $html = $this->actingAs($this->admin())->get(route('admin.categories.index'))
+            ->assertOk()
+            ->assertSee(route('admin.categories.edit', $category), false)
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/<div class="[^"]*card overflow-x-auto[^"]*">\s*<table/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<div class="[^"]*overflow-hidden[^"]*">\s*<table/', $html);
+    }
 }
