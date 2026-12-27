@@ -807,7 +807,13 @@ class CartService
             // so "20% off" never means 20% of a price already discounted away.
             $baseBeforeCoupon = $remaining;
             $couponModel = $allowCoupon ? $this->couponFor($baseBeforeCoupon) : null;
-            $coupon = $take($couponModel ? $couponModel->discountFor($baseBeforeCoupon, $this) : 0.0);
+            $couponWorth = $couponModel ? $couponModel->discountFor($baseBeforeCoupon, $this) : 0.0;
+            // Her gift and her tip count in full only from the stacking
+            // amount up; under it, only the biggest thing she gave does.
+            if ($couponModel?->source === \App\Support\MascotGift::SOURCE && ($cap = $this->mascotCounts()['coupon']) !== null) {
+                $couponWorth = min($couponWorth, $cap);
+            }
+            $coupon = $take($couponWorth);
 
             // Points are clamped to their own remaining base, in whole steps.
             $redeemed = $this->clampPoints($remaining);
@@ -1237,6 +1243,10 @@ class CartService
             return 'Code '.$coupon->code.' was not used — the discount already on this order saves you more.';
         }
 
+        if ($coupon->source === \App\Support\MascotGift::SOURCE && ($waiting = $this->mascotNotice())) {
+            return $waiting;
+        }
+
         if ($coupon->is_exclusive && $this->couponDiscount() <= 0 && $this->discount() > 0) {
             return 'Code '.$coupon->code.' is saved for another order — the offers already on this one save you more.';
         }
@@ -1382,7 +1392,52 @@ class CartService
      */
     public function hasMascotFreeDelivery(): bool
     {
-        return app(\App\Support\MascotDelivery::class)->held();
+        return app(\App\Support\MascotDelivery::class)->held() && $this->mascotCounts()['delivery'];
+    }
+
+    /** A bag at the store's free-delivery amount: the one she sets the fireworks off for (MascotDelivery::big). */
+    public function mascotBigBag(): bool
+    {
+        return $this->memo('mascot_big_bag', fn () => app(\App\Support\MascotDelivery::class)->big($this));
+    }
+
+    /**
+     * Which of the girl's gifts count on this bag (Support/MascotGift::counts):
+     * all of them from the stacking amount up, the single biggest under it.
+     * Uses nothing that needs the discounts worked out, because working them
+     * out asks this.
+     *
+     * @return array{coupon: ?float, delivery: bool, stacked: bool}
+     */
+    public function mascotCounts(): array
+    {
+        return $this->memo('mascot_counts', function () {
+            $threshold = free_shipping_threshold();
+            $freeAnyway = $this->hasFreeShippingOffer() || $this->hasCustomerFreeShipping() || $this->ladderFreeDelivery()
+                || ($threshold !== null && $this->subtotal() >= $threshold);
+
+            return app(\App\Support\MascotGift::class)->counts($this, app(\App\Support\MascotDelivery::class)->held(), $freeAnyway);
+        });
+    }
+
+    /**
+     * Her gifts that are waiting for a bigger bag, in the shopper's words, or
+     * null. Shown where a code's notice is shown.
+     */
+    public function mascotNotice(): ?string
+    {
+        if ($this->isEmpty() || $this->mascotCounts()['stacked']) {
+            return null;
+        }
+        $gift = app(\App\Support\MascotGift::class);
+        $parts = $gift->parts();
+        $given = (int) ($parts['gift'] > 0) + (int) ($parts['tip'] > 0) + (int) app(\App\Support\MascotDelivery::class)->held();
+        if ($given < 2) {
+            return null;
+        }
+        $more = max(0, $gift->stackMin() - $this->subtotal());
+
+        return 'Add '.money($more).' more and all her gifts count together. Until then the biggest one is on this order.';
     }
 
     /** True if free delivery is currently unlocked (coupon, offer, ladder rung, the girl's promise or threshold). */

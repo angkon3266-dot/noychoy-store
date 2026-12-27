@@ -250,6 +250,14 @@ Route::post('/gift/claim', \App\Http\Controllers\Shop\MascotGiftController::clas
 // one she has led to the necklaces (Support/MascotDelivery).
 Route::post('/gift/delivery', [\App\Http\Controllers\Shop\MascotGiftController::class, 'delivery'])->name('mascot.delivery')
     ->middleware('throttle:6,10');
+// Her tip to a shopper who swings her, once; and her small fine for being
+// pulled down, which only ever comes out of what she gave (MascotGift).
+Route::get('/gift/picks', [\App\Http\Controllers\Shop\MascotGiftController::class, 'picks'])
+    ->middleware(ReadOnlySession::class)->name('mascot.picks');
+Route::post('/gift/tip', [\App\Http\Controllers\Shop\MascotGiftController::class, 'tip'])->name('mascot.tip')
+    ->middleware('throttle:6,10')->block(15, 20);
+Route::post('/gift/fine', [\App\Http\Controllers\Shop\MascotGiftController::class, 'fine'])->name('mascot.fine')
+    ->middleware('throttle:12,10')->block(15, 20);
 
 // Rebuilds a saved cart from the abandoned-cart reminder SMS. Signed, because
 // a cart's contents are the shopper's business and the id is guessable.

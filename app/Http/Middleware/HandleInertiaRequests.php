@@ -118,6 +118,11 @@ class HandleInertiaRequests extends Middleware
                 ...app(\App\Support\MascotDelivery::class)->forChrome(app(CartService::class)),
                 // Her size, as a percentage of what the screen's width gives her.
                 'size' => (int) max(50, min(200, (int) (theme('mascot_size') ?? 100))),
+                // What the owner has taught her to say, by the words of the
+                // page it belongs to (Support/MascotLines).
+                'lines' => \App\Support\MascotLines::taught(),
+                // Her picks: where to ask for them and how often she shows one.
+                'picks' => \App\Support\MascotPicks::forChrome(),
             ],
             // Online store → Text size: which page groups are set in the modern
             // pair. Layout.jsx turns the page's component into its group.

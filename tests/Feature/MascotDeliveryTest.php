@@ -91,7 +91,7 @@ class MascotDeliveryTest extends TestCase
     {
         $this->postJson('/gift/claim')->assertJson(['ok' => true]);
         $this->postJson('/gift/delivery')->assertJson(['ok' => true]);
-        $this->post('/cart/add/'.$this->product(900)->slug, ['qty' => 1]);
+        $this->post('/cart/add/'.$this->product(1600)->slug, ['qty' => 1]);
 
         $cart = new CartService;
         $this->assertSame(50.0, $cart->couponDiscount());
@@ -210,6 +210,52 @@ class MascotDeliveryTest extends TestCase
         $this->actingAs($this->admin())
             ->post(route('admin.appearance.update'), ['homepage_template' => 'storefront', 'mascot_tour_url' => 'https://example.com/x'])
             ->assertSessionHasErrors('mascot_tour_url');
+    }
+
+    // ── The store's free-delivery amount, announced by her (owner, 27 Dec 2026) ──
+
+    public function test_she_announces_the_stores_free_delivery_amount(): void
+    {
+        Setting::put('free_shipping_threshold', 3000);
+
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page
+            ->where('chrome.mascot.delivery.big.from', 3000)
+            ->where('chrome.mascot.delivery.big.on', false));
+
+        $this->postJson('/cart/add/'.$this->product(2900)->slug, ['qty' => 1])->assertJson(['big_bag' => false]);
+        $small = new CartService;
+        $this->assertFalse($small->mascotBigBag());
+        $this->assertGreaterThan(0, $small->shipping());
+
+        $this->postJson('/cart/add/'.$this->product(100)->slug, ['qty' => 1])->assertJson(['big_bag' => true]);
+        $big = new CartService;
+        $this->assertTrue($big->mascotBigBag());
+        $this->assertSame(0.0, $big->shipping());
+
+        $this->getJson('/cart/mini')->assertOk()->assertJson(['big_bag' => true, 'her_gift' => null]);
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page->where('chrome.mascot.delivery.big.on', true));
+    }
+
+    public function test_she_follows_that_amount_and_has_no_rule_of_her_own(): void
+    {
+        Setting::put('free_shipping_threshold', 5000);
+        $this->post('/cart/add/'.$this->product(3200)->slug, ['qty' => 1]);
+        $this->assertFalse((new CartService)->mascotBigBag());
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page->where('chrome.mascot.delivery.big.from', 5000));
+
+        // With the store's promise off no bag is free because of her, however big.
+        config(['store.shipping.free_threshold' => null]);
+        Setting::put('free_shipping_threshold', null);
+        $cart = new CartService;
+        $this->assertFalse($cart->mascotBigBag());
+        $this->assertGreaterThan(0, $cart->shipping());
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page->where('chrome.mascot.delivery.big', null));
+
+        // Nor does she announce it when she is switched off.
+        Setting::put('free_shipping_threshold', 3000);
+        $this->theme(['mascot_girl' => false]);
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page->where('chrome.mascot.delivery.big', null));
+        $this->assertSame(0.0, (new CartService)->shipping());
     }
 
     public function test_a_stored_two_minute_wait_becomes_one(): void

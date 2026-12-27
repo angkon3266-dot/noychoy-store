@@ -100,6 +100,7 @@ class CartController extends Controller
                 // Zone picker off: one flat charge, shown as one line.
                 'ship_flat_text' => \App\Support\DeliveryZone::enabled() ? null : money((int) \App\Support\DeliveryZone::flat()),
                 'free_shipping' => $cart->hasFreeShipping(),
+                'big_bag' => $cart->mascotBigBag(),
                 // Free delivery is a saving, so say how much it is worth
                 // rather than only that it is free.
                 'delivery_saved_text' => $cart->deliverySaving() > 0 ? money($cart->deliverySaving()) : null,
@@ -252,6 +253,10 @@ class CartController extends Controller
             'gift' => $this->cart->giftProgress(),
             'coupon_notice' => $this->cart->couponNotice(),
             'free_shipping' => $this->cart->hasFreeShipping(),
+            // Big enough that the girl makes delivery free and shows it (MascotDelivery::big).
+            'big_bag' => $this->cart->mascotBigBag(),
+            // Her gift as this bag counts it (MascotGift::held), or null.
+            'her_gift' => app(\App\Support\MascotGift::class)->heldOn($this->cart),
             // Delivery and the total with it in, as on the cart page.
             'delivery_text' => money($this->cart->deliveryCharge()),
             'total' => $this->cart->grandTotal(),

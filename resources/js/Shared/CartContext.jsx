@@ -23,6 +23,11 @@ export function CartProvider({ children }) {
     const [gift, setGift] = useState(null);
     const [couponNotice, setCouponNotice] = useState(null);
     const [freeShipping, setFreeShipping] = useState(false);
+    // For the girl (Mascot/Stage): whether the bag is big enough for her to
+    // make delivery free by herself, and what her gift is worth on this bag.
+    // Unknown until the bag has been read once.
+    const [bigBag, setBigBag] = useState(null);
+    const [herGift, setHerGift] = useState(undefined);
     const [deliverySavedText, setDeliverySavedText] = useState('');
     const [pairs, setPairs] = useState([]);
     const [drawer, setDrawer] = useState(false);
@@ -66,6 +71,8 @@ export function CartProvider({ children }) {
         setGift(data.gift || null);
         setCouponNotice(data.coupon_notice || null);
         setFreeShipping(!!data.free_shipping);
+        if (data.big_bag !== undefined) setBigBag(!!data.big_bag);
+        if (data.her_gift !== undefined) setHerGift(data.her_gift);
         setDeliverySavedText(data.delivery_saved_text || '');
         setPairs(data.pairs || []);
     }, []);
@@ -233,7 +240,7 @@ export function CartProvider({ children }) {
 
     return (
         <CartContext.Provider value={{
-            count, savedText, items, subtotalText, total, discountLines, hints, gift, couponNotice, freeShipping, deliverySavedText, pairs,
+            count, savedText, items, subtotalText, total, discountLines, hints, gift, couponNotice, freeShipping, bigBag, herGift, deliverySavedText, pairs,
             drawer, setDrawer, openDrawer, cartTrigger, toast, showToast, thrown, setThrown, landed, land, add, addSet, remove, setQty, refresh,
         }}>
             {children}

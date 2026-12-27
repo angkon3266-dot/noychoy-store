@@ -140,6 +140,19 @@ return [
         'mascot_gift_amount' => 50,
         'mascot_gift_minutes' => 1,
         'mascot_gift_hours' => 24,
+        // Her purse: the tip for a shopper who swings her, the fine for one
+        // who pulls her down (out of her own gifts only), and the bag value
+        // from which her gift, tip and free delivery all count together.
+        'mascot_tip_amount' => 10,
+        'mascot_fine_amount' => 2,
+        'mascot_stack_min' => 1500,
+        // What the owner has taught her to say: "words: line", one a line
+        // (Support/MascotLines).
+        'mascot_lines' => '',
+        // Her picks: pieces the owner chose, shown one at a time in a small
+        // pop-up beside her every mascot_pick_seconds (Support/MascotPicks).
+        'mascot_picks' => [],
+        'mascot_pick_seconds' => 40,
         // Free delivery from her (Support/MascotDelivery): to a shopper who
         // comes back from the checkout, and to one whose screen has stood
         // still for mascot_tour_seconds, whom she first takes to

@@ -673,10 +673,10 @@
         </div>
         <div class="mt-6 border-t border-ink-100 pt-4">
             <h3 class="font-medium text-sm">Animated characters</h3>
-            <p class="text-xs text-ink-700/60 mt-0.5 mb-3">Small moving figures that make the shop feel alive, on phones only. They cannot be pressed, keep to the edges of the screen, load after the page, and stay away for shoppers whose phone is set to reduce motion. <a class="underline" href="{{ url('/') }}?mascot=gallery" target="_blank" rel="noopener">See all her moods</a>.</p>
+            <p class="text-xs text-ink-700/60 mt-0.5 mb-3">Small moving figures that make the shop feel alive, on phones only. They keep to the edges of the screen, load after the page, and stay away for shoppers whose phone is set to reduce motion. <a class="underline" href="{{ url('/') }}?mascot=gallery" target="_blank" rel="noopener">See all her moods</a>.</p>
             <div class="grid sm:grid-cols-2 gap-3 text-sm">
                 @foreach([
-                    'mascot_girl' => ['The girl on the right-hand edge', 'Says hello from the Shop all button, slides down her saree, then hangs from a gold chain half-way down the right-hand edge, swinging. She catches each piece that is added and throws it down into the cart. Now and then she rides down to walk the bottom bar, pulls faces, goes up to Shop all, or dozes off.'],
+                    'mascot_girl' => ['The girl on the right-hand edge', 'Says hello from the Shop all button, ties her rope to it, then hangs from that rope half-way down the right-hand edge, swinging. She catches each piece that is added and throws it down into the cart (now and then she misses, and ropes it back in). A shopper can hold her: shake, swing or pull her down. Now and then she rides down to walk the bottom bar, pulls faces, goes up to Shop all, or dozes off.'],
                     'mascot_runner' => ['The delivery boy on Add to cart', 'Only when the girl is switched off (she catches the piece herself): he catches it in his backpack, runs down the edge of the screen and throws it into the cart.'],
                     'mascot_party' => ['Checkout bag and thank-you party', 'The bag pours the pieces out at the top of checkout, and the two of them celebrate on the thank-you page.'],
                 ] as $key => [$label, $help])
@@ -708,7 +708,71 @@
                         <input name="mascot_gift_hours" type="number" min="1" max="720" step="1" value="{{ $theme['mascot_gift_hours'] ?? 24 }}" class="input">
                     </div>
                 </div>
+                <div class="grid grid-cols-3 gap-3 mt-3 max-w-md">
+                    <div>
+                        <label class="label text-xs">Tip for a swing (৳)</label>
+                        <input name="mascot_tip_amount" type="number" min="0" max="500" step="1" value="{{ $theme['mascot_tip_amount'] ?? 10 }}" class="input">
+                    </div>
+                    <div>
+                        <label class="label text-xs">Fine for a pull (৳)</label>
+                        <input name="mascot_fine_amount" type="number" min="0" max="50" step="1" value="{{ $theme['mascot_fine_amount'] ?? 2 }}" class="input">
+                    </div>
+                    <div>
+                        <label class="label text-xs">All count from (৳)</label>
+                        <input name="mascot_stack_min" type="number" min="0" max="100000" step="50" value="{{ $theme['mascot_stack_min'] ?? 1500 }}" class="input">
+                    </div>
+                </div>
+                <p class="text-xs text-ink-700/60 mt-2">She can be held on a phone. <strong>Shaken</strong>, she throws up her gift at once instead of after the wait. <strong>Swung</strong>, she tips this much, once. <strong>Pulled down</strong>, she fines this much, up to {{ \App\Support\MascotGift::MAX_FINES }} times: it only ever comes out of what she gave (or what she gives next), never onto a price. Under the "all count from" amount only the biggest of her gift, her tip and her free delivery is on the order; from it upward they are all on it together. 0 in a box switches that one off (0 in the last box lets them always count together).</p>
                 <p class="text-xs text-ink-700/60 mt-2">"Idle" means the screen has not been touched, with the cart empty. Given so far: <strong>{{ number_format($giftTally['given']) }}</strong> · spent on an order: <strong>{{ number_format($giftTally['used']) }}</strong></p>
+            </div>
+            {{-- What she has been taught to say (Support/MascotLines). --}}
+            <div class="mt-3 rounded-lg border border-ink-100 px-3 py-3 text-sm">
+                <label class="label" for="mascot_lines">Teach her what to say</label>
+                <p class="text-xs text-ink-700/60 mb-2">She already talks about moissanite (GRA certificate, rhodium over silver), necklaces, earrings, rings, bracelets and bangles, and about paying only after seeing the piece. Add your own here, one a line: the words she should look for, a colon, then what she says. The words are looked for in the page address, the piece's name and its categories; <code>*</code> means any page. Yours are said before her own.</p>
+                <textarea id="mascot_lines" name="mascot_lines" rows="5" maxlength="6000" class="input font-mono text-xs" placeholder="moissanite: Egulo GRA certificate shoho ashe!&#10;choker, necklace: Ei necklace ta party te darun manabe.&#10;*: Ekbar niyei quality nijei jachai korun.">{{ $theme['mascot_lines'] ?? '' }}</textarea>
+            </div>
+            {{-- Her picks (Support/MascotPicks). --}}
+            <div class="mt-3 rounded-lg border border-ink-100 px-3 py-3 text-sm">
+                <p class="font-medium">Pieces she holds up</p>
+                <p class="text-xs text-ink-700/60 mt-0.5 mb-2">Now and then a small card of one of these opens beside her and she says "Eta kintu manabe tomake!". Tapping the card opens the piece. Tick up to {{ \App\Support\MascotPicks::MAX }}; she shows them in turn, never the one the shopper is already looking at, and not on the cart or checkout. A shopper who closes a card is not shown another on that visit. Leave it empty to switch this off.</p>
+                <input type="hidden" name="mascot_picks_present" value="1">
+                <div x-data="relatedPicker(@js($homeProducts), @js(array_values(array_map('intval', (array) ($theme['mascot_picks'] ?? [])))), 'mascot_picks')" @click.outside="open = false">
+                    <div class="relative max-w-xl">
+                        <input x-model="q" @focus="open = true" @input="open = true" placeholder="Search products, then tick the ones she should show…" class="input py-2" autocomplete="off">
+                        <div x-show="open" x-cloak class="absolute z-30 mt-1 w-full rounded-lg border border-ink-100 bg-white shadow-lg">
+                            <div class="max-h-64 overflow-y-auto">
+                                <template x-for="item in results" :key="item.id">
+                                    <button type="button" @click="toggle(item.id)" class="flex items-center gap-2 w-full text-left px-3 py-2 text-sm hover:bg-gold-50">
+                                        <span class="w-4 h-4 rounded border grid place-items-center shrink-0 text-[10px] leading-none" :class="has(item.id) ? 'bg-gold-600 border-gold-600 text-white' : 'border-ink-300 bg-white'" x-text="has(item.id) ? '✓' : ''"></span>
+                                        <img :src="item.thumb" x-show="item.thumb" class="w-8 h-8 rounded object-cover bg-ink-100 shrink-0" alt="">
+                                        <span x-text="item.name" :class="has(item.id) && 'font-medium'"></span>
+                                    </button>
+                                </template>
+                                <p x-show="!results.length" class="px-3 py-3 text-xs text-ink-700/50">No products match.</p>
+                            </div>
+                            <div class="flex items-center justify-between border-t border-ink-100 px-3 py-2 bg-ink-50/60 rounded-b-lg">
+                                <span class="text-xs text-ink-700/60"><span x-text="selected.length"></span> picked</span>
+                                <button type="button" @click="open = false; q = ''" class="text-xs font-semibold text-gold-700 hover:underline">Done</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                        <template x-for="(item, n) in chosen" :key="item.id">
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-white border border-ink-100 text-xs pl-1 pr-2 py-1">
+                                <span class="text-ink-700/40 tabular-nums w-4 text-center" x-text="n + 1"></span>
+                                <img :src="item.thumb" x-show="item.thumb" class="w-5 h-5 rounded-full object-cover shrink-0" alt="">
+                                <span x-text="item.name"></span>
+                                <button type="button" @click="remove(item.id)" class="text-ink-700/50 hover:text-red-600" title="Take out">×</button>
+                                <input type="hidden" :name="field + '[]'" :value="item.id">
+                            </span>
+                        </template>
+                        <template x-if="!chosen.length"><span class="text-xs text-ink-700/50">None picked yet. She shows them in the order you pick them.</span></template>
+                    </div>
+                </div>
+                <div class="mt-3 max-w-xs">
+                    <label class="label text-xs">One every (seconds)</label>
+                    <input name="mascot_pick_seconds" type="number" min="15" max="600" step="1" value="{{ $theme['mascot_pick_seconds'] ?? 40 }}" class="input">
+                </div>
             </div>
             {{-- Free delivery from her (Support/MascotDelivery). --}}
             <div class="mt-3 rounded-lg border border-ink-100 px-3 py-3 text-sm">
@@ -725,6 +789,14 @@
                     <input name="mascot_delivery_days" type="number" min="0" max="365" step="1" value="{{ $theme['mascot_delivery_days'] ?? 30 }}" class="input">
                     <p class="text-xs text-ink-700/60 mt-1">Counted from the order that had its delivery free, on that phone's browser. 0 gives it on every order. A shopper who has not ordered can always be given it.</p>
                 </div>
+                <p class="text-xs text-ink-700/60 mt-3 max-w-xl">
+                    @if (free_shipping_threshold())
+                        <strong>A bag of {{ money(free_shipping_threshold()) }} or more</strong> already has free delivery by the store's own rule, and she shows it with the fire and the fireworks the moment the bag gets there.
+                    @else
+                        The store has no "free delivery over" amount at the moment, so she has no big-bag fireworks to show.
+                    @endif
+                    The amount is <a href="{{ route('admin.settings') }}" class="text-gold-700 underline">Settings → Free delivery over</a>.
+                </p>
                 <div class="grid grid-cols-3 gap-3 mt-3 max-w-xl">
                     <div>
                         <label class="label text-xs">Still for (seconds)</label>

@@ -143,6 +143,13 @@ class AppearanceController extends Controller
             'mascot_gift_amount' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             'mascot_gift_minutes' => ['nullable', 'numeric', 'min:0.5', 'max:60'],
             'mascot_gift_hours' => ['nullable', 'integer', 'min:1', 'max:720'],
+            'mascot_tip_amount' => ['nullable', 'numeric', 'min:0', 'max:500'],
+            'mascot_fine_amount' => ['nullable', 'numeric', 'min:0', 'max:50'],
+            'mascot_stack_min' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'mascot_lines' => ['nullable', 'string', 'max:6000'],
+            'mascot_picks' => ['nullable', 'array', 'max:'.\App\Support\MascotPicks::MAX],
+            'mascot_picks.*' => ['integer'],
+            'mascot_pick_seconds' => ['nullable', 'integer', 'min:15', 'max:600'],
             'mascot_size' => ['nullable', 'integer', 'min:50', 'max:200'],
             'mascot_delivery' => ['nullable', 'boolean'],
             'mascot_delivery_days' => ['nullable', 'integer', 'min:0', 'max:365'],
@@ -391,7 +398,7 @@ class AppearanceController extends Controller
         }
 
         // Scalars
-        foreach (['primary', 'accent', 'background', 'text', 'button_from', 'button_to', 'button_ink', 'button_style', 'product_first_tab', 'card_photo_seconds', 'font_heading', 'font_heading_src', 'font_body', 'font_body_src', 'homepage_template', 'announcement_bg', 'announcement_color', 'announcement_link', 'announcement_speed', 'announcement_style', 'announcement_button', 'storefront_font', 'trust_quality', 'trust_returns', 'trust_cod', 'pinned_text', 'pinned_link', 'pinned_link_label', 'pinned_bg', 'pinned_color', 'pinned_until', 'whatsapp_number', 'messenger_url', 'low_stock_threshold', 'mascot_gift_amount', 'mascot_gift_minutes', 'mascot_gift_hours', 'mascot_size', 'mascot_tour_seconds', 'mascot_delivery_days', 'mascot_tour_url', 'delivery_days_min', 'delivery_days_max', 'delivery_days_inside_min', 'delivery_days_inside_max', 'pdp_care_text', 'logo_align', 'logo_height_desktop', 'logo_height_mobile', 'header_center_height', 'header_center_link', 'menu_icon_rotation', 'menu_icon_height', 'products_per_page', 'default_sort', 'cbar_text', 'cbar_code', 'cbar_link', 'cbar_link_label', 'cbar_bg', 'cbar_color', 'footer_brand', 'footer_about', 'footer_copyright',
+        foreach (['primary', 'accent', 'background', 'text', 'button_from', 'button_to', 'button_ink', 'button_style', 'product_first_tab', 'card_photo_seconds', 'font_heading', 'font_heading_src', 'font_body', 'font_body_src', 'homepage_template', 'announcement_bg', 'announcement_color', 'announcement_link', 'announcement_speed', 'announcement_style', 'announcement_button', 'storefront_font', 'trust_quality', 'trust_returns', 'trust_cod', 'pinned_text', 'pinned_link', 'pinned_link_label', 'pinned_bg', 'pinned_color', 'pinned_until', 'whatsapp_number', 'messenger_url', 'low_stock_threshold', 'mascot_gift_amount', 'mascot_gift_minutes', 'mascot_gift_hours', 'mascot_size', 'mascot_tour_seconds', 'mascot_delivery_days', 'mascot_tip_amount', 'mascot_fine_amount', 'mascot_stack_min', 'mascot_lines', 'mascot_pick_seconds', 'mascot_tour_url', 'delivery_days_min', 'delivery_days_max', 'delivery_days_inside_min', 'delivery_days_inside_max', 'pdp_care_text', 'logo_align', 'logo_height_desktop', 'logo_height_mobile', 'header_center_height', 'header_center_link', 'menu_icon_rotation', 'menu_icon_height', 'products_per_page', 'default_sort', 'cbar_text', 'cbar_code', 'cbar_link', 'cbar_link_label', 'cbar_bg', 'cbar_color', 'footer_brand', 'footer_about', 'footer_copyright',
             'card_w', 'card_h', 'card_font', 'card_font_custom', 'card_font_scale', 'card_line_height',
             'card_letter_spacing', 'card_gap', 'card_padding', 'card_align', 'card_valign',
             'card_text_color', 'card_bg', 'card_border', 'card_border_color', 'card_border_width',
@@ -399,6 +406,13 @@ class AppearanceController extends Controller
             if (array_key_exists($key, $data)) {
                 $current[$key] = $data[$key];
             }
+        }
+
+        // Her picks: the form always says whether the list was on it, so
+        // un-ticking every piece empties the list.
+        if ($request->has('mascot_picks_present')) {
+            $current['mascot_picks'] = collect((array) $request->input('mascot_picks', []))
+                ->map(fn ($id) => (int) $id)->filter()->unique()->take(\App\Support\MascotPicks::MAX)->values()->all();
         }
 
         // Social accounts, already turned into full addresses above.

@@ -42,6 +42,8 @@ const FACES = {
     proud: ['arc', 'grin'],
     curious: ['open', 'tiny', 'raise'],
     giving: ['open', 'grin', 'up'],
+    dizzy: ['spiral', 'yawn', 'sad'],
+    cross: ['open', 'frown', 'angry'],
 };
 
 export const MOODS = Object.keys(FACES);
@@ -72,6 +74,13 @@ function Eye({ kind, x, side }) {
     if (kind === 'wink') kind = side === 'l' ? 'arc' : 'open';
     const lash = side === 'l' ? `M${x - 5.2} ${y - 2.6}l-2.4 -1.7` : `M${x + 5.2} ${y - 2.6}l2.4 -1.7`;
     switch (kind) {
+        case 'spiral':
+            return (
+                <g>
+                    <ellipse cx={x} cy={y + 0.4} rx="5" ry="5.4" fill="#fff" />
+                    <path className="g-spin" style={{ transformOrigin: `${x}px ${y + 0.4}px` }} d={`M${x} ${y + 0.1}a1.1 1.1 0 1 1 -1.1 1.1a2.3 2.3 0 1 1 2.3 2.3a3.6 3.6 0 1 1 -3.6 -3.6`} fill="none" stroke={INK} strokeWidth="1.3" strokeLinecap="round" />
+                </g>
+            );
         case 'arc':
             return <path d={`M${x - 4.8} ${y + 1.4}Q${x} ${y - 5.6} ${x + 4.8} ${y + 1.4}`} fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />;
         case 'closed':
@@ -167,6 +176,8 @@ function Face({ face = 'happy' }) {
             <g className="g-brows">
                 {brows === 'sad' ? (
                     <><path d="M43.6 43.2q4.6 -2.8 8.4 -3.4" {...brow} /><path d="M76.4 43.2q-4.6 -2.8 -8.4 -3.4" {...brow} /></>
+                ) : brows === 'angry' ? (
+                    <><path d="M43.6 39.4q4.6 0.8 8.6 3.6" {...brow} strokeWidth="2" /><path d="M76.4 39.4q-4.6 0.8 -8.6 3.6" {...brow} strokeWidth="2" /></>
                 ) : brows === 'raise' ? (
                     <><path d="M44 42.4q4.2 -1.6 8.2 -0.4" {...brow} /><path d="M67.4 39q4.2 -2.4 8.4 0.2" {...brow} /></>
                 ) : brows === 'up' ? (

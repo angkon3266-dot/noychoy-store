@@ -48,6 +48,27 @@ class MascotDelivery
         return is_numeric($until) && (int) $until > now()->getTimestamp();
     }
 
+    /**
+     * The store's own rule, which she announces (owner, 27 Dec 2026: "as per
+     * the rules, a cart over 3000 taka gets free delivery from her by itself,
+     * and she shows the fireworks"). The amount is Settings → "Free delivery
+     * over" (free_shipping_threshold()), the one the checkout charges by and
+     * the announcement bar prints, so she can never promise a different one.
+     * Null while that promise is off or she is.
+     */
+    public function bigFrom(): ?float
+    {
+        return theme('mascot_girl', true) ? free_shipping_threshold() : null;
+    }
+
+    /** Is this bag big enough for that? */
+    public function big(CartService $cart): bool
+    {
+        $from = $this->bigFrom();
+
+        return $from !== null && ! $cart->isEmpty() && $cart->subtotal() >= $from;
+    }
+
     /** The bag is emptied: the promise went with it. */
     public function forget(): void
     {
@@ -109,8 +130,12 @@ class MascotDelivery
      */
     public function forChrome(CartService $cart): array
     {
+        // The store's big-bag rule: from how much, and whether this bag is there already.
+        $big = ($from = $this->bigFrom()) !== null
+            ? ['from' => (int) $from, 'text' => money($from), 'on' => $this->big($cart)]
+            : null;
         if (! $this->enabled()) {
-            return ['delivery' => ['offer' => null, 'held' => false, 'tour' => null]];
+            return ['delivery' => ['offer' => null, 'held' => false, 'tour' => null, 'big' => $big]];
         }
 
         $held = $this->held();
@@ -124,6 +149,7 @@ class MascotDelivery
             'offer' => $offer,
             'held' => $held,
             'tour' => $tour ? ['url' => $tour, 'after' => $this->tourAfterSeconds()] : null,
+            'big' => $big,
         ]];
     }
 

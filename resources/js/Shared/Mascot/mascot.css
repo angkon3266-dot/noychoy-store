@@ -10,9 +10,10 @@
    never a jump from one drawing to another (owner, 27 Dec 2026: "she looks
    like a robot, make her movement more natural").
 
-   Nothing here can be pressed: the whole stage is pointer-events: none. It
-   sits just above the header and the bottom bar and under every drawer and
-   pop-up, so those simply cover her. */
+   Nothing here can be pressed except her, and her only while she is on her
+   rope (owner, 27 Dec 2026: "grab and shake her … pull her down … swing
+   her"). The stage sits just above the header and the bottom bar and under
+   every drawer and pop-up, so those simply cover her. */
 
 /* Pinned to the BOTTOM edge, with no height of its own, exactly as the bottom
    bar is. A phone browser slides bottom-pinned things along with its own
@@ -24,25 +25,51 @@
 .nc-stage { position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 0; z-index: 44; pointer-events: none; }
 .nc-stage-sheet { position: absolute; left: 0; right: 0; bottom: 0; height: var(--nc-vh, 100vh); overflow: hidden; }
 .nc-stage * { pointer-events: none !important; }
+/* On her rope she can be taken hold of. Her drawing stays untouchable, so the
+   touch is always hers; the margin round her makes a small thing easy to catch. */
+.nc-stage .nc-actor.nc-actor-hang { pointer-events: auto !important; touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; }
+.nc-actor-hang::before { content: ''; position: absolute; inset: -7px -4px -7px -9px; }
 .nc-actor { position: absolute; left: 0; top: 0; width: var(--nc-size, 50px); will-change: transform, opacity; filter: drop-shadow(0 2px 2px rgb(13 24 41 / .2)); }
 /* Turning round is a quick squash through her middle, not a mirror flip. */
 .nc-actor .nc-fig { transition: transform .26s cubic-bezier(.4,0,.2,1); }
 .nc-actor-flip .nc-fig { transform: scaleX(-1); }
 
-/* Her chain (owner, 28 Dec 2026: "at the middle of the right-hand edge,
-   hanging from above, swinging"). The chain, the ring in her hand and she
-   herself swing as one about a point well above her. The chain is drawn only
-   a little way up and fades out, so it never crosses the header. */
-.nc-swing { position: relative; transform-origin: 75.7% -274px; }
+/* Her rope (owner, 28 Dec 2026: "at the middle of the right-hand edge,
+   hanging from above, swinging"; 27 Dec: "knot the rope at Shop All, so it is
+   plain that is where she hangs from"). From the knot on the Shop All button to
+   the hook above her it is drawn in the SVG; from the hook to the ring in her
+   hand it is .nc-line, inside her swing, so the two swing as one about the
+   hook without any script: --nc-px/--nc-py (the hook, in her box) and
+   --nc-len/--nc-ang are set in Stage.jsx only when something moved. With her
+   off it the loose end hangs where she left it. */
+.nc-swing { position: relative; transform-origin: var(--nc-px, 75.7%) var(--nc-py, -274px); }
 .nc-actor-hang > .nc-swing { animation: ncf-pendulum 3.8s ease-in-out infinite; }
 @keyframes ncf-pendulum { 0%, 100% { transform: rotate(-2.2deg); } 50% { transform: rotate(2.2deg); } }
-.nc-chain, .nc-grip { position: absolute; opacity: 0; transition: opacity .22s ease-out; }
-.nc-actor-hang .nc-chain, .nc-actor-hang .nc-grip { opacity: 1; }
-.nc-chain {
-    left: calc(75.7% - 1px); bottom: 60.5%; width: 2px; height: 100vh; border-radius: 2px;
-    background: repeating-linear-gradient(180deg, #f2b632 0 3px, #fff2b6 3px 4px, #b3730a 4px 5px);
-    -webkit-mask-image: linear-gradient(to top, #000 0, #000 110px, transparent 250px); mask-image: linear-gradient(to top, #000 0, #000 110px, transparent 250px);
+.nc-line {
+    position: absolute; left: var(--nc-px, 75.7%); top: var(--nc-py, 0px); width: 2.6px; height: var(--nc-len, 0px); margin-left: -1.3px;
+    border-radius: 1.3px; background: #b3730a; transform-origin: 50% 0; rotate: var(--nc-ang, 0rad); opacity: 0; transition: opacity .2s ease-out; pointer-events: none;
 }
+.nc-line::after { content: ''; position: absolute; left: .55px; top: 0; bottom: 0; width: 1.5px; border-radius: 1px; background: repeating-linear-gradient(to bottom, #fbd77c 0 3.2px, transparent 3.2px 6.4px); }
+.nc-actor-hang .nc-line { opacity: 1; }
+/* Left alone she rests between breaths: the animations inside her drawing
+   run on the main thread, the swing of the whole of her does not. */
+.nc-stage-sheet[data-still] .nc-actor .nc-fig *, .nc-stage-sheet[data-still] .nc-zzz i { animation-play-state: paused !important; }
+.nc-stage-sheet[data-still] .nc-actor .nc-fig .g-blink { animation: none !important; }
+.nc-stage-sheet[data-calm] .nc-actor > .nc-swing, .nc-stage-sheet[data-calm] .nc-gift, .nc-stage-sheet[data-calm] .nc-gift * { animation-play-state: paused !important; }
+.nc-rope { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; transition: opacity .2s ease-out; }
+.nc-rope path { fill: none; stroke-linecap: round; }
+.nc-rope .nc-rope-a { stroke: #b3730a; stroke-width: 2.6; }
+.nc-rope .nc-rope-b { stroke: #fbd77c; stroke-width: 1.5; stroke-dasharray: 3.2 3.2; }
+.nc-rope .nc-knot ellipse { fill: none; stroke: #f2b632; stroke-width: 2.2; }
+.nc-rope .nc-knot path { stroke: #c98a1a; stroke-width: 2; }
+.nc-rope .nc-knot circle { fill: #f2b632; stroke: #b3730a; stroke-width: .8; }
+.nc-rope .nc-knot:not([data-tied]) ellipse, .nc-rope .nc-knot:not([data-tied]) path { display: none; }
+.nc-rope .nc-rope-ring { fill: none; stroke: #f2b632; stroke-width: 1.8; transition: opacity .2s ease-out; }
+.nc-rope .nc-hook { fill: #fff3c0; stroke: #b3730a; stroke-width: 1.4; }
+/* The long rope she lets down for a piece that missed the cart. */
+.nc-rope .nc-lasso-loop { fill: none; stroke: #c98a1a; stroke-width: 2.2; }
+.nc-grip { position: absolute; opacity: 0; transition: opacity .22s ease-out; }
+.nc-actor-hang .nc-grip { opacity: 1; }
 .nc-grip {
     left: 75.7%; top: 41.5%; width: calc(var(--nc-size, 50px) * .17); height: calc(var(--nc-size, 50px) * .17); translate: -50% -52%;
     border: calc(var(--nc-size, 50px) * .034) solid #f2b632; border-radius: 50%; box-shadow: 0 0 0 .6px #b3730a, inset 0 0 0 .6px #b3730a;
@@ -69,6 +96,8 @@
 .nc-fig .g-eyes { transform-box: fill-box; transform-origin: center; animation: ncf-swap .26s ease-out both; }
 .nc-fig .g-iris { transform: translate(calc(var(--gx, 0) * 1px), calc(var(--gy, 0) * 1px)); transition: transform .34s cubic-bezier(.3,1.3,.5,1); }
 .nc-fig .g-pulse { transform-box: fill-box; transform-origin: center; animation: ncf-pulse .7s ease-in-out infinite; }
+.nc-fig .g-spin { animation: ncf-spin .8s linear infinite; }
+@keyframes ncf-spin { to { transform: rotate(360deg); } }
 .nc-fig .g-hairback { transform-origin: 60px 40px; animation: ncf-hair 3.2s ease-in-out infinite; }
 .nc-fig .g-pallu { transform-origin: 47px 75px; animation: ncf-flutter 2.4s ease-in-out infinite; }
 .nc-fig .g-earring { transform-origin: 33.2px 57px; animation: ncf-swing 1.9s ease-in-out infinite; }
@@ -379,6 +408,21 @@
 @keyframes ncf-hurl { 0% { transform: rotate(0); } 24% { transform: rotate(44deg); } 100% { transform: rotate(0); } }
 @keyframes ncf-hurl-body { 0% { transform: rotate(-9deg); } 30% { transform: rotate(-15deg); } 60% { transform: rotate(3deg); } 100% { transform: rotate(-6deg); } }
 
+/* In somebody's hand: legs going, free arm out. Then the head spinning from
+   a shaking, a hand up to it. */
+.nc-fig[data-pose="hang-held"] .g-arm-l { transform: rotate(78deg); }
+.nc-fig[data-pose="hang-held"] .g-arm-l > .w { animation: ncf-wig-s .22s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-held"] .g-leg-l > .w { animation: ncf-legs-kick .3s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-held"] .g-leg-r > .w { animation: ncf-legs-kick .3s ease-in-out -.15s infinite alternate; }
+.nc-fig[data-pose="hang-held"] .g-root > .w { animation: none; transform: rotate(-6deg); }
+.nc-fig[data-pose="hang-dizzy"] .g-arm-l { transform: rotate(152deg) translate(-2px, 3px); }
+.nc-fig[data-pose="hang-dizzy"] .g-head { transform: rotate(0deg); }
+.nc-fig[data-pose="hang-dizzy"] .g-head > .w { animation: ncf-dizzy .9s ease-in-out infinite; }
+.nc-fig[data-pose="hang-dizzy"] .g-leg-l > .w, .nc-fig[data-pose="hang-dizzy"] .g-leg-r > .w { animation-duration: 2.6s; }
+@keyframes ncf-dizzy { 0%, 100% { transform: rotate(-9deg) translateX(-1px); } 50% { transform: rotate(9deg) translateX(1px); } }
+/* Her fine, on its way to the cart. */
+.nc-fine { padding: 2px 7px; border-radius: 10px; background: #e8425a; color: #fff; font: 800 12px/1.3 var(--font-ui, system-ui, sans-serif); box-shadow: 0 4px 10px -3px rgb(13 24 41 / .5); white-space: nowrap; }
+
 /* ── Her gift at the cart: a coin that circles it until it is spent ───── */
 .nc-gift { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .nc-gift-orbit { position: absolute; left: 0; top: 0; animation: ncf-orbit 3.4s linear infinite; }
@@ -451,11 +495,21 @@
 @keyframes ncf-zzz { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(16px, -30px) scale(1.3); } }
 
 .nc-bit { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
-.nc-cloth {
-    position: absolute; top: 0; width: 9px; border-radius: 0 0 5px 5px; transform-origin: 50% 0;
-    background: linear-gradient(90deg, #17283d 0 1.5px, #fbd77c 1.5px 2.5px, #ffc24a 2.5px 4.5px, #f38b18 4.5px 6.5px, #fbd77c 6.5px 7.5px, #17283d 7.5px 9px);
-    box-shadow: 0 8px 16px -8px rgb(23 40 61 / .45);
-}
+/* It went in: a word popped up over the cart button. */
+.nc-yay { padding: 1px 8px; border-radius: 11px; background: #fff; color: #f38b18; font: 800 14px/1.45 var(--font-ui, system-ui, sans-serif); letter-spacing: .01em; white-space: nowrap; box-shadow: 0 6px 14px -6px rgb(13 24 41 / .55), 0 0 0 1.5px #fbd77c; }
+
+/* ── Her pick: one of the owner's pieces, held up beside her ──────────── */
+.nc-pick { position: fixed; z-index: 45; width: 128px; padding: 6px 6px 8px; border-radius: 16px; background: #fff; box-shadow: 0 18px 40px -16px rgb(23 40 61 / .6), 0 0 0 1px rgb(23 40 61 / .08); transform-origin: 100% 30%; animation: ncf-pick .34s cubic-bezier(.3,1.4,.5,1) both; }
+.nc-pick-out { animation: ncf-pick-out .28s ease-in both; }
+.nc-pick a { display: block; color: #17283d; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.nc-pick img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 11px; background: #f3efe8; }
+.nc-pick-name { display: block; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 11.5px/1.25 var(--font-ui, system-ui, sans-serif); }
+.nc-pick-price { display: block; margin-top: 2px; font: 700 12.5px/1.2 var(--font-ui, system-ui, sans-serif); color: #c2410c; }
+.nc-pick-price s { margin-left: 5px; font-weight: 500; font-size: 11px; color: #6b7480; }
+.nc-pick button { position: absolute; top: -8px; left: -8px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #17283d; color: #fff; font: 700 15px/24px system-ui, sans-serif; }
+.nc-pick button::before { content: ''; position: absolute; inset: -10px; }
+@keyframes ncf-pick { from { opacity: 0; transform: scale(.5) translateX(20px); } to { opacity: 1; transform: none; } }
+@keyframes ncf-pick-out { to { opacity: 0; transform: scale(.7) translateX(16px); } }
 
 /* ── The cart runner's card, the checkout's bag and the thank-you party ── */
 .nc-runcard { position: fixed; z-index: 85; pointer-events: none; }

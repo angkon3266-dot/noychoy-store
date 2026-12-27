@@ -56,9 +56,25 @@ import './mascot.css';
  * chain), and the bottom bar (in it, on it, under its icons). Never out over
  * the page itself.
  *
- * She cannot be pressed and does not follow the page: the stage is fixed and
- * pointer-events: none throughout. Drawers and pop-ups open over her. She is
- * not drawn at all for a shopper who asked their phone for less motion.
+ * Her rope is knotted to the Shop all button, runs over a hook at the
+ * header's bottom edge straight above her, and comes down to the ring in her
+ * hand (owner, 27 Dec 2026: "knot the rope at Shop All, so it is plain that
+ * is where she hangs from"). It is drawn afresh every frame.
+ *
+ * On her rope she can be taken hold of, which undoes the first rule she had
+ * ("she cannot be pressed"). Same day, the owner: "shake her and she throws
+ * up the ৳50 gift; pull her down and she fines ৳2; she can be swung, and
+ * swung she is happy and tips ৳10, once". Nothing else on the stage can be
+ * pressed, and she does not follow the page: the stage is fixed. Drawers and
+ * pop-ups open over her. She is not drawn at all for a shopper who asked
+ * their phone for less motion.
+ *
+ * Also from that day: a bag that reaches the owner's amount (৳3,000) has its
+ * delivery freed by her with the fire and the fireworks; now and then a
+ * throw misses the cart, she is sorry, lets a long rope down for the piece
+ * and throws it again; a piece that goes in gets a small "Yay!" at the cart;
+ * and every so often she holds up one of the owner's pieces in a small card
+ * ("this one would suit you").
  *
  * ?mascot=gallery shows every mood and pose on one page, for the owner;
  * ?mascot=<scene> plays one scene.
@@ -89,6 +105,32 @@ const SAY = {
     freeDone: [['Delivery free kore dilam! Ebar order ta kore felo!', 'Nao, delivery charge maaf! Ebar niye nao!'], ['ডেলিভারি ফ্রি করে দিলাম! এবার অর্ডারটা করে ফেলো!']],
     freeKept: [['Delivery kintu free kore rekhechi! Order ta kore felo!', 'Bhule gele? Delivery ekhono free!'], ['ডেলিভারি কিন্তু ফ্রি করে রেখেছি! অর্ডারটা করে ফেলো!']],
     caught: [['Dhorechi!', 'Catch!', 'Eita amar haate!'], ['ধরেছি!', 'ক্যাচ!']],
+    tied: [['Ei je, roshi ta Shop All e bedhe nilam!', 'Shop All e gitthu diye dilam, ebar jhuli!'], ['এই যে, রশিটা Shop All-এ বেঁধে নিলাম!']],
+    // A throw that missed, the rope that fetches it, and the one that went in.
+    missed: [['Ish! Miss hoye gelo!', 'Dhur! Baire pore gelo!', 'Haay haay, nishana miss!'], ['ইশ! মিস হয়ে গেল!', 'ধুর! বাইরে পড়ে গেল!']],
+    rescue: [['Darao, roshi diye tule ani!', 'Chinta nai, tene tulchi!'], ['দাঁড়াও, রশি দিয়ে তুলে আনি!', 'চিন্তা নাই, টেনে তুলছি!']],
+    second: [['Ebar thik jabe!', 'Ebar ar miss na!'], ['এবার ঠিক যাবে!', 'এবার আর মিস না!']],
+    yayPop: [['Yay!', 'Goal!', 'Dhukeche!'], ['ইয়ে!', 'ঢুকেছে!']],
+    // In somebody's hand.
+    tickle: [['Hihi! Shurshuri lage!', 'Ei ei! Ki korcho!'], ['হিহি! সুড়সুড়ি লাগে!', 'এই এই! কী করছ!']],
+    whee: [['Wheee! Aro jore!', 'Dolna! Ki moja!'], ['হুইই! আরো জোরে!', 'দোলনা! কী মজা!']],
+    tip: [['Khushi hoye gelam! Ei nao {amt} boksis!'], ['খুশি হয়ে গেলাম! এই নাও {amt} বকশিশ!']],
+    again: [['Aro dolao, bhalo lagche!', 'Boksis to diyei diyechi, tao dolao!'], ['আরো দোলাও, ভালো লাগছে!']],
+    dizzy: [['Uff… matha ghurche…', 'Thamo thamo… bomi ashche…'], ['উফ… মাথা ঘুরছে…', 'থামো থামো… বমি আসছে…']],
+    vomit: [['Blaah! Nao, {amt} beriye gelo! Tao kichu kino!'], ['ব্লাহ! নাও, {amt} বেরিয়ে গেল! তাও কিছু কিনো!']],
+    dizzyNo: [['Ar jhakio na! Ja chilo shob diye diyechi!'], ['আর ঝাঁকিও না! যা ছিল সব দিয়ে দিয়েছি!']],
+    // The owner's own words, and in Bangla whatever the shop's language: "banglay likhbe".
+    fine: [['কিরে, নিচে নামালে কেন? {amt} টাকা জরিমানা তোমার!'], ['কিরে, নিচে নামালে কেন? {amt} টাকা জরিমানা তোমার!']],
+    pulled: [['কিরে, নিচে নামালে কেন?'], ['কিরে, নিচে নামালে কেন?']],
+    fineOwed: [['Porer gift theke kete nebo kintu!'], ['পরের গিফট থেকে কেটে নেব কিন্তু!']],
+    enough: [['Thak, ar jorimana nilam na. Ebar chere dao!'], ['থাক, আর জরিমানা নিলাম না। এবার ছেড়ে দাও!']],
+    stack: [['{amt} er beshi nile gift, boksis ar free delivery shob eksathe pabe!'], ['{amt} এর বেশি নিলে গিফট, বকশিশ আর ফ্রি ডেলিভারি সব একসাথে পাবে!']],
+    // A bag past the owner's amount.
+    bigBag: [['Wah! {amt} par hoye gelo!'], ['বাহ! {amt} পার হয়ে গেল!']],
+    bannerBig: [['{amt} er beshi order e delivery free!'], ['{amt} এর বেশি অর্ডারে ডেলিভারি ফ্রি!']],
+    freeBig: [['Eto boro order! Delivery ekdom free, ami diye dilam!'], ['এত বড় অর্ডার! ডেলিভারি একদম ফ্রি, আমি দিয়ে দিলাম!']],
+    // One of the owner's pieces, held up.
+    suits: [['Eta kintu manabe tomake!', 'Eta dekho, tomake khub manabe!', 'Eta kintu tomar jonnoi!'], ['এটা কিন্তু মানাবে তোমাকে!', 'এটা দেখো, তোমাকে খুব মানাবে!']],
     bannerTitle: [['Free delivery'], ['ফ্রি ডেলিভারি']],
     bannerSub: [['Delivery free kore dilam!'], ['ডেলিভারি ফ্রি করে দিলাম!']],
     tagFree: [['Free delivery'], ['ফ্রি ডেলিভারি']],
@@ -101,6 +143,58 @@ const SAY = {
     chatCart: [['Choice ta kintu shundor!', 'Ar ekta nile kemon hoy?'], ['চয়েসটা কিন্তু সুন্দর!']],
     chatNight: [['Eto raat e shopping? Ami o jege achi!'], ['এত রাতে শপিং? আমিও জেগে আছি!']],
 };
+
+// What she has been taught about the shop (owner, 27 Dec 2026: "teach her a
+// little: on a moissanite page she can talk about moissanite, these come with
+// a GRA certificate and rhodium plating over silver; on necklaces, authentic
+// diamond cut stone with a premium finish"). The first two are the owner's
+// own facts; the rest are her opinions, never a claim about the piece. The
+// owner adds more in Appearance (chrome.mascot.lines), said before these.
+const KNOWS = [
+    { match: /moissanite|ময়সানাইট|মইসানাইট/, say: [
+        ['Egulo kintu GRA certificate shoho ashe!', 'Moissanite, rupar opor Rhodium plating. Jhilik ta dekho!', 'GRA certificate ar Rhodium plating, dutoi ache!'],
+        ['এগুলো কিন্তু GRA সার্টিফিকেট সহ আসে!', 'ময়সানাইট, রুপার ওপর রোডিয়াম প্লেটিং। ঝিলিকটা দেখো!'],
+    ] },
+    { match: /necklace|pendant|choker|নেকলেস/, say: [
+        ['Egulo authentic diamond cut stone, premium finish!', 'Diamond cut stone gulo alo te ki jhilmil kore, dekhecho?'],
+        ['এগুলো অথেনটিক ডায়মন্ড কাট স্টোন, প্রিমিয়াম ফিনিশ!', 'ডায়মন্ড কাট স্টোনগুলো আলোতে কী ঝিলমিল করে, দেখেছ?'],
+    ] },
+    { match: /ear-?rings?|\bstuds?\b|jhumka|দুল/, say: [
+        ['Kaner dul gulo mukher shathe darun manay!', 'Ei dul pore ayna dekhle nijei obak hobe!'],
+        ['কানের দুলগুলো মুখের সাথে দারুণ মানায়!'],
+    ] },
+    { match: /(^|[^a-z])rings?\b|আংটি/, say: [
+        ['Angti ta haate porle chokh shorano jabe na!', 'Kon angul e porbe, bhebe rekhecho?'],
+        ['আংটিটা হাতে পরলে চোখ সরানো যাবে না!'],
+    ] },
+    { match: /bracelets?|bangles?|churi|ব্রেসলেট|চুড়ি/, say: [
+        ['Haat ta ekdom shajiye dibe eta!', 'Eta pore haat narale shobai takabe!'],
+        ['হাতটা একদম সাজিয়ে দেবে এটা!'],
+    ] },
+    { match: /anklets?|nupur|payel|নূপুর/, say: [
+        ['Payer shaj eta, hatle chokh porbe!'],
+        ['পায়ের সাজ এটা, হাঁটলে চোখ পড়বে!'],
+    ] },
+];
+// On any page, the owner's own words: "ekbar niyei quality nije jachai korun … product dekhe pochondo kore tobei taka diben".
+const TRUST = [
+    ['Ekbar niyei quality nijei jachai korun!', 'Product dekhe pochondo kore tobei taka diben!'],
+    ['একবার নিয়েই কোয়ালিটি নিজেই যাচাই করুন!', 'প্রোডাক্ট দেখে পছন্দ করে তবেই টাকা দিবেন!'],
+];
+/** What she can say of this one piece, from its own details (Product page). */
+const about = (p, lang) => {
+    const spec = (re) => (p.specs || []).find((s) => re.test(s.label))?.value;
+    const metal = spec(/metal|material/i);
+    const finish = spec(/finish|plating/i);
+    const stone = spec(/stone/i);
+    const out = [];
+    if (metal && finish) out.push(lang ? `এটা কিন্তু ${metal}, ওপরে ${finish}!` : `Eta kintu ${metal}, opore ${finish}!`);
+    else if (metal) out.push(lang ? `এটা কিন্তু ${metal}!` : `Eta kintu ${metal}!`);
+    if (stone) out.push(lang ? `স্টোনটা ${stone}। আলোতে ঝিলমিল করে!` : `Stone ta ${stone}. Alo te jhilmil kore!`);
+    if (p.low_stock) out.push(lang ? `এটা কিন্তু মাত্র ${bnNum(p.low_stock)}টা বাকি!` : `Eta kintu matro ${p.low_stock} ta baki!`);
+    return out;
+};
+const bnNum = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
 
 const BASE = 51;               // her width in px on a 390px phone; she is 1.25 times as tall
 /** She grows and shrinks with the screen, then by the owner's percentage (Appearance). */
@@ -117,6 +211,9 @@ const HANG = {
     catch: 'hang-catch', throw: 'hang-throw', walk: 'hang-ride', slide: 'hang-ride', climb: 'hang-ride',
 };
 const WALK = 62;               // px a second
+const PULL = 62;               // px she is dragged down before it counts as pulling her down
+/** A hand can only take her so far: the further, the harder. */
+const soft = (v, max) => max * Math.tanh(v / max);
 
 class Stop extends Error {}
 
@@ -134,6 +231,11 @@ const seen = {
     bump: (k) => { try { sessionStorage.setItem(`nc_m_${k}`, String(seen.get(k) + 1)); } catch (e) { /* private mode */ } },
     reset: (k) => { try { sessionStorage.removeItem(`nc_m_${k}`); } catch (e) { /* private mode */ } },
 };
+/** When something last happened this visit; the first asking starts the clock. */
+const clock = {
+    get(k) { let at = seen.get(`t_${k}`); if (!at) { at = Date.now(); clock.set(k, at); } return at; },
+    set(k, at) { try { sessionStorage.setItem(`nc_m_t_${k}`, String(at)); } catch (e) { /* private mode */ } },
+};
 
 export default function Stage() {
     const { props, component, url } = usePage();
@@ -143,13 +245,14 @@ export default function Stage() {
 
     if (typeof window !== 'undefined' && /[?&]mascot=gallery/.test(window.location.search)) return <Gallery />;
 
-    return <Director key="girl" component={component} url={url} cart={cart} menuOpen={nav.open} lang={lang} gift={props.chrome?.mascot || {}} />;
+    return <Director key="girl" component={component} url={url} cart={cart} menuOpen={nav.open} lang={lang} gift={props.chrome?.mascot || {}} page={props} />;
 }
 
-function Director({ component, url, cart, menuOpen, lang, gift }) {
+function Director({ component, url, cart, menuOpen, lang, gift, page }) {
     const stage = useRef(null);
     const actor = useRef(null);
     const swing = useRef(null);
+    const rope = useRef(null);
     const cardEl = useRef(null);
     const photoEl = useRef(null);
     const [look, setLook] = useState({ pose: 'hang', face: 'happy', outfit: 'gown', flip: false, point: 58 });
@@ -164,18 +267,28 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
     const [fire, setFire] = useState(false);      // the cart button alight
     const [flash, setFlash] = useState(false);    // the screen dimmed for the fireworks
     const [banner, setBanner] = useState(null);   // { title, sub } across the middle of it
+    const [shown, setShown] = useState(null);       // one of the owner's pieces, held up beside her
     const [size, setSize] = useState(() => sizeFor(gift.size));
 
     // The server is the truth about the gift on every new page.
-    useEffect(() => { setGiven(null); setFreed(false); }, [url]);
-    const held = gift.held || given;
-    const delivered = !!gift.delivery?.held || freed;
+    // So is the bag, after every change to it; what she has just handed
+    // over stands until one of them has spoken.
+    useEffect(() => { setGiven(null); setFreed(false); setShown(null); }, [url]);
+    useEffect(() => { setGiven(null); }, [cart.herGift]);
+    const held = given || (cart.herGift !== undefined ? cart.herGift : gift.held);
+    // A bag big enough that she frees its delivery by herself.
+    const big = cart.bigBag ?? !!gift.delivery?.big?.on;
+    const delivered = !!gift.delivery?.held || freed || big;
 
     // Everything the scenes read while they run, kept current without
     // restarting them.
     const live = useRef({});
-    live.current = { component, cart, menuOpen, lang, gift, held, delivered };
-    const S = useRef({ size, pos: { x: 0, y: 0 }, hidden: true, hang: true, flip: false, token: null, rank: -1, anims: new Set(), bits: new Set(), touched: Date.now(), since: Date.now(), nextIdle: 0, last: '' }).current;
+    live.current = { component, cart, menuOpen, lang, gift, held, delivered, page };
+    const S = useRef({
+        size, pos: { x: 0, y: 0 }, hidden: true, hang: true, flip: false, token: null, rank: -1, anims: new Set(), bits: new Set(), tweens: new Set(), touched: Date.now(), since: Date.now(), nextIdle: 0, last: '',
+        // A hand on her, and the swing it leaves her with: the angle of her rope from straight down, and how far it is stretched.
+        grab: { on: false }, phys: { th: 0, om: 0, st: 0, sv: 0, dy: 0, live: false }, told: new Set(),
+    }).current;
 
     // ── The stage's own tools ───────────────────────────────────────────
     const tr = (p, extra = '') => `translate3d(${Math.round(p.x)}px,${Math.round(p.y)}px,0)${extra}`;
@@ -270,7 +383,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                 el.style.setProperty('--gx', String(S.flip ? -x : x));
                 el.style.setProperty('--gy', String(y));
             },
-            place(x, y) { S.pos = { x, y }; actor.current.style.transform = tr(S.pos); },
+            place(x, y) { S.pos = { x, y }; actor.current.style.transform = tr(S.pos); S.stir?.(); },
             show(ms = 160) { S.hidden = false; return T.fade(1, ms); },
             hide(ms = 160) { S.hidden = true; return T.fade(0, ms); },
             fade(to, ms) {
@@ -281,6 +394,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             },
             run(anim) {
                 S.anims.add(anim);
+                S.stir?.();
                 return new Promise((done) => {
                     const end = () => { S.anims.delete(anim); done(); };
                     anim.onfinish = end; anim.oncancel = end;
@@ -413,11 +527,99 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                     )).then(() => T.drop(el));
                 }
             },
-            /** The length of her saree, hung from the top edge down to her raised hand. */
-            cloth() {
-                const grip = { x: S.pos.x + S.size * 0.757 - 4.5, y: S.pos.y + h() * 0.415 };
-                const el = T.bit('nc-cloth', { left: `${grip.x}px`, height: `${Math.max(0, grip.y)}px` });
-                return { el, grip };
+            /**
+             * Where her rope is made fast: the hook it runs over at the
+             * header's bottom edge, straight above her, and the Shop all
+             * button it is knotted to (not on the narrowest phones, where
+             * the search button takes that button's place).
+             */
+            rig() {
+                const head = visible(document.querySelector('header'));
+                const low = !!head && head.bottom < 260;
+                return {
+                    hook: { x: window.innerWidth - EDGE, y: low ? Math.round(head.bottom) - 1 : -2 },
+                    pill: low ? visible(document.querySelector('[data-mascot-top]')) : null,
+                };
+            },
+            /** Her mouth: what a good shaking brings up comes out here. */
+            mouth: () => ({ x: S.pos.x + S.size * 0.5, y: S.pos.y + h() * 0.42 }),
+            /** Something done frame by frame that no CSS animation can do (a rope paid out). Ends early if the scene does. */
+            tween(ms, step) {
+                return new Promise((done) => {
+                    const from = performance.now();
+                    const job = { off: false, done };
+                    S.tweens.add(job);
+                    const frame = (now) => {
+                        if (job.off) return;
+                        const k = Math.max(0, Math.min(1, (now - from) / ms));
+                        step(k);
+                        if (k < 1) requestAnimationFrame(frame); else { S.tweens.delete(job); done(); }
+                    };
+                    requestAnimationFrame(frame);
+                });
+            },
+            /** A coin from `a` down to the cart button. */
+            async coin(a) {
+                const o = T.orb();
+                if (!o) return;
+                const b = { x: o.left + o.width / 2 - 9, y: o.top + o.height / 2 - 9 };
+                const coin = T.bit('nc-coin-fly');
+                await T.run(coin.animate(
+                    [
+                        { transform: `translate(${a.x}px,${a.y}px) scale(1)` },
+                        { transform: `translate(${(a.x + b.x) / 2 - 16}px,${Math.min(a.y, b.y) - 30}px) scale(1.15) rotate(260deg)`, easing: 'cubic-bezier(.4,0,.9,.6)' },
+                        { transform: `translate(${b.x}px,${b.y}px) scale(.9) rotate(540deg)` },
+                    ],
+                    { duration: Math.max(620, Math.min(900, Math.hypot(b.x - a.x, b.y - a.y) * 1.8)), easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' },
+                ));
+                T.drop(coin);
+                T.poof(b.x + 9, b.y + 9, 7, ['#fbd77c', '#fff2b6', '#f2b632']);
+            },
+            /** Her fine, on its way down to the cart. */
+            async chip(text) {
+                const o = T.orb();
+                if (!o) return;
+                const a = T.mouth();
+                const b = { x: o.left + o.width / 2, y: o.top + o.height / 2 };
+                const mid = ' translate(-50%,-50%)';
+                const el = T.bit('nc-fine', { opacity: 0 }, text);
+                await T.run(el.animate(
+                    [
+                        { transform: `translate(${a.x}px,${a.y}px)${mid} scale(.6)`, opacity: 1 },
+                        { transform: `translate(${(a.x + b.x) / 2 - 18}px,${Math.min(a.y, b.y) - 26}px)${mid} scale(1.1)`, opacity: 1, easing: 'cubic-bezier(.4,0,.9,.6)' },
+                        { transform: `translate(${b.x}px,${b.y}px)${mid} scale(.7)`, opacity: 1, offset: 0.94 },
+                        { transform: `translate(${b.x}px,${b.y}px)${mid} scale(.4)`, opacity: 0 },
+                    ],
+                    { duration: 950, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' },
+                ));
+                T.drop(el);
+            },
+            /** It went in: a word popped up over the cart button, and a little confetti. */
+            yay(at) {
+                const mid = ' translate(-50%,-50%)';
+                const el = T.bit('nc-yay', { opacity: 0 }, line('yayPop'));
+                T.run(el.animate(
+                    [
+                        { transform: `translate(${at.x}px,${at.y - 16}px)${mid} scale(.3) rotate(-8deg)`, opacity: 0 },
+                        { transform: `translate(${at.x}px,${at.y - 40}px)${mid} scale(1.18) rotate(-6deg)`, opacity: 1, offset: 0.28 },
+                        { transform: `translate(${at.x}px,${at.y - 46}px)${mid} scale(1) rotate(-6deg)`, opacity: 1, offset: 0.72 },
+                        { transform: `translate(${at.x}px,${at.y - 62}px)${mid} scale(.9) rotate(-6deg)`, opacity: 0 },
+                    ],
+                    { duration: 1400, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' },
+                )).then(() => T.drop(el));
+                T.confetti(at.x, at.y - 8, 12);
+            },
+            /** The long rope she lets down for a piece that missed: from her free hand to `to`, or put away. */
+            lasso(to) {
+                const svg = rope.current;
+                if (!svg) return;
+                const parts = [...svg.querySelectorAll('.nc-lasso'), svg.querySelector('.nc-lasso-loop')];
+                if (!to) { parts.forEach((el) => el.setAttribute('visibility', 'hidden')); return; }
+                const from = T.hand();
+                const d = `M${from.x.toFixed(1)} ${from.y.toFixed(1)}Q${((from.x + to.x) / 2 + 12).toFixed(1)} ${((from.y + to.y) / 2).toFixed(1)} ${to.x.toFixed(1)} ${(to.y - 12).toFixed(1)}`;
+                parts[0].setAttribute('d', d); parts[1].setAttribute('d', d);
+                parts[2].setAttribute('cx', to.x.toFixed(1)); parts[2].setAttribute('cy', to.y.toFixed(1));
+                parts.forEach((el) => el.setAttribute('visibility', 'visible'));
             },
         };
         tools.current = T;
@@ -433,6 +635,8 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         clearTimeout(S.timer);
         S.release?.();
         token.wake?.();
+        S.tweens.forEach((job) => { job.off = true; job.done(); });
+        S.tweens.clear();
         const el = actor.current;
         if (el && S.anims.size) {
             const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
@@ -495,14 +699,15 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         T.set({ pose: 'hang', face: 'happy', flip: false, outfit: 'gown', point: 58 });
     };
 
-    /** Down from above on her chain, into her place. */
+    /** Down her rope from the hook under the header, into her place. */
     const appear = async (go) => {
         const home = T.home();
         if (!home) return;
         S.hang = true;
+        S.met = true;
         T.set({ pose: 'hang-ride', face: 'joy', flip: false, outfit: 'gown' });
         T.gaze(0, 1.6);
-        T.place(home.x, -T.h() - 14);
+        T.place(home.x, Math.min(home.y - 40, T.rig().hook.y - T.h() * GRIP_Y));
         await go(Promise.all([T.show(140), T.glide(home.x, home.y, 780, { easing: 'cubic-bezier(.3,1.22,.5,1)' })]));
         T.gaze(0, 0);
         T.set({ pose: 'hang', face: 'happy' });
@@ -519,6 +724,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         stop();
         const token = { off: false, name };
         S.token = token; S.rank = rank; S.last = name;
+        S.wake?.();
         const go = async (promise) => {
             const value = await promise;
             if (token.off) throw new Stop();
@@ -528,7 +734,9 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             clearTimeout(S.timer); clearTimeout(S.sayTimer);
             S.anims.forEach((a) => a.cancel()); S.anims.clear();
             S.bits.forEach((el) => el.remove()); S.bits.clear();
-            setSaid(null); setZzz(null); setUnder(null);
+            S.tweens.forEach((job) => { job.off = true; job.done(); }); S.tweens.clear();
+            T.lasso(null);
+            setSaid(null); setZzz(null); setUnder(null); setShown(null);
             setFire(false); setFlash(false); setBanner(null);
         };
         (async () => {
@@ -545,7 +753,8 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                     S.token = null; S.rank = -1;
                     // A glance or a tapping foot is not an outing: only those count as "just did something".
                     if (name !== 'idle') S.since = Date.now();
-                    S.nextIdle = Date.now() + rand(2600, 5200);
+                    // Not too often: every small act wakes her whole drawing (see the rope's loop).
+                    S.nextIdle = Date.now() + rand(4200, 7800);
                 }
             }
         })();
@@ -562,11 +771,11 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
      * should be told. Without it, a shopper she had already given it to on
      * the still-screen tour came back from the checkout to nothing at all.
      */
-    const freeDelivery = async (go, again = false) => {
+    const freeDelivery = async (go, again = false, big = false) => {
         const L = live.current;
         const offer = L.gift.delivery?.offer;
-        const has = L.delivered || S.freed || (again && L.cart.freeShipping && L.cart.count > 0);
-        if (has && !again) return false;
+        const has = big || L.delivered || S.freed || (again && L.cart.freeShipping && L.cart.count > 0);
+        if (has && !again && !big) return false;
         if (!has) {
             if (!offer) return false;
             const res = await go(fetchJson(offer.url, { method: 'POST' }).catch(() => null));
@@ -595,7 +804,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         T.blast();
         T.fireworks(8);
         await go(T.wait(650));
-        setBanner({ title: line('bannerTitle'), sub: line('bannerSub') });
+        setBanner({ title: line('bannerTitle'), sub: big ? line('bannerBig', L.gift.delivery?.big?.text || '') : line('bannerSub') });
         T.set({ pose: 'dance', face: 'joy' });
         await go(T.wait(1000));
         T.fireworks(8);
@@ -603,12 +812,12 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         T.fireworks(7);
         await go(T.wait(1700));
         setFire(false); setFlash(false); setBanner(null);
-        setFreed(true);
+        if (!big) setFreed(true);
         // The bag and the checkout now charge nothing for delivery: show it.
         try { live.current.cart.refresh?.(); } catch (e) { /* the next page shows it */ }
         T.gaze(0, 0);
         T.set({ pose: 'clap', face: 'joy' });
-        T.say(has ? 'freeKept' : 'freeDone', 3000);
+        T.say(big ? 'freeBig' : has ? 'freeKept' : 'freeDone', 3000);
         await go(T.wait(2800));
         return true;
     };
@@ -618,7 +827,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         appear: () => play('appear', 0, async () => {}, { stay: true }),
         home: () => play('home', 0, async (go) => { await goHome(go, 90); }, { stay: true }),
 
-        /** Hello from the Shop all button, down the saree to the middle of the edge, and onto her chain. */
+        /** Hello from the Shop all button, her rope knotted to it, and down the rope to the middle of the edge. */
         intro: () => play('intro', 2, async (go) => {
             const top = T.top();
             if (!top) { await appear(go); return; }
@@ -632,29 +841,36 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             T.say('hi', 1900);
             await go(T.wait(2200));
             T.set({ pose: 'idle', face: 'wink' });
-            await go(T.wait(600));
+            await go(T.wait(500));
+
+            // Her rope, made fast to the button: a knot, and the rest let down.
+            T.set({ pose: 'give', face: 'curious' });
+            T.gaze(0, 2);
+            await go(T.wait(420));
+            const { pill, hook } = T.rig();
+            S.ropeGrow = 0;
+            S.met = true;
+            if (pill) T.poof(pill.right - 7, pill.bottom, 6, ['#fbd77c', '#fff2b6', '#f2b632']); else T.poof(hook.x, hook.y, 6, ['#fbd77c', '#fff2b6', '#f2b632']);
+            T.set({ pose: 'idle', face: 'proud' });
+            T.say('tied', 1800);
+            await go(T.wait(1700));
+            T.gaze(0, 0);
             T.set({ face: 'happy' });
             await walkTo(go, T.hangX());
 
-            // The loose end of her saree goes up to the top edge and holds.
-            T.set({ pose: 'slide', face: 'wow', flip: false });
-            await go(T.wait(200));
-            const { el: cloth, grip } = T.cloth();
-            await go(T.run(cloth.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 300, easing: 'cubic-bezier(.3,1.4,.5,1)' })));
-            await go(T.wait(240));
+            // Onto it, and down.
+            S.hang = true;
+            T.set({ pose: 'hang-ride', face: 'wow', flip: false });
+            await go(T.wait(300));
             T.set({ face: 'joy' });
             const to = T.home().y;
-            const ms = Math.max(900, Math.min(1700, (to - S.pos.y) * 2.6));
-            T.run(cloth.animate([{ height: `${grip.y}px` }, { height: `${to + T.h() * GRIP_Y}px` }], { duration: ms, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }));
-            await go(T.glide(S.pos.x, to, ms, { easing: 'cubic-bezier(.45,0,.55,1)' }));
+            await go(T.glide(S.pos.x, to, Math.max(900, Math.min(1700, (to - S.pos.y) * 2.6)), { easing: 'cubic-bezier(.45,0,.55,1)' }));
 
-            // The cloth falls away: she is in her gown, and it is a gold chain in her hand.
+            // Out of her saree and into her gown as she gets there.
             T.poof();
-            S.hang = true;
             T.set({ outfit: 'gown', pose: 'cheer', face: 'joy' });
             T.gaze(0, 0);
             T.jolt(4);
-            T.run(cloth.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(50px) scaleX(.4)' }], { duration: 520, easing: 'ease-in', fill: 'forwards' })).then(() => T.drop(cloth));
             T.say('tada', 1500);
             await go(T.wait(1300));
             T.set({ pose: 'wave', face: 'proud' });
@@ -891,30 +1107,96 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             T.jolt(-4, 1100);
             hand = T.held();
             const to = { x: o.left + o.width / 2, y: o.top + o.height / 2 };
-            const far = Math.hypot(to.x - hand.x, to.y - hand.y);
-            const down = to.y - hand.y > 120;
-            const mid = down
-                ? { x: hand.x + (to.x - hand.x) * 0.38 - 22, y: hand.y + (to.y - hand.y) * 0.34 }
-                : { x: (hand.x + to.x) / 2, y: Math.min(hand.y, to.y) - 46 };
-            await go(T.run(photo.animate(
-                [
-                    { opacity: 1, transform: at(hand, ' rotate(0) scale(.82)') },
-                    { opacity: 1, transform: at(mid, ' rotate(200deg) scale(.8)'), offset: 0.42 },
-                    { opacity: 1, transform: at(to, ' rotate(560deg) scale(.5)'), offset: 0.96 },
-                    { opacity: 0, transform: at(to, ' rotate(580deg) scale(.3)') },
-                ],
-                { duration: Math.max(380, Math.min(620, far * 1.25)), easing: down ? 'cubic-bezier(.5,0,.85,.7)' : 'cubic-bezier(.4,.1,.6,1)', fill: 'forwards' },
-            )));
-            T.poof(to.x, to.y, 8);
-            // The cart button rings, and her cheer takes over from here.
+            /** Thrown from a to b. `in`: it goes into the cart button and is gone; otherwise it lands and lies there. */
+            const lob = (a, b, into = true) => {
+                const far = Math.hypot(b.x - a.x, b.y - a.y);
+                const down = b.y - a.y > 120;
+                const mid = down
+                    ? { x: a.x + (b.x - a.x) * 0.38 - 22, y: a.y + (b.y - a.y) * 0.34 }
+                    : { x: (a.x + b.x) / 2, y: Math.min(a.y, b.y) - 46 };
+                return T.run(photo.animate(
+                    [
+                        { opacity: 1, transform: at(a, ' rotate(0) scale(.82)') },
+                        { opacity: 1, transform: at(mid, ' rotate(200deg) scale(.8)'), offset: 0.42 },
+                        { opacity: 1, transform: at(b, ` rotate(560deg) scale(${into ? 0.5 : 0.72})`), offset: 0.96 },
+                        { opacity: into ? 0 : 1, transform: at(b, ` rotate(580deg) scale(${into ? 0.3 : 0.72})`) },
+                    ],
+                    { duration: Math.max(380, Math.min(620, far * 1.25)), easing: down ? 'cubic-bezier(.5,0,.85,.7)' : 'cubic-bezier(.4,.1,.6,1)', fill: 'forwards' },
+                ));
+            };
+
+            // Now and then her aim is off (owner, 27 Dec 2026: "sometimes it
+            // lands outside the cart, she is sorry, then pulls it up with a
+            // long rope and puts it in"). Never the first of a visit, never
+            // twice running. ?mascot=catch&miss=1 shows it.
+            const bar = T.bar();
+            const miss = !!bar && (/[?&]miss=1/.test(window.location.search) || (seen.get('throws') >= 1 && !S.missed && Math.random() < 0.3));
+            seen.bump('throws');
+            S.missed = miss;
+            if (miss) {
+                const side = pick([-1, 1]);
+                const off = { x: to.x + side * rand(46, 60), y: bar.top - 10 };
+                await go(lob(hand, off, false));
+                // Off the edge of the bar, a hop, and there it lies.
+                const lay = { x: off.x + side * 9, y: off.y };
+                await go(T.run(photo.animate(
+                    [
+                        { opacity: 1, transform: at(off, ' rotate(580deg) scale(.72)') },
+                        { opacity: 1, transform: at({ x: off.x + side * 5, y: off.y - 15 }, ' rotate(612deg) scale(.72)'), easing: 'cubic-bezier(.4,0,.9,.6)' },
+                        { opacity: 1, transform: at(lay, ' rotate(640deg) scale(.72)') },
+                    ],
+                    { duration: 320, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' },
+                )));
+                T.set({ pose: 'lean-think', face: 'plead' });
+                T.say('missed', 1500);
+                await go(T.wait(1500));
+
+                // Her long rope, let down to it, and the piece hauled up.
+                T.set({ pose: 'throw', face: 'curious' });
+                T.say('rescue', 1500);
+                await go(T.wait(250));
+                await go(T.tween(440, (k) => {
+                    const e = 1 - (1 - k) ** 2;
+                    const f = T.hand();
+                    T.lasso({ x: f.x + (lay.x - f.x) * e, y: f.y + (lay.y - f.y) * e });
+                }));
+                T.poof(lay.x, lay.y, 4, ['#fbd77c', '#fff']);
+                await go(T.wait(300));
+                T.set({ pose: 'catch', face: 'proud' });
+                T.jolt(3, 900);
+                photo.getAnimations().forEach((anim) => anim.cancel());
+                hand = T.held();
+                await go(T.tween(780, (k) => {
+                    const e = k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
+                    const p = { x: lay.x + (hand.x - lay.x) * e, y: lay.y + (hand.y - lay.y) * e };
+                    photo.style.opacity = 1;
+                    photo.style.transform = at(p, ` rotate(${Math.round(640 - 280 * e)}deg) scale(${(0.72 + 0.1 * e).toFixed(2)})`);
+                    T.lasso(p);
+                }));
+                T.lasso(null);
+                T.set({ face: 'joy' });
+                T.say('second', 1000);
+                await go(T.wait(560));
+                T.gaze(-2, 2.4);
+                T.set({ pose: 'throw', face: 'cheeky' });
+                await go(T.wait(120));
+                T.jolt(-4, 1100);
+            }
+            await go(lob(hand, to));
+            // In: the cart button rings, a "Yay!" goes up over it (shown by
+            // the scene that takes over, which clears the stage first), and
+            // her cheer carries on from here.
+            S.yayAt = to;
             finish();
             await go(T.wait(500));
+            if (S.yayAt) { S.yayAt = null; T.poof(to.x, to.y, 8); T.yay(to); }
             T.gaze(0, 0);
             T.set({ pose: 'idle', face: 'happy' });
         }, { stay: true }),
 
         /** A piece has landed in the cart. `reward` when that unlocked something. */
         cheer: (reward, amt) => play('cheer', 3, async (go) => {
+            if (S.yayAt) { T.poof(S.yayAt.x, S.yayAt.y, 8); T.yay(S.yayAt); S.yayAt = null; }
             if (!T.atHome()) await goHome(go, 150);
             T.gaze(0, 0);
             T.set({ pose: reward ? 'cheer' : 'clap', face: 'joy', flip: false });
@@ -978,30 +1260,15 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             }
             T.poof(T.hand().x, T.hand().y - 6, 6, ['#fbd77c', '#fff2b6', '#f2b632']);
             T.set({ pose: 'give', face: 'giving' });
-            T.say('gift', 4200, res.held.text);
+            T.say('gift', 4200, offer.text);
             await go(T.wait(2700));
             T.set({ face: 'cheeky' });
             await go(T.wait(1300));
 
             // Tossed down to the cart, where it stays.
-            const o = T.orb();
             T.gaze(-2, 2);
             T.set({ pose: 'toss', face: 'joy' });
-            if (o) {
-                const a = { x: T.hand().x - 9, y: T.hand().y - 9 };
-                const b = { x: o.left + o.width / 2 - 9, y: o.top + o.height / 2 - 9 };
-                const coin = T.bit('nc-coin-fly');
-                await go(T.run(coin.animate(
-                    [
-                        { transform: `translate(${a.x}px,${a.y}px) scale(1)` },
-                        { transform: `translate(${(a.x + b.x) / 2 - 16}px,${Math.min(a.y, b.y) - 30}px) scale(1.15) rotate(260deg)`, easing: 'cubic-bezier(.4,0,.9,.6)' },
-                        { transform: `translate(${b.x}px,${b.y}px) scale(.9) rotate(540deg)` },
-                    ],
-                    { duration: Math.max(620, Math.min(900, Math.hypot(b.x - a.x, b.y - a.y) * 1.8)), easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' },
-                )));
-                T.drop(coin);
-                T.poof(b.x + 9, b.y + 9, 7, ['#fbd77c', '#fff2b6', '#f2b632']);
-            }
+            await go(T.coin({ x: T.hand().x - 9, y: T.hand().y - 9 }));
             setGiven(res.held);
             T.gaze(0, 0);
             T.set({ pose: 'clap', face: 'joy' });
@@ -1106,6 +1373,206 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             setInCart(null);
             await appear(go);
         }, { stay: true }),
+
+        /**
+         * The bag has reached the owner's amount (৳3,000): delivery is free
+         * by itself, and she shows it as she does on a return from the
+         * checkout. Nothing is asked of the server: the cart already charges
+         * nothing (MascotDelivery::big).
+         */
+        big: () => play('big', 3, async (go) => {
+            if (S.yayAt) { T.poof(S.yayAt.x, S.yayAt.y, 8); T.yay(S.yayAt); S.yayAt = null; }
+            if (!T.atHome()) await goHome(go, 150);
+            T.gaze(-1.5, 1.5);
+            T.set({ pose: 'cheer', face: 'wow', flip: false });
+            T.say('bigBag', 2000, live.current.gift.delivery?.big?.text || '');
+            await go(T.wait(1900));
+            await freeDelivery(go, false, true);
+        }),
+
+        /** Something she knows about the page in front of the shopper (KNOWS, the owner's own lines). */
+        tell: (text) => play('tell', 1, async (go) => {
+            if (!text) return;
+            if (!T.atHome()) await goHome(go, 110);
+            const ms = Math.max(2600, Math.min(5200, 1700 + text.length * 55));
+            T.gaze(-1.6, -0.8);
+            T.set({ pose: pick(['point-l', 'lean-think', 'wave']), face: pick(['joy', 'wink', 'proud']), flip: false, point: 128 });
+            T.say(text, ms);
+            await go(T.wait(ms - 200));
+            T.gaze(0, 0);
+            T.set({ pose: 'lean', face: 'happy', point: 58 });
+        }, { stay: true }),
+
+        /** One of the owner's pieces, held up in a small card beside her: "this one would suit you". */
+        pick: (item) => play('pick', 1, async (go) => {
+            if (!item) return;
+            if (!T.atHome()) await goHome(go, 110);
+            T.gaze(-2.2, 0.8);
+            T.set({ pose: 'point-l', face: 'love', flip: false, point: 100 });
+            setShown({ ...item, x: S.pos.x - 6, y: S.pos.y + 2, out: false });
+            T.say('suits', 3200);
+            await go(T.wait(3400));
+            T.set({ pose: 'lean', face: 'wink', point: 58 });
+            await go(T.wait(4400));
+            setShown((was) => (was ? { ...was, out: true } : was));
+            await go(T.wait(300));
+            setShown(null);
+            T.gaze(0, 0);
+            T.set({ pose: 'lean', face: 'happy' });
+        }, { stay: true }),
+
+        /**
+         * In somebody's hand. The hand itself is followed frame by frame (the
+         * rope effect below); this is what she makes of it: shaken, her gift
+         * comes up at once; pulled down, a fine; swung, she is happy and
+         * tips, once; a tap tickles. The money is the server's to decide
+         * (Support/MascotGift): she only shows what it answered.
+         */
+        held: () => play('held', 4, async (go, token) => {
+            const G = S.grab;
+            const L = live.current;
+            const post = (url) => fetchJson(url, { method: 'POST' }).catch(() => null);
+            const refresh = () => { try { L.cart.refresh?.(); } catch (e) { /* the next page shows it */ } };
+            /** Under the stacking amount only the biggest of her gifts counts: say so once. */
+            const stacks = async (now) => {
+                const stack = L.gift.stack;
+                if (!now?.waiting || !stack || S.saidStack) return;
+                S.saidStack = true;
+                T.set({ pose: 'lean-think', face: 'curious' });
+                T.say('stack', 4400, stack.text);
+                await go(T.wait(4200));
+            };
+            token.wake = () => { G.done?.('drop'); G.let?.(); };
+            T.set({ pose: 'hang-held', face: 'wow', flip: false });
+            T.gaze(0, -1.6);
+            const outcome = G.out || await go(new Promise((done) => { G.done = done; }));
+            T.gaze(0, 0);
+
+            if (outcome === 'pull') {
+                const fine = L.gift.fine;
+                T.set({ pose: 'hang-held', face: 'cross' });
+                T.say(fine ? 'fine' : 'pulled', 3600, fine ? bnNum(fine.amount) : '');
+                const [res] = await go(Promise.all([fine ? post(fine.url) : null, T.wait(1300)]));
+                // Until she is let go of.
+                if (G.on) await go(new Promise((done) => { G.let = done; }));
+                T.set({ pose: 'idle', face: 'cross' });
+                await go(T.wait(800));
+                if (res?.ok) {
+                    await go(T.chip(`−${res.fine.text}`));
+                    if (res.held) setGiven(res.held);
+                    refresh();
+                    if (res.owed) { T.say('fineOwed', 2400); await go(T.wait(2200)); }
+                } else if (fine) {
+                    T.set({ face: 'shy' });
+                    T.say('enough', 2600);
+                    await go(T.wait(2400));
+                } else await go(T.wait(1500));
+                T.set({ pose: 'idle', face: 'cheeky' });
+                await go(T.wait(500));
+            } else if (outcome === 'shake') {
+                T.set({ pose: 'hang-dizzy', face: 'dizzy' });
+                T.say('dizzy', 1800);
+                await go(T.wait(1900));
+                const offer = L.gift.offer;
+                const res = offer && !S.gifted ? await go(post(offer.url)) : null;
+                if (res?.ok) {
+                    S.gifted = true; S.giftUnseen = false;
+                    T.set({ pose: 'hang-dizzy', face: 'wow' });
+                    T.jolt(5, 700);
+                    T.say('vomit', 3600, offer.text);
+                    await go(T.coin({ x: T.mouth().x - 9, y: T.mouth().y - 9 }));
+                    setGiven(res.held);
+                    refresh();
+                    await go(T.wait(2000));
+                    await stacks(res.held);
+                } else {
+                    T.say('dizzyNo', 2800);
+                    await go(T.wait(2600));
+                }
+                T.set({ pose: 'idle', face: 'sleepy' });
+                await go(T.wait(700));
+            } else if (outcome === 'swing') {
+                T.set({ pose: 'cheer', face: 'joy' });
+                T.say('whee', 1700);
+                await go(T.wait(2000));
+                const tip = L.gift.tip;
+                const res = tip && !S.tipped ? await go(post(tip.url)) : null;
+                if (res?.ok) {
+                    S.tipped = true;
+                    T.poof(T.hand().x, T.hand().y - 6, 6, ['#fbd77c', '#fff2b6', '#f2b632']);
+                    T.set({ pose: 'give', face: 'giving' });
+                    T.say('tip', 3200, res.tip.text);
+                    await go(T.wait(2100));
+                    T.gaze(-2, 2);
+                    T.set({ pose: 'toss', face: 'joy' });
+                    await go(T.coin({ x: T.hand().x - 9, y: T.hand().y - 9 }));
+                    setGiven(res.held);
+                    refresh();
+                    T.gaze(0, 0);
+                    await go(T.wait(900));
+                    await stacks(res.held);
+                } else {
+                    T.set({ pose: 'lean-tap', face: 'wink' });
+                    T.say('again', 2100);
+                    await go(T.wait(1900));
+                }
+            } else if (outcome === 'tap') {
+                T.set({ pose: 'lean-tap', face: 'shy' });
+                T.say('tickle', 1500);
+                await go(T.wait(1500));
+            } else {
+                T.set({ pose: 'idle', face: 'wow' });
+                await go(T.wait(500));
+            }
+            T.set({ pose: 'idle', face: 'happy' });
+        }, { stay: true }),
+    };
+
+    /** What she knows about the page in front of the shopper: `near` is about this page, `far` is good anywhere. */
+    const knows = () => {
+        const L = live.current;
+        const p = L.component === 'Product' ? L.page?.product : null;
+        let path = window.location.pathname;
+        try { path = decodeURIComponent(path); } catch (e) { /* as it is */ }
+        // The homepage's own title names everything the shop sells: only its address counts there.
+        const hay = `${path} ${L.component === 'Home' ? '' : document.title} ${p ? `${p.name} ${p.category?.name || ''} ${(p.specs || []).map((s) => s.value).join(' ')}` : ''}`.toLowerCase();
+        const taught = L.gift.lines || [];
+        const own = taught.filter((t) => t.keys.some((k) => k !== '*' && hay.includes(String(k).toLowerCase()))).map((t) => t.say);
+        const any = taught.filter((t) => t.keys.includes('*')).map((t) => t.say);
+        const kind = KNOWS.filter((k) => k.match.test(hay)).flatMap((k) => k.say[L.lang] || k.say[0]);
+        return { near: [...own, ...kind, ...(p ? about(p, L.lang) : [])], far: [...any, ...(TRUST[L.lang] || TRUST[0])] };
+    };
+    /** The next thing to say here that this visit has not heard: about the page first, then the other kind, turn about. */
+    const nextTell = (turn) => {
+        const { near, far } = knows();
+        const fresh = (list) => list.find((text) => !S.told.has(text));
+        const text = turn % 2 === 0 ? fresh(near) || fresh(far) : fresh(far) || fresh(near);
+        if (text) S.told.add(text);
+        return text || null;
+    };
+    /** The next of the owner's pieces, never the one already on the screen. Fetched once, when first wanted. */
+    const showPick = (picks) => {
+        if (!S.picks) S.picks = fetchJson(picks.url).then((res) => res?.items || []).catch(() => []);
+        S.picks.then((items) => {
+            if (!items.length || S.token || S.hidden || T.busy()) return;
+            const here = window.location.pathname;
+            const from = seen.get('pickn');
+            for (let i = 0; i < items.length; i += 1) {
+                const item = items[(from + i) % items.length];
+                let there = '';
+                try { there = new URL(item.url, window.location.origin).pathname; } catch (e) { /* not a link she can use */ }
+                if (!there || there === here) { seen.bump('pickn'); continue; }
+                seen.bump('pickn');
+                // Its photo first, so the card never opens empty; she does not wait long for it.
+                const start = () => { if (!S.token && !S.hidden && !T.busy()) scenes.pick(item); };
+                const photo = new Image();
+                const late = setTimeout(start, 2500);
+                photo.onload = () => { clearTimeout(late); start(); };
+                photo.onerror = () => clearTimeout(late);
+                photo.src = item.image || '';
+                return;
+            }
+        });
     };
 
     // ── When she does what ──────────────────────────────────────────────
@@ -1166,7 +1633,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
 
     // One heartbeat decides everything that is not a reaction.
     useEffect(() => {
-        const page = { at: Date.now(), nudged: false, mirrored: false, tricks: 0 };
+        const page = { at: Date.now(), nudged: false, mirrored: false, tricks: 0, told: 0 };
         S.page = page;
         if (live.current.cart.count > 0 && !S.cartAt) S.cartAt = Date.now();
         setInCart(null);
@@ -1191,6 +1658,8 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                 const next = { x: Math.round(o.left + o.width / 2), y: Math.round(o.top + o.height / 2), r: Math.round(o.width / 2 + 6) };
                 return was && was.x === next.x && was.y === next.y && was.r === next.r ? was : next;
             });
+            // Her picks are counted from the moment she is first on the screen this visit.
+            if (L.gift.picks) clock.get('pick');
             // A piece is in the air: that scene has her.
             if (L.cart.thrown) { S.since = now; return; }
             if (S.token) return;
@@ -1203,7 +1672,8 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             const asked = /[?&]mascot=([a-zA-Z]+)/.exec(window.location.search)?.[1];
             if (asked && scenes[asked] && !['appear', 'home'].includes(asked)) {
                 if (!page.asked && here > 1200 && asked === 'catch') { page.asked = true; L.cart.setThrown({ id: `look-${now}`, name: 'Rose heart earrings', image: document.querySelector('main img')?.currentSrc || null }); }
-                else if (!page.asked && here > 1200) { page.asked = true; scenes[asked](asked === 'cheer' && /reward/.test(window.location.search) ? 'reward' : undefined); }
+                else if (!page.asked && here > 1200 && asked === 'pick') { page.asked = true; if (L.gift.picks) showPick(L.gift.picks); }
+                else if (!page.asked && here > 1200 && asked !== 'held') { page.asked = true; scenes[asked](asked === 'cheer' && /reward/.test(window.location.search) ? 'reward' : asked === 'tell' ? nextTell(0) : undefined); }
                 else if (S.hidden && page.asked && here > 3000) scenes.appear();
                 return;
             }
@@ -1230,6 +1700,8 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             // Back from the checkout, and no order: the cart alight. Every
             // time: it used to be once a visit, and a second look found nothing.
             if (seen.get('co') && here > 1200) { seen.reset('co'); scenes.fire(); return; }
+            // The bag reached her amount while she could not show it (a drawer was open): now.
+            if (S.bigPending) { S.bigPending = 0; scenes.big(); return; }
             const field = document.activeElement;
             const typing = !!field && ['INPUT', 'TEXTAREA', 'SELECT'].includes(field.tagName);
             const watching = [...document.querySelectorAll('video')].some((v) => !v.paused && !v.muted && !v.ended);
@@ -1241,6 +1713,19 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             // Her gift: the screen untouched for a while, and nothing in the bag.
             if (L.gift.offer && !L.held && !S.gifted && shopping && !typing && L.cart.count === 0 && quiet > L.gift.offer.after * 1000 && rested > 4000 && here > 3000) {
                 S.gifted = true; S.giftUnseen = true; scenes.gift(); return;
+            }
+            // What she knows about this page: a line soon after it opens, another a while later.
+            if (shopping && !typing && page.told < 2 && seen.get('know') < 16 && quiet < 30000 && rested > 2500 && here > 4000 && now - (S.toldAt || 0) > 18000) {
+                const text = nextTell(page.told);
+                page.told += 1;
+                if (text) { S.toldAt = now; seen.bump('know'); scenes.tell(text); return; }
+            }
+            // One of the owner's pieces, every so often, until a card has been closed.
+            const picks = L.gift.picks;
+            if (picks && shopping && !typing && !watching && !seen.get('pickoff') && rested > 3000 && quiet < 60000 && now - clock.get('pick') > picks.every * 1000) {
+                clock.set('pick', now);
+                showPick(picks);
+                return;
             }
             // Not once she has put it in the cart: that is no time to push.
             if (L.component === 'Product' && !page.nudged && !page.added && here > 9000 && quiet > 1500 && quiet < 30000 && seen.get('nudge') < 4) {
@@ -1294,13 +1779,23 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             finish();
             return undefined;
         }
-        const late = setTimeout(finish, 6000);
+        // Long enough for a miss, its rope and the second throw.
+        const late = setTimeout(finish, 11000);
         return () => { clearTimeout(late); finish(); };
     }, [thrownId]);
 
     // A piece landed in the cart (she threw it in): she cheers. If that
     // unlocked free delivery or a reward on the ladder she celebrates it, and
     // the first piece after her gift takes the gift off.
+    // The bag has just become big enough for delivery to be free by itself:
+    // hers to show, as soon as she can.
+    const bigWas = useRef(big);
+    useEffect(() => {
+        if (big && !bigWas.current) S.bigPending = Date.now();
+        if (!big) S.bigPending = 0;
+        bigWas.current = big;
+    }, [big]);
+
     const unlocked = (cart.gift?.tiers || []).filter((t) => t.unlocked).length;
     const was = useRef({ landed: cart.landed, unlocked, free: cart.freeShipping, count: cart.count });
     useEffect(() => {
@@ -1316,9 +1811,214 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         if (cart.landed === before.landed || S.hidden || T.busy()) return;
         const giftUsed = S.giftUsed;
         S.giftUsed = null;
+        if (S.bigPending) { S.bigPending = 0; scenes.big(); return; }
         const reward = giftUsed ? 'giftUsed' : cart.freeShipping && !before.free ? 'freeDelivery' : unlocked > before.unlocked ? 'reward' : null;
         scenes.cheer(reward, giftUsed || '');
     }, [cart.landed, unlocked, cart.freeShipping, cart.count]);
+
+    // Her rope: from the knot on the Shop all button to the hook above her it
+    // is drawn here, and from the hook down to the ring in her hand it is a
+    // line inside her swing (.nc-line), so it swings with her without a frame
+    // of script. This loop only works while something moves (a scene, a hand
+    // on her, the page scrolling); with her simply hanging it sleeps, and her
+    // drawing rests too, stirring every few seconds: twenty never-ending
+    // animations inside an SVG kept a phone's main thread busy all the time
+    // (measured 27 Dec 2026: 79% of a slow phone's, 6% now). And the hand that
+    // has hold of her: while
+    // it does she is a weight on that rope, taken where the finger goes; let
+    // go of, she swings from the hook until she is still.
+    useEffect(() => {
+        const svg = rope.current;
+        const el = actor.current;
+        const [a, b] = svg.querySelectorAll('.nc-rope-main');
+        const knot = svg.querySelector('.nc-knot');
+        const loop = knot.querySelector('ellipse');
+        const hookEl = svg.querySelector('.nc-hook');
+        const ring = svg.querySelector('.nc-rope-ring');
+        const sheet = stage.current;
+        const P = S.phys;
+        const G = S.grab;
+        let raf = 0;
+        let nap = 0;
+        let idle = 0;
+        let quiet = performance.now();
+        let last = performance.now();
+        let drawn = '';
+        let seenAt = 0;
+        let place = null;
+        /** One frame of it. True when something had moved. */
+        const frame = (now) => {
+            const dt = Math.min(0.04, Math.max(0.001, (now - last) / 1000));
+            last = now;
+            // Where things are on the page is asked a few times a second, not every frame.
+            if (!seenAt || now - seenAt > 300) { seenAt = now; place = { home: T.home(), rig: T.rig() }; }
+            const home = place.home;
+            // Not before she has first come (and, in her hello, knotted it).
+            if (!home || !S.met) {
+                if (drawn !== 'off') { svg.style.opacity = 0; drawn = 'off'; }
+                return false;
+            }
+            const { hook, pill } = place.rig;
+            const rest = { x: hook.x, y: home.y + T.h() * GRIP_Y };
+
+            if (G.on) {
+                const dx = soft(G.x - G.x0, 120);
+                const dy = G.y > G.y0 ? soft(G.y - G.y0, 170) : soft(G.y - G.y0, 36);
+                const gx = rest.x + dx - hook.x;
+                const gy = Math.max(30, rest.y + dy - hook.y);
+                const th = Math.atan2(gx, gy);
+                P.om = Math.max(-7, Math.min(7, (th - P.th) / dt));
+                P.th = th; P.st = Math.hypot(gx, gy) - (rest.y - hook.y); P.sv = 0; P.dy = dy; P.live = true;
+                // Kept down there for a moment: that is pulling her down.
+                if (dy > PULL && G.fast < 2) {
+                    if (!G.downAt) G.downAt = now; else if (now - G.downAt > 280 && !G.out) G.call('pull');
+                } else G.downAt = 0;
+            } else if (P.live) {
+                P.om += (-17.5 * Math.sin(P.th) - 0.9 * P.om) * dt;
+                P.th += P.om * dt;
+                P.sv += (-210 * P.st - 13 * P.sv) * dt;
+                P.st += P.sv * dt;
+                if (Math.abs(P.th) < 0.004 && Math.abs(P.om) < 0.03 && Math.abs(P.st) < 0.4 && Math.abs(P.sv) < 4) {
+                    P.th = 0; P.om = 0; P.st = 0; P.sv = 0; P.dy = 0; P.live = false;
+                    swing.current.style.rotate = ''; el.style.translate = '';
+                }
+            }
+            if (P.live) {
+                swing.current.style.rotate = `${(-P.th).toFixed(4)}rad`;
+                el.style.translate = `0px ${P.st.toFixed(1)}px`;
+            }
+
+            // She swings about the hook wherever on the rope she is, and so
+            // does the rope from there to her hand.
+            const box = el.getBoundingClientRect();
+            const hx = hook.x - box.left;
+            const hy = hook.y - box.top;
+            const vx = S.size * GRIP_X - hx;
+            const vy = T.h() * GRIP_Y - hy;
+            const riding = S.hang && !S.hidden;
+            const grow = S.ropeGrow = Math.min(1, (S.ropeGrow ?? 1) + dt * 2.2);
+            const k = pill ? { x: pill.right - 7, y: pill.bottom + 1.5 } : null;
+            const n = (v) => v.toFixed(1);
+            // With her off it, the loose end hangs where she left it.
+            const d = (k ? `M${n(k.x)} ${n(k.y)}Q${n((k.x + hook.x) / 2)} ${n(Math.max(k.y, hook.y) + 6)} ${n(hook.x)} ${n(hook.y)}` : `M${n(hook.x)} ${n(hook.y)}`)
+                + (riding ? '' : `L${n(rest.x)} ${n(rest.y)}`);
+            const key = [n(hx), n(hy), n(vx), n(vy), grow.toFixed(2), d].join('|');
+            if (key === drawn) return P.live;
+            drawn = key;
+            el.style.setProperty('--nc-px', `${n(hx)}px`);
+            el.style.setProperty('--nc-py', `${n(hy)}px`);
+            el.style.setProperty('--nc-len', `${n(Math.hypot(vx, vy) * grow)}px`);
+            el.style.setProperty('--nc-ang', `${Math.atan2(-vx, vy).toFixed(4)}rad`);
+            a.setAttribute('d', d); b.setAttribute('d', d);
+            hookEl.setAttribute('cx', n(hook.x)); hookEl.setAttribute('cy', n(hook.y));
+            ring.setAttribute('cx', n(rest.x)); ring.setAttribute('cy', n(rest.y + 3));
+            ring.style.opacity = riding ? 0 : 1;
+            if (k) {
+                knot.setAttribute('transform', `translate(${n(k.x)} ${n(k.y)})`);
+                knot.setAttribute('data-tied', '');
+                loop.setAttribute('cy', n(-(pill.height / 2 + 1.5)));
+                loop.setAttribute('ry', n(pill.height / 2 + 3));
+            } else {
+                knot.setAttribute('transform', `translate(${n(hook.x)} ${n(hook.y)})`);
+                knot.removeAttribute('data-tied');
+            }
+            svg.style.opacity = 1;
+            return true;
+        };
+        // Every frame while she is being moved (a scene's animation, a hand,
+        // the swing after one); a look twice a second otherwise. A second
+        // after her last scene her drawing rests as well, and stirs for a
+        // breath every nine.
+        const turn = (now) => {
+            const moving = frame(now) || G.on || S.anims.size > 0 || S.tweens.size > 0;
+            idle = moving ? 0 : idle + 1;
+            // Asleep counts as left alone: a phone put down must not keep working for her.
+            if (moving || (S.token && !S.token.asleep)) quiet = now;
+            const since = now - quiet;
+            const still = since > 1000 && (since - 1000) % 9000 < 6600;
+            sheet.toggleAttribute('data-still', still);
+            // With nobody touching the screen even her swing rests between breaths.
+            sheet.toggleAttribute('data-calm', still && Date.now() - S.touched > 8000);
+            if (idle > 30) { raf = 0; nap = setTimeout(() => turn(performance.now()), 450); } else { nap = 0; raf = requestAnimationFrame(turn); }
+        };
+        /** Something is about to move: draw every frame again. */
+        const stir = () => {
+            idle = 0;
+            seenAt = 0;
+            if (nap) { clearTimeout(nap); nap = 0; last = performance.now(); raf = requestAnimationFrame(turn); }
+        };
+        const wake = () => { quiet = performance.now(); sheet.removeAttribute('data-still'); sheet.removeAttribute('data-calm'); stir(); };
+        // A page being scrolled only matters to the rope when the header moves with it.
+        let headAt = null;
+        const scrolled = () => {
+            const r = document.querySelector('header')?.getBoundingClientRect();
+            const at = r ? Math.round(r.bottom) : 0;
+            if (at !== headAt) { headAt = at; stir(); }
+        };
+        S.wake = wake;
+        S.stir = stir;
+        raf = requestAnimationFrame(turn);
+        window.addEventListener('scroll', scrolled, { passive: true });
+        window.addEventListener('resize', wake);
+
+        // The hand. Strokes are counted along and down the screen: five quick
+        // ones in a row are a shaking.
+        G.call = (outcome) => { if (G.out) return; G.out = outcome; G.done?.(outcome); };
+        const letGo = () => {
+            if (!G.on) return;
+            G.on = false;
+            try { el.releasePointerCapture(G.id); } catch (e) { /* it had gone already */ }
+            G.call(P.dy > PULL ? 'pull' : Math.abs(P.th) > 0.16 || G.slow >= 2 || G.side > 40 ? 'swing' : G.far < 9 && performance.now() - G.at < 500 ? 'tap' : 'drop');
+            G.let?.();
+        };
+        const down = (e) => {
+            S.wake();
+            if (G.on || e.button > 0 || !S.hang || S.hidden || !T.atHome() || S.rank >= 3 || live.current.cart.thrown || T.busy()) return;
+            e.preventDefault();
+            try { el.setPointerCapture(e.pointerId); } catch (err) { /* followed while the finger stays on her */ }
+            const at = performance.now();
+            Object.assign(G, {
+                on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, at, far: 0, side: 0, fast: 0, slow: 0, downAt: 0, out: null, done: null, let: null,
+                ax: { dir: 0, ext: e.clientX, turn: e.clientX, at }, ay: { dir: 0, ext: e.clientY, turn: e.clientY, at },
+            });
+            if (!scenes.held()) G.on = false;
+        };
+        const move = (e) => {
+            if (!G.on || e.pointerId !== G.id) return;
+            const now = performance.now();
+            G.x = e.clientX; G.y = e.clientY;
+            G.far = Math.max(G.far, Math.hypot(G.x - G.x0, G.y - G.y0));
+            G.side = Math.max(G.side, Math.abs(G.x - G.x0));
+            [[G.ax, G.x], [G.ay, G.y]].forEach(([A, v]) => {
+                if (A.dir === 0) { if (Math.abs(v - A.turn) > 6) { A.dir = Math.sign(v - A.turn); A.ext = v; } return; }
+                if ((v - A.ext) * A.dir > 0) { A.ext = v; return; }
+                if (Math.abs(v - A.ext) < 9) return;
+                // Turned round: that was one stroke.
+                if (Math.abs(A.ext - A.turn) >= 14) {
+                    if (now - A.at < 260) G.fast += 1; else { G.slow += 1; G.fast = Math.max(0, G.fast - 1); }
+                }
+                A.turn = A.ext; A.at = now; A.dir = -A.dir; A.ext = v;
+            });
+            if (G.fast >= 5 && !G.out) { G.call('shake'); letGo(); }
+        };
+        const up = (e) => { if (e.pointerId === G.id) letGo(); };
+        el.addEventListener('pointerdown', down);
+        el.addEventListener('pointermove', move);
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointercancel', up);
+        return () => {
+            cancelAnimationFrame(raf);
+            clearTimeout(nap);
+            window.removeEventListener('scroll', scrolled);
+            window.removeEventListener('resize', wake);
+            S.wake = null;
+            S.stir = null;
+            el.removeEventListener('pointerdown', down);
+            el.removeEventListener('pointermove', move);
+            el.removeEventListener('pointerup', up);
+            el.removeEventListener('pointercancel', up);
+        };
+    }, []);
 
     // Coming back to a tab with a cart in it: the cart left behind.
     useEffect(() => {
@@ -1354,11 +2054,22 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             <div className="nc-stage" aria-hidden="true">
             <div ref={stage} className="nc-stage-sheet">
                 {flash && <div className="nc-flash" />}
+                {/* Her rope: knotted to the Shop all button, over the hook
+                    above her, down to her hand. Drawn by the effect above. */}
+                <svg ref={rope} className="nc-rope" style={{ opacity: 0 }}>
+                    <path className="nc-rope-a nc-rope-main" /><path className="nc-rope-b nc-rope-main" />
+                    <g className="nc-knot"><ellipse rx="6" ry="18" /><path d="M-1.5 2l-3 6.5M1.5 2l2.4 5.6" /><circle r="2.6" /></g>
+                    <circle className="nc-hook" r="2.6" />
+                    <circle className="nc-rope-ring" r="3.4" />
+                    <path className="nc-rope-a nc-lasso" visibility="hidden" /><path className="nc-rope-b nc-lasso" visibility="hidden" />
+                    <circle className="nc-lasso-loop" r="13" visibility="hidden" />
+                </svg>
                 <div ref={actor} className={`nc-actor ${look.flip ? 'nc-actor-flip' : ''} ${look.pose.startsWith('hang') ? 'nc-actor-hang' : ''}`} style={{ '--nc-size': `${size}px`, opacity: 0 }}>
-                    {/* Her chain comes down from above to the ring in her
-                        hand, and the three of them swing as one. */}
+                    {/* She and the ring in her hand swing as one, about the
+                        hook her rope runs over. */}
                     <div ref={swing} className="nc-swing">
-                        <i className="nc-chain" /><i className="nc-grip" />
+                        <i className="nc-line" />
+                        <i className="nc-grip" />
                         <Girl pose={look.pose} face={look.face} outfit={look.outfit} style={{ '--nc-point': `${look.point}deg` }} />
                     </div>
                 </div>
@@ -1373,9 +2084,11 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                                 ))}
                             </span>
                         )}
-                        {held && (cart.count > 0
-                            ? <b className="nc-gift-tag">−{held.text}</b>
-                            : <span className="nc-gift-orbit"><i className="nc-gift-coin">৳</i></span>)}
+                        {/* What her gift takes off this bag. Under the stacking
+                            amount that may be less than it is worth, or
+                            nothing (delivery counted instead). */}
+                        {held && cart.count > 0 && held.counted !== 0 && <b className="nc-gift-tag">−{held.waiting ? held.counted_text : held.text}</b>}
+                        {held && cart.count === 0 && <span className="nc-gift-orbit"><i className="nc-gift-coin">৳</i></span>}
                         {delivered && !fire && <b className="nc-tag-free" lang={lang ? 'bn' : 'en'}>{line('tagFree')}</b>}
                     </div>
                 )}
@@ -1407,6 +2120,26 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                     </span>
                 </div>
             )}
+            {/* One of the owner's pieces, beside her: the one thing here that
+                is a link. Closing it stops them for the visit. */}
+            {shown && (
+                <div className={`nc-pick ${shown.out ? 'nc-pick-out' : ''}`} style={{ right: `${Math.round(window.innerWidth - shown.x)}px`, top: `${Math.round(shown.y)}px` }}>
+                    <a
+                        href={shown.url}
+                        onClick={(e) => {
+                            e.preventDefault();
+                            setShown(null);
+                            const to = new URL(shown.url, window.location.origin);
+                            router.visit(to.pathname + to.search);
+                        }}
+                    >
+                        <img src={shown.image} alt="" />
+                        <span className="nc-pick-name">{shown.name}</span>
+                        <span className="nc-pick-price">{shown.price_text}{shown.compare_text && <s>{shown.compare_text}</s>}</span>
+                    </a>
+                    <button type="button" aria-label="Close" onClick={() => { seen.bump('pickoff'); setShown(null); }}>×</button>
+                </div>
+            )}
             {under && createPortal(
                 <div className={`nc-crosser ${under.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-w': `${Math.round(size * 0.8)}px`, '--nc-from': `${under.from}px`, '--nc-to': `${under.to}px`, '--nc-cross': `${under.ms}ms` }}>
                     <Girl pose="crawl" face="cheeky" outfit="gown" />
@@ -1419,7 +2152,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
 
 /** ?mascot=gallery: every mood and every pose, to look her over. */
 function Gallery() {
-    const poses = ['hang', 'hang-wave', 'hang-kick', 'hang-think', 'hang-hum', 'hang-sleep', 'hang-cheer', 'hang-point', 'hang-give', 'hang-mirror', 'hang-catch', 'hang-throw', 'hang-ride', 'idle', 'lean', 'lean-tap', 'lean-think', 'lean-hum', 'lean-sleep', 'wave', 'walk', 'sit', 'sleep', 'yawn', 'slide', 'climb', 'crawl', 'point-l', 'point-r', 'dance', 'twirl', 'cheer', 'clap', 'thanks', 'mirror', 'give', 'toss'];
+    const poses = ['hang', 'hang-wave', 'hang-kick', 'hang-think', 'hang-hum', 'hang-sleep', 'hang-cheer', 'hang-point', 'hang-give', 'hang-mirror', 'hang-catch', 'hang-throw', 'hang-ride', 'hang-held', 'hang-dizzy', 'idle', 'lean', 'lean-tap', 'lean-think', 'lean-hum', 'lean-sleep', 'wave', 'walk', 'sit', 'sleep', 'yawn', 'slide', 'climb', 'crawl', 'point-l', 'point-r', 'dance', 'twirl', 'cheer', 'clap', 'thanks', 'mirror', 'give', 'toss'];
     const cell = { display: 'grid', justifyItems: 'center', gap: 4, padding: '10px 4px', font: '600 11px system-ui', color: '#17283d' };
     return (
         <div style={{ position: 'fixed', inset: 0, zIndex: 300, overflow: 'auto', background: '#fcfaf6', padding: 16 }}>
