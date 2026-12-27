@@ -119,7 +119,7 @@ export default function Catalog({ title, description = null, guides = [], produc
     const sortSelect = (
         <label className="relative inline-flex items-center">
             <span className="sr-only">Sort products</span>
-            <select value={sort} onChange={(e) => applySort(e.target.value)} aria-label="Sort products" className="appearance-none rounded-[14px] border-[1.5px] border-line bg-white pl-4 pr-10 h-12 text-[14px] font-medium text-navy hover:border-navy focus:border-bronze focus:outline-none focus:ring-4 focus:ring-sun/30 transition-colors cursor-pointer">
+            <select value={sort} onChange={(e) => applySort(e.target.value)} aria-label="Sort products" className="appearance-none rounded-[14px] border-[1.5px] border-line bg-white pl-4 pr-10 h-12 text-[14px] font-medium text-navy hover:border-navy focus:border-orange focus:outline-none focus:ring-4 focus:ring-sun/30 transition-colors cursor-pointer">
                 {/* The owner's "Show these first" picks, then the page's own order. */}
                 {canFeature && <option value="featured">Featured</option>}
                 <option value="new">Newest</option>
@@ -136,7 +136,7 @@ export default function Catalog({ title, description = null, guides = [], produc
     return (
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 pt-5 lg:pt-10 pb-10">
             <header>
-                {searchQuery && <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-bronze">Search</p>}
+                {searchQuery && <p className="mb-1.5 text-[12px] font-semibold uppercase tracking-[0.08em] text-ember">Search</p>}
                 <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
                     <div className="max-w-3xl">
                         <h1 className="display text-navy text-[2.1rem] sm:text-5xl lg:text-[3.6rem]">{title}</h1>
@@ -336,9 +336,10 @@ export default function Catalog({ title, description = null, guides = [], produc
 }
 
 /**
- * The page's main filter as pictures (App\Services\PictureFilters): tap one
- * and the grid narrows to it, tap it again or "All" to see everything. On a
- * category that splits no further the tiles are its sister categories.
+ * What this page splits into, as pictures (App\Services\PictureFilters). A
+ * tile that is one of the page's filters narrows the grid in place, tap it
+ * again or "All" to see everything; one that is a page of its own is a link.
+ * A category with nothing under it has no row.
  */
 function PictureRow({ pictures, picking, onPick }) {
     const row = useRef(null);
@@ -360,14 +361,14 @@ function PictureRow({ pictures, picking, onPick }) {
         const empty = !!tile && !url && count === 0 && !on;
         const body = (
             <>
-                <span className={`block overflow-hidden rounded-[20px] transition duration-300 ${on ? 'shadow-[0_0_0_2px_#fcfaf6,0_0_0_4px_#795a30,0_18px_30px_-20px_rgb(23_40_61/0.7)]' : 'group-hover/t:-translate-y-1 group-hover/t:shadow-[0_18px_28px_-20px_rgb(23_40_61/0.6)]'}`}>
+                <span className={`block overflow-hidden rounded-[20px] transition duration-300 ${on ? 'shadow-[0_0_0_2px_#fcfaf6,0_0_0_4px_#f38b18,0_18px_30px_-20px_rgb(23_40_61/0.7)]' : 'group-hover/t:-translate-y-1 group-hover/t:shadow-[0_18px_28px_-20px_rgb(23_40_61/0.6)]'}`}>
                     {tile?.image
                         ? <img src={tile.image} alt="" loading={i < 6 ? 'eager' : 'lazy'} decoding="async" width="112" height="112" className="aspect-square w-full bg-sand/60 object-cover" />
-                        : <span className={`grid aspect-square w-full place-items-center ${tile ? 'bg-sand text-bronze' : 'brand-grad text-white'}`}><Icon name="diamond" className="h-7 w-7" strokeWidth={1.3} /></span>}
+                        : <span className={`grid aspect-square w-full place-items-center ${tile ? 'bg-sand text-ember' : 'sun-grad'}`}><Icon name="diamond" className="h-7 w-7" strokeWidth={1.3} /></span>}
                 </span>
-                <span className={`mt-2.5 block text-[13px] font-semibold leading-tight line-clamp-2 ${on ? 'text-bronze' : 'text-navy'}`}>{label}</span>
+                <span className={`mt-2.5 block text-[13px] font-semibold leading-tight line-clamp-2 ${on ? 'text-ember' : 'text-navy'}`}>{label}</span>
                 {count !== null && <span className="mt-0.5 block text-[12px] tabular-nums text-soft">{count}<span className="sr-only"> pieces</span></span>}
-                <span aria-hidden="true" className={`mx-auto mt-2 block h-0.5 w-full origin-left rounded bg-bronze transition-transform duration-300 ${on ? 'scale-x-100' : 'scale-x-0'}`} />
+                <span aria-hidden="true" className={`mx-auto mt-2 block h-0.5 w-full origin-left rounded bg-orange transition-transform duration-300 ${on ? 'scale-x-100' : 'scale-x-0'}`} />
             </>
         );
         const props = {
@@ -423,7 +424,7 @@ function FilterOption({ group, opt, checked, onToggle }) {
                 onChange={(e) => onToggle(group.param, opt.value, e.target.checked)}
                 className="peer sr-only"
             />
-            <span className="grid place-items-center w-5 h-5 shrink-0 rounded-[6px] border border-navy/30 text-transparent transition-colors peer-checked:bg-bronze peer-checked:border-bronze peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-ink-900/10" aria-hidden="true">
+            <span className="grid place-items-center w-5 h-5 shrink-0 rounded-[6px] border border-navy/30 text-transparent transition-colors peer-checked:bg-orange peer-checked:border-orange peer-checked:text-navy peer-focus-visible:ring-4 peer-focus-visible:ring-ink-900/10" aria-hidden="true">
                 <Icon name="check" className="w-3 h-3" strokeWidth={2.5} />
             </span>
             {group.is_color && (

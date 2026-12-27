@@ -103,7 +103,7 @@ export default function PieceCard({ card, guide, lang = 'en', setLang }) {
             <dl className="grid grid-cols-2 gap-2.5">
                 {shown.map((row) => (
                     <div key={row.key} className={`flex min-w-0 items-center gap-2.5 rounded-[14px] border border-line/70 bg-white p-2.5 ${row.key === 'certificate' ? 'col-span-2' : ''}`}>
-                        <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-sand text-bronze"><Icon name={tileIcon(row.label)} className="h-[18px] w-[18px]" strokeWidth={1.7} /></span>
+                        <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-peach text-ember"><Icon name={tileIcon(row.label)} className="h-[18px] w-[18px]" strokeWidth={1.7} /></span>
                         <div className="min-w-0">
                             <dt className="text-[11.5px] leading-tight text-soft">{row.label}</dt>
                             <dd className="mt-0.5 text-[13px] font-semibold leading-snug text-navy [overflow-wrap:anywhere]">
@@ -124,7 +124,7 @@ export default function PieceCard({ card, guide, lang = 'en', setLang }) {
                 ))}
             </dl>
             {more > 1 && (
-                <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="mt-1 inline-flex min-h-10 items-center gap-1 text-[13px] font-medium text-bronze">
+                <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="mt-1 inline-flex min-h-10 items-center gap-1 text-[13px] font-medium text-ember">
                     {all ? 'Show fewer details' : `All ${card.items.length} details`}
                     <Icon name="chevronDown" className={`h-3.5 w-3.5 transition-transform duration-300 ${all ? 'rotate-180' : ''}`} strokeWidth={2.2} />
                 </button>

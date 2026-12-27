@@ -3,15 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Collection;
 use App\Models\Product;
+use App\Models\Setting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
  * The picture row above a listing (owner, 27 Dec 2026: "the filter is
- * interesting with above image clicking, have that too"). A tile is the
- * sidebar's own filter drawn as a photo: same address, same count.
+ * interesting with above image clicking, have that too"): only what the page
+ * itself splits into.
  */
 class PictureFiltersTest extends TestCase
 {
@@ -44,66 +46,96 @@ class PictureFiltersTest extends TestCase
         return $row;
     }
 
-    public function test_the_shop_page_splits_into_its_categories_fullest_first(): void
+    /** [slug => count] of a row's tiles, in order. */
+    protected function counts(?array $row): array
+    {
+        return array_column($row['tiles'] ?? [], 'count', 'value');
+    }
+
+    public function test_the_shop_page_leads_to_its_main_categories(): void
     {
         [$rings, $sets] = [$this->category('Rings'), $this->category('Sets')];
+        $mens = $this->category('Mens rings', ['parent_id' => $rings->id]);
         $this->category('Empty one');
         $this->piece('Ring A', $rings);
-        $this->piece('Ring B', $rings);
+        $this->piece('Ring B', $mens);
         $this->piece('Set A', $sets);
 
         $row = $this->pictures('/shop');
 
-        $this->assertSame('category[]', $row['param']);
-        $this->assertSame(['count' => 3, 'url' => null, 'active' => true], $row['all']);
-        $this->assertSame([['rings', 2], ['sets', 1]], array_map(fn ($t) => [$t['value'], $t['count']], $row['tiles']));
+        $this->assertNull($row['param']);
+        $this->assertSame(['count' => 3, 'url' => route('shop'), 'active' => true], $row['all']);
+        $this->assertSame(['rings' => 2, 'sets' => 1], $this->counts($row), 'main categories only, a sub-category counted in its parent');
+        $this->assertSame(route('category.show', 'rings'), $row['tiles'][0]['url']);
         $this->assertStringContainsString('set-a', $row['tiles'][1]['image']);
     }
 
-    public function test_a_tapped_picture_is_the_sidebar_filter_and_the_others_keep_their_counts(): void
+    public function test_a_category_shows_only_its_own_sub_categories(): void
     {
         [$rings, $sets] = [$this->category('Rings'), $this->category('Sets')];
+        $mens = $this->category('Mens rings', ['parent_id' => $rings->id]);
+        $this->category('Bridal sets', ['parent_id' => $sets->id]);
         $this->piece('Ring A', $rings);
-        $this->piece('Ring B', $rings);
-        $this->piece('Set A', $sets);
-
-        $row = $this->pictures('/shop?category[]=rings');
-
-        $this->assertFalse($row['all']['active']);
-        $this->assertSame([true, false], array_column($row['tiles'], 'active'));
-        $this->assertSame([2, 1], array_column($row['tiles'], 'count'));
-        $this->get('/shop?category[]=rings')->assertInertia(fn ($p) => $p->where('products.total', 2));
-    }
-
-    public function test_a_category_that_splits_no_further_shows_its_sisters_as_links(): void
-    {
-        [$rings, $sets] = [$this->category('Rings'), $this->category('Sets')];
-        $this->piece('Ring A', $rings);
-        $this->piece('Ring B', $rings);
+        $this->piece('Ring B', $mens);
         $this->piece('Set A', $sets);
 
         $row = $this->pictures('/category/rings');
+        $this->assertSame(['mens-rings' => 1], $this->counts($row));
 
-        $this->assertNull($row['param']);
-        $this->assertSame(route('shop'), $row['all']['url']);
-        $this->assertSame([true, false], array_column($row['tiles'], 'active'));
-        $this->assertSame(route('category.show', 'sets'), $row['tiles'][1]['url']);
+        $on = $this->pictures('/category/rings?category[]=mens-rings');
+        $this->assertTrue($on['tiles'][0]['active']);
+        $this->get('/category/rings?category[]=mens-rings')->assertInertia(fn ($p) => $p->where('products.total', 1));
     }
 
-    public function test_a_page_with_its_own_filters_splits_by_its_first_detail(): void
+    public function test_a_category_with_nothing_under_it_has_no_row(): void
     {
-        $rings = $this->category('Rings', ['filters' => ['enabled' => true, 'facets' => []]]);
-        $this->piece('Ring A', $rings, [], ['Stone' => 'Moissanite']);
-        $this->piece('Ring B', $rings, [], ['Stone' => 'Moissanite']);
-        $this->piece('Ring C', $rings, [], ['Stone' => 'Pearl']);
+        [$rings, $sets] = [$this->category('Rings'), $this->category('Sets', ['filters' => ['enabled' => true, 'facets' => []]])];
+        $this->piece('Ring A', $rings);
+        $this->piece('Ring B', $rings);
+        $this->piece('Set A', $sets, [], ['Stone' => 'Moissanite']);
+        $this->piece('Set B', $sets, [], ['Stone' => 'Pearl']);
+
+        $this->assertNull($this->pictures('/category/rings'), 'not its sister categories');
+        $this->assertNull($this->pictures('/category/sets'), 'not the stones of its sidebar');
+    }
+
+    public function test_a_category_without_sub_categories_shows_its_menu_links(): void
+    {
+        [$rings, $sets] = [$this->category('Rings'), $this->category('Sets')];
+        $a = $this->piece('Ring A', $rings);
+        $this->piece('Ring B', $rings);
+        $s = $this->piece('Set A', $sets);
+        foreach (['Halo rings' => $a, 'Bridal sets' => $s] as $name => $piece) {
+            Collection::create(['name' => $name, 'type' => 'manual', 'match' => 'all', 'is_active' => true])->products()->attach($piece->id);
+        }
+        Setting::put('menu', [[
+            'label' => 'Rings', 'type' => 'dropdown', 'url' => route('category.show', 'rings'),
+            'children' => [
+                ['label' => 'All rings', 'url' => route('category.show', 'rings')],
+                ['label' => 'Halo', 'url' => route('collection.show', 'halo-rings')],
+                ['label' => 'Bridal', 'url' => route('collection.show', 'bridal-sets')],
+                ['label' => 'Help', 'url' => '/contact'],
+            ],
+        ]]);
 
         $row = $this->pictures('/category/rings');
 
-        $this->assertSame('cf[Stone][]', $row['param']);
-        $this->assertSame(['Moissanite' => 2, 'Pearl' => 1], collect($row['tiles'])->pluck('count', 'value')->sortDesc()->all());
-        $pearl = collect($row['tiles'])->firstWhere('value', 'Pearl');
-        $this->get('/category/rings?'.http_build_query(['cf' => ['Stone' => [$pearl['value']]]]))
-            ->assertInertia(fn ($p) => $p->where('products.total', $pearl['count']));
+        $this->assertSame(['halo-rings' => 1], $this->counts($row), 'only links that share a piece with the page');
+        $this->assertSame(['Halo', route('collection.show', 'halo-rings')], [$row['tiles'][0]['label'], $row['tiles'][0]['url']]);
+        $this->assertSame(['count' => 2, 'url' => route('category.show', 'rings'), 'active' => true], $row['all']);
+    }
+
+    public function test_a_search_narrows_by_category_in_place(): void
+    {
+        [$rings, $sets] = [$this->category('Rings'), $this->category('Sets')];
+        $this->piece('Pearl ring', $rings);
+        $this->piece('Pearl ring two', $rings);
+        $this->piece('Pearl set', $sets);
+
+        $row = $this->pictures('/shop?q=pearl');
+
+        $this->assertSame('category[]', $row['param']);
+        $this->assertSame(['rings' => 2, 'sets' => 1], $this->counts($row));
     }
 
     public function test_a_page_that_does_not_split_has_no_row(): void

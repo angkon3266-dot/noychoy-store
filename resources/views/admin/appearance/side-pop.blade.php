@@ -140,7 +140,7 @@
                 @if($preview->isEmpty())<p class="text-xs text-ink-700/60">No pieces to show with this choice.</p>@endif
             </div>
             <p class="mt-3 text-xs text-ink-700/60" x-show="source !== @js($s['source']) && source !== 'none'">Save to see these pieces.</p>
-            <span class="mt-3 grid place-items-center rounded-xl text-white text-sm font-semibold h-11" style="background:linear-gradient(110deg,#17283d,#2f4560 45%,#795a30)" x-show="button" x-text="button"></span>
+            <span class="mt-3 grid place-items-center rounded-xl text-sm font-semibold h-11" style="background:linear-gradient(110deg, #f8a945 0%, #f38b18 55%, #ea7a0e 100%); color:#17283d" x-show="button" x-text="button"></span>
         </div>
     </div>
 </form>

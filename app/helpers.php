@@ -465,7 +465,7 @@ if (! function_exists('site_menu')) {
         // Default: "Shop All" + active top-level categories as dropdowns.
         $cats = Category::query()->where('is_active', true)->get();
         $menu = [[
-            'label' => 'Shop All', 'type' => 'link', 'url' => route('shop'),
+            'label' => 'Shop All', 'type' => 'link', 'url' => route('shop'), 'icon' => null, 'glyph' => 'discover',
             'new_tab' => false, 'badge' => null, 'view_all_mobile' => false, 'children' => [], 'columns' => [],
         ]];
         foreach ($cats->whereNull('parent_id')->sortBy('position') as $cat) {
@@ -474,6 +474,7 @@ if (! function_exists('site_menu')) {
                 ->values()->all();
             $menu[] = [
                 'label' => $cat->name,
+                'icon' => null, 'glyph' => \App\Support\MenuIcon::for($cat->name),
                 'type' => $children ? 'dropdown' : 'link',
                 'url' => route('category.show', $cat->slug),
                 'new_tab' => false, 'badge' => null, 'view_all_mobile' => true,
@@ -568,6 +569,9 @@ if (! function_exists('normalize_menu_item')) {
             'url' => menu_target_url($item, $url) ?: '#',
             'new_tab' => (bool) ($item['new_tab'] ?? false),
             'badge' => ($item['badge'] ?? null) ?: null,
+            // The admin's pick (or null), and the icon the menu draws.
+            'icon' => ($item['icon'] ?? null) ?: null,
+            'glyph' => \App\Support\MenuIcon::for($label, $item['icon'] ?? null),
             'view_all_mobile' => (bool) ($item['view_all_mobile'] ?? false),
             'target' => $item['target'] ?? 'custom',
             'collection_id' => isset($item['collection_id']) ? (int) $item['collection_id'] : null,

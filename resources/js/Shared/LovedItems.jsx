@@ -80,7 +80,7 @@ export default function LovedItems() {
             >
                 <div className="flex shrink-0 items-start justify-between gap-4 border-b border-line/70 px-5 pt-4 pb-3.5 sm:px-6 sm:pt-5">
                     <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-bronze">Saved selection</p>
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-ember">Saved selection</p>
                         <h2 id="loved-title" className="mt-0.5 text-[1.45rem] leading-tight text-navy">Your loved items</h2>
                     </div>
                     <button type="button" onClick={close} aria-label="Close loved items" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line text-navy transition hover:rotate-90 hover:bg-sand">
@@ -117,7 +117,7 @@ export default function LovedItems() {
                                     {p.thumb && <img src={p.thumb450 || p.thumb} alt="" className="h-full w-full object-cover" />}
                                 </SmartLink>
                                 <div className="min-w-0 flex-1">
-                                    <SmartLink href={p.url} className="block text-[14px] font-medium leading-snug line-clamp-2 hover:text-bronze">{p.name}</SmartLink>
+                                    <SmartLink href={p.url} className="block text-[14px] font-medium leading-snug line-clamp-2 hover:text-ember">{p.name}</SmartLink>
                                     <p className="mt-1 text-[14px] font-semibold tabular-nums">
                                         {p.has_variants ? 'From ' : ''}{p.member?.price_text || p.price_text}
                                         {!p.member && p.on_sale && <s className="ml-1.5 text-xs font-normal text-soft">{p.compare_text}</s>}

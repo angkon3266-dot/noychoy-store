@@ -148,7 +148,7 @@ export default function SidePop({ config }) {
                                         href={p.url}
                                         data-card
                                         style={{ '--i': i + 1 }}
-                                        className="nc-in group flex items-center gap-3 rounded-[18px] border border-line/60 bg-white p-2 pr-3.5 transition-[border-color,box-shadow] duration-200 hover:border-bronze/60 hover:shadow-[0_12px_26px_-18px_rgb(23_40_61/0.6)]"
+                                        className="nc-in group flex items-center gap-3 rounded-[18px] border border-line/60 bg-white p-2 pr-3.5 transition-[border-color,box-shadow] duration-200 hover:border-orange/60 hover:shadow-[0_12px_26px_-18px_rgb(23_40_61/0.6)]"
                                     >
                                         <span className="h-[68px] w-[60px] shrink-0 overflow-hidden rounded-[13px] bg-sand/60">
                                             {p.thumb && <img src={p.thumb450 || p.thumb} alt="" className="h-full w-full object-cover" />}
@@ -160,7 +160,7 @@ export default function SidePop({ config }) {
                                                 {!p.member && p.on_sale && <s className="ml-1.5 text-xs font-normal text-soft">{p.compare_text}</s>}
                                             </span>
                                         </span>
-                                        <Icon name="chevronRight" className="h-4 w-4 shrink-0 text-bronze transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} />
+                                        <Icon name="chevronRight" className="h-4 w-4 shrink-0 text-ember transition-transform duration-200 group-hover:translate-x-0.5" strokeWidth={2} />
                                     </SmartLink>
                                 ))}
                             </div>

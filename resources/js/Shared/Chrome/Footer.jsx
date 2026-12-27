@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import Icon, { IconOrGlyph, Messenger, WhatsApp } from '../Icons';
 import SmartLink from '../SmartLink';
 import { t } from '../i18n';
+import Wordmark from './Wordmark';
 
 // The storefront footer, cut to the owner's Figma (2026-12-14): a flat navy
 // band, the name in the heading serif with the store line under it, three
@@ -33,11 +34,9 @@ export default function Footer({ minimal = false }) {
     // The Signature homepage ends on its reviews band, which the footer meets
     // edge to edge, as in the Figma; every other page keeps a gap.
     const flush = page.component === 'Home' && props.template === 'signature';
-    const heading = 'font-sans text-[11px] font-semibold uppercase leading-4 tracking-[0.18em] text-[#d9ba82]';
-    const link = 'font-sans text-[14px] leading-[19px] text-[#fcfaf6] hover:text-[#d9ba82] transition-colors';
+    const heading = 'font-sans text-[11px] font-semibold uppercase leading-4 tracking-[0.18em] text-glow';
+    const link = 'font-sans text-[14px] leading-[19px] text-[#fcfaf6] hover:text-glow transition-colors';
     const contactLink = `${link} inline-flex items-center gap-2`;
-    // "NoyChoy", as in the header: the name without its ".com".
-    const brand = (footer.brand || chrome.storeName || '').replace(/\.[a-z]{2,6}(\.[a-z]{2})?$/i, '');
 
     return (
         <footer className={`${flush ? '' : 'mt-16 lg:mt-24'} bg-[#17283d] text-[#fcfaf6]`}>
@@ -46,7 +45,7 @@ export default function Footer({ minimal = false }) {
                     <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-[72px] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#536173]">
                         {footer.trustBadges.map((b, i) => (
                             <div key={i} className="flex items-center gap-3.5 py-5 sm:px-6 first:sm:pl-0">
-                                <IconOrGlyph value={b.icon} fallback="check" className="w-5 h-5 shrink-0 text-[#d9ba82]" />
+                                <IconOrGlyph value={b.icon} fallback="check" className="w-5 h-5 shrink-0 text-glow" />
                                 <div>
                                     <div className="text-[14px] font-semibold">{b.title}</div>
                                     {b.text && <div className="text-[12px] text-[#ddd5c7] mt-0.5">{b.text}</div>}
@@ -60,7 +59,7 @@ export default function Footer({ minimal = false }) {
             <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-[72px] pt-[35px] pb-[25px] lg:pt-[50px] lg:pb-7 flex flex-col gap-[22px] lg:gap-[30px]">
                 <div className="flex flex-col gap-[26px] lg:flex-row lg:justify-between lg:gap-[50px]">
                     <div className="flex flex-col gap-2 lg:w-[340px] lg:shrink-0">
-                        <p className="font-display text-[32px] leading-10 tracking-[-0.03em]">{brand}</p>
+                        <p className="leading-10"><Wordmark name={footer.brand || chrome.storeName} className="text-[32px]" /></p>
                         {footer.about && <p className="max-w-[240px] font-sans text-[14px] leading-[22px] text-[#ddd5c7]">{footer.about}</p>}
                     </div>
 

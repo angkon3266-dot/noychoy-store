@@ -18,7 +18,7 @@ class UpdateMenu extends StoreTool
 
     protected string $name = 'update_menu';
 
-    protected string $description = 'CUSTOMER-FACING — ask the store owner first. REPLACES the whole storefront navigation menu with the items you pass; every shopper sees it immediately. Call get_menu first, change what you need, and send the complete list back. The previous menu is returned so it can be restored. Item shape: {"label":"Rings","type":"link|dropdown|mega","url":"https://…","new_tab":false,"badge":"New","children":[{"label":"…","url":"…"}],"columns":[{"heading":"…","links":[{"label":"…","url":"…"}]}]}. To link a collection use {"target":"collection","collection_id":12}. Requires confirm=true.';
+    protected string $description = 'CUSTOMER-FACING — ask the store owner first. REPLACES the whole storefront navigation menu with the items you pass; every shopper sees it immediately. Call get_menu first, change what you need, and send the complete list back. The previous menu is returned so it can be restored. Item shape: {"label":"Rings","type":"link|dropdown|mega","url":"https://…","new_tab":false,"badge":"New","icon":"ring","children":[{"label":"…","url":"…"}],"columns":[{"heading":"…","links":[{"label":"…","url":"…"}]}]}. icon is optional (earrings, necklace, ring, bracelet, diamond, crown, gift, sparkle, heart, tag, medal, discover, bag…); left out, it is chosen from the label. To link a collection use {"target":"collection","collection_id":12}. Requires confirm=true.';
 
     public function schema(JsonSchema $schema): array
     {

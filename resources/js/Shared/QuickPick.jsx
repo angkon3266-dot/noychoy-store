@@ -243,7 +243,7 @@ export function QuickPickHost() {
                                                     disabled={!inStock}
                                                     aria-pressed={isSel}
                                                     onClick={() => setSelected((prev) => ({ ...prev, [o.name]: val }))}
-                                                    className={`rounded-[14px] border-[1.5px] bg-white min-h-12 min-w-12 px-4 text-[14px] font-medium text-navy transition duration-200 ${isSel ? 'border-bronze shadow-[0_0_0_3px_rgb(217_186_130/0.4)]' : 'border-line hover:border-navy'} ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
+                                                    className={`rounded-[14px] border-[1.5px] bg-white min-h-12 min-w-12 px-4 text-[14px] font-medium text-navy transition duration-200 ${isSel ? 'border-orange shadow-[0_0_0_3px_rgb(243_139_24/0.25)]' : 'border-line hover:border-navy'} ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
                                                 >
                                                     {val}
                                                 </button>

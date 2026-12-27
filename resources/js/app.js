@@ -1872,7 +1872,7 @@ document.addEventListener('alpine:init', () => {
         items: initial || [],
         collections: collections || [],
         open: null,
-        blank() { return { label: 'New item', type: 'link', url: '#', target: 'custom', collection_id: '', new_tab: false, badge: '', view_all_mobile: true, children: [], columns: [] }; },
+        blank() { return { label: 'New item', type: 'link', url: '#', target: 'custom', collection_id: '', new_tab: false, badge: '', icon: null, view_all_mobile: true, children: [], columns: [] }; },
         // Point an entry at a collection: copy its URL in, and adopt its name
         // when the label is still the placeholder.
         applyTarget(o) {
@@ -1884,7 +1884,14 @@ document.addEventListener('alpine:init', () => {
         },
         add() { this.items.push(this.blank()); this.open = this.items.length - 1; },
         remove(i) { this.items.splice(i, 1); this.open = null; },
-        move(i, d) { const j = i + d; if (j < 0 || j >= this.items.length) return; [this.items[i], this.items[j]] = [this.items[j], this.items[i]]; this.open = j; },
+        // Every list in the editor moves the same way: the menu, a dropdown's
+        // links, the columns and their links. An open item stays open.
+        shift(list, i, d) {
+            const j = i + d;
+            if (j < 0 || j >= list.length) return;
+            list.splice(j, 0, list.splice(i, 1)[0]);
+            if (list === this.items) this.open = this.open === i ? j : (this.open === j ? i : this.open);
+        },
         toggle(i) { this.open = this.open === i ? null : i; },
         addChild(it) { it.children.push({ label: '', url: '#', target: 'custom', collection_id: '', new_tab: false }); },
         removeChild(it, j) { it.children.splice(j, 1); },
