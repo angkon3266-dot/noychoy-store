@@ -3,13 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Category;
 use App\Models\ProductImage;
 use App\Models\Setting;
 use App\Services\ImageOptimizer;
 use App\Services\WatermarkService;
+use App\Support\MediaUsage;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -38,18 +37,16 @@ class MediaController extends Controller
             ->filter(fn ($pi) => $pi->product)
             ->mapWithKeys(fn ($pi) => [$pi->path => $pi->product->name]);
 
-        // Store settings (homepage hero, spotlight video, banners…) name files
-        // too — one blob to search, so a homepage video shows as "In use".
-        $settingsBlob = Setting::all()
-            ->map(fn ($s) => json_encode($s->value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
-            ->implode("\n");
+        // Categories, collections, the homepage, landing pages… name files too:
+        // one text to search, so everything a page shows reads "In use".
+        $named = MediaUsage::haystack();
 
         $items = collect($disk->allFiles())
             ->reject(fn ($p) => str_starts_with($p, 'fonts/'))
             // srcset variants (abc@450.webp) are derived files — listing them
             // would double every image and invite deleting/picking the copy.
             ->reject(fn ($p) => preg_match('/@\d+\.webp$/', $p))
-            ->map(function ($p) use ($disk, $productByPath, $settingsBlob) {
+            ->map(function ($p) use ($disk, $productByPath, $named) {
                 $ext = strtolower(pathinfo($p, PATHINFO_EXTENSION));
                 $isImage = in_array($ext, $this->imageExt, true);
                 $isVideo = in_array($ext, $this->videoExt, true);
@@ -66,7 +63,7 @@ class MediaController extends Controller
                     'optimizable' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true),
                     'folder' => str_contains($p, '/') ? explode('/', $p)[0] : '(root)',
                     'product' => $productByPath[$p] ?? null,
-                    'in_use' => isset($productByPath[$p]) || str_contains($settingsBlob, $p),
+                    'in_use' => isset($productByPath[$p]) || str_contains($named, $p),
                 ];
             })
             ->filter()
@@ -283,8 +280,8 @@ class MediaController extends Controller
 
                 continue;
             }
-            $this->repointReferences($res['old_path'], $res['new_path']);
-            Storage::disk('public')->delete($res['old_path']);
+            MediaUsage::repoint($res['old_path'], $res['new_path']);
+            MediaUsage::delete($res['old_path']);
             $done++;
             $saved += max(0, $res['old_size'] - $res['new_size']);
         }
@@ -294,31 +291,6 @@ class MediaController extends Controller
         }
 
         return back()->with('success', "Converted {$done} file(s) to WebP — saved ".$this->human($saved).($skipped ? " ({$skipped} skipped)" : '').'.');
-    }
-
-    /**
-     * Point everything that referenced the old image path at the new WebP path:
-     * product galleries, category images, and settings (hero/banner/branding/home
-     * content store either the relative path or its /storage URL).
-     */
-    protected function repointReferences(string $old, string $new): void
-    {
-        ProductImage::where('path', $old)->update(['path' => $new]);
-        Category::where('image', $old)->update(['image' => $new]);
-
-        $touched = false;
-        foreach (Setting::all() as $setting) {
-            $json = json_encode($setting->value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-            if ($json === false || ! str_contains($json, $old)) {
-                continue;
-            }
-            $setting->value = json_decode(str_replace($old, $new, $json), true);
-            $setting->save();
-            $touched = true;
-        }
-        if ($touched) {
-            Cache::forget('settings.all');
-        }
     }
 
     /** Save the watermark configuration (text/logo, position, opacity, …). */
@@ -497,8 +469,8 @@ class MediaController extends Controller
             $dir = trim((string) pathinfo($path, PATHINFO_DIRNAME), '.');
             $new = ($dir !== '' ? $dir.'/' : '').Str::uuid()->toString().'.'.$ext;
             $disk->put($new, $bytes);
-            $this->repointReferences($path, $new);
-            $disk->delete($path);
+            MediaUsage::repoint($path, $new);
+            MediaUsage::delete($path);
             $done++;
         }
 
@@ -509,7 +481,13 @@ class MediaController extends Controller
         return back()->with('success', "Watermarked {$done} image(s)".($skipped ? " ({$skipped} skipped)." : '.'));
     }
 
-    /** Delete one or many files. */
+    /**
+     * Delete one or many files.
+     *
+     * A photo in a product's gallery leaves the gallery with it. A file any
+     * other place still shows is kept and named, because deleting it would
+     * leave a broken picture on that page with nothing to say why.
+     */
     public function destroy(Request $request)
     {
         $data = $request->validate([
@@ -518,16 +496,28 @@ class MediaController extends Controller
         ]);
 
         $n = 0;
+        $kept = [];
         foreach ($data['paths'] as $path) {
             if (! $this->safePath($path)) {
                 continue;
             }
-            Storage::disk('public')->delete($path);
+            if ($place = MediaUsage::placeOf($path, except: MediaUsage::BEHIND_THE_SCENES)) {
+                $kept[$place] = ($kept[$place] ?? 0) + 1;
+
+                continue;
+            }
             ProductImage::where('path', $path)->delete();
+            MediaUsage::delete($path);
             $n++;
         }
 
-        return back()->with('success', "Deleted {$n} file(s).");
+        $back = $n > 0 || $kept === [] ? back()->with('success', "Deleted {$n} file(s).") : back();
+        if ($kept) {
+            $back->with('error', array_sum($kept).' file(s) kept, still used by '.implode(', ', array_keys($kept))
+                .'. Change the picture there first, then delete it here.');
+        }
+
+        return $back;
     }
 
     protected function safePath(string $path): bool

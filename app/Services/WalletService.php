@@ -157,9 +157,9 @@ class WalletService
      * flip-flop cannot refund twice. Like refunded points, booking the order
      * again later does not take the credit back.
      */
-    public function refundForOrder(Order $order): ?WalletTransaction
+    public function refundForOrder(Order $order, ?string $why = null): ?WalletTransaction
     {
-        return DB::transaction(function () use ($order) {
+        return DB::transaction(function () use ($order, $why) {
             // withHeld(): a rejected held order stays hidden (Order's
             // "recorded" scope), and the plain query found nothing here — so
             // the credit it had spent was never given back.
@@ -171,7 +171,7 @@ class WalletService
             }
 
             $wallet = $this->lockedWallet(bd_phone($order->customer_phone), create: true);
-            $tx = $this->move($wallet, $amount, 'refund', 'Order '.$order->order_number.' '.$order->status.' — credit returned', $order);
+            $tx = $this->move($wallet, $amount, 'refund', 'Order '.$order->order_number.' '.($why ?? $order->status).' — credit returned', $order);
             $order->forceFill(['wallet_refunded_at' => now()])->saveQuietly();
 
             return $tx;
@@ -180,7 +180,8 @@ class WalletService
 
     /**
      * Spend an order's credit again when a rejected order is brought back
-     * (TransitionOrderStatus::restoreRejected). Only what refundForOrder()
+     * (TransitionOrderStatus::restoreRejected) or one comes out of the Trash.
+     * Only what refundForOrder()
      * returned, and the refund stamp is cleared so a later cancellation gives
      * it back once more. The minimum spend is not asked again: the order met
      * it when it was placed.
@@ -347,8 +348,10 @@ class WalletService
      * number WhatsApp cannot take. {amount} is the credit being announced,
      * {balance} what the wallet holds now.
      */
-    public function whatsappLink(string $phone, float $amount, float $balance, ?string $name = null): ?string
+    public function whatsappLink(string $phone, float $amount, float $balance, ?string $name = null, ?Wallet $wallet = null): ?string
     {
+        $wallet ??= $this->walletFor($phone);   // a list passes its rows in, to save a query each
+
         $text = strtr($this->whatsappTemplate(), [
             '{name}' => trim((string) $name),
             '{store}' => store_name(),
@@ -357,7 +360,7 @@ class WalletService
             '{phone}' => bd_phone($phone),
             '{link}' => rtrim(url('/'), '/'),
             // " on orders of ৳2,000 or more", or nothing when any order will do.
-            '{minimum}' => ($min = $this->walletFor($phone)?->minSpend()) !== null ? ' on orders of '.money($min).' or more' : '',
+            '{minimum}' => ($min = $wallet?->minSpend()) !== null ? ' on orders of '.money($min).' or more' : '',
         ]);
 
         // "Hello {name}!" with no name on file reads "Hello!", not "Hello !".

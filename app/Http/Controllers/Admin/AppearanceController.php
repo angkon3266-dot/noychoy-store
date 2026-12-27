@@ -9,6 +9,7 @@ use App\Models\Review;
 use App\Models\Setting;
 use App\Services\ImageOptimizer;
 use App\Services\StorefrontFilters;
+use App\Support\MediaUsage;
 use App\Support\SocialLinks;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -16,6 +17,9 @@ use Illuminate\Support\Facades\Storage;
 
 class AppearanceController extends Controller
 {
+    /** Pictures this save replaced; removed at the end if nothing else shows them. */
+    protected array $letGo = [];
+
     public function index(StorefrontFilters $filters)
     {
         $home = home_content();
@@ -297,19 +301,19 @@ class AppearanceController extends Controller
             $urlPick = trim((string) $request->input($file.'_url', ''));
             if ($request->hasFile($file)) {
                 if (! empty($current[$file]) && ! str_starts_with($current[$file], 'http')) {
-                    Storage::disk('public')->delete($current[$file]);
+                    $this->letGo[] = $current[$file];
                 }
                 $current[$file] = $optimizer->storeWebp($request->file($file), 'branding', $brandingMax[$file], 92);
             } elseif ($urlPick !== '') {
                 // Media-library pick (reused in place) or a remote URL (imported).
                 $path = public_url_to_path($urlPick) ?: $optimizer->storeWebpFromUrl($urlPick, 'branding', $brandingMax[$file], 92);
                 if (! empty($current[$file]) && $current[$file] !== $path && ! str_starts_with($current[$file], 'http')) {
-                    Storage::disk('public')->delete($current[$file]);
+                    $this->letGo[] = $current[$file];
                 }
                 $current[$file] = $path;
             } elseif ($request->boolean('remove_'.$file) || $request->boolean($file.'_cleared')) {
                 if (! empty($current[$file]) && ! str_starts_with($current[$file], 'http')) {
-                    Storage::disk('public')->delete($current[$file]);
+                    $this->letGo[] = $current[$file];
                 }
                 $current[$file] = null;
             }
@@ -465,6 +469,12 @@ class AppearanceController extends Controller
         // Homepage content/sections may have changed — rebuild its cache.
         Cache::forget(HomeController::CACHE_KEY);
 
+        // Everything is saved, so what no longer has a place can go. A picture
+        // that came from the library may still be a category's or a product's.
+        foreach (array_unique($this->letGo) as $path) {
+            MediaUsage::deleteIfUnused($path);
+        }
+
         return back()->with('success', 'Appearance updated.');
     }
 
@@ -503,7 +513,7 @@ class AppearanceController extends Controller
     {
         $delete = function (?string $path) use ($dryRun) {
             if (! $dryRun && filled($path)) {
-                Storage::disk('public')->delete($path);
+                $this->letGo[] = $path;
             }
         };
         $fetch = fn (string $url, ...$args) => $dryRun ? $url : $optimizer->storeWebpFromUrl($url, ...$args);

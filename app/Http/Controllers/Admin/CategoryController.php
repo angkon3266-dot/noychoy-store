@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Support\MediaUsage;
 use App\Support\Storefront\PdpPoints;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class CategoryController extends Controller
 {
@@ -30,7 +30,11 @@ class CategoryController extends Controller
 
         $parents = $top;
 
-        return view('admin.categories.index', compact('categories', 'parents'));
+        return view('admin.categories.index', [
+            'categories' => $categories,
+            'parents' => $parents,
+            'productCounts' => Category::productCounts(),
+        ]);
     }
 
     public function create()
@@ -83,21 +87,19 @@ class CategoryController extends Controller
             return back()->withInput()->withErrors(['parent_id' => 'A category cannot be placed under itself or its own sub-category.']);
         }
 
+        $previous = $category->image;
         if ($path = resolve_media($request, 'image', 'categories')) {
-            // Delete the previous file only if it was a distinct stored upload
-            // (not a re-picked library image that maps to the same path).
-            if ($category->image && $category->image !== $path && ! str_starts_with($category->image, 'http')) {
-                Storage::disk('public')->delete($category->image);
-            }
             $data['image'] = $path;
-        } elseif (($request->boolean('remove_image') || $request->boolean('image_cleared')) && $category->image) {
-            if (! str_starts_with($category->image, 'http')) {
-                Storage::disk('public')->delete($category->image);
-            }
+        } elseif ($request->boolean('remove_image') || $request->boolean('image_cleared')) {
             $data['image'] = null;
         }
 
         $category->update($data);
+
+        // The old picture may be a library pick another page still shows.
+        if ($previous !== $category->image) {
+            MediaUsage::deleteIfUnused($previous);
+        }
 
         return redirect()->route('admin.categories.index')->with('success', 'Category updated.');
     }

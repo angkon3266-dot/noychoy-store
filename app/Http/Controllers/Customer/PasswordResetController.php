@@ -20,7 +20,9 @@ class PasswordResetController extends Controller
 {
     protected function cacheKey(string $phone): string
     {
-        return 'pwotp:'.preg_replace('/\D/', '', $phone);
+        // Canonical, like the lookup: the code asked for on "+880 17…" must be
+        // found again when the next form says "017…".
+        return 'pwotp:'.bd_phone($phone);
     }
 
     public function showForgot()
