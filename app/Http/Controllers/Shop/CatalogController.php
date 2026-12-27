@@ -92,8 +92,8 @@ class CatalogController extends Controller
                 'current_page' => $products->currentPage(),
             ],
             'filters' => $groups,
-            // What the page splits into, drawn as pictures above the grid.
-            'pictures' => app(\App\Services\PictureFilters::class)->for(clone $base, $request, $groups, $ownFilters !== null, $category),
+            // The menu, one step down from this page, as pictures above the grid.
+            'pictures' => app(\App\Services\PictureFilters::class)->for($request),
             'sort' => $this->sortProp($request, $defaultSort),
             // The page has "Show these first" picks, so its sort menu offers
             // "Featured" — the way back to them after trying another sort.
