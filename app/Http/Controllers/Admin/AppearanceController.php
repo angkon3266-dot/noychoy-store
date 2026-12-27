@@ -139,6 +139,10 @@ class AppearanceController extends Controller
             'mascot_girl' => ['nullable', 'boolean'],
             'mascot_runner' => ['nullable', 'boolean'],
             'mascot_party' => ['nullable', 'boolean'],
+            'mascot_gift' => ['nullable', 'boolean'],
+            'mascot_gift_amount' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+            'mascot_gift_minutes' => ['nullable', 'numeric', 'min:0.5', 'max:60'],
+            'mascot_gift_hours' => ['nullable', 'integer', 'min:1', 'max:720'],
             'gift_enabled' => ['nullable', 'boolean'],
             'gift_title' => ['nullable', 'string', 'max:80'],
             'gift_note' => ['nullable', 'string', 'max:300'],
@@ -349,7 +353,7 @@ class AppearanceController extends Controller
         Setting::put('home_content', $home);
 
         // Booleans (checkboxes)
-        foreach (['whatsapp_catalog', 'announcement_enabled', 'pinned_enabled', 'pinned_dismissible', 'free_shipping_bar', 'show_recently_viewed', 'show_reviews', 'show_frequently_bought', 'urgency_low_stock', 'show_delivery_estimate', 'sticky_buy_bar', 'mascot_girl', 'mascot_runner', 'mascot_party', 'exit_intent', 'show_call_button', 'show_whatsapp_button', 'show_messenger_button', 'show_share_button', 'show_purchase_pop', 'cbar_enabled', 'footer_show_trust', 'trust_on_product', 'card_uppercase', 'card_show_logo', 'gift_enabled'] as $bool) {
+        foreach (['whatsapp_catalog', 'announcement_enabled', 'pinned_enabled', 'pinned_dismissible', 'free_shipping_bar', 'show_recently_viewed', 'show_reviews', 'show_frequently_bought', 'urgency_low_stock', 'show_delivery_estimate', 'sticky_buy_bar', 'mascot_girl', 'mascot_runner', 'mascot_party', 'mascot_gift', 'exit_intent', 'show_call_button', 'show_whatsapp_button', 'show_messenger_button', 'show_share_button', 'show_purchase_pop', 'cbar_enabled', 'footer_show_trust', 'trust_on_product', 'card_uppercase', 'card_show_logo', 'gift_enabled'] as $bool) {
             $current[$bool] = $request->boolean($bool);
         }
 
@@ -381,7 +385,7 @@ class AppearanceController extends Controller
         }
 
         // Scalars
-        foreach (['primary', 'accent', 'background', 'text', 'button_from', 'button_to', 'button_ink', 'button_style', 'product_first_tab', 'card_photo_seconds', 'font_heading', 'font_heading_src', 'font_body', 'font_body_src', 'homepage_template', 'announcement_bg', 'announcement_color', 'announcement_link', 'announcement_speed', 'announcement_style', 'announcement_button', 'storefront_font', 'trust_quality', 'trust_returns', 'trust_cod', 'pinned_text', 'pinned_link', 'pinned_link_label', 'pinned_bg', 'pinned_color', 'pinned_until', 'whatsapp_number', 'messenger_url', 'low_stock_threshold', 'delivery_days_min', 'delivery_days_max', 'delivery_days_inside_min', 'delivery_days_inside_max', 'pdp_care_text', 'logo_align', 'logo_height_desktop', 'logo_height_mobile', 'header_center_height', 'header_center_link', 'menu_icon_rotation', 'menu_icon_height', 'products_per_page', 'default_sort', 'cbar_text', 'cbar_code', 'cbar_link', 'cbar_link_label', 'cbar_bg', 'cbar_color', 'footer_brand', 'footer_about', 'footer_copyright',
+        foreach (['primary', 'accent', 'background', 'text', 'button_from', 'button_to', 'button_ink', 'button_style', 'product_first_tab', 'card_photo_seconds', 'font_heading', 'font_heading_src', 'font_body', 'font_body_src', 'homepage_template', 'announcement_bg', 'announcement_color', 'announcement_link', 'announcement_speed', 'announcement_style', 'announcement_button', 'storefront_font', 'trust_quality', 'trust_returns', 'trust_cod', 'pinned_text', 'pinned_link', 'pinned_link_label', 'pinned_bg', 'pinned_color', 'pinned_until', 'whatsapp_number', 'messenger_url', 'low_stock_threshold', 'mascot_gift_amount', 'mascot_gift_minutes', 'mascot_gift_hours', 'delivery_days_min', 'delivery_days_max', 'delivery_days_inside_min', 'delivery_days_inside_max', 'pdp_care_text', 'logo_align', 'logo_height_desktop', 'logo_height_mobile', 'header_center_height', 'header_center_link', 'menu_icon_rotation', 'menu_icon_height', 'products_per_page', 'default_sort', 'cbar_text', 'cbar_code', 'cbar_link', 'cbar_link_label', 'cbar_bg', 'cbar_color', 'footer_brand', 'footer_about', 'footer_copyright',
             'card_w', 'card_h', 'card_font', 'card_font_custom', 'card_font_scale', 'card_line_height',
             'card_letter_spacing', 'card_gap', 'card_padding', 'card_align', 'card_valign',
             'card_text_color', 'card_bg', 'card_border', 'card_border_color', 'card_border_width',

@@ -242,6 +242,11 @@ Route::post('/checkout/spin', SpinWheelController::class)->name('checkout.spin')
 Route::post('/checkout/exit-offer', \App\Http\Controllers\Shop\ExitOfferController::class)->name('checkout.exit-offer')
     ->middleware('throttle:10,10')->block(15, 20);
 
+// The girl's gift to a shopper who has looked round a while with an empty
+// bag (Support/MascotGift): minted once, so a double tap must not mint two.
+Route::post('/gift/claim', \App\Http\Controllers\Shop\MascotGiftController::class)->name('mascot.gift')
+    ->middleware('throttle:6,10')->block(15, 20);
+
 // Rebuilds a saved cart from the abandoned-cart reminder SMS. Signed, because
 // a cart's contents are the shopper's business and the id is guessable.
 Route::get('/cart/restore/{cart}', [CartController::class, 'restore'])

@@ -625,6 +625,7 @@
 </div>
 @include('admin.partials.media-picker')
 @include('layouts._admin-search')
+@include('layouts._admin-float-save')
 @stack('scripts')
 </body>
 </html>

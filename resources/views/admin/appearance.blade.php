@@ -673,10 +673,10 @@
         </div>
         <div class="mt-6 border-t border-ink-100 pt-4">
             <h3 class="font-medium text-sm">Animated characters</h3>
-            <p class="text-xs text-ink-700/60 mt-0.5 mb-3">Small moving figures that make the shop feel alive. They cannot be pressed, never cover a button, load after the page, and stay away for shoppers whose phone is set to reduce motion. <a class="underline" href="{{ url('/') }}?mascot=gallery" target="_blank" rel="noopener">See all her moods</a>.</p>
+            <p class="text-xs text-ink-700/60 mt-0.5 mb-3">Small moving figures that make the shop feel alive, on phones only. They cannot be pressed, keep to the edges of the screen, load after the page, and stay away for shoppers whose phone is set to reduce motion. <a class="underline" href="{{ url('/') }}?mascot=gallery" target="_blank" rel="noopener">See all her moods</a>.</p>
             <div class="grid sm:grid-cols-2 gap-3 text-sm">
                 @foreach([
-                    'mascot_girl' => ['The girl on the edge of the shop', 'Waves hello, slides down her saree, does a trick now and then, points at Buy now, dozes off when nobody is scrolling.'],
+                    'mascot_girl' => ['The girl beside the cart', 'Says hello from the Shop all button, slides down her saree, then rests leaning on the cart. Now and then she walks the bottom bar, pulls faces, climbs back up, or dozes off.'],
                     'mascot_runner' => ['The delivery boy on Add to cart', 'Catches the piece in his backpack, runs down the edge of the screen and throws it into the cart.'],
                     'mascot_party' => ['Checkout bag and thank-you party', 'The bag pours the pieces out at the top of checkout, and the two of them celebrate on the thank-you page.'],
                 ] as $key => [$label, $help])
@@ -685,6 +685,30 @@
                         <span><span class="font-medium">{{ $label }}</span><span class="block text-xs text-ink-700/60 mt-0.5">{{ $help }}</span></span>
                     </label>
                 @endforeach
+            </div>
+            {{-- Her gift (Support/MascotGift): a small amount off for a shopper who
+                 looks round with an empty bag. --}}
+            @php $giftTally = \App\Support\MascotGift::tally(); @endphp
+            <div class="mt-3 rounded-lg border border-ink-100 px-3 py-3 text-sm">
+                <label class="flex items-start gap-2">
+                    <input type="checkbox" name="mascot_gift" value="1" class="mt-0.5" @checked($theme['mascot_gift'] ?? true)>
+                    <span><span class="font-medium">Her gift to a shopper who has not picked anything</span><span class="block text-xs text-ink-700/60 mt-0.5">After a while of looking round with an empty cart she hands over a small amount off ("Ei nao, tao kichu kino!"). The coin waits at the cart and comes off the first piece added. Once per visitor and once per phone number; it never replaces another code. Needs the girl switched on.</span></span>
+                </label>
+                <div class="grid grid-cols-3 gap-3 mt-3 max-w-md">
+                    <div>
+                        <label class="label text-xs">Amount (৳)</label>
+                        <input name="mascot_gift_amount" type="number" min="0" max="1000" step="1" value="{{ $theme['mascot_gift_amount'] ?? 50 }}" class="input">
+                    </div>
+                    <div>
+                        <label class="label text-xs">After (minutes)</label>
+                        <input name="mascot_gift_minutes" type="number" min="0.5" max="60" step="0.5" value="{{ $theme['mascot_gift_minutes'] ?? 2 }}" class="input">
+                    </div>
+                    <div>
+                        <label class="label text-xs">Good for (hours)</label>
+                        <input name="mascot_gift_hours" type="number" min="1" max="720" step="1" value="{{ $theme['mascot_gift_hours'] ?? 24 }}" class="input">
+                    </div>
+                </div>
+                <p class="text-xs text-ink-700/60 mt-2">Given so far: <strong>{{ number_format($giftTally['given']) }}</strong> · spent on an order: <strong>{{ number_format($giftTally['used']) }}</strong></p>
             </div>
         </div>
         <div class="mt-4 max-w-xs">

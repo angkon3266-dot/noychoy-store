@@ -119,6 +119,17 @@ export default function Header() {
                         </nav>
 
                         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 ml-auto lg:ml-0">
+                            {/* Phones: the whole shop, one tap from any page (owner,
+                                27 Dec 2026: "put a Shop All button at the top right").
+                                The girl starts her hello from here (Mascot/Stage). */}
+                            <SmartLink
+                                href={urls.shop}
+                                data-mascot-top
+                                className={`lg:hidden inline-flex h-8 items-center whitespace-nowrap rounded-full bg-navy px-3 text-[12px] font-semibold tracking-[0.01em] text-[#fcfaf6] active:bg-[#223852] ${menu.showSearch ? 'max-[389px]:hidden' : ''}`}
+                                lang={chrome.lang}
+                            >
+                                {t(chrome.lang, 'header.shopAll')}
+                            </SmartLink>
                             <SpinMenuButton className="hidden xl:inline-flex items-center gap-2 mr-2 rounded-full bg-navy px-4 h-9 text-[13px] font-semibold text-[#fcfaf6] hover:bg-[#223852] transition-colors" />
                             {menu.cta && (
                                 <a href={menu.cta.url} className="hidden xl:inline-flex items-center gap-2 mr-2 rounded-full border border-navy/20 px-4 h-9 text-[13px] font-semibold text-[#17283d] hover:bg-[#17283d] hover:text-[#fcfaf6] hover:border-[#17283d] transition-colors duration-300">

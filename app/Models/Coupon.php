@@ -293,6 +293,11 @@ class Coupon extends Model
             return true;
         }
 
+        // The girl's gift: once per number too.
+        if ($this->source === \App\Support\MascotGift::SOURCE && \App\Support\MascotGift::phoneHasUsedOne($phone)) {
+            return true;
+        }
+
         if ($this->per_customer_limit === null) {
             return false;
         }

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Link, usePage } from '@inertiajs/react';
 import Layout from '../Shared/Chrome/Layout';
 import SmartLink from '../Shared/SmartLink';
+import usePhone from '../Shared/usePhone';
 import Icon from '../Shared/Icons';
 
 // The girl and the delivery boy, celebrating (Shared/Mascot/Celebrate).
@@ -9,6 +10,7 @@ const Party = lazy(() => import('../Shared/Mascot').then((m) => ({ default: m.Pa
 
 export default function Confirmation({ order, purchase, trackUrl, estimate, storePhone, wallet }) {
     const { props } = usePage();
+    const phone = usePhone();
     const urls = props.chrome?.urls || {};
 
     // Purchase Pixel — eventID is the order number so Meta dedups it against
@@ -35,8 +37,8 @@ export default function Confirmation({ order, purchase, trackUrl, estimate, stor
     return (
         <div className="mx-auto max-w-2xl px-4 py-12">
             <div className="card p-8 text-center">
-                {props.chrome?.mascot?.party ? (
-                    <div className="h-[132px]"><Suspense fallback={null}><Party girl={!!props.chrome?.mascot?.girl} /></Suspense></div>
+                {phone && props.chrome?.mascot?.party ? (
+                    <div className="h-[104px]"><Suspense fallback={null}><Party girl={!!props.chrome?.mascot?.girl} /></Suspense></div>
                 ) : (
                     <div className="mx-auto w-16 h-16 rounded-full bg-success-100 flex items-center justify-center">
                         <svg className="w-8 h-8 text-success-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>

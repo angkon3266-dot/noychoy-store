@@ -54,7 +54,7 @@ export default function Runner({ piece, onLand, onDone }) {
             return new Promise((done) => { a.onfinish = done; a.oncancel = done; });
         };
 
-        const W = 58;                 // the boy, in px
+        const W = 50;                 // the boy, in px
         const H = W * 1.25;
         const at = (x, y, extra = '') => `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)${extra}`;
 

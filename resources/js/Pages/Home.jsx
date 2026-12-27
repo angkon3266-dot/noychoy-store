@@ -1304,7 +1304,7 @@ function Promise({ promise }) {
                         <p className="eyebrow flex items-center gap-3"><span className="h-px w-8 bg-ink-900/25" aria-hidden="true" />{promise.eyebrow}</p>
                         <h2 className="display mt-4 text-[2.4rem] sm:text-5xl lg:text-6xl">{promise.title}</h2>
                         <p className="mt-6 text-ink-700/75 text-[16px] leading-relaxed max-w-lg">{promise.text}</p>
-                        <dl className="mt-10 grid grid-cols-3 divide-x divide-ink-900/10 border-y border-ink-900/10">
+                        <dl className={`mt-10 grid ${STAT_COLS[Math.min(3, promise.badges.length)] || 'grid-cols-3'} divide-x divide-ink-900/10 border-y border-ink-900/10`}>
                             {promise.badges.map((b, k) => (
                                 <div key={k} className="py-6 px-3 sm:px-5 first:pl-0">
                                     <dt className="font-display text-lg sm:text-xl text-ink-900 leading-tight">{b.title}</dt>

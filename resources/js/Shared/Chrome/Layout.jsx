@@ -11,6 +11,7 @@ import Footer from './Footer';
 import FloatingStack from './FloatingStack';
 import BottomNav from './BottomNav';
 import BagThrow from './BagThrow';
+import usePhone from '../usePhone';
 import PushPrompt from './PushPrompt';
 import PurchasePop from './PurchasePop';
 import { SpinHost } from '../SpinWheel';
@@ -57,17 +58,21 @@ function Chrome({ children, focused }) {
     const { props, url, component } = usePage();
     const { toast: said, drawer, thrown, setThrown, land } = useCart();
 
-    // Appearance → "Animated characters". Never for a shopper whose phone
-    // asks for less motion, and not until the page has had a moment to settle.
+    // Appearance → "Animated characters". Phones only (owner, 27 Dec 2026),
+    // never for a shopper whose phone asks for less motion, and not until
+    // the page has had a moment to settle.
     const mascot = props.chrome?.mascot || {};
-    const [lively, setLively] = useState(false);
+    const phone = usePhone();
+    const [loaded, setLoaded] = useState(false);
+    const lively = loaded && phone;
+    const setLively = setLoaded;
     useEffect(() => {
-        if (!mascot.girl && !mascot.runner) return undefined;
+        if (!phone || (!mascot.girl && !mascot.runner)) return undefined;
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
         const start = () => loadMascot().then(() => setLively(true), () => {});
         const idle = window.requestIdleCallback ? window.requestIdleCallback(start, { timeout: 2500 }) : setTimeout(start, 1500);
         return () => (window.requestIdleCallback ? window.cancelIdleCallback(idle) : clearTimeout(idle));
-    }, [mascot.girl, mascot.runner]);
+    }, [phone, mascot.girl, mascot.runner]);
     // The bag says it itself, and the note would lie on its checkout button.
     const toast = drawer ? null : said;
 

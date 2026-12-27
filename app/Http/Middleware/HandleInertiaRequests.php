@@ -111,6 +111,10 @@ class HandleInertiaRequests extends Middleware
                 'girl' => (bool) theme('mascot_girl', true),
                 'runner' => (bool) theme('mascot_runner', true),
                 'party' => (bool) theme('mascot_party', true),
+                // Her ৳50 gift: `offer` while she may still give it, `held`
+                // once it is on the cart. Read per response: it changes
+                // with the session.
+                ...app(\App\Support\MascotGift::class)->forChrome(app(CartService::class)),
             ],
             // Online store → Text size: which page groups are set in the modern
             // pair. Layout.jsx turns the page's component into its group.

@@ -3,186 +3,294 @@
    own chunk, after the page has painted. Lengths inside .nc-fig are the
    drawing's own units (a 120 × 150 box), so every size scales with the figure.
 
-   Nothing here can be pressed: the whole stage is pointer-events: none. */
+   Each moving part is two groups. The outer one (.g-arm-r, .g-head …) holds
+   the POSTURE as a plain transform, and eases to the next posture when the
+   pose changes. The inner one (> .w) carries the small repeating MOVEMENT on
+   top of it. So leaning → waving → leaning is one arm lifting and settling,
+   never a jump from one drawing to another (owner, 27 Dec 2026: "she looks
+   like a robot, make her movement more natural").
 
-.nc-stage { position: fixed; inset: 0; z-index: 84; pointer-events: none; overflow: hidden; contain: layout style; }
+   Nothing here can be pressed: the whole stage is pointer-events: none. It
+   sits just above the header and the bottom bar and under every drawer and
+   pop-up, so those simply cover her. */
+
+.nc-stage { position: fixed; inset: 0; z-index: 44; pointer-events: none; overflow: hidden; contain: layout style; }
 .nc-stage * { pointer-events: none !important; }
-.nc-actor { position: absolute; left: 0; top: 0; width: var(--nc-size, 76px); will-change: transform, opacity; }
+/* Hung from the bottom of the stage (Stage.jsx subtracts the screen's height),
+   so she stays with the bottom bar when a phone's address bar folds away. */
+.nc-actor { position: absolute; left: 0; top: 100%; width: var(--nc-size, 50px); will-change: transform, opacity; filter: drop-shadow(0 2px 2px rgb(13 24 41 / .2)); }
+/* Turning round is a quick squash through her middle, not a mirror flip. */
+.nc-actor > .nc-fig { transition: transform .26s cubic-bezier(.4,0,.2,1); }
 .nc-actor-flip > .nc-fig { transform: scaleX(-1); }
 
 .nc-fig { display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; user-select: none; }
-.nc-fig .g-root { transform-origin: 60px 142px; animation: ncf-breathe 2.8s ease-in-out infinite; }
-.nc-fig .g-head { transform-origin: 60px 70px; animation: ncf-tilt 5.6s ease-in-out infinite; }
-.nc-fig .g-arm-l { transform-origin: 47.5px 75px; transform: rotate(13deg); }
-.nc-fig .g-arm-r { transform-origin: 72.5px 75px; transform: rotate(-13deg); }
-.nc-fig .g-leg-l { transform-origin: 52px 128px; }
-.nc-fig .g-leg-r { transform-origin: 68px 128px; }
-.nc-boy .g-leg-l { transform-origin: 54px 107px; }
-.nc-boy .g-leg-r { transform-origin: 66px 107px; }
-.nc-fig .g-blink { transform-box: fill-box; transform-origin: center; animation: ncf-blink 4.6s infinite; }
+.nc-fig .g-root, .nc-fig .g-head, .nc-fig .g-arm, .nc-fig .g-leg { transition: transform .38s cubic-bezier(.3,1.3,.5,1); }
+.nc-fig .g-root, .nc-fig .g-root > .w { transform-origin: 60px 142px; }
+.nc-fig .g-head, .nc-fig .g-head > .w { transform-origin: 60px 70px; }
+.nc-fig .g-arm-l, .nc-fig .g-arm-l > .w { transform-origin: 47.5px 75px; }
+.nc-fig .g-arm-r, .nc-fig .g-arm-r > .w { transform-origin: 72.5px 75px; }
+.nc-fig .g-leg-l, .nc-fig .g-leg-l > .w { transform-origin: 52px 128px; }
+.nc-fig .g-leg-r, .nc-fig .g-leg-r > .w { transform-origin: 68px 128px; }
+.nc-boy .g-leg-l, .nc-boy .g-leg-l > .w { transform-origin: 54px 107px; }
+.nc-boy .g-leg-r, .nc-boy .g-leg-r > .w { transform-origin: 66px 107px; }
+.nc-fig .g-arm-l { transform: rotate(13deg); }
+.nc-fig .g-arm-r { transform: rotate(-13deg); }
+
+/* Alive while standing still: breathing, a slow tilt of the head, a blink
+   (now and then two), hair and earrings that lag behind her. */
+.nc-fig .g-root > .w { animation: ncf-breathe 3.2s ease-in-out infinite; }
+.nc-fig .g-head > .w { animation: ncf-tilt 5.6s ease-in-out infinite; }
+.nc-fig .g-blink { transform-box: fill-box; transform-origin: center; animation: ncf-blink 5.4s infinite; }
+.nc-fig .g-eyes { transform-box: fill-box; transform-origin: center; animation: ncf-swap .26s ease-out both; }
+.nc-fig .g-iris { transform: translate(calc(var(--gx, 0) * 1px), calc(var(--gy, 0) * 1px)); transition: transform .34s cubic-bezier(.3,1.3,.5,1); }
+.nc-fig .g-pulse { transform-box: fill-box; transform-origin: center; animation: ncf-pulse .7s ease-in-out infinite; }
+.nc-fig .g-hairback { transform-origin: 60px 40px; animation: ncf-hair 3.2s ease-in-out infinite; }
 .nc-fig .g-pallu { transform-origin: 47px 75px; animation: ncf-flutter 2.4s ease-in-out infinite; }
 .nc-fig .g-earring { transform-origin: 33.2px 57px; animation: ncf-swing 1.9s ease-in-out infinite; }
 .nc-fig .g-earring-r { transform-origin: 86.8px 57px; animation-delay: -.5s; }
 .nc-fig .g-spark { animation: ncf-twinkle 1.7s ease-in-out infinite; }
 .nc-fig .g-spark-b { animation-delay: -.6s; }
 .nc-fig .g-spark-c { animation-delay: -1.1s; }
-.nc-fig .g-mirror { display: none; }
+.nc-fig .g-mirror, .nc-fig .g-coin { display: none; }
 .nc-fig .g-skirt { transform-origin: 60px 88px; }
 .nc-fig .g-pack { transform-origin: 78px 102px; }
 
-@keyframes ncf-breathe { 50% { transform: translateY(-1.3px) scale(1.006, .994); } }
-@keyframes ncf-tilt { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(2deg); } }
-@keyframes ncf-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.08); } }
+@keyframes ncf-breathe { 50% { transform: translateY(-1.2px) scale(1.007, .993); } }
+@keyframes ncf-tilt { 0%, 100% { transform: rotate(-1.8deg); } 50% { transform: rotate(2.2deg); } }
+@keyframes ncf-blink { 0%, 56%, 60%, 91%, 94%, 97%, 100% { transform: scaleY(1); } 58%, 92.5%, 95.5% { transform: scaleY(.08); } }
+@keyframes ncf-swap { from { transform: scaleY(.1); } to { transform: scaleY(1); } }
+@keyframes ncf-pulse { 50% { transform: scale(1.18); } }
+@keyframes ncf-hair { 0%, 100% { transform: skewX(-1.2deg); } 50% { transform: skewX(1.4deg); } }
 @keyframes ncf-flutter { 0%, 100% { transform: rotate(0) skewX(0); } 50% { transform: rotate(5deg) skewX(-4deg); } }
 @keyframes ncf-swing { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
 @keyframes ncf-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes ncf-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2.2px); } }
+@keyframes ncf-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes ncf-wig { from { transform: rotate(-15deg); } to { transform: rotate(15deg); } }
+@keyframes ncf-wig-s { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
 
 /* ── Waving hello ─────────────────────────────────────────────────────── */
-.nc-fig[data-pose="wave"] .g-arm-r { animation: ncf-wave .42s ease-in-out infinite alternate; }
-.nc-fig[data-pose="wave"] .g-head { animation: none; transform: rotate(5deg); }
-@keyframes ncf-wave { from { transform: rotate(-150deg); } to { transform: rotate(-116deg); } }
+.nc-fig[data-pose="wave"] .g-arm-r { transform: rotate(-136deg); }
+.nc-fig[data-pose="wave"] .g-arm-r > .w { animation: ncf-wig .42s ease-in-out infinite alternate; }
+.nc-fig[data-pose="wave"] .g-head { transform: rotate(6deg); }
+.nc-fig[data-pose="wave"] .g-root > .w { animation: ncf-bounce .84s ease-in-out infinite; }
 
 /* ── Walking (the girl) and running (the boy) ─────────────────────────── */
-.nc-fig[data-pose="walk"] .g-root { animation: ncf-walk .46s ease-in-out infinite; }
-.nc-fig[data-pose="walk"] .g-leg-l { animation: ncf-step .46s ease-in-out infinite; }
-.nc-fig[data-pose="walk"] .g-leg-r { animation: ncf-step .46s ease-in-out -.23s infinite; }
-.nc-fig[data-pose="walk"] .g-arm-l { animation: ncf-arm-l .46s ease-in-out infinite alternate; }
-.nc-fig[data-pose="walk"] .g-arm-r { animation: ncf-arm-r .46s ease-in-out infinite alternate; }
-.nc-fig[data-pose="walk"] .g-skirt { animation: ncf-swish .46s ease-in-out infinite alternate; }
-@keyframes ncf-walk { 0%, 100% { transform: translateY(0) rotate(-2.2deg); } 50% { transform: translateY(-2.6px) rotate(2.2deg); } }
-@keyframes ncf-step { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-@keyframes ncf-arm-l { from { transform: rotate(30deg); } to { transform: rotate(-8deg); } }
-@keyframes ncf-arm-r { from { transform: rotate(8deg); } to { transform: rotate(-30deg); } }
+.nc-fig[data-pose="walk"] .g-root { transform: rotate(3deg); }
+.nc-fig[data-pose="walk"] .g-root > .w { animation: ncf-walk .6s ease-in-out infinite; }
+.nc-fig[data-pose="walk"] .g-head > .w { animation: ncf-headbob .6s ease-in-out infinite; }
+.nc-fig[data-pose="walk"] .g-leg-l > .w { animation: ncf-step .6s ease-in-out infinite; }
+.nc-fig[data-pose="walk"] .g-leg-r > .w { animation: ncf-step .6s ease-in-out -.3s infinite; }
+.nc-fig[data-pose="walk"] .g-arm-l > .w { animation: ncf-armswing .6s ease-in-out infinite alternate; }
+.nc-fig[data-pose="walk"] .g-arm-r > .w { animation: ncf-armswing .6s ease-in-out infinite alternate-reverse; }
+.nc-fig[data-pose="walk"] .g-skirt { animation: ncf-swish .6s ease-in-out infinite alternate; }
+@keyframes ncf-walk { 0%, 100% { transform: translateY(0) rotate(-1.6deg); } 25%, 75% { transform: translateY(-2.2px) rotate(0); } 50% { transform: translateY(0) rotate(1.6deg); } }
+@keyframes ncf-headbob { 0%, 100% { transform: rotate(1.6deg); } 50% { transform: rotate(-1.6deg) translateY(.6px); } }
+@keyframes ncf-step { 0%, 100% { transform: translate(-2.5px, 0) rotate(4deg); } 45% { transform: translate(2px, -4.5px) rotate(-12deg); } 70% { transform: translate(3.5px, 0) rotate(-3deg); } }
+@keyframes ncf-armswing { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
 @keyframes ncf-swish { from { transform: skewX(-3.5deg); } to { transform: skewX(3.5deg); } }
 
-.nc-fig[data-pose="run"] .g-root { animation: ncf-run .26s ease-in-out infinite; }
-.nc-fig[data-pose="run"] .g-leg-l { animation: ncf-kick .26s linear infinite alternate; }
-.nc-fig[data-pose="run"] .g-leg-r { animation: ncf-kick .26s linear -.26s infinite alternate-reverse; }
-.nc-fig[data-pose="run"] .g-arm-l { animation: ncf-pump .26s linear infinite alternate-reverse; }
-.nc-fig[data-pose="run"] .g-arm-r { animation: ncf-pump-r .26s linear infinite alternate-reverse; }
+.nc-fig[data-pose="run"] .g-root > .w { animation: ncf-run .26s ease-in-out infinite; }
+.nc-fig[data-pose="run"] .g-leg-l > .w { animation: ncf-kick .26s linear infinite alternate; }
+.nc-fig[data-pose="run"] .g-leg-r > .w { animation: ncf-kick .26s linear -.26s infinite alternate-reverse; }
+.nc-fig[data-pose="run"] .g-arm-l > .w { animation: ncf-pump .26s linear infinite alternate-reverse; }
+.nc-fig[data-pose="run"] .g-arm-r > .w { animation: ncf-pump-r .26s linear infinite alternate-reverse; }
 .nc-fig[data-pose="run"] .g-pack { animation: ncf-pack .26s ease-in-out infinite alternate; }
 @keyframes ncf-run { 0%, 100% { transform: translateY(0) rotate(-9deg); } 50% { transform: translateY(-4px) rotate(-9deg); } }
 @keyframes ncf-kick { from { transform: rotate(40deg); } to { transform: rotate(-40deg); } }
-@keyframes ncf-pump { from { transform: rotate(55deg); } to { transform: rotate(-45deg); } }
-@keyframes ncf-pump-r { from { transform: rotate(45deg); } to { transform: rotate(-55deg); } }
+@keyframes ncf-pump { from { transform: rotate(42deg); } to { transform: rotate(-58deg); } }
+@keyframes ncf-pump-r { from { transform: rotate(58deg); } to { transform: rotate(-42deg); } }
 @keyframes ncf-pack { from { transform: translateY(0); } to { transform: translateY(-2.4px) rotate(3deg); } }
 
-/* ── Sitting on a ledge, legs dangling ────────────────────────────────── */
-.nc-fig[data-pose="sit"] .g-shadow, .nc-fig[data-pose="sleep"] .g-shadow, .nc-fig[data-pose="slide"] .g-shadow, .nc-fig[data-pose="crawl"] .g-shadow { display: none; }
-.nc-fig[data-pose="sit"] .g-leg-l, .nc-fig[data-pose="sleep"] .g-leg-l { animation: ncf-dangle 1.1s ease-in-out infinite alternate; }
-.nc-fig[data-pose="sit"] .g-leg-r, .nc-fig[data-pose="sleep"] .g-leg-r { animation: ncf-dangle 1.1s ease-in-out -.55s infinite alternate; }
-.nc-fig[data-pose="sit"] .g-arm-l { transform: rotate(22deg); }
-.nc-fig[data-pose="sit"] .g-arm-r { transform: rotate(-22deg); }
-@keyframes ncf-dangle { from { transform: translateY(7px) rotate(-12deg); } to { transform: translateY(7px) rotate(12deg); } }
-
-/* ── Asleep where she sits ────────────────────────────────────────────── */
-.nc-fig[data-pose="sleep"] .g-root { animation: ncf-doze 3.4s ease-in-out infinite; }
-.nc-fig[data-pose="sleep"] .g-head { animation: ncf-nod 3.4s ease-in-out infinite; }
-.nc-fig[data-pose="sleep"] .g-leg-l, .nc-fig[data-pose="sleep"] .g-leg-r { animation-duration: 2.6s; }
+/* ── Her resting place: leaning on the cart, ankles crossed ───────────── */
+.nc-fig[data-pose^="lean"] .g-root { transform: rotate(9deg) translate(2px, 0); }
+.nc-fig[data-pose^="lean"] .g-arm-r { transform: rotate(-66deg); }
+.nc-fig[data-pose^="lean"] .g-arm-l { transform: rotate(27deg); }
+.nc-fig[data-pose^="lean"] .g-leg-l { transform: translate(9px, 0) rotate(-9deg); }
+.nc-fig[data-pose^="lean"] .g-head { transform: rotate(-9deg); }
+.nc-fig[data-pose^="lean"] .g-shadow { display: none; }
+/* Drumming her fingers and tapping a foot: waiting for you. */
+.nc-fig[data-pose="lean-tap"] .g-leg-r > .w { animation: ncf-tap .36s ease-in-out infinite alternate; transform-origin: 66px 143px; }
+.nc-fig[data-pose="lean-tap"] .g-arm-r > .w { animation: ncf-wig-s .36s ease-in-out infinite alternate; }
+@keyframes ncf-tap { from { transform: rotate(0); } to { transform: rotate(-11deg); } }
+/* A hand to her chin, looking up at the page. */
+.nc-fig[data-pose="lean-think"] .g-arm-l { transform: rotate(152deg) translate(-2px, 3px); }
+.nc-fig[data-pose="lean-think"] .g-head { transform: rotate(-3deg); }
+/* Humming to herself. */
+.nc-fig[data-pose="lean-hum"] .g-head > .w { animation: ncf-bop .7s ease-in-out infinite alternate; }
+.nc-fig[data-pose="lean-hum"] .g-root > .w { animation: ncf-bounce .7s ease-in-out infinite; }
+/* Asleep on her feet, head down on her arm. */
+.nc-fig[data-pose="lean-sleep"] .g-head { transform: rotate(15deg) translate(1.5px, 2.5px); }
+.nc-fig[data-pose="lean-sleep"] .g-head > .w { animation: ncf-nod 3.4s ease-in-out infinite; }
+.nc-fig[data-pose="lean-sleep"] .g-root > .w { animation: ncf-doze 3.4s ease-in-out infinite; }
 @keyframes ncf-doze { 50% { transform: scale(1.012, .988); } }
-@keyframes ncf-nod { 0%, 100% { transform: rotate(11deg); } 50% { transform: rotate(15deg) translateY(1.2px); } }
+@keyframes ncf-nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(4deg) translateY(1.2px); } }
 
-/* ── A yawn, hand to her mouth ────────────────────────────────────────── */
-.nc-fig[data-pose="yawn"] .g-arm-r { animation: ncf-stretch-r 1.6s ease-in-out infinite alternate; }
-.nc-fig[data-pose="yawn"] .g-arm-l { animation: ncf-stretch 1.6s ease-in-out infinite alternate; }
-.nc-fig[data-pose="yawn"] .g-head { animation: none; transform: rotate(-5deg); }
-@keyframes ncf-stretch { from { transform: rotate(96deg); } to { transform: rotate(128deg); } }
-@keyframes ncf-stretch-r { from { transform: rotate(-96deg); } to { transform: rotate(-128deg); } }
+/* ── Sitting on a ledge, legs dangling ────────────────────────────────── */
+.nc-fig[data-pose="sit"] .g-shadow, .nc-fig[data-pose="sleep"] .g-shadow, .nc-fig[data-pose="slide"] .g-shadow, .nc-fig[data-pose="crawl"] .g-shadow, .nc-fig[data-pose="climb"] .g-shadow { display: none; }
+.nc-fig[data-pose="sit"] .g-leg-l > .w, .nc-fig[data-pose="sleep"] .g-leg-l > .w { animation: ncf-dangle 1.1s ease-in-out infinite alternate; }
+.nc-fig[data-pose="sit"] .g-leg-r > .w, .nc-fig[data-pose="sleep"] .g-leg-r > .w { animation: ncf-dangle 1.1s ease-in-out -.55s infinite alternate; }
+.nc-fig[data-pose="sit"] .g-arm-l, .nc-fig[data-pose="sleep"] .g-arm-l { transform: rotate(22deg); }
+.nc-fig[data-pose="sit"] .g-arm-r, .nc-fig[data-pose="sleep"] .g-arm-r { transform: rotate(-22deg); }
+@keyframes ncf-dangle { from { transform: translateY(7px) rotate(-12deg); } to { transform: translateY(7px) rotate(12deg); } }
+.nc-fig[data-pose="sleep"] .g-root > .w { animation: ncf-doze 3.4s ease-in-out infinite; }
+.nc-fig[data-pose="sleep"] .g-head { transform: rotate(12deg); }
+.nc-fig[data-pose="sleep"] .g-head > .w { animation: ncf-nod 3.4s ease-in-out infinite; }
+.nc-fig[data-pose="sleep"] .g-leg-l > .w, .nc-fig[data-pose="sleep"] .g-leg-r > .w { animation-duration: 2.6s; }
 
-/* ── Sliding down the cloth of her saree ──────────────────────────────── */
-.nc-fig[data-pose="slide"] .g-root { animation: ncf-sway 1.1s ease-in-out infinite alternate; transform-origin: 91px 62px; }
-.nc-fig[data-pose="slide"] .g-arm-l { animation: ncf-balance .55s ease-in-out infinite alternate; }
+/* ── A yawn and a stretch ─────────────────────────────────────────────── */
+.nc-fig[data-pose="yawn"] .g-arm-l { transform: rotate(112deg); }
+.nc-fig[data-pose="yawn"] .g-arm-r { transform: rotate(-112deg); }
+.nc-fig[data-pose="yawn"] .g-arm-l > .w { animation: ncf-reach 1.6s ease-in-out infinite alternate; }
+.nc-fig[data-pose="yawn"] .g-arm-r > .w { animation: ncf-reach-r 1.6s ease-in-out infinite alternate; }
+.nc-fig[data-pose="yawn"] .g-head { transform: rotate(-6deg); }
+.nc-fig[data-pose="yawn"] .g-root > .w { animation: ncf-doze 1.6s ease-in-out infinite; }
+@keyframes ncf-reach { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
+@keyframes ncf-reach-r { from { transform: rotate(16deg); } to { transform: rotate(-16deg); } }
+
+/* ── Sliding down the cloth of her saree, and climbing back up it ─────── */
+.nc-fig[data-pose="slide"] .g-root > .w { animation: ncf-sway 1.1s ease-in-out infinite alternate; transform-origin: 91px 62px; }
+.nc-fig[data-pose="slide"] .g-arm-l { transform: rotate(66deg); }
+.nc-fig[data-pose="slide"] .g-arm-l > .w { animation: ncf-reach .55s ease-in-out infinite alternate; }
 .nc-fig[data-pose="slide"] .g-arm-r { transform: rotate(-125deg); }
-.nc-fig[data-pose="slide"] .g-leg-l { animation: ncf-dangle .5s ease-in-out infinite alternate; }
-.nc-fig[data-pose="slide"] .g-leg-r { animation: ncf-dangle .5s ease-in-out -.25s infinite alternate; }
+.nc-fig[data-pose="slide"] .g-leg-l > .w { animation: ncf-dangle .5s ease-in-out infinite alternate; }
+.nc-fig[data-pose="slide"] .g-leg-r > .w { animation: ncf-dangle .5s ease-in-out -.25s infinite alternate; }
 .nc-fig[data-pose="slide"] .g-pallu { display: none; }
 .nc-fig[data-pose="slide"] .g-skirt { animation: ncf-swish .5s ease-in-out infinite alternate; }
 @keyframes ncf-sway { from { transform: rotate(-4deg); } to { transform: rotate(7deg); } }
-@keyframes ncf-balance { from { transform: rotate(50deg); } to { transform: rotate(84deg); } }
+
+.nc-fig[data-pose="climb"] .g-root > .w { animation: ncf-sway .7s ease-in-out infinite alternate; transform-origin: 91px 62px; }
+.nc-fig[data-pose="climb"] .g-arm-r { transform: rotate(-128deg); }
+.nc-fig[data-pose="climb"] .g-arm-l { transform: rotate(150deg); }
+.nc-fig[data-pose="climb"] .g-arm-r > .w { animation: ncf-pull .7s ease-in-out infinite alternate; }
+.nc-fig[data-pose="climb"] .g-arm-l > .w { animation: ncf-pull-l .7s ease-in-out infinite alternate; }
+.nc-fig[data-pose="climb"] .g-leg-l > .w { animation: ncf-step .7s ease-in-out infinite; }
+.nc-fig[data-pose="climb"] .g-leg-r > .w { animation: ncf-step .7s ease-in-out -.35s infinite; }
+.nc-fig[data-pose="climb"] .g-head { transform: rotate(-8deg); }
+@keyframes ncf-pull { from { transform: rotate(-20deg); } to { transform: rotate(26deg); } }
+@keyframes ncf-pull-l { from { transform: rotate(-26deg); } to { transform: rotate(20deg); } }
 
 /* ── Lying down and wriggling along, under the icons ──────────────────── */
-.nc-fig[data-pose="crawl"] .g-root { transform-origin: 60px 96px; animation: ncf-crawl .7s ease-in-out infinite; }
-.nc-fig[data-pose="crawl"] .g-arm-l { animation: ncf-paddle .7s ease-in-out infinite alternate; }
-.nc-fig[data-pose="crawl"] .g-arm-r { animation: ncf-paddle-r .7s ease-in-out infinite alternate; }
-.nc-fig[data-pose="crawl"] .g-leg-l { animation: ncf-step .35s ease-in-out infinite; }
-.nc-fig[data-pose="crawl"] .g-leg-r { animation: ncf-step .35s ease-in-out -.17s infinite; }
-.nc-fig[data-pose="crawl"] .g-head { animation: none; transform: rotate(18deg); }
+.nc-fig[data-pose="crawl"] .g-root > .w { transform-origin: 60px 96px; animation: ncf-crawl .7s ease-in-out infinite; }
+.nc-fig[data-pose="crawl"] .g-arm-l { transform: rotate(99deg); }
+.nc-fig[data-pose="crawl"] .g-arm-r { transform: rotate(-99deg); }
+.nc-fig[data-pose="crawl"] .g-arm-l > .w { animation: ncf-paddle .7s ease-in-out infinite alternate; }
+.nc-fig[data-pose="crawl"] .g-arm-r > .w { animation: ncf-paddle .7s ease-in-out infinite alternate-reverse; }
+.nc-fig[data-pose="crawl"] .g-leg-l > .w { animation: ncf-step .35s ease-in-out infinite; }
+.nc-fig[data-pose="crawl"] .g-leg-r > .w { animation: ncf-step .35s ease-in-out -.17s infinite; }
+.nc-fig[data-pose="crawl"] .g-head { transform: rotate(18deg); }
 @keyframes ncf-crawl { 0%, 100% { transform: rotate(-78deg) translateY(0); } 50% { transform: rotate(-84deg) translateY(-2px); } }
-@keyframes ncf-paddle { from { transform: rotate(138deg); } to { transform: rotate(60deg); } }
-@keyframes ncf-paddle-r { from { transform: rotate(-60deg); } to { transform: rotate(-138deg); } }
+@keyframes ncf-paddle { from { transform: rotate(39deg); } to { transform: rotate(-39deg); } }
 
-.nc-crosser { position: absolute; left: 0; bottom: -8px; width: 46px; animation: ncf-cross 4.3s linear both; }
-@keyframes ncf-cross { from { transform: translateX(-56px); } to { transform: translateX(100vw); } }
+.nc-crosser { position: absolute; left: 0; bottom: -6px; width: 40px; animation: ncf-cross var(--nc-cross, 4.3s) linear both; }
+@keyframes ncf-cross { from { transform: translateX(var(--nc-from, -56px)); } to { transform: translateX(var(--nc-to, 100vw)); } }
 
 /* ── Pointing at something: "this one" ────────────────────────────────── */
-.nc-fig[data-pose="point-l"] .g-arm-l { animation: ncf-point-l .5s ease-in-out infinite alternate; }
+.nc-fig[data-pose="point-l"] .g-arm-l { transform: rotate(var(--nc-point, 58deg)); }
+.nc-fig[data-pose="point-l"] .g-arm-l > .w { animation: ncf-jab .5s ease-in-out infinite alternate; }
 .nc-fig[data-pose="point-l"] .g-arm-r { transform: rotate(-34deg); }
-.nc-fig[data-pose="point-r"] .g-arm-r { animation: ncf-point-r .5s ease-in-out infinite alternate; }
+.nc-fig[data-pose="point-r"] .g-arm-r { transform: rotate(calc(0deg - var(--nc-point, 58deg))); }
+.nc-fig[data-pose="point-r"] .g-arm-r > .w { animation: ncf-jab-r .5s ease-in-out infinite alternate; }
 .nc-fig[data-pose="point-r"] .g-arm-l { transform: rotate(34deg); }
-.nc-fig[data-pose="point-l"] .g-root, .nc-fig[data-pose="point-r"] .g-root { animation: ncf-hop .5s ease-in-out infinite; }
-@keyframes ncf-point-l { from { transform: rotate(var(--nc-point, 58deg)); } to { transform: rotate(calc(var(--nc-point, 58deg) + 14deg)); } }
-@keyframes ncf-point-r { from { transform: rotate(calc(0deg - var(--nc-point, 58deg))); } to { transform: rotate(calc(-14deg - var(--nc-point, 58deg))); } }
-@keyframes ncf-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.nc-fig[data-pose="point-l"] .g-root > .w, .nc-fig[data-pose="point-r"] .g-root > .w { animation: ncf-hop .5s ease-in-out infinite; }
+@keyframes ncf-jab { from { transform: rotate(0); } to { transform: rotate(14deg); } }
+@keyframes ncf-jab-r { from { transform: rotate(0); } to { transform: rotate(-14deg); } }
 
 /* ── Dancing ──────────────────────────────────────────────────────────── */
-.nc-fig[data-pose="dance"] .g-root { animation: ncf-dance 1s ease-in-out infinite; }
-.nc-fig[data-pose="dance"] .g-arm-l { animation: ncf-dance-l 1s ease-in-out infinite; }
-.nc-fig[data-pose="dance"] .g-arm-r { animation: ncf-dance-r 1s ease-in-out infinite; }
-.nc-fig[data-pose="dance"] .g-leg-l { animation: ncf-step .5s ease-in-out infinite; }
-.nc-fig[data-pose="dance"] .g-leg-r { animation: ncf-step .5s ease-in-out -.25s infinite; }
+.nc-fig[data-pose="dance"] .g-root > .w { animation: ncf-dance 1s ease-in-out infinite; }
+.nc-fig[data-pose="dance"] .g-arm-l { transform: rotate(100deg); }
+.nc-fig[data-pose="dance"] .g-arm-r { transform: rotate(-100deg); }
+.nc-fig[data-pose="dance"] .g-arm-l > .w { animation: ncf-dance-a 1s ease-in-out infinite; }
+.nc-fig[data-pose="dance"] .g-arm-r > .w { animation: ncf-dance-a 1s ease-in-out -.5s infinite; }
+.nc-fig[data-pose="dance"] .g-leg-l > .w { animation: ncf-step .5s ease-in-out infinite; }
+.nc-fig[data-pose="dance"] .g-leg-r > .w { animation: ncf-step .5s ease-in-out -.25s infinite; }
 .nc-fig[data-pose="dance"] .g-skirt { animation: ncf-swish .5s ease-in-out infinite alternate; }
-.nc-fig[data-pose="dance"] .g-head { animation: ncf-bop .5s ease-in-out infinite alternate; }
+.nc-fig[data-pose="dance"] .g-head > .w { animation: ncf-bop .5s ease-in-out infinite alternate; }
 @keyframes ncf-dance { 0%, 100% { transform: rotate(-7deg); } 25% { transform: translateY(-6px); } 50% { transform: rotate(7deg); } 75% { transform: translateY(-6px); } }
-@keyframes ncf-dance-l { 0%, 100% { transform: rotate(136deg); } 50% { transform: rotate(64deg); } }
-@keyframes ncf-dance-r { 0%, 100% { transform: rotate(-64deg); } 50% { transform: rotate(-136deg); } }
+@keyframes ncf-dance-a { 0%, 100% { transform: rotate(36deg); } 50% { transform: rotate(-36deg); } }
 @keyframes ncf-bop { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
 
 /* A spin on the spot. */
-.nc-fig[data-pose="twirl"] .g-root { animation: ncf-twirl .9s cubic-bezier(.45,.05,.35,1) infinite; }
+.nc-fig[data-pose="twirl"] .g-root > .w { animation: ncf-twirl .9s cubic-bezier(.45,.05,.35,1) infinite; }
 .nc-fig[data-pose="twirl"] .g-arm-l { transform: rotate(112deg); }
 .nc-fig[data-pose="twirl"] .g-arm-r { transform: rotate(-112deg); }
+.nc-fig[data-pose="twirl"] .g-skirt { animation: ncf-flare .9s ease-in-out infinite; }
 @keyframes ncf-twirl { 0%, 100% { transform: scaleX(1); } 25% { transform: scaleX(.1) translateY(-3px); } 50% { transform: scaleX(-1) translateY(-5px); } 75% { transform: scaleX(.1) translateY(-3px); } }
+@keyframes ncf-flare { 50% { transform: scale(1.1, .97); } }
 
 /* ── Jumping for joy, both arms up ────────────────────────────────────── */
-.nc-fig[data-pose="cheer"] .g-root { animation: ncf-jump .56s cubic-bezier(.3,0,.5,1) infinite; }
-.nc-fig[data-pose="cheer"] .g-arm-l { animation: ncf-up-l .28s ease-in-out infinite alternate; }
-.nc-fig[data-pose="cheer"] .g-arm-r { animation: ncf-up-r .28s ease-in-out infinite alternate; }
+.nc-fig[data-pose="cheer"] .g-root > .w { animation: ncf-jump .56s cubic-bezier(.3,0,.5,1) infinite; }
+.nc-fig[data-pose="cheer"] .g-arm-l { transform: rotate(128deg); }
+.nc-fig[data-pose="cheer"] .g-arm-r { transform: rotate(-128deg); }
+.nc-fig[data-pose="cheer"] .g-arm-l > .w, .nc-fig[data-pose="cheer"] .g-arm-r > .w { animation: ncf-wig-s .28s ease-in-out infinite alternate; }
 .nc-fig[data-pose="cheer"] .g-shadow { animation: ncf-shadow .56s cubic-bezier(.3,0,.5,1) infinite; transform-origin: 60px 145px; }
-@keyframes ncf-jump { 0%, 100% { transform: translateY(0) scale(1.06, .94); } 45% { transform: translateY(-16px) scale(.97, 1.04); } }
-@keyframes ncf-up-l { from { transform: rotate(116deg); } to { transform: rotate(140deg); } }
-@keyframes ncf-up-r { from { transform: rotate(-116deg); } to { transform: rotate(-140deg); } }
-@keyframes ncf-shadow { 45% { transform: scale(.6); opacity: .08; } }
+@keyframes ncf-jump { 0%, 100% { transform: translateY(0) scale(1.06, .94); } 45% { transform: translateY(-14px) scale(.97, 1.04); } }
+@keyframes ncf-shadow { 45% { transform: scale(.6); opacity: .4; } }
 
 /* ── Clapping ─────────────────────────────────────────────────────────── */
-.nc-fig[data-pose="clap"] .g-arm-l { animation: ncf-clap-l .24s ease-in-out infinite alternate; }
-.nc-fig[data-pose="clap"] .g-arm-r { animation: ncf-clap-r .24s ease-in-out infinite alternate; }
-.nc-fig[data-pose="clap"] .g-root { animation: ncf-hop .48s ease-in-out infinite; }
-@keyframes ncf-clap-l { from { transform: rotate(-34deg); } to { transform: rotate(-12deg); } }
-@keyframes ncf-clap-r { from { transform: rotate(34deg); } to { transform: rotate(12deg); } }
+.nc-fig[data-pose="clap"] .g-arm-l { transform: rotate(-23deg); }
+.nc-fig[data-pose="clap"] .g-arm-r { transform: rotate(23deg); }
+.nc-fig[data-pose="clap"] .g-arm-l > .w { animation: ncf-clap .24s ease-in-out infinite alternate; }
+.nc-fig[data-pose="clap"] .g-arm-r > .w { animation: ncf-clap .24s ease-in-out infinite alternate-reverse; }
+.nc-fig[data-pose="clap"] .g-root > .w { animation: ncf-hop .48s ease-in-out infinite; }
+@keyframes ncf-clap { from { transform: rotate(-11deg); } to { transform: rotate(11deg); } }
 
 /* ── Hands together: thank you ────────────────────────────────────────── */
 .nc-fig[data-pose="thanks"] .g-arm-l { transform: rotate(-33deg); }
 .nc-fig[data-pose="thanks"] .g-arm-r { transform: rotate(33deg); }
-.nc-fig[data-pose="thanks"] .g-head { animation: ncf-bow 1.5s ease-in-out infinite; }
+.nc-fig[data-pose="thanks"] .g-head > .w { animation: ncf-bow 1.5s ease-in-out infinite; }
 @keyframes ncf-bow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px) rotate(3deg); } }
 
 /* ── Admiring herself in a hand mirror ────────────────────────────────── */
 .nc-fig[data-pose="mirror"] .g-mirror { display: block; }
-.nc-fig[data-pose="mirror"] .g-arm-r { animation: ncf-mirror 1.8s ease-in-out infinite alternate; }
+.nc-fig[data-pose="mirror"] .g-arm-r { transform: rotate(-125deg); }
+.nc-fig[data-pose="mirror"] .g-arm-r > .w { animation: ncf-wig-s 1.8s ease-in-out infinite alternate; }
 .nc-fig[data-pose="mirror"] .g-arm-l { transform: rotate(150deg) translateY(2px); }
-.nc-fig[data-pose="mirror"] .g-head { animation: ncf-admire 1.8s ease-in-out infinite alternate; }
-@keyframes ncf-mirror { from { transform: rotate(-132deg); } to { transform: rotate(-118deg); } }
+.nc-fig[data-pose="mirror"] .g-head > .w { animation: ncf-admire 1.8s ease-in-out infinite alternate; }
 @keyframes ncf-admire { from { transform: rotate(-7deg); } to { transform: rotate(4deg); } }
 
+/* ── Her gift: a coin held up for you, then tossed to the cart ────────── */
+.nc-fig[data-pose="give"] .g-coin { display: block; transform-box: fill-box; transform-origin: center; animation: ncf-coinspin 1.3s linear infinite; }
+.nc-fig[data-pose="give"] .g-arm-r { transform: rotate(-138deg); }
+.nc-fig[data-pose="give"] .g-arm-r > .w { animation: ncf-wig-s .5s ease-in-out infinite alternate; }
+.nc-fig[data-pose="give"] .g-arm-l { transform: rotate(30deg); }
+.nc-fig[data-pose="give"] .g-head { transform: rotate(5deg); }
+.nc-fig[data-pose="give"] .g-root > .w { animation: ncf-bounce .5s ease-in-out infinite; }
+.nc-fig[data-pose="toss"] .g-arm-r { transform: rotate(-52deg); }
+.nc-fig[data-pose="toss"] .g-arm-r > .w { animation: ncf-toss .42s cubic-bezier(.3,0,.2,1) both; }
+.nc-fig[data-pose="toss"] .g-root { transform: rotate(7deg); }
+@keyframes ncf-toss { from { transform: rotate(-96deg); } to { transform: rotate(0); } }
+@keyframes ncf-coinspin { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.12); } }
+
 /* ── The boy: catching a piece in his backpack, and throwing it on ────── */
-.nc-fig[data-pose="catch"] .g-root { animation: ncf-catch .5s cubic-bezier(.3,1.5,.5,1) both; }
+.nc-fig[data-pose="catch"] .g-root > .w { animation: ncf-catch .5s cubic-bezier(.3,1.5,.5,1) both; }
 .nc-fig[data-pose="catch"] .g-arm-l { transform: rotate(128deg); }
 .nc-fig[data-pose="catch"] .g-arm-r { transform: rotate(-128deg); }
 @keyframes ncf-catch { 0% { transform: scale(1); } 40% { transform: scale(1.1, .86); } 100% { transform: scale(1); } }
-.nc-fig[data-pose="throw"] .g-arm-l { animation: ncf-throw .36s cubic-bezier(.3,0,.2,1) both; }
-.nc-fig[data-pose="throw"] .g-root { animation: ncf-lunge .36s ease-out both; }
-@keyframes ncf-throw { from { transform: rotate(-20deg); } to { transform: rotate(128deg); } }
+.nc-fig[data-pose="throw"] .g-arm-l > .w { animation: ncf-throw .36s cubic-bezier(.3,0,.2,1) both; }
+.nc-fig[data-pose="throw"] .g-root > .w { animation: ncf-lunge .36s ease-out both; }
+@keyframes ncf-throw { from { transform: rotate(-33deg); } to { transform: rotate(115deg); } }
 @keyframes ncf-lunge { 0% { transform: rotate(6deg); } 100% { transform: rotate(-10deg) translateY(-2px); } }
+
+/* ── Her gift at the cart: a coin that circles it until it is spent ───── */
+.nc-gift { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.nc-gift-orbit { position: absolute; left: 0; top: 0; animation: ncf-orbit 3.4s linear infinite; }
+.nc-gift-coin {
+    position: absolute; left: -9px; top: -9px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, #fff6c4, #f2b632 55%, #b3730a);
+    box-shadow: 0 0 0 1px #b3730a, 0 3px 6px -1px rgb(13 24 41 / .45), inset 0 0 0 2.5px rgb(255 243 180 / .55);
+    color: #7a4a05; font: 800 10px/1 system-ui, sans-serif; animation: ncf-coinspin 1.2s linear infinite;
+}
+@keyframes ncf-orbit { from { transform: rotate(0) translateX(var(--nc-r, 31px)) rotate(0); } to { transform: rotate(360deg) translateX(var(--nc-r, 31px)) rotate(-360deg); } }
+/* Spent on what is in the bag: it stops, and says so. */
+.nc-gift-tag {
+    position: absolute; right: 6px; bottom: 12px; white-space: nowrap; padding: 3px 7px 3px 5px; border-radius: 99px;
+    background: linear-gradient(135deg, #fff2b6, #f2b632 60%, #d9960f); color: #5b3703; font: 800 10.5px/1 var(--font-ui, system-ui, sans-serif);
+    box-shadow: 0 0 0 1.5px #fff, 0 6px 12px -6px rgb(13 24 41 / .6); animation: ncf-tag .5s cubic-bezier(.3,1.6,.5,1) both;
+}
+@keyframes ncf-tag { from { opacity: 0; transform: translateY(10px) scale(.4); } to { opacity: 1; transform: none; } }
+.nc-coin-fly { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff6c4, #f2b632 55%, #b3730a); box-shadow: 0 0 0 1px #b3730a, 0 4px 8px -2px rgb(13 24 41 / .5); }
+.nc-note { font: 700 13px/1 system-ui, sans-serif; color: #f38b18; }
 
 /* ── What she says, and what flies around her ─────────────────────────── */
 .nc-say {
@@ -204,8 +312,8 @@
 
 .nc-bit { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
 .nc-cloth {
-    position: absolute; top: 0; width: 13px; border-radius: 0 0 6px 6px; transform-origin: 50% 0;
-    background: linear-gradient(90deg, #17283d 0 2px, #fbd77c 2px 3px, #f9ae2e 3px 10px, #fbd77c 10px 11px, #17283d 11px 13px);
+    position: absolute; top: 0; width: 9px; border-radius: 0 0 5px 5px; transform-origin: 50% 0;
+    background: linear-gradient(90deg, #17283d 0 1.5px, #fbd77c 1.5px 2.5px, #ffc24a 2.5px 4.5px, #f38b18 4.5px 6.5px, #fbd77c 6.5px 7.5px, #17283d 7.5px 9px);
     box-shadow: 0 8px 16px -8px rgb(23 40 61 / .45);
 }
 
@@ -214,9 +322,9 @@
 .nc-photo { position: absolute; left: 0; top: 0; display: block; overflow: hidden; border-radius: 30%; background: #f3ede2; box-shadow: 0 6px 14px -6px rgb(23 40 61 / .6), 0 0 0 2px #fff; will-change: transform, opacity; }
 .nc-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
-.nc-party { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 6px; height: 132px; }
-.nc-party .nc-fig { width: 96px; }
-.nc-party .nc-boy { width: 84px; }
+.nc-party { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 104px; }
+.nc-party .nc-fig { width: 72px; }
+.nc-party .nc-boy { width: 64px; }
 .nc-confetti { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .nc-confetti i { position: absolute; left: 50%; top: 46%; width: 7px; height: 11px; border-radius: 2px; opacity: 0; animation: ncf-confetti var(--t, 1.5s) cubic-bezier(.2,.7,.3,1) var(--d, 0s) both; }
 @keyframes ncf-confetti {
@@ -227,7 +335,7 @@
 }
 
 /* The cart button after an order: she is in there, dancing. */
-.nc-incart { position: fixed; z-index: 84; pointer-events: none; width: 44px; animation: ncf-incart 6.5s ease-in-out both; transform-origin: 50% 100%; }
+.nc-incart { position: fixed; z-index: 44; pointer-events: none; width: 38px; animation: ncf-incart 6.5s ease-in-out both; transform-origin: 50% 100%; }
 @keyframes ncf-incart { 0% { opacity: 0; transform: translateY(18px) scale(.5); } 8%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(14px) scale(.6); } }
 
 /* The checkout: the bag tips, and the pieces come out one after another. */
@@ -247,7 +355,7 @@
     70% { transform: translate(0, 5px) rotate(6deg) scale(1.04); }
     100% { opacity: 1; transform: none; }
 }
-.nc-pour-girl { flex: none; width: 50px; margin: -8px -2px -6px 0; }
+.nc-pour-girl { flex: none; width: 42px; margin: -6px -2px -4px 0; }
 
 @media (prefers-reduced-motion: reduce) {
     .nc-stage, .nc-runcard, .nc-incart, .nc-confetti { display: none !important; }

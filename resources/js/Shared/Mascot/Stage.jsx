@@ -3,38 +3,48 @@ import { createPortal } from 'react-dom';
 import { usePage } from '@inertiajs/react';
 import { useCart } from '../CartContext';
 import { useMobileNav } from '../Chrome/MobileDrawer';
+import { fetchJson } from '../format';
 import { Boy, Girl, MOODS } from './Figures';
 import './mascot.css';
 
 /**
- * The girl on the edge of the shop (owner, 27 Dec 2026: "at the top right
- * side, add an animated girl figure who will start at right top edge with a
- * hat and saree looking at the customer waving … do a full character build").
+ * The girl who lives beside the cart (owner, 27 Dec 2026: "an animated girl
+ * figure who will start at right top … do a full character build"; later the
+ * same day: "start from the Shop all area … she travels through the edge
+ * only, not within the main window, she can travel to the bottom menu items
+ * too … don't make her disappear, keep her leaning beside the cart").
  *
- * She comes at key moments only, and between them she is not on the page:
+ * Phones only. She has a home, leaning on the cart button in the bottom bar,
+ * and she is always there unless she is on her way somewhere:
  *
- *   first page of a visit   waves from the top right in her hat and saree,
- *                           anchors the cloth to the top edge, slides down it
- *                           and lands in a gown, then sits on the bottom bar
- *   every so often          one trick: vanish at the top and reappear at the
- *                           bottom ("Magic!!"), sit on the bottom icons making
- *                           faces, lie down and cross underneath them, a walk
- *                           along the edge, a peek round the side
- *   a product page          after a pause, points at Buy now; later holds up
- *                           a mirror as if trying the piece on
- *   a piece lands in cart   claps beside the cart; a reward unlocked gets a
- *                           jump and confetti
- *   nobody touches a thing  yawns, sits and dozes off; any touch wakes her
- *   a cart left alone       peeks out with pleading eyes and points at it
- *   an order placed         dances inside the cart button
+ *   first page of a visit   pops up at the Shop all button in her hat and
+ *                           saree, waves, hangs the cloth from the top edge,
+ *                           slides down the right-hand edge into a gown, and
+ *                           walks along the bottom bar to the cart
+ *   at rest                 glances about, taps a foot, hums, thinks, watches
+ *                           the page go by as it is scrolled
+ *   every so often          one outing: sits on a bottom icon pulling faces,
+ *                           crawls under the icons, strolls the bar, climbs
+ *                           her saree back up to Shop all, or a bit of magic
+ *   a product page          looks up and points at it; later holds up a mirror
+ *   a piece lands in cart   watches the delivery boy come, then claps; a
+ *                           reward unlocked gets a jump and confetti
+ *   nobody touches a thing  yawns and dozes off on her feet; any touch wakes her
+ *   a cart left alone       pleading eyes, and a finger at the cart
+ *   a long look, empty bag  her gift: a coin worth ৳50 (Support/MascotGift),
+ *                           tossed to the cart, where it circles until the
+ *                           first piece goes in and it comes off by itself
+ *   an order placed         jumps into the cart button and dances there
+ *
+ * Where she may be: the header, the right-hand edge of the screen, and the
+ * bottom bar (in it, on it, under its icons). Never over the page itself.
  *
  * She cannot be pressed and does not follow the page: the stage is fixed and
- * pointer-events: none throughout (owner: "she can't be pressed. she will move
- * freely regardless of where the page goes or if she is touched"). She keeps
- * off the checkout, stays out of the way of any open drawer or pop-up, and is
+ * pointer-events: none throughout. Drawers and pop-ups open over her. She is
  * not drawn at all for a shopper who asked their phone for less motion.
  *
- * ?mascot=gallery shows every mood and pose on one page, for the owner.
+ * ?mascot=gallery shows every mood and pose on one page, for the owner;
+ * ?mascot=<scene> plays one scene.
  */
 
 const SAY = {
@@ -48,8 +58,16 @@ const SAY = {
     freeDelivery: ['Free delivery!', 'ফ্রি ডেলিভারি!'],
     forgot: ['Your cart misses you…', 'কার্টটা ভুলে যেও না…'],
     oops: ['Oh! Hello!', 'ওহ! হ্যালো!'],
-    thanks: ['Thank you!', 'ধন্যবাদ!'],
+    shopAll: ['Everything is in here!', 'সব কিছু এখানে!'],
+    // The owner's own words for it.
+    gift: ['Ei nao {amt} gift, tao kichu kino!', 'এই নাও {amt} গিফট, তাও কিছু কিনো!'],
+    giftWaiting: ['Your {amt} is waiting here!', 'তোমার {amt} এখানেই আছে!'],
+    giftUsed: ['{amt} off, done!', '{amt} ছাড় হয়ে গেল!'],
 };
+
+const SIZE = 50;               // her width in px; she is 1.25 times as tall
+const FEET = 0.955;            // how far down her box her feet are
+const WALK = 62;               // px a second
 
 class Stop extends Error {}
 
@@ -66,6 +84,15 @@ const seen = {
     get: (k) => { try { return Number(sessionStorage.getItem(`nc_m_${k}`) || 0); } catch (e) { return 0; } },
     bump: (k) => { try { sessionStorage.setItem(`nc_m_${k}`, String(seen.get(k) + 1)); } catch (e) { /* private mode */ } },
     reset: (k) => { try { sessionStorage.removeItem(`nc_m_${k}`); } catch (e) { /* private mode */ } },
+    /** When this visit began: her gift waits on how long that is. */
+    since() {
+        try {
+            const t = Number(sessionStorage.getItem('nc_m_t0'));
+            if (t) return t;
+            sessionStorage.setItem('nc_m_t0', String(Date.now()));
+        } catch (e) { /* private mode */ }
+        return Date.now();
+    },
 };
 
 export default function Stage() {
@@ -76,56 +103,67 @@ export default function Stage() {
 
     if (typeof window !== 'undefined' && /[?&]mascot=gallery/.test(window.location.search)) return <Gallery />;
 
-    return <Director key="girl" component={component} url={url} cart={cart} menuOpen={nav.open} lang={lang} />;
+    return <Director key="girl" component={component} url={url} cart={cart} menuOpen={nav.open} lang={lang} gift={props.chrome?.mascot || {}} />;
 }
 
-function Director({ component, url, cart, menuOpen, lang }) {
+function Director({ component, url, cart, menuOpen, lang, gift }) {
     const stage = useRef(null);
     const actor = useRef(null);
-    const [look, setLook] = useState({ pose: 'idle', face: 'happy', outfit: 'saree', flip: false, point: 58 });
-    const [size, setSize] = useState(76);
+    const [look, setLook] = useState({ pose: 'lean', face: 'happy', outfit: 'gown', flip: false, point: 58 });
     const [said, setSaid] = useState(null);       // { text, x, y }
     const [zzz, setZzz] = useState(null);         // { x, y }
-    const [under, setUnder] = useState(null);     // the bottom bar's slot she crosses in, lying down
+    const [under, setUnder] = useState(null);     // crossing the bottom bar behind its icons
     const [inCart, setInCart] = useState(null);   // { x, y } over the cart button after an order
+    const [orbAt, setOrbAt] = useState(null);     // the cart button: where her coin circles
+    const [given, setGiven] = useState(null);     // the gift, from the moment she hands it over
+
+    // The server is the truth about the gift on every new page.
+    useEffect(() => { setGiven(null); }, [url]);
+    const held = gift.held || given;
 
     // Everything the scenes read while they run, kept current without
     // restarting them.
     const live = useRef({});
-    live.current = { component, cart, menuOpen, lang };
-    const S = useRef({ pos: { x: 0, y: 0 }, token: null, rank: -1, anims: new Set(), bits: new Set(), touched: Date.now(), since: Date.now(), tricks: 0, last: '' }).current;
+    live.current = { component, cart, menuOpen, lang, gift, held };
+    const S = useRef({ size: SIZE, pos: { x: 0, y: 0 }, hidden: true, flip: false, token: null, rank: -1, anims: new Set(), bits: new Set(), touched: Date.now(), since: Date.now(), nextIdle: 0, last: '' }).current;
 
     // ── The stage's own tools ───────────────────────────────────────────
+    // She hangs from the bottom of the stage: when a phone's address bar
+    // folds away and the screen grows, she stays with the bottom bar.
+    const tr = (p, extra = '') => `translate3d(${Math.round(p.x)}px,${Math.round(p.y - window.innerHeight)}px,0)${extra}`;
     const tools = useRef(null);
     if (!tools.current) {
-        const tr = (p, extra = '') => `translate3d(${Math.round(p.x)}px,${Math.round(p.y)}px,0)${extra}`;
         const h = () => S.size * 1.25;
         const T = {
             w: () => S.size, h,
-            /** The top of whatever is fixed along the bottom: her floor. */
-            floor() {
-                let top = window.innerHeight - 4;
-                document.querySelectorAll('[data-mascot-floor]').forEach((el) => {
-                    const r = visible(el);
-                    if (r && r.top > window.innerHeight * 0.45 && getComputedStyle(el).opacity !== '0') top = Math.min(top, r.top);
-                });
-                return top;
+            bar: () => visible(document.querySelector('nav[aria-label="Quick links"]')),
+            orb: () => visible(document.querySelector('nav[aria-label="Quick links"] [data-cart-icon]')),
+            /** Standing in the bottom bar, feet on its floor. */
+            baseY() { const b = T.bar(); return b ? b.top + Math.min(56, b.height) - h() * FEET - 1 : null; },
+            /** Sitting on the bottom bar's top edge. */
+            ledgeY() { const b = T.bar(); return b ? b.top - h() * 0.9 : null; },
+            /** Home: beside the cart button, close enough to lean on it. */
+            home() {
+                const o = T.orb();
+                const y = T.baseY();
+                return o && y !== null ? { x: Math.round(o.left - S.size * 0.78), y: Math.round(y) } : null;
             },
-            standY: () => T.floor() - h() * 0.955,
-            sitY: () => T.floor() - h() * 0.9,
-            topY() {
-                const r = visible(document.querySelector('header'));
-                return Math.max(10, (r && r.bottom < 220 ? r.bottom : 0) + 8);
+            atHome() { const p = T.home(); return !!p && Math.abs(S.pos.x - p.x) < 2 && Math.abs(S.pos.y - p.y) < 2; },
+            /** In the header: on the Shop all button, or (`beside`) next to it. */
+            top(beside = false) {
+                const head = visible(document.querySelector('header'));
+                if (!head || head.bottom > 260) return null;
+                const pill = visible(document.querySelector('[data-mascot-top]'));
+                const x = pill ? (beside ? pill.left - S.size * 0.8 : pill.right - S.size * 0.66) : window.innerWidth;
+                return { x: Math.round(Math.max(2, Math.min(window.innerWidth - S.size + 3, x))), y: Math.round(head.bottom - h() * FEET - 1) };
             },
-            rightX: () => window.innerWidth - S.size - 6,
-            /** A bottom-bar icon to sit above, or a spot near the right. */
+            edgeX: () => window.innerWidth - S.size + 5,
+            /** The middle of a bottom-bar icon that is not the cart. */
             seatX() {
                 const spots = [...document.querySelectorAll('nav[aria-label="Quick links"] > div > *')].map(visible).filter(Boolean);
-                // Not the cart in the middle: that one is hers to point at.
                 const r = spots.length >= 5 ? pick([spots[0], spots[1], spots[3], spots[4]]) : null;
-                return r ? r.left + r.width / 2 - S.size / 2 : Math.max(8, window.innerWidth - S.size - rand(40, 220));
+                return r ? r.left + r.width / 2 - S.size / 2 : 8;
             },
-            cartButton: () => [...document.querySelectorAll('[data-cart-icon]')].map(visible).filter(Boolean).pop() || null,
             /** A drawer, a pop-up or the menu is open, or the tab is not looked at. */
             busy() {
                 const L = live.current;
@@ -136,10 +174,20 @@ function Director({ component, url, cart, menuOpen, lang }) {
                     return r.width > 0 && cs.visibility !== 'hidden' && cs.opacity !== '0' && cs.pointerEvents !== 'none';
                 });
             },
-            set: (next) => setLook((was) => ({ ...was, ...next })),
+            set(next) {
+                if (next.flip !== undefined) S.flip = next.flip;
+                setLook((was) => ({ ...was, ...next }));
+            },
+            /** Where her eyes go: right and down are positive, whichever way she faces. */
+            gaze(x = 0, y = 0) {
+                const el = actor.current;
+                if (!el) return;
+                el.style.setProperty('--gx', String(S.flip ? -x : x));
+                el.style.setProperty('--gy', String(y));
+            },
             place(x, y) { S.pos = { x, y }; actor.current.style.transform = tr(S.pos); },
-            show(ms = 160) { return T.fade(1, ms); },
-            hide(ms = 160) { return T.fade(0, ms); },
+            show(ms = 160) { S.hidden = false; return T.fade(1, ms); },
+            hide(ms = 160) { S.hidden = true; return T.fade(0, ms); },
             fade(to, ms) {
                 const el = actor.current;
                 const from = Number(el.style.opacity || 0);
@@ -163,34 +211,39 @@ function Director({ component, url, cart, menuOpen, lang }) {
                 actor.current.style.transform = tr(S.pos);
                 await T.run(actor.current.animate(frames, { duration: ms, easing: lift ? 'cubic-bezier(.2,.6,.4,1)' : easing }));
             },
-            /** A squash as she lands. */
+            /** Gathering herself before a jump, and the squash as she lands. */
+            crouch: () => T.run(actor.current.animate(
+                [{ transform: tr(S.pos), transformOrigin: '50% 100%' }, { transform: tr(S.pos, ' scale(1.1,.86)'), transformOrigin: '50% 100%' }, { transform: tr(S.pos), transformOrigin: '50% 100%' }],
+                { duration: 220, easing: 'ease-in-out' },
+            )),
             land: () => T.run(actor.current.animate(
                 [{ transform: tr(S.pos, ' scale(1.14,.84)'), transformOrigin: '50% 100%' }, { transform: tr(S.pos, ' scale(.95,1.06)'), transformOrigin: '50% 100%' }, { transform: tr(S.pos), transformOrigin: '50% 100%' }],
                 { duration: 300, easing: 'ease-out' },
             )),
             wait: (ms) => new Promise((done) => { S.release = done; S.timer = setTimeout(done, ms); }),
-            say(key, ms = 1700) {
-                const text = (SAY[key] || [key, key])[live.current.lang];
+            say(key, ms = 1700, amt = '') {
+                const text = (SAY[key] || [key, key])[live.current.lang].replace('{amt}', amt);
                 setSaid({ text, x: S.pos.x + S.size / 2, y: S.pos.y });
                 clearTimeout(S.sayTimer);
                 S.sayTimer = setTimeout(() => setSaid(null), ms);
             },
             /** Something small added to the stage for a moment: a sparkle, a strip of cloth. */
-            bit(className, style = {}) {
+            bit(className, style = {}, text = '') {
                 const el = document.createElement('i');
                 el.className = `nc-bit ${className}`;
                 Object.assign(el.style, style);
+                if (text) el.textContent = text;
                 stage.current.appendChild(el);
                 S.bits.add(el);
                 return el;
             },
             drop(el) { S.bits.delete(el); el.remove(); },
-            /** A burst of twinkles: how she appears and disappears. */
-            poof(x = S.pos.x + S.size / 2, y = S.pos.y + h() / 2, n = 9, colours = ['#fbd77c', '#f38b18', '#fff', '#ffd1e0']) {
+            /** A burst of twinkles. */
+            poof(x = S.pos.x + S.size / 2, y = S.pos.y + h() / 2, n = 8, colours = ['#fbd77c', '#f38b18', '#fff', '#ffd1e0']) {
                 for (let i = 0; i < n; i += 1) {
                     const a = (Math.PI * 2 * i) / n + rand(-0.3, 0.3);
-                    const d = rand(22, 46);
-                    const s = rand(7, 13);
+                    const d = rand(16, 34);
+                    const s = rand(6, 11);
                     const el = T.bit('', { width: `${s}px`, height: `${s}px`, background: colours[i % colours.length], clipPath: 'polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)' });
                     T.run(el.animate(
                         [{ transform: `translate(${x - s / 2}px,${y - s / 2}px) scale(.2)`, opacity: 1 }, { transform: `translate(${x - s / 2 + Math.cos(a) * d}px,${y - s / 2 + Math.sin(a) * d}px) scale(1) rotate(${rand(-90, 90)}deg)`, opacity: 0 }],
@@ -198,34 +251,104 @@ function Director({ component, url, cart, menuOpen, lang }) {
                     )).then(() => T.drop(el));
                 }
             },
-            confetti(x = S.pos.x + S.size / 2, y = S.pos.y + 10, n = 22) {
+            confetti(x = S.pos.x + S.size / 2, y = S.pos.y + 8, n = 18) {
                 const colours = ['#f38b18', '#fbd77c', '#17283d', '#e8425a', '#3fa7a0', '#fff'];
                 for (let i = 0; i < n; i += 1) {
-                    const dx = rand(-90, 90);
-                    const up = rand(50, 130);
-                    const el = T.bit('', { width: '6px', height: '10px', borderRadius: '2px', background: colours[i % colours.length] });
+                    const dx = rand(-70, 70);
+                    const up = rand(40, 100);
+                    const el = T.bit('', { width: '5px', height: '9px', borderRadius: '2px', background: colours[i % colours.length] });
                     T.run(el.animate(
                         [
                             { transform: `translate(${x}px,${y}px) rotate(0)`, opacity: 1 },
                             { transform: `translate(${x + dx * 0.7}px,${y - up}px) rotate(${rand(-200, 200)}deg)`, opacity: 1, offset: 0.4, easing: 'cubic-bezier(.4,0,.9,.6)' },
-                            { transform: `translate(${x + dx}px,${y + rand(40, 110)}px) rotate(${rand(-520, 520)}deg)`, opacity: 0 },
+                            { transform: `translate(${x + dx}px,${y + rand(30, 60)}px) rotate(${rand(-520, 520)}deg)`, opacity: 0 },
                         ],
-                        { duration: rand(1100, 1700), easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' },
+                        { duration: rand(1000, 1500), easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'forwards' },
                     )).then(() => T.drop(el));
                 }
+            },
+            /** Notes drifting up from her as she hums. */
+            notes(n = 3) {
+                for (let i = 0; i < n; i += 1) {
+                    const x = S.pos.x + S.size * rand(0.5, 0.9);
+                    const y = S.pos.y + h() * 0.1;
+                    const el = T.bit('nc-note', { opacity: 0 }, pick(['♪', '♫']));
+                    T.run(el.animate(
+                        [{ transform: `translate(${x}px,${y}px) scale(.6)`, opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: `translate(${x + rand(4, 16)}px,${y - rand(20, 30)}px) scale(1) rotate(${rand(-20, 20)}deg)`, opacity: 0 }],
+                        { duration: 1300, delay: i * 520, easing: 'ease-out', fill: 'forwards' },
+                    )).then(() => T.drop(el));
+                }
+            },
+            /** The length of her saree, hung from the top edge down to her raised hand. */
+            cloth() {
+                const grip = { x: S.pos.x + S.size * 0.757 - 4.5, y: S.pos.y + h() * 0.415 };
+                const el = T.bit('nc-cloth', { left: `${grip.x}px`, height: `${Math.max(0, grip.y)}px` });
+                return { el, grip };
             },
         };
         tools.current = T;
     }
     const T = tools.current;
 
+    // Whatever the scene is waiting on is let go, so it ends at once. She
+    // stays exactly where she was: the next scene starts from there.
+    const stop = () => {
+        const token = S.token;
+        if (!token) return;
+        token.off = true;
+        clearTimeout(S.timer);
+        S.release?.();
+        token.wake?.();
+        const el = actor.current;
+        if (el && S.anims.size) {
+            const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+            S.pos = { x: m.m41, y: m.m42 + window.innerHeight };
+            el.style.transform = tr(S.pos);
+        }
+        S.anims.forEach((a) => a.cancel());
+    };
+
+    /** Along the bar (or the header) on foot. */
+    const walkTo = async (go, x, speed = WALK) => {
+        const dx = x - S.pos.x;
+        if (Math.abs(dx) < 2) return;
+        T.set({ pose: 'walk', flip: dx < 0 });
+        await go(T.glide(x, S.pos.y, Math.max(240, (Math.abs(dx) / speed) * 1000), { easing: 'cubic-bezier(.3,.1,.7,.9)' }));
+    };
+
+    /** Back to the cart, and lean. From a ledge or the edge she hops down first. */
+    const goHome = async (go, speed = WALK) => {
+        const home = T.home();
+        if (!home) return;
+        if (Math.abs(S.pos.y - home.y) > 3) {
+            T.set({ pose: 'idle', outfit: 'gown' });
+            await go(T.glide(S.pos.x, home.y, Math.max(260, Math.min(700, Math.abs(S.pos.y - home.y) * 3)), { lift: S.pos.y < home.y ? 10 : 0 }));
+            await go(T.land());
+        }
+        await walkTo(go, home.x, speed);
+        T.gaze(0, 0);
+        T.set({ pose: 'lean', face: 'happy', flip: false, outfit: 'gown', point: 58 });
+    };
+
+    /** Up from behind the bottom of the screen, into her place. */
+    const appear = async (go) => {
+        const home = T.home();
+        if (!home) return;
+        T.set({ pose: 'lean', face: 'joy', flip: false, outfit: 'gown' });
+        T.gaze(0, 0);
+        T.place(home.x, home.y + 30);
+        await go(Promise.all([T.show(240), T.glide(home.x, home.y, 440, { easing: 'cubic-bezier(.3,1.5,.5,1)' })]));
+        T.set({ face: 'happy' });
+    };
+
     /**
      * Play one scene. A scene of the same or higher rank takes over from the
      * one running; a lesser one is dropped. Every `await` in a scene goes
-     * through `go`, which stops it the moment it is cancelled.
+     * through `go`, which stops it the moment it is cancelled. A scene ends
+     * with her walking home, unless it is `stay`.
      */
-    const play = (name, rank, scene) => {
-        if (!actor.current || (S.token && rank < S.rank)) return false;
+    const play = (name, rank, scene, { stay = false, raw = false } = {}) => {
+        if (!actor.current || !T.home() || (S.token && rank < S.rank)) return false;
         stop();
         const token = { off: false, name };
         S.token = token; S.rank = rank; S.last = name;
@@ -243,415 +366,544 @@ function Director({ component, url, cart, menuOpen, lang }) {
         (async () => {
             try {
                 tidy();
-                actor.current.style.opacity = 0;
+                if (S.hidden && !raw) await appear(go);
                 await scene(go, token);
-                if (!token.off) await T.hide(200);
+                if (!token.off && !stay && !S.hidden) await goHome(go);
             } catch (e) {
                 if (!(e instanceof Stop)) throw e;
             } finally {
                 if (S.token === token) {
                     tidy();
-                    if (actor.current) actor.current.style.opacity = 0;
                     S.token = null; S.rank = -1; S.since = Date.now();
+                    S.nextIdle = Date.now() + rand(2600, 5200);
                 }
             }
         })();
         return true;
     };
-    // Whatever the scene is waiting on is let go, so it ends at once and tidies up.
-    const stop = () => {
-        const token = S.token;
-        if (!token) return;
-        token.off = true;
-        clearTimeout(S.timer);
-        S.release?.();
-        token.wake?.();
-        S.anims.forEach((a) => a.cancel());
-    };
 
     // ── The scenes ──────────────────────────────────────────────────────
     const scenes = {
-        /** Hello from the top right, down the saree, into the gown. */
+        appear: () => play('appear', 0, async () => {}, { stay: true }),
+        home: () => play('home', 0, async (go) => { await goHome(go, 90); }, { stay: true }),
+
+        /** Hello from the Shop all button, down the saree, along the bar to the cart. */
         intro: () => play('intro', 2, async (go) => {
-            const y = T.topY();
-            T.set({ outfit: 'saree', pose: 'walk', face: 'happy', flip: false });
-            T.place(window.innerWidth + 8, y);
-            await go(T.show(1));
-            await go(T.glide(T.rightX(), y, 620, { easing: 'cubic-bezier(.2,.8,.3,1)' }));
-            T.set({ pose: 'wave', face: 'joy' });
+            const top = T.top();
+            if (!top) { await appear(go); return; }
+            T.set({ outfit: 'saree', pose: 'idle', face: 'joy', flip: false });
+            T.gaze(0, 1);
+            T.place(top.x, top.y + 18);
+            T.poof(top.x + S.size / 2, top.y + T.h() * 0.6, 7);
+            await go(Promise.all([T.show(200), T.glide(top.x, top.y, 420, { easing: 'cubic-bezier(.3,1.6,.5,1)' })]));
+            T.set({ pose: 'wave' });
             T.say('hi', 1900);
-            await go(T.wait(2300));
+            await go(T.wait(2200));
             T.set({ pose: 'idle', face: 'wink' });
-            await go(T.wait(650));
+            await go(T.wait(600));
+            T.set({ face: 'happy' });
+            await walkTo(go, T.edgeX());
 
             // The loose end of her saree goes up to the top edge and holds.
-            const grip = { x: S.pos.x + S.size * 0.758 - 6.5, y: S.pos.y + T.h() * 0.41 };
-            const cloth = T.bit('nc-cloth', { left: `${grip.x}px`, height: `${grip.y}px` });
-            T.set({ pose: 'slide', face: 'wow' });
+            T.set({ pose: 'slide', face: 'wow', flip: false });
+            await go(T.wait(200));
+            const { el: cloth, grip } = T.cloth();
             await go(T.run(cloth.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 300, easing: 'cubic-bezier(.3,1.4,.5,1)' })));
-            await go(T.wait(260));
+            await go(T.wait(240));
             T.set({ face: 'joy' });
-            const to = T.standY();
-            const ms = Math.max(900, Math.min(1700, (to - S.pos.y) * 2.1));
-            const down = cloth.animate([{ height: `${grip.y}px` }, { height: `${to + T.h() * 0.41}px` }], { duration: ms, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' });
-            T.run(down);
+            const to = T.baseY();
+            const ms = Math.max(1000, Math.min(1900, (to - S.pos.y) * 2.3));
+            T.run(cloth.animate([{ height: `${grip.y}px` }, { height: `${to + T.h() * 0.415}px` }], { duration: ms, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }));
             await go(T.glide(S.pos.x, to, ms, { easing: 'cubic-bezier(.45,0,.55,1)' }));
 
             // She lets go, the cloth falls away, and she is in her gown.
             T.poof();
             T.set({ outfit: 'gown', pose: 'idle', face: 'joy' });
-            T.run(cloth.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(60px) scaleX(.4)' }], { duration: 520, easing: 'ease-in', fill: 'forwards' })).then(() => T.drop(cloth));
+            T.gaze(0, 0);
+            T.run(cloth.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(50px) scaleX(.4)' }], { duration: 520, easing: 'ease-in', fill: 'forwards' })).then(() => T.drop(cloth));
             await go(T.land());
             T.set({ pose: 'twirl', face: 'proud' });
             T.say('tada', 1500);
-            await go(T.wait(1800));
-            await go(scenes.settle(go));
-        }),
+            await go(T.wait(1700));
+        }, { raw: true }),
 
-        /** Hop to a seat on the bottom bar, pull a few faces, wave and go. */
-        settle: async (go, faces = ['cheeky', 'wow', 'wink', 'shy']) => {
-            T.set({ pose: 'idle', face: 'happy' });
-            await go(T.glide(T.seatX(), T.sitY(), 520, { lift: 46 }));
-            T.set({ pose: 'sit' });
-            await go(T.land());
-            for (const face of faces) {
-                T.set({ face });
-                await go(T.wait(880));
+        /** The small things she does while she waits. */
+        idle: () => play('idle', 0, async (go) => {
+            const act = pick(['glance', 'glance', 'tap', 'think', 'hum', 'smile', 'smile', 'wave'].filter((a) => a !== S.lastIdle));
+            S.lastIdle = act;
+            if (act === 'glance') {
+                const [x, y] = pick([[-2.2, 0], [2.2, 0], [0, -2.2], [1.6, -1.6], [-1.6, -1.6]]);
+                T.gaze(x, y);
+                await go(T.wait(rand(1100, 2100)));
+            } else if (act === 'tap') {
+                T.set({ pose: 'lean-tap', face: 'curious' });
+                T.gaze(0, -1.8);
+                await go(T.wait(rand(1700, 2500)));
+            } else if (act === 'think') {
+                T.set({ pose: 'lean-think', face: 'curious' });
+                T.gaze(-1.4, -2);
+                await go(T.wait(rand(1900, 2700)));
+            } else if (act === 'hum') {
+                T.set({ pose: 'lean-hum', face: 'shy' });
+                T.notes(3);
+                await go(T.wait(2500));
+            } else if (act === 'smile') {
+                T.set({ face: pick(['wink', 'cheeky', 'shy', 'joy', 'proud']) });
+                await go(T.wait(rand(900, 1400)));
+            } else {
+                T.set({ pose: 'wave', face: 'joy' });
+                await go(T.wait(1500));
             }
-            T.set({ pose: 'wave', face: 'happy' });
-            await go(T.wait(1100));
-            T.set({ pose: 'sit' });
-            await go(Promise.all([T.glide(S.pos.x, S.pos.y + 26, 320, { easing: 'ease-in' }), T.hide(300)]));
-        },
+            T.gaze(0, 0);
+            T.set({ pose: 'lean', face: 'happy' });
+        }, { stay: true }),
 
-        /** Gone from the top, back at the bottom: "Magic!!" */
+        /** Gone from her place, up at Shop all, back again: "Magic!!" */
         magic: () => play('magic', 1, async (go) => {
-            T.set({ outfit: 'gown', pose: 'wave', face: 'cheeky', flip: false });
-            T.place(T.rightX(), T.topY());
-            T.poof();
-            await go(T.show(140));
-            await go(T.wait(1250));
-            T.set({ pose: 'cheer', face: 'wink' });
-            await go(T.wait(560));
+            const top = T.top();
+            const home = T.home();
+            if (!top) return;
+            T.set({ pose: 'cheer', face: 'cheeky' });
+            await go(T.wait(600));
             T.poof();
             await go(T.hide(120));
-            await go(T.wait(520));
-            T.place(T.seatX(), T.standY());
+            await go(T.wait(380));
+            T.set({ pose: 'wave', face: 'wink', flip: false });
+            T.place(top.x, top.y);
             T.poof();
+            await go(T.show(140));
+            await go(T.wait(1500));
+            T.poof();
+            await go(T.hide(120));
+            await go(T.wait(380));
             T.set({ pose: 'cheer', face: 'joy' });
+            T.place(home.x, home.y);
+            T.poof();
             await go(T.show(140));
             T.say('magic', 1900);
-            await go(T.wait(1700));
+            await go(T.wait(1500));
             T.set({ pose: 'twirl', face: 'proud' });
             await go(T.wait(950));
-            T.poof();
         }),
 
-        /** Sitting on the bottom icons, pulling faces. */
+        /** Up onto one of the bottom icons, pulling faces. */
         faces: () => play('faces', 1, async (go) => {
-            T.set({ outfit: 'gown', pose: 'sit', face: 'happy', flip: false });
-            T.place(T.seatX(), T.sitY() + 28);
-            await go(Promise.all([T.show(240), T.glide(S.pos.x, T.sitY(), 360, { easing: 'cubic-bezier(.3,1.5,.5,1)' })]));
+            await walkTo(go, T.seatX());
+            T.set({ pose: 'idle', face: 'cheeky', flip: false });
+            await go(T.crouch());
+            await go(T.glide(S.pos.x, T.ledgeY(), 420, { lift: 16 }));
+            T.set({ pose: 'sit' });
+            await go(T.land());
             for (const face of ['cheeky', 'wow', 'love', 'wink', 'shy', 'joy']) {
                 T.set({ face });
-                await go(T.wait(820));
+                T.gaze(pick([-1.5, 0, 1.5]), pick([-1.5, 0]));
+                await go(T.wait(840));
             }
-            await go(Promise.all([T.glide(S.pos.x, S.pos.y + 26, 300, { easing: 'ease-in' }), T.hide(280)]));
+            T.gaze(0, 0);
+            T.set({ pose: 'wave', face: 'happy' });
+            await go(T.wait(1200));
         }),
 
-        /** Down among the icons, and across underneath them lying down. */
+        /** Down among the icons, across behind them lying down, up at the far end. */
         crawl: () => play('crawl', 1, async (go) => {
             const slot = document.querySelector('[data-mascot-under]');
             if (!visible(slot)) return;
-            T.set({ outfit: 'gown', pose: 'sit', face: 'cheeky', flip: false });
-            T.place(8, T.sitY() + 28);
-            await go(Promise.all([T.show(220), T.glide(8, T.sitY(), 340, { easing: 'cubic-bezier(.3,1.5,.5,1)' })]));
-            await go(T.wait(900));
-            T.set({ face: 'wink' });
+            const from = S.pos.x;
+            const right = from < window.innerWidth / 2;
+            const to = right ? window.innerWidth - S.size - 6 : 6;
+            T.set({ pose: 'idle', face: 'cheeky', flip: !right });
             await go(T.wait(500));
+            T.set({ face: 'wink' });
+            await go(T.wait(420));
             // Down she goes.
-            await go(Promise.all([T.glide(8, T.floor() - T.h() * 0.45, 360, { easing: 'ease-in' }), T.hide(320)]));
-            setUnder(slot);
-            await go(T.wait(4300));
+            await go(Promise.all([T.glide(from, S.pos.y + 26, 320, { easing: 'ease-in' }), T.hide(280)]));
+            const ms = Math.max(1800, Math.abs(to - from) * 14);
+            setUnder({ slot, from, to, ms, flip: right });
+            await go(T.wait(ms));
             setUnder(null);
             // Up at the far end, pleased with herself.
-            const x = window.innerWidth - S.size - 8;
-            T.set({ pose: 'cheer', face: 'joy' });
-            T.place(x, T.standY() + 30);
-            T.poof(x + S.size / 2, T.floor() - 10, 6);
-            await go(Promise.all([T.show(180), T.glide(x, T.standY(), 300, { easing: 'cubic-bezier(.3,1.5,.5,1)' })]));
-            await go(T.wait(1300));
-            T.set({ pose: 'wave', face: 'happy' });
+            T.set({ pose: 'cheer', face: 'joy', flip: false });
+            T.place(to, T.baseY() + 26);
+            await go(Promise.all([T.show(180), T.glide(to, T.baseY(), 320, { easing: 'cubic-bezier(.3,1.5,.5,1)' })]));
+            await go(T.wait(1100));
+        }),
+
+        /** A walk to the end of the bar and back. */
+        stroll: () => play('stroll', 1, async (go) => {
+            const far = S.pos.x < window.innerWidth / 2 ? 4 : window.innerWidth - S.size - 4;
+            await walkTo(go, far);
+            T.set({ pose: 'idle', face: 'curious', flip: false });
+            T.gaze(far < 50 ? 2 : -2, -2);
             await go(T.wait(900));
-            await go(Promise.all([T.glide(x, S.pos.y + 30, 300, { easing: 'ease-in' }), T.hide(280)]));
-        }),
-
-        /** A walk along the bottom edge and back. */
-        walk: () => play('walk', 1, async (go) => {
-            const y = T.standY();
-            const stopAt = Math.max(12, window.innerWidth * rand(0.3, 0.5) - S.size / 2);
-            T.set({ outfit: 'gown', pose: 'walk', face: 'happy', flip: true });
-            T.place(window.innerWidth + 6, y);
-            await go(T.show(1));
-            await go(T.glide(stopAt, y, Math.max(900, (window.innerWidth - stopAt) * 6.5), { easing: 'linear' }));
-            T.set({ pose: 'wave', face: 'joy', flip: false });
+            T.gaze(far < 50 ? -1 : 1, -1);
+            await go(T.wait(700));
+            T.gaze(0, 0);
+            T.set({ pose: 'wave', face: 'joy' });
             await go(T.wait(1300));
-            T.set({ pose: 'twirl', face: 'proud' });
-            await go(T.wait(900));
-            T.set({ pose: 'walk', face: 'happy', flip: false });
-            await go(T.glide(window.innerWidth + 6, y, Math.max(900, (window.innerWidth - stopAt) * 6.5), { easing: 'linear' }));
         }),
 
-        /** Half of her round the right-hand edge. */
-        peek: () => play('peek', 1, async (go) => {
-            const y = Math.max(T.topY() + 40, window.innerHeight * rand(0.3, 0.5));
-            T.set({ outfit: 'gown', pose: 'idle', face: 'wow', flip: false });
-            T.place(window.innerWidth + 4, y);
-            await go(T.show(1));
-            await go(T.glide(window.innerWidth - S.size * 0.56, y, 420, { easing: 'cubic-bezier(.3,1.4,.5,1)' }));
-            await go(T.wait(800));
-            T.set({ face: 'wink', pose: 'wave' });
-            await go(T.wait(1300));
-            T.set({ face: 'shy', pose: 'idle' });
-            await go(T.glide(window.innerWidth + 4, y, 320, { easing: 'ease-in' }));
+        /** Up her saree to the Shop all button, to say what is in it, and down again. */
+        climb: () => play('climb', 1, async (go) => {
+            const top = T.top(true);
+            if (!top) return;
+            await walkTo(go, T.edgeX());
+            T.set({ pose: 'climb', face: 'proud', flip: false });
+            await go(T.wait(160));
+            let { el: cloth, grip } = T.cloth();
+            await go(T.run(cloth.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 360, easing: 'cubic-bezier(.3,1.3,.5,1)' })));
+            const up = Math.max(1700, Math.min(3000, (S.pos.y - top.y) * 3.4));
+            T.run(cloth.animate([{ height: `${grip.y}px` }, { height: `${top.y + T.h() * 0.415}px` }], { duration: up, easing: 'linear', fill: 'forwards' }));
+            await go(T.glide(S.pos.x, top.y, up, { easing: 'linear' }));
+            T.run(cloth.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' })).then(() => T.drop(cloth));
+            T.set({ pose: 'idle', face: 'joy' });
+            await walkTo(go, top.x);
+            T.set({ pose: 'point-r', face: 'wink', flip: false, point: 96 });
+            T.say('shopAll', 2400);
+            await go(T.wait(2300));
+            T.set({ pose: 'wave', face: 'joy', point: 58 });
+            await go(T.wait(1000));
+            // And back down the way she came.
+            await walkTo(go, T.edgeX());
+            T.set({ pose: 'slide', face: 'wow', flip: false });
+            await go(T.wait(180));
+            ({ el: cloth, grip } = T.cloth());
+            await go(T.run(cloth.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 280, easing: 'cubic-bezier(.3,1.4,.5,1)' })));
+            T.set({ face: 'joy' });
+            const to = T.baseY();
+            const ms = Math.max(1000, Math.min(1900, (to - S.pos.y) * 2.3));
+            T.run(cloth.animate([{ height: `${grip.y}px` }, { height: `${to + T.h() * 0.415}px` }], { duration: ms, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }));
+            await go(T.glide(S.pos.x, to, ms, { easing: 'cubic-bezier(.45,0,.55,1)' }));
+            T.run(cloth.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(50px) scaleX(.4)' }], { duration: 480, easing: 'ease-in', fill: 'forwards' })).then(() => T.drop(cloth));
+            T.set({ pose: 'idle', face: 'proud' });
+            await go(T.land());
         }),
 
-        /** On a product page: standing on the Buy now button, pointing at it. */
-        nudge: () => {
-            const button = [...document.querySelectorAll('[data-buy-cta], .nc-btn-buy')].filter((el) => !el.disabled && !el.closest('[aria-hidden="true"]')).map(visible).filter(Boolean)
-                .find((r) => r.top - T.h() > T.topY() - 10 && r.bottom < window.innerHeight);
-            if (!button) return false;
-            return play('nudge', 2, async (go) => {
-                const x = Math.min(button.right - S.size * 0.8, window.innerWidth - S.size - 4);
-                const y = button.top - T.h() * 0.955;
-                T.set({ outfit: 'gown', pose: 'cheer', face: 'joy', flip: false, point: 62 });
-                T.place(x, y + 4);
-                T.poof(x + S.size / 2, y + T.h() * 0.6, 7);
-                await go(T.show(160));
-                await go(T.wait(620));
-                T.set({ pose: 'point-l', face: 'wink' });
-                T.say('buy', 2300);
-                await go(T.wait(1500));
-                T.set({ face: 'love' });
-                await go(T.wait(1200));
-                T.set({ face: 'cheeky' });
-                await go(T.wait(700));
-                T.poof();
-            });
-        },
+        /** On a product page: she looks up at it and points. */
+        nudge: () => play('nudge', 2, async (go) => {
+            if (!T.atHome()) await goHome(go, 110);
+            T.gaze(0, -2.4);
+            T.set({ pose: 'lean-think', face: 'curious' });
+            await go(T.wait(700));
+            T.set({ pose: 'point-l', face: 'love', point: 150 });
+            T.say('buy', 2300);
+            await go(T.wait(1700));
+            T.gaze(0, 0);
+            T.set({ face: 'wink' });
+            await go(T.wait(1000));
+            T.set({ face: 'cheeky' });
+            await go(T.wait(700));
+        }),
 
         /** Trying the piece on: a hand mirror and a sparkle. */
         mirror: () => play('mirror', 1, async (go) => {
-            const y = T.standY();
-            const x = T.rightX() - 6;
-            T.set({ outfit: 'gown', pose: 'walk', face: 'happy', flip: true });
-            T.place(window.innerWidth + 6, y);
-            await go(T.show(1));
-            await go(T.glide(x, y, 560, { easing: 'linear' }));
+            if (!T.atHome()) await goHome(go, 110);
             T.set({ pose: 'mirror', face: 'love', flip: false });
+            T.gaze(1.8, 0.6);
             T.say('pretty', 2200);
             for (let i = 0; i < 3; i += 1) {
-                T.poof(x + S.size * rand(0.2, 0.9), y + T.h() * rand(0.15, 0.5), 4, ['#fbd77c', '#fff']);
+                T.poof(S.pos.x + S.size * rand(0.3, 0.9), S.pos.y + T.h() * rand(0.1, 0.4), 4, ['#fbd77c', '#fff']);
                 await go(T.wait(900));
             }
+            T.gaze(0, 0);
             T.set({ pose: 'twirl', face: 'proud' });
             await go(T.wait(900));
-            T.set({ pose: 'walk', face: 'happy' });
-            await go(T.glide(window.innerWidth + 6, y, 560, { easing: 'linear' }));
         }),
 
+        /** The delivery boy is on his way with a piece: she watches him come. */
+        watch: () => play('watch', 2, async (go) => {
+            if (!T.atHome()) await goHome(go, 150);
+            T.set({ pose: 'lean', face: 'wow', flip: false });
+            T.gaze(2.2, -2.2);
+            await go(T.wait(1500));
+            T.gaze(2.4, -0.6);
+            await go(T.wait(1300));
+            T.gaze(2, 0.8);
+            await go(T.wait(3500));
+            T.gaze(0, 0);
+        }, { stay: true }),
+
         /** A piece has landed in the cart. `reward` when that unlocked something. */
-        cheer: (reward) => play('cheer', 3, async (go) => {
-            const c = T.cartButton();
-            const low = !c || c.top > window.innerHeight / 2;
-            // Beside the cart, on the side the delivery boy is not: he throws
-            // from its right at the bottom, and from its left under the menu.
-            const mid = c ? c.left + c.width / 2 : 0;
-            const side = low
-                ? (mid - S.size - 34 >= 6 ? mid - S.size - 34 : mid + 100)
-                : mid - S.size - 104;
-            const x = c ? Math.max(6, Math.min(window.innerWidth - S.size - 6, side)) : T.rightX();
-            const y = low ? T.standY() : (c.bottom + 10);
-            T.set({ outfit: 'gown', pose: reward ? 'cheer' : 'clap', face: 'joy', flip: false });
-            T.place(x, y + (low ? 26 : -10));
-            await go(Promise.all([T.show(160), T.glide(x, y, 280, { easing: 'cubic-bezier(.3,1.5,.5,1)' })]));
+        cheer: (reward, amt) => play('cheer', 3, async (go) => {
+            if (!T.atHome()) await goHome(go, 150);
+            T.gaze(0, 0);
+            T.set({ pose: reward ? 'cheer' : 'clap', face: 'joy', flip: false });
             if (reward) T.confetti();
-            T.say(reward || 'yay', reward ? 2300 : 1300);
+            T.say(reward || 'yay', reward ? 2300 : 1300, amt);
             await go(T.wait(reward ? 1500 : 1300));
             if (reward) {
                 T.set({ pose: 'twirl', face: 'love' });
                 T.confetti();
-                await go(T.wait(1200));
+                await go(T.wait(1100));
             }
             T.set({ pose: 'idle', face: 'wink' });
             await go(T.wait(350));
-            await go(Promise.all([T.glide(x, y + (low ? 26 : -10), 260, { easing: 'ease-in' }), T.hide(240)]));
         }),
 
-        /** Nobody has touched anything: a yawn, then asleep on the bar. */
+        /** Nobody has touched anything: a yawn, then asleep on her feet. */
         doze: () => play('doze', 0, async (go, token) => {
-            const x = T.seatX();
-            T.set({ outfit: 'gown', pose: 'sit', face: 'sleepy', flip: false });
-            T.place(x, T.sitY() + 28);
-            await go(Promise.all([T.show(260), T.glide(x, T.sitY(), 420, { easing: 'ease-out' })]));
-            T.set({ pose: 'yawn' });
+            if (!T.atHome()) await goHome(go);
+            T.set({ pose: 'yawn', face: 'sleepy', flip: false });
             await go(T.wait(2100));
-            T.set({ pose: 'sleep', face: 'asleep' });
-            setZzz({ x: x + S.size * 0.72, y: S.pos.y + T.h() * 0.16 });
+            T.set({ pose: 'lean-sleep', face: 'asleep' });
+            setZzz({ x: S.pos.x + S.size * 0.78, y: S.pos.y + T.h() * 0.1 });
             token.asleep = true;
-            // Until somebody moves: wake() below carries on from here.
+            // Until somebody moves: the touch handler below carries on from here.
             await go(new Promise((done) => { token.wake = done; }));
             setZzz(null);
             T.set({ pose: 'cheer', face: 'wow' });
             T.say('oops', 1300);
             await go(T.wait(700));
             T.set({ pose: 'wave', face: 'shy' });
-            await go(T.wait(1200));
-            await go(Promise.all([T.glide(x, S.pos.y + 26, 300, { easing: 'ease-in' }), T.hide(280)]));
+            await go(T.wait(1100));
         }),
 
         /** There are pieces in the cart and she thinks they are being left. */
         forgot: () => play('forgot', 2, async (go) => {
-            const c = T.cartButton();
-            if (!c) return;
-            const low = c.top > window.innerHeight / 2;
-            const left = c.left + c.width / 2 > window.innerWidth / 2;
-            const x = Math.max(6, Math.min(window.innerWidth - S.size - 6, c.left + c.width / 2 + (left ? -S.size - 18 : 22)));
-            const y = low ? T.standY() : c.bottom + 10;
-            T.set({ outfit: 'gown', pose: 'idle', face: 'plead', flip: false, point: low ? 52 : 150 });
-            T.place(x, y + (low ? 28 : -12));
-            await go(Promise.all([T.show(260), T.glide(x, y, 420, { easing: 'ease-out' })]));
+            if (!T.atHome()) await goHome(go, 110);
+            T.set({ pose: 'idle', face: 'plead', flip: false });
             await go(T.wait(500));
-            T.set({ pose: left ? 'point-r' : 'point-l' });
+            T.set({ pose: 'point-r', point: 84 });
             T.say('forgot', 2800);
             await go(T.wait(2600));
-            T.set({ pose: 'idle', face: 'sad' });
+            T.set({ pose: 'idle', face: 'sad', point: 58 });
             await go(T.wait(800));
-            await go(Promise.all([T.glide(x, y + (low ? 28 : -12), 320, { easing: 'ease-in' }), T.hide(300)]));
         }),
+
+        /** Her gift: a coin for a shopper who has looked a long while and picked nothing. */
+        gift: () => play('gift', 2, async (go) => {
+            const offer = live.current.gift.offer;
+            if (!offer) return;
+            if (!T.atHome()) await goHome(go, 110);
+            T.set({ pose: 'lean-think', face: 'curious', flip: false });
+            T.gaze(0, -2.2);
+            await go(T.wait(900));
+            T.gaze(0, 0);
+            T.set({ pose: 'idle', face: 'wow' });
+            const res = await go(fetchJson(offer.url, { method: 'POST' }).catch(() => null));
+            if (!res?.ok) {
+                T.set({ face: 'shy' });
+                await go(T.wait(600));
+                return;
+            }
+            T.poof(S.pos.x + S.size * 0.8, S.pos.y + 4, 6, ['#fbd77c', '#fff2b6', '#f2b632']);
+            T.set({ pose: 'give', face: 'giving' });
+            T.say('gift', 4200, res.held.text);
+            await go(T.wait(2700));
+            T.set({ face: 'cheeky' });
+            await go(T.wait(1300));
+
+            // Tossed across to the cart, where it stays.
+            const o = T.orb();
+            T.set({ pose: 'toss', face: 'joy' });
+            if (o) {
+                const a = { x: S.pos.x + S.size * 0.72, y: S.pos.y + 2 };
+                const b = { x: o.left + o.width / 2 - 9, y: o.top + o.height / 2 - 9 };
+                const coin = T.bit('nc-coin-fly');
+                await go(T.run(coin.animate(
+                    [
+                        { transform: `translate(${a.x}px,${a.y}px) scale(1)` },
+                        { transform: `translate(${(a.x + b.x) / 2}px,${Math.min(a.y, b.y) - 34}px) scale(1.15) rotate(260deg)`, easing: 'cubic-bezier(.3,0,.7,1)' },
+                        { transform: `translate(${b.x}px,${b.y}px) scale(.9) rotate(540deg)` },
+                    ],
+                    { duration: 620, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' },
+                )));
+                T.drop(coin);
+                T.poof(b.x + 9, b.y + 9, 7, ['#fbd77c', '#fff2b6', '#f2b632']);
+            }
+            setGiven(res.held);
+            T.set({ pose: 'clap', face: 'joy' });
+            await go(T.wait(1300));
+        }),
+
+        /** The coin is still circling an empty cart: a reminder that it is there. */
+        giftWaiting: () => play('giftWaiting', 1, async (go) => {
+            if (!T.atHome()) await goHome(go, 110);
+            T.set({ pose: 'point-r', face: 'wink', flip: false, point: 100 });
+            T.say('giftWaiting', 2600, live.current.held?.text || '');
+            await go(T.wait(2500));
+            T.set({ pose: 'idle', face: 'joy', point: 58 });
+            await go(T.wait(500));
+        }),
+
+        /** An order is placed: into the cart button she goes, and dances. */
+        intoCart: () => play('intoCart', 3, async (go) => {
+            const o = T.orb();
+            if (!o) return;
+            if (!T.atHome()) await goHome(go, 150);
+            T.set({ pose: 'cheer', face: 'joy', flip: false });
+            await go(T.wait(900));
+            await go(T.crouch());
+            await go(Promise.all([
+                T.glide(o.left + o.width / 2 - S.size / 2, o.top - T.h() * 0.2, 420, { lift: 30 }),
+                T.wait(300).then(() => T.hide(140)),
+            ]));
+            setInCart({ x: o.left + o.width / 2, y: o.top + o.height * 0.62 });
+            await go(T.wait(6500));
+            setInCart(null);
+            await appear(go);
+        }, { stay: true }),
     };
 
-    // ── When she comes ──────────────────────────────────────────────────
-    useLayoutEffect(() => {
-        const fit = () => { S.size = window.innerWidth < 768 ? 76 : 98; setSize(S.size); };
-        fit();
-        window.addEventListener('resize', fit);
-        return () => window.removeEventListener('resize', fit);
-    }, []);
-
-    // Any touch at all: she is being ignored, not pressed. It only resets
-    // the clock she falls asleep by, and wakes her if she has.
+    // ── When she does what ──────────────────────────────────────────────
+    // Any touch at all: she is being ignored, not pressed. It resets the
+    // clock she falls asleep by, wakes her if she has, and when the page is
+    // scrolled her eyes follow it for a moment.
     useEffect(() => {
-        const touched = () => {
+        let lastY = window.scrollY;
+        let eyes;
+        const touched = (e) => {
             S.touched = Date.now();
             if (S.token?.asleep && S.token.wake) { S.token.asleep = false; S.token.wake(); }
+            if (e.type !== 'scroll' || S.token || S.hidden) return;
+            const y = window.scrollY;
+            if (Math.abs(y - lastY) < 24) return;
+            T.gaze(0, y > lastY ? -2.2 : 1.6);
+            lastY = y;
+            clearTimeout(eyes);
+            eyes = setTimeout(() => { if (!S.token) T.gaze(0, 0); }, 700);
         };
         const opts = { passive: true, capture: true };
-        ['scroll', 'pointerdown', 'pointermove', 'keydown', 'touchstart'].forEach((e) => window.addEventListener(e, touched, opts));
-        return () => ['scroll', 'pointerdown', 'pointermove', 'keydown', 'touchstart'].forEach((e) => window.removeEventListener(e, touched, opts));
+        const events = ['scroll', 'pointerdown', 'pointermove', 'keydown', 'touchstart'];
+        events.forEach((e) => window.addEventListener(e, touched, opts));
+        return () => { clearTimeout(eyes); events.forEach((e) => window.removeEventListener(e, touched, opts)); };
     }, []);
 
-    // She steps aside for a drawer and for the delivery boy. A hello cut
-    // short is one she still owes.
-    const yieldStage = () => {
-        if (!S.token || S.token.name === 'cheer') return;
-        if (S.token.name === 'intro') seen.reset('intro');
-        stop();
-    };
-    useEffect(() => { if (cart.thrown) yieldStage(); }, [cart.thrown]);
+    // The screen changed size (a phone's address bar folding away, a turn of
+    // the phone): at home she simply stays at home.
+    useEffect(() => {
+        const fit = () => {
+            const home = T.home();
+            if (home && !S.token && !S.hidden) T.place(home.x, home.y);
+        };
+        window.addEventListener('resize', fit);
+        window.visualViewport?.addEventListener('resize', fit);
+        return () => { window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); };
+    }, []);
 
-    // One heartbeat decides everything that is not a reaction: the hello, the
-    // tricks, the nudge on a product, falling asleep, the cart left behind.
+    // One heartbeat decides everything that is not a reaction.
     useEffect(() => {
         const page = { at: Date.now(), nudged: false, mirrored: false, tricks: 0 };
         S.page = page;
+        const began = seen.since();
         if (live.current.cart.count > 0 && !S.cartAt) S.cartAt = Date.now();
-        // Scenes pinned to something on the last page go with it.
-        if (['nudge', 'mirror', 'forgot'].includes(S.token?.name)) stop();
         setInCart(null);
-
-        let party;
-        if (component === 'Confirmation') {
-            party = setTimeout(() => {
-                const c = T.cartButton();
-                if (c) setInCart({ x: c.left + c.width / 2, y: c.top + c.height * 0.62 });
-            }, 900);
-        }
 
         const tick = setInterval(() => {
             const L = live.current;
             const now = Date.now();
-            // A drawer is open, or the delivery boy has the screen: she waits.
-            if (T.busy() || L.cart.thrown) { yieldStage(); S.since = now; return; }
+            const home = T.home();
+            // A page with no bottom bar (the checkout): she is not on it.
+            if (!home) {
+                if (!S.hidden) { stop(); actor.current.style.opacity = 0; S.hidden = true; }
+                setOrbAt(null);
+                return;
+            }
+            const o = T.orb();
+            setOrbAt((was) => {
+                const next = { x: Math.round(o.left + o.width / 2), y: Math.round(o.top + o.height / 2), r: Math.round(o.width / 2 + 6) };
+                return was && was.x === next.x && was.y === next.y && was.r === next.r ? was : next;
+            });
+            // The delivery boy has the screen: she watches him come.
+            if (L.cart.thrown) { if (!S.hidden && (!S.token || S.rank < 2)) scenes.watch(); S.since = now; return; }
             if (S.token) return;
             const here = now - page.at;
             const quiet = now - S.touched;
             const rested = now - S.since;
-            const phone = window.innerWidth < 768;
+            const busy = T.busy();
 
             // ?mascot=crawl (or any scene's name) plays that one, to look it over.
-            const asked = /[?&]mascot=([a-z]+)/.exec(window.location.search)?.[1];
-            if (asked && scenes[asked] && asked !== 'settle') {
+            const asked = /[?&]mascot=([a-zA-Z]+)/.exec(window.location.search)?.[1];
+            if (asked && scenes[asked] && !['appear', 'home'].includes(asked)) {
                 if (!page.asked && here > 1200) { page.asked = true; scenes[asked](asked === 'cheer' && /reward/.test(window.location.search) ? 'reward' : undefined); }
+                else if (S.hidden && page.asked && here > 3000) scenes.appear();
                 return;
             }
-            // The cart and the thank-you page have their own moment: nothing of hers there.
-            if (L.component === 'Confirmation' || L.component === 'Cart') return;
-            if (!seen.get('intro') && here > 1600) { seen.bump('intro'); scenes.intro(); return; }
+            if (L.component === 'Confirmation') {
+                if (!page.partied && here > 900) { page.partied = true; scenes.intoCart(); }
+                return;
+            }
+            if (S.hidden) {
+                if (busy) return;
+                if (!seen.get('intro') && T.top()) { if (here > 1400) { seen.bump('intro'); scenes.intro(); } return; }
+                if (here > 400) scenes.appear();
+                return;
+            }
+            if (!T.atHome()) {
+                // The bar moved a little under her (the address bar): stay put on it.
+                if (Math.abs(S.pos.x - home.x) < 3 && Math.abs(S.pos.y - home.y) < 140) T.place(home.x, home.y); else scenes.home();
+                return;
+            }
+            if (busy) { S.since = now; return; }
 
+            const shopping = !['Cart', 'Checkout'].includes(L.component);
+            // Her gift: a long look round, and nothing in the bag.
+            if (L.gift.offer && !L.held && !S.gifted && shopping && L.cart.count === 0 && now - began > L.gift.offer.after * 1000 && here > 5000 && quiet < 20000 && rested > 4000) {
+                S.gifted = true; scenes.gift(); return;
+            }
             // Not once she has put it in the cart: that is no time to push.
-            if (L.component === 'Product' && !page.nudged && !page.added && here > 9000 && quiet > 1800 && quiet < 30000 && seen.get('nudge') < 4) {
-                page.nudged = true;
-                if (scenes.nudge()) { seen.bump('nudge'); return; }
+            if (L.component === 'Product' && !page.nudged && !page.added && here > 9000 && quiet > 1500 && quiet < 30000 && seen.get('nudge') < 4) {
+                page.nudged = true; seen.bump('nudge'); scenes.nudge(); return;
             }
             if (L.component === 'Product' && !page.mirrored && here > 24000 && rested > 9000 && quiet < 20000 && seen.get('mirror') < 2) {
                 page.mirrored = true; seen.bump('mirror'); scenes.mirror(); return;
             }
-            if (L.cart.count > 0 && seen.get('forgot') < 2 && rested > 12000 && now - (S.cartAt || now) > 75000 && quiet < 15000) {
+            if (L.cart.count > 0 && shopping && seen.get('forgot') < 2 && rested > 12000 && now - (S.cartAt || now) > 75000 && quiet < 15000) {
                 S.cartAt = now + 240000; seen.bump('forgot'); scenes.forgot(); return;
             }
+            if (L.held && L.cart.count === 0 && shopping && rested > 45000 && quiet < 15000 && seen.get('giftWaiting') < 2) {
+                seen.bump('giftWaiting'); scenes.giftWaiting(); return;
+            }
             if (quiet > 45000 && rested > 20000 && seen.get('doze') < 3) { seen.bump('doze'); scenes.doze(); return; }
-            if (rested > S.nextTrick && quiet < 25000 && page.tricks < 2 && seen.get('trick') < 9) {
-                const all = phone ? ['magic', 'faces', 'crawl', 'walk', 'peek'] : ['magic', 'walk', 'peek', 'magic'];
-                const name = pick(all.filter((n) => n !== S.lastTrick));
-                S.lastTrick = name; S.nextTrick = rand(52000, 82000);
+            if (rested > S.nextTrick && quiet < 25000 && page.tricks < 2 && seen.get('trick') < 12) {
+                const name = pick(['faces', 'crawl', 'stroll', 'climb', 'magic', 'faces', 'stroll'].filter((n) => n !== S.lastTrick));
+                S.lastTrick = name; S.nextTrick = rand(48000, 78000);
                 page.tricks += 1; seen.bump('trick');
                 scenes[name]();
+                return;
             }
+            if (now > S.nextIdle && quiet < 40000) scenes.idle();
         }, 1000);
 
-        return () => { clearInterval(tick); clearTimeout(party); };
+        return () => clearInterval(tick);
     }, [url, component]);
-    if (S.nextTrick === undefined) S.nextTrick = rand(38000, 60000);
+    if (S.nextTrick === undefined) S.nextTrick = rand(34000, 54000);
+    useEffect(() => () => stop(), []);
 
     // A piece landed in the cart (the runner threw it in): she claps. If that
-    // unlocked free delivery or a reward on the ladder, she celebrates it.
+    // unlocked free delivery or a reward on the ladder she celebrates it, and
+    // the first piece after her gift takes the gift off.
     const unlocked = (cart.gift?.tiers || []).filter((t) => t.unlocked).length;
     const was = useRef({ landed: cart.landed, unlocked, free: cart.freeShipping, count: cart.count });
     useEffect(() => {
         const before = was.current;
         was.current = { landed: cart.landed, unlocked, free: cart.freeShipping, count: cart.count };
-        if (cart.count > before.count) { S.cartAt = Date.now(); if (S.page) S.page.added = true; }
+        if (cart.count > before.count) {
+            S.cartAt = Date.now();
+            if (S.page) S.page.added = true;
+            // The count moves before the piece lands: remember that this is the one her gift came off.
+            if (before.count === 0 && live.current.held) S.giftUsed = live.current.held.text;
+        }
         if (cart.count === 0) S.cartAt = null;
-        if (cart.landed === before.landed || T.busy()) return;
-        const reward = cart.freeShipping && !before.free ? 'freeDelivery' : unlocked > before.unlocked ? 'reward' : null;
-        scenes.cheer(reward);
+        if (cart.landed === before.landed || S.hidden || T.busy()) return;
+        const giftUsed = S.giftUsed;
+        S.giftUsed = null;
+        const reward = giftUsed ? 'giftUsed' : cart.freeShipping && !before.free ? 'freeDelivery' : unlocked > before.unlocked ? 'reward' : null;
+        scenes.cheer(reward, giftUsed || '');
     }, [cart.landed, unlocked, cart.freeShipping, cart.count]);
 
-    // Coming back to a tab with a cart in it, or the mouse heading for the
-    // tab bar: the cart left behind.
+    // Coming back to a tab with a cart in it: the cart left behind.
     useEffect(() => {
-        const maybe = () => {
-            const L = live.current;
-            if (L.cart.count > 0 && !S.token && !T.busy() && seen.get('forgot') < 2 && !['Cart', 'Confirmation'].includes(L.component)) {
-                seen.bump('forgot'); S.cartAt = Date.now() + 240000; scenes.forgot();
-            }
+        const back = () => {
+            if (document.hidden) return;
+            setTimeout(() => {
+                const L = live.current;
+                if (L.cart.count > 0 && !S.token && !S.hidden && !T.busy() && seen.get('forgot') < 2 && !['Cart', 'Checkout', 'Confirmation'].includes(L.component)) {
+                    seen.bump('forgot'); S.cartAt = Date.now() + 240000; scenes.forgot();
+                }
+            }, 900);
         };
-        const back = () => { if (!document.hidden) setTimeout(maybe, 900); };
-        const leaving = (e) => { if (e.clientY <= 0 && !e.relatedTarget) maybe(); };
         document.addEventListener('visibilitychange', back);
-        document.documentElement.addEventListener('mouseleave', leaving);
-        return () => { document.removeEventListener('visibilitychange', back); document.documentElement.removeEventListener('mouseleave', leaving); stop(); };
+        return () => document.removeEventListener('visibilitychange', back);
     }, []);
 
     // What she says sits above her head, kept on the screen.
@@ -662,7 +914,8 @@ function Director({ component, url, cart, menuOpen, lang }) {
         const w = el.offsetWidth;
         const x = Math.max(6, Math.min(window.innerWidth - w - 6, said.x - w / 2));
         const above = said.y - el.offsetHeight - 6 > 4;
-        el.style.transform = `translate(${Math.round(x)}px,${Math.round(above ? said.y - el.offsetHeight - 6 : said.y + S.size * 1.25 + 8)}px)`;
+        el.style.translate = `${Math.round(x)}px ${Math.round(above ? said.y - el.offsetHeight - 6 : said.y + S.size * 1.25 + 8)}px`;
+        el.style.transformOrigin = `${Math.round(Math.max(12, Math.min(w - 12, said.x - x)))}px ${above ? "100%" : "0%"}`;
         el.style.setProperty('--nc-tail', `${Math.max(12, Math.min(w - 12, said.x - x))}px`);
         if (above) el.removeAttribute('data-below'); else el.setAttribute('data-below', '');
     }, [said]);
@@ -670,18 +923,29 @@ function Director({ component, url, cart, menuOpen, lang }) {
     return (
         <>
             <div ref={stage} className="nc-stage" aria-hidden="true">
-                <div ref={actor} className={`nc-actor ${look.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-size': `${size}px`, opacity: 0 }}>
+                <div ref={actor} className={`nc-actor ${look.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-size': `${SIZE}px`, opacity: 0 }}>
                     <Girl pose={look.pose} face={look.face} outfit={look.outfit} style={{ '--nc-point': `${look.point}deg` }} />
                 </div>
+                {/* Her gift, at the cart: circling while the bag is empty, a
+                    tag once it has come off what is in it. */}
+                {held && orbAt && (
+                    <div className="nc-gift" style={{ transform: `translate(${orbAt.x}px,${orbAt.y}px)`, '--nc-r': `${orbAt.r}px` }}>
+                        {cart.count > 0
+                            ? <b className="nc-gift-tag">−{held.text}</b>
+                            : <span className="nc-gift-orbit"><i className="nc-gift-coin">৳</i></span>}
+                    </div>
+                )}
                 {said && <div ref={bubble} key={said.text} className="nc-say" lang={lang ? 'bn' : 'en'}>{said.text}</div>}
                 {zzz && <div className="nc-zzz" style={{ transform: `translate(${zzz.x}px,${zzz.y}px)` }}><i>Z</i><i>z</i><i>z</i></div>}
             </div>
             {under && createPortal(
-                <div className="nc-crosser nc-actor-flip"><Girl pose="crawl" face="cheeky" outfit="gown" /></div>,
-                under,
+                <div className={`nc-crosser ${under.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-from': `${under.from}px`, '--nc-to': `${under.to}px`, '--nc-cross': `${under.ms}ms` }}>
+                    <Girl pose="crawl" face="cheeky" outfit="gown" />
+                </div>,
+                under.slot,
             )}
             {inCart && (
-                <div className="nc-incart" aria-hidden="true" style={{ left: `${inCart.x - 22}px`, top: `${inCart.y - 55}px` }}>
+                <div className="nc-incart" aria-hidden="true" style={{ left: `${inCart.x - 19}px`, top: `${inCart.y - 47}px` }}>
                     <Girl pose="dance" face="joy" outfit="gown" />
                 </div>
             )}
@@ -691,7 +955,7 @@ function Director({ component, url, cart, menuOpen, lang }) {
 
 /** ?mascot=gallery: every mood and every pose, to look her over. */
 function Gallery() {
-    const poses = ['idle', 'wave', 'walk', 'sit', 'sleep', 'yawn', 'slide', 'crawl', 'point-l', 'point-r', 'dance', 'twirl', 'cheer', 'clap', 'thanks', 'mirror'];
+    const poses = ['idle', 'lean', 'lean-tap', 'lean-think', 'lean-hum', 'lean-sleep', 'wave', 'walk', 'sit', 'sleep', 'yawn', 'slide', 'climb', 'crawl', 'point-l', 'point-r', 'dance', 'twirl', 'cheer', 'clap', 'thanks', 'mirror', 'give', 'toss'];
     const cell = { display: 'grid', justifyItems: 'center', gap: 4, padding: '10px 4px', font: '600 11px system-ui', color: '#17283d' };
     return (
         <div style={{ position: 'fixed', inset: 0, zIndex: 300, overflow: 'auto', background: '#fcfaf6', padding: 16 }}>
@@ -701,7 +965,7 @@ function Gallery() {
             </div>
             <p style={{ font: '700 15px system-ui', color: '#17283d', marginTop: 12 }}>What she does</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))' }}>
-                {poses.map((p, i) => <div key={p} style={cell}><div style={{ width: 84, height: 105 }}><Girl pose={p} face={p === 'sleep' ? 'asleep' : p === 'yawn' ? 'sleepy' : 'happy'} outfit={i % 2 ? 'saree' : 'gown'} /></div>{p}</div>)}
+                {poses.map((p, i) => <div key={p} style={cell}><div style={{ width: 84, height: 105 }}><Girl pose={p} face={/sleep/.test(p) ? 'asleep' : p === 'yawn' ? 'sleepy' : 'happy'} outfit={i % 3 === 2 ? 'saree' : 'gown'} /></div>{p}</div>)}
             </div>
             <p style={{ font: '700 15px system-ui', color: '#17283d', marginTop: 12 }}>The delivery boy</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(92px, 1fr))' }}>

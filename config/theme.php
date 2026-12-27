@@ -130,6 +130,13 @@ return [
         'mascot_girl' => true,
         'mascot_runner' => true,
         'mascot_party' => true,
+        // Her gift to a shopper who looks round with an empty bag
+        // (Support/MascotGift): how much, after how many minutes, good for
+        // how many hours.
+        'mascot_gift' => true,
+        'mascot_gift_amount' => 50,
+        'mascot_gift_minutes' => 2,
+        'mascot_gift_hours' => 24,
         'exit_intent' => false,
         'exit_intent_code' => null,
 
