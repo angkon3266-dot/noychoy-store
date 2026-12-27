@@ -3,284 +3,169 @@
 namespace App\Services;
 
 use App\Models\Category;
+use App\Models\Collection;
 use App\Models\Product;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * The row of pictures above a listing (owner, 27 Dec 2026: "the filter is
- * interesting with above image clicking, have that too"): one photo for each
- * way the page splits, with its name and how many pieces it holds.
+ * The row of pictures above a listing: the menu, one step down from where the
+ * shopper is. The menu (Admin → Menu) decides everything in it: which tiles,
+ * their names and their order. Owner, 27 Dec 2026:
  *
- * It says only where to go next from here (owner, the same day: "When I will
- * press Necklace, if there are any sub category of necklace it will show that
- * only. I don't want it to show everything everywhere. If it doesn't have any
- * sub category it won't show"):
+ *   "when someone opens shop all it will show only header category like
+ *   Earring, ring, necklace so on. When however someone opens earring show all,
+ *   they will see earring sub menu like bridal, festival, party etc. When
+ *   someone open party drop from earring they won't see any more filter option
+ *   on top as it doesn't have any sub menu listed. Same goes for everything."
  *
- *   - Shop: the main categories, each a link to its own page.
- *   - A category: what it splits into, and nothing else. That is its
- *     sub-categories; or the collections offered in its own sidebar (Earrings:
- *     Pearl Edit, Party Drops…); or the links under it in the menu. None of
- *     the three: no row.
- *   - A collection, a search, best sellers: its collections or categories.
+ *   - Shop: the menu's main items.
+ *   - A main item's own page: the links under it, without the one that leads
+ *     back to the same page ("All earrings").
+ *   - Any other page, a search included: no row.
  *
- * Where a tile is one of the page's filters it carries the same parameter and
- * value as the tick box in the sidebar, so the two always agree, a tap narrows
- * the grid in place and a filtered link stays shareable.
- *
- * The photo is the best-loved piece of that group, and never the same piece
- * twice in one row.
+ * Each tile is a link, with how many pieces its page holds. One that leads to
+ * no pieces, or somewhere else (Contact), is left out. The photo is the
+ * best-loved piece of that group, and never the same piece twice in one row.
  */
 class PictureFilters
 {
     public const MAX = 14;
 
-    public function __construct(
-        protected CollectionFilters $index,
-        protected StorefrontFilters $storeWide,
-    ) {}
+    public function __construct(protected CollectionFilters $index) {}
 
     /**
-     * @param  array<int,array<string,mixed>>  $groups  the sidebar as sent to the page
-     * @param  bool  $own  the groups come from CollectionFilters and carry counts
-     * @return array{param: ?string, all: array{count:?int, url:?string, active:bool}, tiles: array<int,array<string,mixed>>}|null
+     * @return array{all: array{count:int, url:string, active:bool}, tiles: array<int,array{value:string,label:string,count:int,image:?string,active:bool,url:string}>}|null
      */
-    public function for(Builder $base, Request $request, array $groups, bool $own, ?Category $category = null): ?array
+    public function for(Request $request): ?array
     {
-        if (! $category && $request->routeIs('shop') && blank($request->query('q'))) {
-            return $this->mainCategories($request);
-        }
-
-        $items = $this->index->index($base)['items'];
-        if (count($items) < 2) {
+        if (filled($request->query('q'))) {
             return null;
         }
 
-        $byParam = collect($groups)->keyBy('param');
-        $collections = $byParam->get('collection[]');
-        $categories = $byParam->get('category[]');
+        $here = $this->address($request->fullUrl());
+        $menu = site_menu();
 
-        if (! $category) {
-            foreach (array_filter([$collections, $categories]) as $group) {
-                if ($row = $this->row($group, $items, $base, $request, $own)) {
-                    return $row;
-                }
-            }
-
-            return null;
+        if ($request->routeIs('shop') && $here === $this->address(route('shop'))) {
+            return $this->row($menu, $here, Product::published()->count(), route('shop'));
         }
 
-        return $this->subCategories($category, $categories, $items, $base, $request, $own)
-            ?? ($collections ? $this->row($collections, $items, $base, $request, $own) : null)
-            ?? $this->menuLinks($category, $items);
-    }
-
-    /** The shop page: each main category that has pieces, fullest first, as a link. */
-    protected function mainCategories(Request $request): ?array
-    {
-        $picked = (array) $request->query('category', []);
-        $tiles = Category::where('is_active', true)->whereNull('parent_id')->orderBy('name')->get()
-            ->map(fn (Category $c) => $this->categoryLink($c, in_array($c->slug, $picked, true)))
-            ->sortByDesc(fn ($t) => count($t['members']))->values()->all();
-
-        return $this->links($tiles, [
-            'count' => Product::published()->count(), 'url' => route('shop'), 'active' => $picked === [],
-        ], min: 2);
-    }
-
-    /** A category's own sub-categories: filters where the sidebar has them, else links. */
-    protected function subCategories(Category $category, ?array $group, array $items, Builder $base, Request $request, bool $own): ?array
-    {
-        $children = Category::where('parent_id', $category->id)->where('is_active', true)->orderBy('position')->orderBy('name')->get();
-        if ($children->isEmpty()) {
-            return null;
-        }
-
-        if ($group) {
-            $slugs = $children->pluck('slug')->all();
-            $group['options'] = array_values(array_filter($group['options'], fn ($o) => in_array($o['value'], $slugs, true)));
-            if ($row = $this->row($group, $items, $base, $request, $own, min: 1)) {
-                return $row;
-            }
-        }
-
-        return $this->links($children->map(fn (Category $c) => $this->categoryLink($c))->all(), $this->allOf($category, $items));
-    }
-
-    /**
-     * The links the owner put under this category in the menu (Rings: Mens
-     * rings, Moissanite rings…), when they are collections or categories that
-     * share a piece with it.
-     */
-    protected function menuLinks(Category $category, array $items): ?array
-    {
-        $path = fn (?string $url) => trim((string) parse_url((string) $url, PHP_URL_PATH), '/');
-        $here = $path(route('category.show', $category));
-        $entry = collect(site_menu())->first(fn ($i) => $path($i['url']) === $here);
-        if (! $entry) {
-            return null;
-        }
-
-        $tiles = [];
-        foreach ([...$entry['children'], ...collect($entry['columns'])->flatMap(fn ($c) => $c['links'])->all()] as $link) {
-            if (! preg_match('~^(category|collection)/([^/]+)$~', $path($link['url']), $m) || $path($link['url']) === $here) {
+        foreach ($menu as $item) {
+            if ($this->address($item['url']) !== $here || ! ($page = $this->page($item['url']))) {
                 continue;
             }
-            if ($m[1] === 'category') {
-                $c = Category::where('slug', $m[2])->where('is_active', true)->first();
-                $tile = $c ? $this->categoryLink($c) : null;
-            } else {
-                $c = \App\Models\Collection::active()->where('slug', $m[2])->first();
-                $tile = $c ? ['value' => $c->slug, 'url' => route('collection.show', $c->slug), 'members' => $this->index->members($c), 'active' => false] : null;
-            }
-            if ($tile && array_intersect_key($tile['members'], $items)) {
-                $tiles[$tile['url']] = ['label' => $link['label']] + $tile;
-            }
+            $links = match ($item['type']) {
+                'dropdown' => $item['children'],
+                'mega' => collect($item['columns'])->flatMap(fn ($c) => $c['links'])->all(),
+                default => [],
+            };
+
+            return $this->row($links, $here, count($page), $item['url']);
         }
 
-        return $this->links(array_values($tiles), $this->allOf($category, $items));
+        return null;
     }
 
-    /** @return array{value: string, label: string, url: string, members: array<int,true>, active: bool} */
-    protected function categoryLink(Category $c, bool $active = false): array
+    /** @param  array<int,array<string,mixed>>  $links  menu entries: label and url */
+    protected function row(array $links, string $here, int $total, string $url): ?array
     {
-        return [
-            'value' => $c->slug, 'label' => $c->name, 'url' => route('category.show', $c), 'active' => $active,
-            'members' => Cache::remember('storefront.pictures.category.'.StorefrontFilters::version().'.'.$c->id, 600,
-                fn () => $c->shopQuery()->pluck('products.id', 'products.id')->map(fn () => true)->all()),
-        ];
-    }
-
-    protected function allOf(Category $category, array $items): array
-    {
-        return ['count' => count($items), 'url' => route('category.show', $category), 'active' => true];
-    }
-
-    /** Tiles that lead to pages of their own; empty ones are left out. */
-    protected function links(array $tiles, array $all, int $min = 1): ?array
-    {
-        $tiles = array_slice(array_values(array_filter($tiles, fn ($t) => $t['members'])), 0, self::MAX);
-        if (count($tiles) < $min) {
-            return null;
-        }
-        $photos = $this->photos(array_column($tiles, 'members', 'value'));
-
-        return [
-            'param' => null,
-            'all' => $all,
-            'tiles' => array_map(fn ($t) => [
-                'param' => null, 'value' => $t['value'], 'label' => $t['label'], 'count' => count($t['members']),
-                'image' => $photos[$t['value']] ?? null, 'active' => $t['active'], 'url' => $t['url'],
-            ], $tiles),
-        ];
-    }
-
-    /** One group as a row of tiles, or null when it does not split the page. */
-    protected function row(array $group, array $items, Builder $base, Request $request, bool $own, int $min = 2): ?array
-    {
-        $param = (string) $group['param'];
-        $options = array_column($group['options'], null, 'value');
-        $members = $this->members($param, array_keys($options), $items, $own);
-
-        // An option nothing here carries, or that everything carries, is not a choice.
-        $total = count($items);
-        $members = array_filter($members, fn ($ids) => count($ids) > 0 && count($ids) < $total);
-        if (count($members) < $min) {
-            return null;
-        }
-
-        // The store-wide list is alphabetical: the fullest first reads better
-        // as pictures. A page's own sidebar keeps the owner's order.
-        if (! $own) {
-            uasort($members, fn ($a, $b) => count($b) <=> count($a));
-        }
-        $members = array_slice($members, 0, self::MAX, true);
-
-        $pool = $this->pool($param, $items, $base, $request, $own);
-        $photos = $this->photos($members);
-
         $tiles = [];
-        foreach ($members as $value => $ids) {
-            $o = $options[$value];
-            $tiles[] = [
-                'param' => $param,
-                'value' => (string) $value,
-                'label' => $o['label'],
-                'count' => $o['count'] ?? count(array_intersect_key($ids, $pool ?? $items)),
-                'image' => $photos[$value] ?? null,
-                'active' => (bool) $o['checked'],
-                'url' => null,
-            ];
+        foreach ($links as $link) {
+            $to = $this->address($link['url']);
+            if ($to === $here || isset($tiles[$to]) || ! ($members = $this->page($link['url']))) {
+                continue;
+            }
+            $tiles[$to] = ['label' => $link['label'], 'url' => $link['url'], 'members' => $members];
+        }
+        if (! $tiles) {
+            return null;
         }
 
+        $tiles = array_slice($tiles, 0, self::MAX, true);
+        $photos = $this->photos(array_map(fn ($t) => $t['members'], $tiles));
+
         return [
-            'param' => $param,
-            'all' => ['count' => $pool === null ? null : count($pool), 'url' => null, 'active' => ! in_array(true, array_column($tiles, 'active'), true)],
-            'tiles' => $tiles,
+            'all' => ['count' => $total, 'url' => $url, 'active' => true],
+            'tiles' => collect($tiles)->map(fn ($t, $to) => [
+                'value' => (string) $to, 'label' => $t['label'], 'count' => count($t['members']),
+                'image' => $photos[$to] ?? null, 'active' => false, 'url' => $t['url'],
+            ])->values()->all(),
         ];
     }
 
     /**
-     * Which pieces each option holds, matched as the filter behind the tick
-     * box matches them.
-     *
-     * @return array<string, array<int,true>> value => [product id => true]
+     * What makes a listing the page it is: its path, and a category or
+     * collection picked in the address (a menu link may be written as
+     * /category/earrings?collection[]=pearl-edit). Sorting, price and the rest
+     * leave it the same page.
      */
-    protected function members(string $param, array $values, array $items, bool $own): array
+    protected function address(?string $url): string
     {
-        $out = array_fill_keys(array_map('strval', $values), []);
+        [$path, $picked] = $this->parts($url);
 
-        if ($param === 'collection[]') {
-            foreach (\App\Models\Collection::active()->whereIn('slug', $values)->get() as $c) {
-                $out[$c->slug] = array_intersect_key($this->index->members($c), $items);
-            }
+        return $path.($picked ? '?'.http_build_query($picked) : '');
+    }
 
-            return $out;
-        }
-
-        // A page's own sidebar takes a category with its sub-categories; the
-        // store-wide one (StorefrontFilters::apply) by itself.
-        $cats = Category::whereIn('slug', $values)->pluck('slug', 'id')->all();
-        $children = $own ? Category::whereIn('parent_id', array_keys($cats))->pluck('parent_id', 'id')->all() : [];
-        foreach ($items as $id => $item) {
-            foreach ($item['cats'] as $cat) {
-                foreach (array_filter([$cat, $children[$cat] ?? null]) as $c) {
-                    if (isset($cats[$c])) {
-                        $out[$cats[$c]][$id] = true;
-                    }
-                }
+    /** @return array{0: string, 1: array<string, array<int,string>>} */
+    protected function parts(?string $url): array
+    {
+        $path = trim(rawurldecode((string) parse_url((string) $url, PHP_URL_PATH)), '/');
+        parse_str((string) parse_url((string) $url, PHP_URL_QUERY), $query);
+        $picked = [];
+        foreach (['category', 'collection'] as $key) {
+            $values = array_values(array_filter((array) ($query[$key] ?? []), 'is_string'));
+            sort($values);
+            if ($values) {
+                $picked[$key] = $values;
             }
         }
 
-        return $out;
+        return [$path, $picked];
     }
 
     /**
-     * The pieces left by every filter but this one. Null on a page with its own
-     * sidebar and other filters on: CollectionFilters has counted each option
-     * already, and only "All" would need the sum.
+     * The pieces on the page a menu link leads to, or null when it is not a
+     * listing or has none.
+     *
+     * @return array<int,true>|null
      */
-    protected function pool(string $param, array $items, Builder $base, Request $request, bool $own): ?array
+    protected function page(?string $url): ?array
     {
-        $name = preg_replace('/\[.*$/', '', $param);
-        $others = collect($request->query())->except([$name, 'page', 'sort', 'q'])
-            ->only(['attr', 'cf', 'tags', 'colors', 'price_range', 'price_min', 'price_max', 'in_stock', 'on_sale', 'category', 'collection']);
-        if ($others->isEmpty()) {
-            return $items;
-        }
-        if ($own) {
+        [$path, $picked] = $this->parts($url);
+
+        if (preg_match('~^(category|collection)/([^/]+)$~', $path, $m)) {
+            $members = $this->pieces($m[1], $m[2]);
+        } elseif ($path === 'shop' && $picked) {
+            $members = null;
+        } else {
             return null;
         }
 
-        $query = (clone $base)->reorder();
-        $this->storeWide->apply($query, Request::create('/', 'GET', $others->all()));
+        foreach ($picked as $kind => $slugs) {
+            $any = array_replace([], ...array_map(fn ($slug) => $this->pieces($kind, $slug), $slugs));
+            $members = $members === null ? $any : array_intersect_key($members, $any);
+        }
 
-        return array_intersect_key($items, $query->pluck('products.id', 'products.id')->all());
+        return $members ?: null;
+    }
+
+    /** @return array<int,true> the published pieces of one category or collection */
+    protected function pieces(string $kind, string $slug): array
+    {
+        if ($kind === 'collection') {
+            $collection = Collection::active()->firstWhere('slug', $slug);
+
+            return $collection ? $this->index->members($collection) : [];
+        }
+
+        $category = Category::where('is_active', true)->firstWhere('slug', $slug);
+
+        return $category ? Cache::remember('storefront.pictures.category.'.StorefrontFilters::version().'.'.$category->id, 600,
+            fn () => $category->shopQuery()->pluck('products.id', 'products.id')->map(fn () => true)->all()) : [];
     }
 
     /**
-     * A photo for each option: its most-viewed piece that no other tile shows.
+     * A photo for each tile: its most-viewed piece that no other tile shows.
      *
      * @param  array<string, array<int,true>>  $members
      * @return array<string, string>

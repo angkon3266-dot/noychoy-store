@@ -12,8 +12,8 @@ use Tests\TestCase;
 
 /**
  * The picture row above a listing (owner, 27 Dec 2026: "the filter is
- * interesting with above image clicking, have that too"): only what the page
- * itself splits into.
+ * interesting with above image clicking, have that too"): the menu, one step
+ * down from where the shopper is.
  */
 class PictureFiltersTest extends TestCase
 {
@@ -46,103 +46,98 @@ class PictureFiltersTest extends TestCase
         return $row;
     }
 
-    /** [slug => count] of a row's tiles, in order. */
-    protected function counts(?array $row): array
+    protected function collection(string $name, Product ...$pieces): Collection
     {
-        return array_column($row['tiles'] ?? [], 'count', 'value');
+        $c = Collection::create(['name' => $name, 'type' => 'manual', 'match' => 'all', 'is_active' => true]);
+        $c->products()->attach(collect($pieces)->pluck('id'));
+
+        return $c;
     }
 
-    public function test_the_shop_page_leads_to_its_main_categories(): void
+    /** The owner's own menu in small: Earrings and Rings with links under them, Necklace without. */
+    protected function shopWithMenu(): void
     {
-        [$rings, $sets] = [$this->category('Rings'), $this->category('Sets')];
-        $mens = $this->category('Mens rings', ['parent_id' => $rings->id]);
-        $this->category('Empty one');
-        $this->piece('Ring A', $rings);
-        $this->piece('Ring B', $mens);
-        $this->piece('Set A', $sets);
+        [$ear, $ring, $neck, $women] = array_map(fn ($n) => $this->category($n), ['Earrings', 'Rings', 'Necklace', 'Women Jewelry']);
+        $silver = $this->category('Silver ring', ['parent_id' => $ring->id]);
+        $this->category('Premium necklace', ['parent_id' => $neck->id]);
+        [$a, $b] = [$this->piece('Ear A', $ear), $this->piece('Ear B', $ear)];
+        $this->piece('Ear C', $ear);
+        $this->piece('Ring A', $silver);
+        $this->piece('Neck A', $neck);
+        $this->piece('Women A', $women);
+        $this->collection('Party Drops', $a, $b);
+        $this->collection('Bridal', $b);
+        $this->collection('Empty edit');
+        $c = fn ($s) => route('category.show', $s);
+        $k = fn ($s) => route('collection.show', $s);
 
-        $row = $this->pictures('/shop');
-
-        $this->assertNull($row['param']);
-        $this->assertSame(['count' => 3, 'url' => route('shop'), 'active' => true], $row['all']);
-        $this->assertSame(['rings' => 2, 'sets' => 1], $this->counts($row), 'main categories only, a sub-category counted in its parent');
-        $this->assertSame(route('category.show', 'rings'), $row['tiles'][0]['url']);
-        $this->assertStringContainsString('set-a', $row['tiles'][1]['image']);
-    }
-
-    public function test_a_category_shows_only_its_own_sub_categories(): void
-    {
-        [$rings, $sets] = [$this->category('Rings'), $this->category('Sets')];
-        $mens = $this->category('Mens rings', ['parent_id' => $rings->id]);
-        $this->category('Bridal sets', ['parent_id' => $sets->id]);
-        $this->piece('Ring A', $rings);
-        $this->piece('Ring B', $mens);
-        $this->piece('Set A', $sets);
-
-        $row = $this->pictures('/category/rings');
-        $this->assertSame(['mens-rings' => 1], $this->counts($row));
-
-        $on = $this->pictures('/category/rings?category[]=mens-rings');
-        $this->assertTrue($on['tiles'][0]['active']);
-        $this->get('/category/rings?category[]=mens-rings')->assertInertia(fn ($p) => $p->where('products.total', 1));
-    }
-
-    public function test_a_category_with_nothing_under_it_has_no_row(): void
-    {
-        [$rings, $sets] = [$this->category('Rings'), $this->category('Sets', ['filters' => ['enabled' => true, 'facets' => []]])];
-        $this->piece('Ring A', $rings);
-        $this->piece('Ring B', $rings);
-        $this->piece('Set A', $sets, [], ['Stone' => 'Moissanite']);
-        $this->piece('Set B', $sets, [], ['Stone' => 'Pearl']);
-
-        $this->assertNull($this->pictures('/category/rings'), 'not its sister categories');
-        $this->assertNull($this->pictures('/category/sets'), 'not the stones of its sidebar');
-    }
-
-    public function test_a_category_without_sub_categories_shows_its_menu_links(): void
-    {
-        [$rings, $sets] = [$this->category('Rings'), $this->category('Sets')];
-        $a = $this->piece('Ring A', $rings);
-        $this->piece('Ring B', $rings);
-        $s = $this->piece('Set A', $sets);
-        foreach (['Halo rings' => $a, 'Bridal sets' => $s] as $name => $piece) {
-            Collection::create(['name' => $name, 'type' => 'manual', 'match' => 'all', 'is_active' => true])->products()->attach($piece->id);
-        }
-        Setting::put('menu', [[
-            'label' => 'Rings', 'type' => 'dropdown', 'url' => route('category.show', 'rings'),
-            'children' => [
-                ['label' => 'All rings', 'url' => route('category.show', 'rings')],
-                ['label' => 'Halo', 'url' => route('collection.show', 'halo-rings')],
-                ['label' => 'Bridal', 'url' => route('collection.show', 'bridal-sets')],
+        Setting::put('menu', [
+            ['label' => 'Rings', 'type' => 'mega', 'url' => $c('rings'), 'columns' => [
+                ['heading' => 'By metal', 'links' => [['label' => 'Silver', 'url' => $c('silver-ring')]]],
+            ]],
+            ['label' => 'Earrings', 'type' => 'dropdown', 'url' => $c('earrings'), 'children' => [
+                ['label' => 'All Earrings', 'url' => $c('earrings')],
+                ['label' => 'Bridal & Festive', 'url' => $k('bridal')],
+                ['label' => 'Party Drops', 'url' => '/collection/party-drops'],
+                ['label' => 'Empty', 'url' => $k('empty-edit')],
                 ['label' => 'Help', 'url' => '/contact'],
-            ],
-        ]]);
-
-        $row = $this->pictures('/category/rings');
-
-        $this->assertSame(['halo-rings' => 1], $this->counts($row), 'only links that share a piece with the page');
-        $this->assertSame(['Halo', route('collection.show', 'halo-rings')], [$row['tiles'][0]['label'], $row['tiles'][0]['url']]);
-        $this->assertSame(['count' => 2, 'url' => route('category.show', 'rings'), 'active' => true], $row['all']);
+            ]],
+            // A plain link keeps the links it had as a dropdown; the menu does not show them.
+            ['label' => 'Necklace', 'type' => 'link', 'url' => $c('necklace'), 'children' => [['label' => 'Old', 'url' => $k('bridal')]]],
+            ['label' => 'Shop All', 'type' => 'link', 'url' => route('shop')],
+        ]);
     }
 
-    public function test_a_search_narrows_by_category_in_place(): void
+    public function test_the_shop_page_shows_the_menus_main_items(): void
     {
-        [$rings, $sets] = [$this->category('Rings'), $this->category('Sets')];
-        $this->piece('Pearl ring', $rings);
-        $this->piece('Pearl ring two', $rings);
-        $this->piece('Pearl set', $sets);
+        $this->shopWithMenu();
 
-        $row = $this->pictures('/shop?q=pearl');
+        $row = $this->pictures('/shop?sort=new');
 
-        $this->assertSame('category[]', $row['param']);
-        $this->assertSame(['rings' => 2, 'sets' => 1], $this->counts($row));
+        $this->assertSame(['Rings' => 1, 'Earrings' => 3, 'Necklace' => 1], array_column($row['tiles'], 'count', 'label'), 'its order, and nothing the menu does not have');
+        $this->assertSame(['count' => 6, 'url' => route('shop'), 'active' => true], $row['all']);
+        $this->assertSame(route('category.show', 'earrings'), $row['tiles'][1]['url']);
+        $this->assertStringContainsString('neck-a', $row['tiles'][2]['image']);
     }
 
-    public function test_a_page_that_does_not_split_has_no_row(): void
+    public function test_a_main_items_page_shows_the_links_under_it(): void
     {
-        $this->piece('Ring A', $this->category('Rings'));
+        $this->shopWithMenu();
 
-        $this->assertNull($this->pictures('/shop'));
-        $this->assertNull($this->pictures('/shop?q=nothing-like-this'));
+        $row = $this->pictures('/category/earrings');
+        $this->assertSame(['Bridal & Festive' => 1, 'Party Drops' => 2], array_column($row['tiles'], 'count', 'label'));
+        $this->assertSame(['count' => 3, 'url' => route('category.show', 'earrings'), 'active' => true], $row['all']);
+
+        $this->assertSame(['Silver' => 1], array_column($this->pictures('/category/rings')['tiles'], 'count', 'label'), 'the columns of a mega menu too');
+    }
+
+    public function test_a_page_with_nothing_under_it_in_the_menu_has_no_row(): void
+    {
+        $this->shopWithMenu();
+
+        foreach (['/collection/party-drops', '/collection/bridal', '/category/silver-ring', '/category/necklace', '/category/women-jewelry', '/shop?q=ear', '/best-sellers'] as $url) {
+            $this->assertNull($this->pictures($url), $url);
+        }
+    }
+
+    public function test_a_menu_link_may_be_a_filtered_address(): void
+    {
+        $this->shopWithMenu();
+        Setting::put('menu', [['label' => 'Earrings', 'type' => 'dropdown', 'url' => '/category/earrings', 'children' => [
+            ['label' => 'Party Drops', 'url' => '/category/earrings?collection[]=party-drops'],
+        ]]]);
+
+        $this->assertSame(['Party Drops' => 2], array_column($this->pictures('/category/earrings?sort=price_asc')['tiles'], 'count', 'label'));
+        $this->assertNull($this->pictures('/category/earrings?collection[0]=party-drops'), 'the Party Drops page itself');
+    }
+
+    public function test_an_unset_menu_works_from_the_categories(): void
+    {
+        $rings = $this->category('Rings');
+        $this->piece('Ring A', $this->category('Mens rings', ['parent_id' => $rings->id]));
+
+        $this->assertSame(['Rings' => 1], array_column($this->pictures('/shop')['tiles'], 'count', 'label'));
+        $this->assertSame(['Mens rings' => 1], array_column($this->pictures('/category/rings')['tiles'], 'count', 'label'));
+        $this->assertNull($this->pictures('/category/mens-rings'));
     }
 }

@@ -72,20 +72,6 @@ export default function Catalog({ title, description = null, guides = [], produc
         router.get(`${window.location.pathname}?${params.toString()}`, {}, PARTIAL);
     };
 
-    /** A picture tapped: only that one, or none of them for "All". */
-    const [picking, setPicking] = useState(null);
-    useEffect(() => setPicking(null), [pictures]);
-    const pick = (param, value) => {
-        setPicking({ value });
-        const params = new URLSearchParams(window.location.search);
-        const name = param.slice(0, -2);
-        [...params.keys()].filter((k) => k === param || (k.startsWith(`${name}[`) && /^\d+\]$/.test(k.slice(name.length + 1)))).forEach((k) => params.delete(k));
-        if (value !== null) params.append(param, value);
-        params.delete('page');
-        const qs = params.toString();
-        router.get(`${window.location.pathname}${qs ? `?${qs}` : ''}`, {}, { ...PARTIAL, onFinish: () => setPicking(null) });
-    };
-
     const applySort = (value) => {
         const params = new URLSearchParams(window.location.search);
         params.set('sort', value);
@@ -147,7 +133,7 @@ export default function Catalog({ title, description = null, guides = [], produc
                 </div>
             </header>
 
-            {pictures && <PictureRow pictures={pictures} picking={picking} onPick={pick} />}
+            {pictures && <PictureRow pictures={pictures} />}
 
             {/* Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-4 lg:py-5">
@@ -306,7 +292,7 @@ export default function Catalog({ title, description = null, guides = [], produc
                                 now in it: under each card it would wrap to two
                                 lines on a phone, twenty times over. */}
                             <BuyPromise className="mb-5 text-[13px] leading-5 text-ink-800" />
-                            <div className={`grid grid-cols-2 md:grid-cols-3 gap-x-3 sm:gap-x-5 gap-y-10 lg:gap-y-14 transition-opacity duration-200 ${picking || Object.keys(optimistic).length ? 'opacity-50' : ''}`}>
+                            <div className={`grid grid-cols-2 md:grid-cols-3 gap-x-3 sm:gap-x-5 gap-y-10 lg:gap-y-14 transition-opacity duration-200 ${Object.keys(optimistic).length ? 'opacity-50' : ''}`}>
                                 {products.data.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 2 && products.current_page === 1} />)}
                             </div>
                             <div className="mt-14">
@@ -336,15 +322,13 @@ export default function Catalog({ title, description = null, guides = [], produc
 }
 
 /**
- * What this page splits into, as pictures (App\Services\PictureFilters). A
- * tile that is one of the page's filters narrows the grid in place, tap it
- * again or "All" to see everything; one that is a page of its own is a link.
- * A category with nothing under it has no row.
+ * The menu one step down from this page, as pictures (App\Services\
+ * PictureFilters): the shop shows its main items, Earrings the links under
+ * Earrings, and a page with nothing under it has no row.
  */
-function PictureRow({ pictures, picking, onPick }) {
+function PictureRow({ pictures }) {
     const row = useRef(null);
-    const { all, tiles, param } = pictures;
-    const chosen = (tile) => (picking ? picking.value === (tile ? tile.value : null) : (tile ? tile.active : all.active));
+    const { all, tiles } = pictures;
 
     // The chosen tile in view when the page opens on one.
     useEffect(() => {
@@ -354,11 +338,8 @@ function PictureRow({ pictures, picking, onPick }) {
     }, []);
 
     const Tile = ({ tile, i }) => {
-        const on = chosen(tile);
+        const { active: on, count, url } = tile || all;
         const label = tile ? tile.label : 'All';
-        const count = tile ? tile.count : all.count;
-        const url = tile ? tile.url : all.url;
-        const empty = !!tile && !url && count === 0 && !on;
         const body = (
             <>
                 <span className={`block overflow-hidden rounded-[20px] transition duration-300 ${on ? 'shadow-[0_0_0_2px_#fcfaf6,0_0_0_4px_#f38b18,0_18px_30px_-20px_rgb(23_40_61/0.7)]' : 'group-hover/t:-translate-y-1 group-hover/t:shadow-[0_18px_28px_-20px_rgb(23_40_61/0.6)]'}`}>
@@ -367,19 +348,17 @@ function PictureRow({ pictures, picking, onPick }) {
                         : <span className={`grid aspect-square w-full place-items-center ${tile ? 'bg-sand text-ember' : 'sun-grad'}`}><Icon name="diamond" className="h-7 w-7" strokeWidth={1.3} /></span>}
                 </span>
                 <span className={`mt-2.5 block text-[13px] font-semibold leading-tight line-clamp-2 ${on ? 'text-ember' : 'text-navy'}`}>{label}</span>
-                {count !== null && <span className="mt-0.5 block text-[12px] tabular-nums text-soft">{count}<span className="sr-only"> pieces</span></span>}
+                <span className="mt-0.5 block text-[12px] tabular-nums text-soft">{count}<span className="sr-only"> pieces</span></span>
                 <span aria-hidden="true" className={`mx-auto mt-2 block h-0.5 w-full origin-left rounded bg-orange transition-transform duration-300 ${on ? 'scale-x-100' : 'scale-x-0'}`} />
             </>
         );
         const props = {
-            className: `nc-in group/t block w-[88px] shrink-0 text-center sm:w-[112px] ${empty ? 'opacity-40' : ''}`,
+            className: `nc-in group/t block w-[88px] shrink-0 text-center sm:w-[112px]`,
             style: { '--i': Math.min(i, 8) },
             ...(on ? { 'data-on': '' } : {}),
         };
 
-        return url
-            ? <Link href={url} {...props} aria-current={on ? 'page' : undefined}>{body}</Link>
-            : <button type="button" {...props} disabled={empty} aria-pressed={on} onClick={() => onPick(param, tile && !on ? tile.value : null)}>{body}</button>;
+        return <SmartLink href={url} {...props} aria-current={on ? 'page' : undefined}>{body}</SmartLink>;
     };
 
     return (
