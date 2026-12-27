@@ -249,7 +249,7 @@ function SgCard({ p }) {
                         src={p.hover}
                         srcSet={p.hover_srcset}
                         sizes="(min-width: 1024px) 22vw, 46vw"
-                        className="transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-100"
+                        className="transition duration-[550ms] ease-out group-hover:scale-[1.04] group-hover:opacity-100"
                         stillClass="hidden lg:block"
                     />
                 )}

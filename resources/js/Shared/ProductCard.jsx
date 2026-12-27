@@ -97,7 +97,7 @@ export default function ProductCard({ product: p, priority = false }) {
                                         src={p.hover}
                                         srcSet={p.hover_srcset}
                                         sizes="(min-width: 1024px) 24vw, (min-width: 768px) 30vw, 50vw"
-                                        className="transition duration-[900ms] ease-[var(--ease-lux)] group-hover:scale-[1.04] md:group-hover:opacity-100"
+                                        className="transition duration-[550ms] ease-[var(--ease-lux)] group-hover:scale-[1.04] md:group-hover:opacity-100"
                                     />
                                 )}
                             </>

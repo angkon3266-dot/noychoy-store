@@ -1,15 +1,21 @@
 import { usePage } from '@inertiajs/react';
-import Icon from '../Icons';
+import Icon, { WhatsApp } from '../Icons';
 import { useCart } from '../CartContext';
 import SmartLink from '../SmartLink';
+import { useMobileNav } from './MobileDrawer';
 
-// Mobile bottom navigation: Home · Discover · Cart · Profile.
+// Mobile bottom navigation: Home · Menu · Cart · WhatsApp (owner, 27 Dec 2026;
+// Discover and Sign in stood there before and are in the menu now). A shop
+// with its WhatsApp button switched off keeps the account in the fourth place.
 export default function BottomNav() {
     const { props } = usePage();
-    const urls = props.chrome?.urls || {};
+    const chrome = props.chrome || {};
+    const urls = chrome.urls || {};
+    const whatsapp = chrome.floats?.whatsapp;
     const { count, openDrawer } = useCart();
+    const nav = useMobileNav();
 
-    const item = 'flex flex-col items-center gap-1 pt-2 pb-1.5 text-[10.5px] font-medium tracking-[0.02em]';
+    const item = 'flex flex-col items-center gap-1 pt-2 pb-1.5 text-[10.5px] font-medium tracking-[0.02em] text-navy';
 
     return (
         <>
@@ -20,15 +26,15 @@ export default function BottomNav() {
                 style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
             >
                 <div className="grid grid-cols-4">
-                    <SmartLink href={urls.home || '/'} className={`${item} text-navy`}>
+                    <SmartLink href={urls.home || '/'} className={item}>
                         <Icon name="home" className="w-[22px] h-[22px]" strokeWidth={1.5} />
                         Home
                     </SmartLink>
-                    <SmartLink href={urls.discover} className={`${item} text-navy`}>
-                        <Icon name="discover" className="w-[22px] h-[22px]" strokeWidth={1.5} />
-                        Discover
-                    </SmartLink>
-                    <button type="button" onClick={openDrawer} className={`relative ${item} text-navy`}>
+                    <button type="button" onClick={nav.toggle} aria-expanded={nav.open} className={item}>
+                        <Icon name="menu" className="w-[22px] h-[22px]" strokeWidth={1.5} />
+                        Menu
+                    </button>
+                    <button type="button" onClick={openDrawer} className={`relative ${item}`}>
                         <span className="relative">
                             <Icon name="bag" className="w-[22px] h-[22px]" strokeWidth={1.5} />
                             {count > 0 && (
@@ -37,10 +43,17 @@ export default function BottomNav() {
                         </span>
                         Cart
                     </button>
-                    <SmartLink href={props.customer ? urls.account : urls.login} className={`${item} text-navy`}>
-                        <Icon name="userFull" className="w-[22px] h-[22px]" strokeWidth={1.5} />
-                        {props.customer ? 'Profile' : 'Sign in'}
-                    </SmartLink>
+                    {whatsapp ? (
+                        <a href={`https://wa.me/${whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener" className={item}>
+                            <WhatsApp className="w-[22px] h-[22px] text-[#1da851]" />
+                            WhatsApp
+                        </a>
+                    ) : (
+                        <SmartLink href={props.customer ? urls.account : urls.login} className={item}>
+                            <Icon name="userFull" className="w-[22px] h-[22px]" strokeWidth={1.5} />
+                            {props.customer ? 'Profile' : 'Sign in'}
+                        </SmartLink>
+                    )}
                 </div>
             </nav>
         </>

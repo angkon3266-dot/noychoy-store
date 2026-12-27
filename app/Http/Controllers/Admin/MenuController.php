@@ -36,6 +36,7 @@ class MenuController extends Controller
             'menu_desktop_trigger' => ['required', 'in:hover,click'],
             'menu_show_search' => ['nullable', 'boolean'],
             'float_bag' => ['nullable', 'boolean'],
+            'float_loved' => ['nullable', 'boolean'],
             'float_menu' => ['nullable', 'boolean'],
             'menu_cta_label' => ['nullable', 'string', 'max:40'],
             'menu_cta_link' => ['nullable', 'string', 'max:255'],
@@ -48,6 +49,7 @@ class MenuController extends Controller
         $theme['menu_desktop_trigger'] = $data['menu_desktop_trigger'];
         $theme['menu_show_search'] = $request->boolean('menu_show_search');
         $theme['float_bag'] = $request->boolean('float_bag');
+        $theme['float_loved'] = $request->boolean('float_loved');
         $theme['float_menu'] = $request->boolean('float_menu');
         $theme['menu_cta_label'] = $data['menu_cta_label'] ?? null;
         $theme['menu_cta_link'] = $data['menu_cta_link'] ?? null;

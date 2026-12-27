@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Link, router, usePage } from '@inertiajs/react';
+import { tappedImage } from '../Shared/PageGhost';
 import Layout from '../Shared/Chrome/Layout';
 import ProductCard from '../Shared/ProductCard';
 import RichText from '../Shared/RichText';
@@ -347,6 +348,7 @@ const PlayGlyph = ({ className }) => (
 );
 
 function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = null, onOpenReviews }) {
+    const [cameFrom] = useState(tappedImage);
     const images = product.images;
     const videos = product.videos;
     // One scroll-snap slide per media item. The video is the second slide,
@@ -453,7 +455,8 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}
                     >
                         {slides.map((s, i) => s.kind === 'image' ? (
-                            <div key={`img-${s.id}`} role="group" aria-roledescription="slide" aria-label={`Photo ${s.n} of ${images.length}`} className="relative h-full w-full shrink-0 snap-center">
+                            // The photo she tapped stands in until this one has loaded.
+                            <div key={`img-${s.id}`} role="group" aria-roledescription="slide" aria-label={`Photo ${s.n} of ${images.length}`} className="relative h-full w-full shrink-0 snap-center bg-cover bg-center" style={i === 0 && cameFrom ? { backgroundImage: `url("${cameFrom}")` } : undefined}>
                                 <img
                                     src={s.url}
                                     alt={s.alt || product.name}
@@ -1593,8 +1596,9 @@ function StoryVideo({ media, alt }) {
  * back and forth: shut 09-10, open 09-14, shut 09-17), care since 09-22,
  * reviews since 11-27.
  *
- *   - The first tab is the one showing; a tap switches. Reviews lead when the
- *     piece has any, else the description (owner, 27 Dec 2026).
+ *   - The first tab is the one showing; a tap switches. The description leads,
+ *     or the reviews when the piece has any and the owner chose that
+ *     (Appearance → Product page, `ui.reviewsFirst`; owner, 27 Dec 2026).
  *   - Every panel stays in the DOM behind `hidden`, as the folds did, so
  *     search engines still read the description and a tap fetches nothing.
  *   - `#reviews` is this section: the buy box's star link and "Be the first
@@ -1602,12 +1606,13 @@ function StoryVideo({ media, alt }) {
  *   - Left / Right / Home / End move between tabs, as a tablist should.
  */
 function InfoTabs(props) {
-    const { product, reviews, care, tab, setTab } = props;
+    const { product, reviews, care, tab, setTab, ui } = props;
+    const lead = ui.reviewsFirst && reviews.count > 0;
     const tabs = [
-        reviews.count > 0 && { key: 'reviews', label: 'Reviews' },
+        lead && { key: 'reviews', label: 'Reviews' },
         product.description && { key: 'description', label: 'Description' },
         care && { key: 'care', label: 'Care instructions', short: 'Care' },
-        !(reviews.count > 0) && { key: 'reviews', label: 'Reviews' },
+        !lead && { key: 'reviews', label: 'Reviews' },
     ].filter(Boolean);
     const active = tabs.some((t) => t.key === tab) ? tab : tabs[0].key;
 

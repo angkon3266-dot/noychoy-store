@@ -66,7 +66,8 @@ class ProductPageData
                 // the server event and the catalogue feed's sale price.
                 'price' => $quote['price'],
                 'price_text' => money($quote['price']),
-                'images' => $product->images->map(fn ($i) => [
+                // The main photo first: it is the one on the card she tapped.
+                'images' => $product->images->sortByDesc('is_primary')->values()->map(fn ($i) => [
                     'id' => $i->id,
                     'url' => $i->url,
                     // Thumbnail strip and srcset: the originals are up to
@@ -211,6 +212,8 @@ class ProductPageData
             'vcEventId' => $vcEventId,
             'ui' => [
                 'stickyBar' => (bool) theme('sticky_buy_bar'),
+                // Which tab a piece with reviews opens on.
+                'reviewsFirst' => theme('product_first_tab', 'description') === 'reviews',
                 'whatsapp' => theme('show_pdp_whatsapp') && theme('whatsapp_number') ? [
                     'url' => 'https://wa.me/'.preg_replace('/\D/', '', theme('whatsapp_number'))
                         .'?text='.rawurlencode('Hi! I\'m interested in "'.$product->name.'" — '.route('product.show', $product)),

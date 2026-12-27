@@ -56,9 +56,11 @@ export default function FloatingStack() {
     // A prize won on the wheel and not yet spent rides on top of the stack.
     const prize = !!(spin?.result?.won && spin.result.live);
     const nav = useFloatingNav();
-    const anyRight = rightCount > 0 || prize || nav.bag || nav.menu;
-    // One button needs no launcher; two or more fold behind one on phones.
-    const folded = rightCount > 1;
+    const anyRight = rightCount > 0 || prize || nav.bag || nav.loved || nav.menu;
+    // On phones WhatsApp is in the bottom bar (BottomNav). Of the rest, one
+    // button needs no launcher; two or more fold behind one.
+    const phoneCount = rightCount - (floats.whatsapp ? 1 : 0);
+    const folded = phoneCount > 1;
 
     // Product pages lift the stacks above the sticky buy bar so nothing
     // covers "Buy now". The checkout has no floating buttons at all (Layout's
@@ -74,7 +76,7 @@ export default function FloatingStack() {
         <>
             {/* Left: share + back-to-top. Out of the way while the right
                 launcher is open on a phone — one thing at a time. */}
-            <div className={`fixed left-5 z-40 flex-col items-center gap-3 ${leftPos} ${open ? 'hidden md:flex' : 'flex'}`}>
+            <div className={`nc-floats fixed left-5 z-40 flex-col items-center gap-3 ${leftPos} ${open ? 'hidden md:flex' : 'flex'}`}>
                 {/* Not on product pages (owner, Nov 2026): it sat on the size
                     buttons, and the page's own share went at the same time. */}
                 {floats.share && !onProduct && component !== 'Catalog' && (
@@ -92,15 +94,15 @@ export default function FloatingStack() {
                 </button>
             </div>
 
-            {/* Right: menu, bag, spin, assistant, offers, call, messenger, WhatsApp */}
+            {/* Right: menu, loved items, bag, spin, assistant, offers, call, messenger, WhatsApp */}
             {anyRight && (
-                <div ref={stackRef} className={`fixed right-5 z-50 flex flex-col items-center gap-3 ${rightPos}`}>
+                <div ref={stackRef} className={`nc-floats fixed right-3 z-50 flex flex-col items-center gap-2 md:right-5 md:gap-3 ${rightPos}`}>
                     {/* Out of the way while the stack is open on a phone. */}
                     <FloatingNav {...nav} className={open ? 'max-md:hidden' : ''} />
                     {prize && <SpinPrize className={open ? 'hidden md:block' : ''} />}
                     <div
                         id="floating-contact"
-                        className={`flex-col items-center gap-3 md:flex ${folded && !open ? 'hidden' : 'flex'} ${folded ? 'pop-in' : ''}`}
+                        className={`flex-col items-center gap-3 md:flex ${!phoneCount || (folded && !open) ? 'hidden' : 'flex'} ${folded ? 'pop-in' : ''}`}
                     >
                     <SpinFab />
                     {ai && (
@@ -177,7 +179,7 @@ export default function FloatingStack() {
                         </a>
                     )}
                     {floats.whatsapp && (
-                        <a href={`https://wa.me/${floats.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener" className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg hover:scale-105 transition p-3" title="Order on WhatsApp" aria-label="Order on WhatsApp">
+                        <a href={`https://wa.me/${floats.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener" className="hidden md:flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg hover:scale-105 transition p-3" title="Order on WhatsApp" aria-label="Order on WhatsApp">
                             <WhatsApp className="w-full h-full" />
                         </a>
                     )}
@@ -190,7 +192,7 @@ export default function FloatingStack() {
                             onClick={() => setOpen((o) => !o)}
                             aria-expanded={open}
                             aria-controls="floating-contact"
-                            aria-label={open ? 'Close' : `Chat, offers and more (${rightCount})`}
+                            aria-label={open ? 'Close' : `Chat, offers and more (${phoneCount})`}
                             title={open ? 'Close' : 'Chat, offers and more'}
                             className="relative md:hidden flex h-12 w-12 items-center justify-center rounded-full bg-ink-900 text-white shadow-lg ring-2 ring-gold-400 transition"
                         >

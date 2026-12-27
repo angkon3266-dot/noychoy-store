@@ -70,6 +70,7 @@ export default function MobileDrawer() {
         [props.customer ? urls.account : urls.login, props.customer ? 'My account' : 'Sign in / Register', 'userFull'],
         [urls.accountOrders, 'My orders', 'bag'],
         [urls.track, 'Track order', 'trackBox'],
+        [urls.discover, 'Discover', 'discover'],
         [urls.contact, 'Contact us', 'mail'],
     ];
 
