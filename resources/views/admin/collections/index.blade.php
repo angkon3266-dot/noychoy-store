@@ -21,7 +21,6 @@
                 <th class="px-4 py-3">Name</th>
                 <th class="px-4 py-3">Type</th>
                 <th class="px-4 py-3">Products</th>
-                <th class="px-4 py-3">In menu</th>
                 <th class="px-4 py-3">Status</th>
                 <th class="px-4 py-3 text-right">Order</th>
                 <th class="px-4 py-3"></th>
@@ -43,7 +42,6 @@
                         <span class="text-xs text-red-600 ml-1" title="A smart collection with no matches shows an empty page">— no matches</span>
                     @endif
                 </td>
-                <td class="px-4 py-3">{{ $c->show_in_menu ? 'Offered' : '—' }}</td>
                 <td class="px-4 py-3">
                     <span class="badge {{ $c->is_active ? 'bg-green-100 text-green-700' : 'bg-ink-100 text-ink-700' }}">{{ $c->is_active ? 'Active' : 'Hidden' }}</span>
                 </td>
@@ -59,7 +57,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="7" class="px-4 py-10 text-center text-ink-700/50">
+            <tr><td colspan="6" class="px-4 py-10 text-center text-ink-700/50">
                 No collections yet. Start with something you would put in the menu — “Gifts under ৳2,000” or “On sale”.
             </td></tr>
         @endforelse

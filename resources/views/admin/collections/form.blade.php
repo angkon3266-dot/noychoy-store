@@ -228,8 +228,7 @@
         <div class="card p-6 space-y-4">
             <h2 class="font-semibold">Visibility</h2>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $collection->is_active ?? true))> Active (visible on the storefront)</label>
-            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="show_in_menu" value="1" @checked(old('show_in_menu', $collection->show_in_menu ?? false))> Offer in the menu builder</label>
-            <p class="text-xs text-ink-700/50 -mt-2">This only makes it <em>available</em> to pick in <a href="{{ route('admin.menu') }}" class="text-gold-700 underline">Menu</a> and on the homepage occasion tiles — it does not add it to the menu for you.</p>
+            <p class="text-xs text-ink-700/50 -mt-2">An active collection can be picked in <a href="{{ route('admin.menu') }}" class="text-gold-700 underline">Menu</a> and on the homepage occasion tiles. It is not added to the menu for you.</p>
             <div>
                 <label class="label">Default sort</label>
                 <select name="sort" class="input">

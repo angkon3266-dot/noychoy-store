@@ -81,14 +81,18 @@ class CollectionMenuTest extends TestCase
         $this->assertSame(route('collection.show', 'eid-gifts'), $menu[1]['columns'][0]['links'][0]['url']);
     }
 
-    public function test_only_collections_offered_to_the_menu_are_pickable(): void
+    public function test_every_active_collection_is_pickable(): void
     {
+        // The old "Offer in the menu builder" tick no longer hides one
+        // (owner, 27 Dec 2026: "I don't see all the collection to choose from").
         $this->collection(['name' => 'Offered', 'show_in_menu' => true]);
-        $this->collection(['name' => 'Hidden', 'show_in_menu' => false]);
+        $this->collection(['name' => 'Pearl Edit', 'show_in_menu' => false]);
+        $this->collection(['name' => 'Hidden', 'is_active' => false]);
 
         $this->actingAs($this->admin())->get('/admin/menu')
             ->assertOk()
             ->assertSee('Offered')
+            ->assertSee('Pearl Edit')
             ->assertDontSee('"name":"Hidden"', false);
     }
 

@@ -32,7 +32,7 @@ abstract class CollectionTool extends StoreTool
             'products' => $schema->array()->items($schema->string())->description('Manual collection: product ids, slugs or SKUs, in display order.'),
             'sort' => $schema->string()->enum(['new', 'price_asc', 'price_desc', 'name', 'popular', 'best_selling']),
             'is_active' => $schema->boolean(),
-            'show_in_menu' => $schema->boolean()->description('Offer it in the menu builder (it still has to be added with update_menu).'),
+            'show_in_menu' => $schema->boolean()->description('No longer used: every active collection can be picked in the menu builder. Add one to the menu with update_menu.'),
             'meta_sync' => $schema->boolean()->description('Keep a matching product set in the Meta catalogue for ads. On by default; false deletes the set from Meta.'),
             'meta_title' => $schema->string(),
             'meta_description' => $schema->string(),

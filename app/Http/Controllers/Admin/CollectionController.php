@@ -257,7 +257,6 @@ class CollectionController extends Controller
         }
 
         $data['is_active'] = $request->boolean('is_active');
-        $data['show_in_menu'] = $request->boolean('show_in_menu');
         $data['meta_sync'] = $request->boolean('meta_sync');
         $data['position'] = $data['position'] ?? 0;
         $data['sort'] = $data['sort'] ?? 'new' ?: 'new';
