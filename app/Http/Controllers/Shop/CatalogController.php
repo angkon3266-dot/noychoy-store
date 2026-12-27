@@ -77,6 +77,7 @@ class CatalogController extends Controller
         // The page's own "SEO title" (Categories / Collections → edit) wins.
         $resolvedSeoTitle = $seoTitle ?: ($seo?->meta_title ?: \App\Support\Seo\Meta::catalogTitle($title));
         $guides = $category ? \App\Models\Guide::linksFor($category) : [];
+        $groups = $ownFilters['groups'] ?? $this->filters->groups($request, clone $base, $filterKey);
 
         return \Inertia\Inertia::render('Catalog', [
             'pageTitle' => $title,
@@ -90,7 +91,9 @@ class CatalogController extends Controller
                 'total' => $products->total(),
                 'current_page' => $products->currentPage(),
             ],
-            'filters' => $ownFilters['groups'] ?? $this->filters->groups($request, clone $base, $filterKey),
+            'filters' => $groups,
+            // One of those filters drawn as pictures above the grid.
+            'pictures' => app(\App\Services\PictureFilters::class)->for(clone $base, $request, $groups, $ownFilters !== null, $category),
             'sort' => $this->sortProp($request, $defaultSort),
             // The page has "Show these first" picks, so its sort menu offers
             // "Featured" — the way back to them after trying another sort.

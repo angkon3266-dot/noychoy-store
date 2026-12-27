@@ -158,6 +158,14 @@
                 </div>
             @endforeach
         </div>
+        <div class="mt-5 border-t border-ink-100 pt-4 sm:w-1/2 sm:pr-3">
+            <label class="label" for="storefront-font">Menu and product page font</label>
+            <select id="storefront-font" name="storefront_font" class="input">
+                <option value="modern" @selected(($theme['storefront_font'] ?? 'modern') === 'modern')>Modern (Inter and Plus Jakarta Sans)</option>
+                <option value="classic" @selected(($theme['storefront_font'] ?? 'modern') === 'classic')>The two fonts above</option>
+            </select>
+            <p class="text-xs text-ink-700/50 mt-1">For the menu, shop, product, cart and checkout pages. The homepage keeps its own.</p>
+        </div>
     </div>
 
     {{-- Icon-name picker shared by the trust badges and the feature strip.
@@ -177,7 +185,7 @@
         <label class="label">Offer messages — one per line</label>
         <textarea name="announcement_messages" rows="4" class="input" placeholder="Free delivery on orders over {free_delivery}&#10;Cash on delivery available&#10;Eid sale — up to 30% off">{{ implode("\n", (array) $theme['announcement_messages']) }}</textarea>
         <p class="text-xs text-ink-700/50 mt-1">
-            These scroll continuously across the top bar. Add as many offers as you like — one per line.
+            They take turns in the top bar, one at a time. Add as many offers as you like — one per line.
             Write <code class="px-1 rounded bg-ink-100">{free_delivery}</code> to print the live free-delivery threshold from
             <a href="{{ route('admin.settings') }}" class="text-gold-700 underline">Settings</a>; while that promise is switched off the whole line is hidden,
             so the bar can never advertise free delivery the checkout will not honour.
@@ -187,6 +195,14 @@
             <div><label class="label">Text colour</label><input type="color" name="announcement_color" value="{{ $theme['announcement_color'] }}" class="h-10 w-14 rounded border border-ink-100"></div>
             <div><label class="label">Speed (sec/msg)</label><input type="number" name="announcement_speed" min="2" max="30" value="{{ $theme['announcement_speed'] ?? 6 }}" class="input"></div>
             <div><label class="label">Link (optional)</label><input name="announcement_link" value="{{ $theme['announcement_link'] }}" class="input" placeholder="/shop"></div>
+            <div>
+                <label class="label">Bar style</label>
+                <select name="announcement_style" class="input">
+                    <option value="gradient" @selected(($theme['announcement_style'] ?? 'gradient') === 'gradient')>Brand gradient</option>
+                    <option value="colour" @selected(($theme['announcement_style'] ?? '') === 'colour')>My two colours</option>
+                </select>
+            </div>
+            <div><label class="label">Button words</label><input name="announcement_button" maxlength="24" value="{{ $theme['announcement_button'] ?? '' }}" class="input" placeholder="Empty = no button"></div>
         </div>
     </div>
 
@@ -707,6 +723,16 @@
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="footer_show_trust" value="1" @checked($theme['footer_show_trust'] ?? false)> Show a trust strip in the footer</label>
                 <p class="text-xs text-ink-700/50 mt-1">Displays your <strong>Trust badges</strong> (edited in the Storefront trust strip section) as a reassurance row above the footer columns.</p>
             </div>
+        </div>
+    </div>
+
+    <div class="card p-6" x-show="tab==='branding'">
+        <h2 class="font-semibold mb-1">Promises under the buy buttons</h2>
+        <p class="text-xs text-ink-700/60 mb-4">Three lines on every product page, below Buy Now. Empty a line to leave it out.</p>
+        <div class="grid sm:grid-cols-3 gap-4">
+            @foreach(['trust_quality' => 'Quality', 'trust_returns' => 'Returns', 'trust_cod' => 'Payment'] as $trustKey => $trustLabel)
+                <div><label class="label" for="{{ $trustKey }}">{{ $trustLabel }}</label><input id="{{ $trustKey }}" name="{{ $trustKey }}" maxlength="60" value="{{ $theme[$trustKey] ?? '' }}" class="input" placeholder="{{ config('theme.defaults.'.$trustKey) }}"></div>
+            @endforeach
         </div>
     </div>
 

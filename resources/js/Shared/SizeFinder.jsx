@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePage } from '@inertiajs/react';
 import Icon from './Icons';
 import { trapTab } from './focusTrap';
+import { useOverlay } from './overlay';
 
 /*
  * "Find my size" — the ring and bangle size finder on the product page
@@ -149,16 +151,12 @@ export default function SizeFinder({ guide, purchase, onClose }) {
     useEffect(() => {
         const prev = document.activeElement;
         panelRef.current?.focus();
-        const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-        document.addEventListener('keydown', onKey);
-        const overflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
         return () => {
-            document.removeEventListener('keydown', onKey);
-            document.body.style.overflow = overflow;
-            prev?.focus?.();
+            prev?.focus?.({ preventScroll: true });
         };
-    }, [onClose]);
+    }, []);
+    useOverlay(true, onClose);
+    const modern = usePage().props.chrome?.modernFont !== false;
 
     // The measurement the answer is read from: whichever tab was last used.
     const mm = source === 'measure'
@@ -185,7 +183,7 @@ export default function SizeFinder({ guide, purchase, onClose }) {
     // stacking context, so from inside it the header and the sticky buy bar
     // would sit on top of this whatever its z-index.
     return createPortal(
-        <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:p-4">
+        <div className={`${modern ? 'nc-ui ' : ''}fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:p-4`}>
             <div className="absolute inset-0 bg-ink-900/50 backdrop-blur-[2px]" onClick={onClose} />
             <div
                 ref={panelRef}

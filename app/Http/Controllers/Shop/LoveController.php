@@ -19,7 +19,16 @@ class LoveController extends Controller
         $existing = ProductLove::where('product_id', $product->id)
             ->where('visitor_token', $token)->first();
 
-        if ($existing) {
+        if ($request->boolean('remove')) {
+            // Remove in the loved-items pop-up. That list also holds pieces a
+            // member loved on another device, under another token: a toggle
+            // here would love those a second time instead.
+            ProductLove::where('product_id', $product->id)
+                ->where(fn ($q) => $q->where('visitor_token', $token)
+                    ->when(auth('customer')->id(), fn ($q, $id) => $q->orWhere('customer_id', $id)))
+                ->delete();
+            $loved = false;
+        } elseif ($existing) {
             $existing->delete();
             $loved = false;
         } else {

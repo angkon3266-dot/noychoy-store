@@ -64,7 +64,19 @@ return [
             'Handcrafted jewelry · Authentic quality guaranteed',
         ],
         'announcement_link' => null,
-        'announcement_speed' => 6,   // seconds per message (lower = faster scroll)
+        'announcement_speed' => 6,   // seconds each message stays up
+        'announcement_style' => 'gradient',  // gradient | colour (the two colours above)
+        'announcement_button' => 'Shop now', // the pill beside the message; empty = none
+
+        // The menu, product page, cart and checkout wear Inter / Plus Jakarta
+        // Sans ('modern'), or the two fonts chosen above ('classic').
+        'storefront_font' => 'modern',
+
+        // The three promises under the product page's buy buttons (owner,
+        // 27 Dec 2026, in his words). Empty = that line is not shown.
+        'trust_quality' => 'Imported Authentic quality',
+        'trust_returns' => '3 days return and exchange',
+        'trust_cod' => 'Cash on delivery',
 
         // Pinned message — one line that floats with the sticky header
         // (App\Support\PinnedMessage). Off until the owner writes one.

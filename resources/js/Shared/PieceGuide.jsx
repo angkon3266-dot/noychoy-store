@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePage } from '@inertiajs/react';
 import Icon from './Icons';
 import { trapTab } from './focusTrap';
+import { useOverlay } from './overlay';
 
 /**
  * The details card beside the buy button, and the "what is it?" explainers
@@ -53,52 +55,80 @@ const digits = (n, lang) => (lang === 'bn' ? String(n).replace(/\d/g, (d) => BN_
 /** Bangla where there is some, English where there is not. */
 export const pick = (lang, bn, en) => (lang === 'bn' && bn ? bn : en);
 
+// The tiles shown before "All details" is tapped.
+const FIRST = 4;
+
+// A picture for each kind of detail, from its label.
+const TILE_ICONS = [
+    [/stone|gem|pearl|cz|zirconia|carat|clarity|colou?r|cut/i, 'diamond'],
+    [/metal|material|base/i, 'medal'],
+    [/finish|plat|polish/i, 'sparkle'],
+    [/certif|warranty|authentic/i, 'shieldCheck'],
+    [/box|pack|gift/i, 'gift'],
+    [/occasion|wear|style/i, 'heart'],
+];
+const tileIcon = (label) => (TILE_ICONS.find(([re]) => re.test(label)) || [null, 'tag'])[1];
+
 /**
- * The card. Two columns of label over value; a value with a note is
- * underlined and opens the explainer. `card.about` (a moissanite card) puts
- * "What is it?" beside the heading, for the stone the whole card is about.
+ * The card: tiles of icon, label and value, two across (27 Dec 2026; a plain
+ * two-column list before). A value with a note is underlined and opens the
+ * explainer. `card.about` (a moissanite card) puts "What is it?" beside the
+ * heading, for the stone the whole card is about. Four show at first, so the
+ * price stays near the top of a phone; the rest are one tap away.
  */
 export default function PieceCard({ card, guide, lang = 'en', setLang }) {
     const [open, setOpen] = useState(null);   // the row whose notes are showing
+    const [all, setAll] = useState(false);
     const close = useCallback(() => setOpen(null), []);
 
     if (!card?.items?.length) return null;
     const notes = guide?.notes || {};
     const explains = (row) => (row?.notes || []).some((k) => notes[k]);
+    const more = card.items.length - FIRST;
+    // One left over is shown rather than hidden behind a button of its own.
+    const shown = all || more <= 1 ? card.items : card.items.slice(0, FIRST);
 
     return (
-        <div className="mt-7 rounded-[20px] border border-ink-900/10 bg-mist-50 p-4 sm:p-5">
-            <div className="mb-3.5 flex items-center justify-between gap-3">
-                <p className="eyebrow flex items-center gap-2">
-                    <Icon name="diamond" className="w-4 h-4 text-ink-900" />
-                    {card.heading}
-                </p>
-                {explains(card.about) && (
-                    <button type="button" onClick={() => setOpen(card.about)} aria-haspopup="dialog" className="shrink-0 text-[12px] font-medium text-ink-900 underline decoration-ink-900/30 underline-offset-4 hover:decoration-ink-900">
-                        What is it?
-                    </button>
-                )}
-            </div>
-            <dl className="grid grid-cols-2 gap-x-5 gap-y-3.5">
-                {card.items.map((row) => (
-                    <div key={row.key} className={`min-w-0 ${row.key === 'certificate' ? 'col-span-2' : ''}`}>
-                        <dt className="text-[11px] uppercase tracking-[0.08em] text-ink-700/70">{row.label}</dt>
-                        <dd className="mt-0.5 text-sm font-semibold leading-snug text-ink-900">
-                            {explains(row) ? (
-                                <button
-                                    type="button"
-                                    onClick={() => setOpen(row)}
-                                    aria-haspopup="dialog"
-                                    aria-label={`${row.label}: ${row.value}. What is it?`}
-                                    className="text-left font-semibold underline decoration-ink-900/25 decoration-dotted underline-offset-4 hover:decoration-ink-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900 rounded-sm"
-                                >
-                                    {row.value}
-                                </button>
-                            ) : row.value}
-                        </dd>
+        <div className="mt-5">
+            {(card.about || card.heading !== 'Product details') && (
+                <div className="mb-2.5 flex items-center justify-between gap-3">
+                    <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-soft">{card.heading}</p>
+                    {explains(card.about) && (
+                        <button type="button" onClick={() => setOpen(card.about)} aria-haspopup="dialog" className="shrink-0 text-[12.5px] font-medium text-navy underline decoration-line underline-offset-4 hover:decoration-navy">
+                            What is it?
+                        </button>
+                    )}
+                </div>
+            )}
+            <dl className="grid grid-cols-2 gap-2.5">
+                {shown.map((row) => (
+                    <div key={row.key} className={`flex min-w-0 items-center gap-2.5 rounded-[14px] border border-line/70 bg-white p-2.5 ${row.key === 'certificate' ? 'col-span-2' : ''}`}>
+                        <span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-sand text-bronze"><Icon name={tileIcon(row.label)} className="h-[18px] w-[18px]" strokeWidth={1.7} /></span>
+                        <div className="min-w-0">
+                            <dt className="text-[11.5px] leading-tight text-soft">{row.label}</dt>
+                            <dd className="mt-0.5 text-[13px] font-semibold leading-snug text-navy [overflow-wrap:anywhere]">
+                                {explains(row) ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setOpen(row)}
+                                        aria-haspopup="dialog"
+                                        aria-label={`${row.label}: ${row.value}. What is it?`}
+                                        className="text-left font-semibold underline decoration-navy/30 decoration-dotted underline-offset-[3px] hover:decoration-navy rounded-sm"
+                                    >
+                                        {row.value}
+                                    </button>
+                                ) : row.value}
+                            </dd>
+                        </div>
                     </div>
                 ))}
             </dl>
+            {more > 1 && (
+                <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="mt-1 inline-flex min-h-10 items-center gap-1 text-[13px] font-medium text-bronze">
+                    {all ? 'Show fewer details' : `All ${card.items.length} details`}
+                    <Icon name="chevronDown" className={`h-3.5 w-3.5 transition-transform duration-300 ${all ? 'rotate-180' : ''}`} strokeWidth={2.2} />
+                </button>
+            )}
 
             {open && (
                 <NoteSheet
@@ -146,22 +176,18 @@ function NoteSheet({ spec, notes, scale, lang, setLang, onClose }) {
     useEffect(() => {
         const prev = document.activeElement;
         panel.current?.focus();
-        const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-        document.addEventListener('keydown', onKey);
-        const overflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
         return () => {
-            document.removeEventListener('keydown', onKey);
-            document.body.style.overflow = overflow;
-            prev?.focus?.();
+            prev?.focus?.({ preventScroll: true });
         };
-    }, [onClose]);
+    }, []);
+    useOverlay(true, onClose);
+    const modern = usePage().props.chrome?.modernFont !== false;
 
     const bn = lang === 'bn';
     const small = bn ? 'text-[13px] text-ink-700/65' : 'text-[11px] uppercase tracking-[0.14em] text-ink-700/60';
 
     return createPortal(
-        <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:p-4" data-shop lang={lang}>
+        <div className={`fixed inset-0 z-[120] flex items-end sm:items-center justify-center sm:p-4 ${modern ? 'nc-ui' : ''}`} data-shop lang={lang}>
             <div className="absolute inset-0 bg-ink-900/50 backdrop-blur-[2px]" onClick={onClose} />
             <div
                 ref={panel}

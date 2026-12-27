@@ -93,6 +93,12 @@ class AppearanceController extends Controller
             'announcement_messages' => ['nullable', 'string'],
             'announcement_link' => ['nullable', 'string', 'max:255'],
             'announcement_speed' => ['nullable', 'integer', 'min:2', 'max:30'],
+            'announcement_style' => ['nullable', 'in:gradient,colour'],
+            'announcement_button' => ['nullable', 'string', 'max:24'],
+            'storefront_font' => ['nullable', 'in:modern,classic'],
+            'trust_quality' => ['nullable', 'string', 'max:60'],
+            'trust_returns' => ['nullable', 'string', 'max:60'],
+            'trust_cod' => ['nullable', 'string', 'max:60'],
             // Pinned message (owner, 2026-09-19) — App\Support\PinnedMessage.
             // The link is a page on this shop ("/shop") or a full web address;
             // anything else (a javascript: URL) is refused.
@@ -361,7 +367,7 @@ class AppearanceController extends Controller
         }
 
         // Scalars
-        foreach (['primary', 'accent', 'background', 'text', 'font_heading', 'font_heading_src', 'font_body', 'font_body_src', 'homepage_template', 'announcement_bg', 'announcement_color', 'announcement_link', 'announcement_speed', 'pinned_text', 'pinned_link', 'pinned_link_label', 'pinned_bg', 'pinned_color', 'pinned_until', 'whatsapp_number', 'messenger_url', 'low_stock_threshold', 'delivery_days_min', 'delivery_days_max', 'delivery_days_inside_min', 'delivery_days_inside_max', 'pdp_care_text', 'logo_align', 'logo_height_desktop', 'logo_height_mobile', 'header_center_height', 'header_center_link', 'menu_icon_rotation', 'menu_icon_height', 'products_per_page', 'default_sort', 'cbar_text', 'cbar_code', 'cbar_link', 'cbar_link_label', 'cbar_bg', 'cbar_color', 'footer_brand', 'footer_about', 'footer_copyright',
+        foreach (['primary', 'accent', 'background', 'text', 'font_heading', 'font_heading_src', 'font_body', 'font_body_src', 'homepage_template', 'announcement_bg', 'announcement_color', 'announcement_link', 'announcement_speed', 'announcement_style', 'announcement_button', 'storefront_font', 'trust_quality', 'trust_returns', 'trust_cod', 'pinned_text', 'pinned_link', 'pinned_link_label', 'pinned_bg', 'pinned_color', 'pinned_until', 'whatsapp_number', 'messenger_url', 'low_stock_threshold', 'delivery_days_min', 'delivery_days_max', 'delivery_days_inside_min', 'delivery_days_inside_max', 'pdp_care_text', 'logo_align', 'logo_height_desktop', 'logo_height_mobile', 'header_center_height', 'header_center_link', 'menu_icon_rotation', 'menu_icon_height', 'products_per_page', 'default_sort', 'cbar_text', 'cbar_code', 'cbar_link', 'cbar_link_label', 'cbar_bg', 'cbar_color', 'footer_brand', 'footer_about', 'footer_copyright',
             'card_w', 'card_h', 'card_font', 'card_font_custom', 'card_font_scale', 'card_line_height',
             'card_letter_spacing', 'card_gap', 'card_padding', 'card_align', 'card_valign',
             'card_text_color', 'card_bg', 'card_border', 'card_border_color', 'card_border_width',

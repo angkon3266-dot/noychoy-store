@@ -84,6 +84,21 @@
     --color-mist-100: color-mix(in oklab, var(--color-ink-900) 5%, var(--color-gold-50));
     --color-mist-200: color-mix(in oklab, var(--color-ink-900) 9%, var(--color-gold-50));
 
+    /* The shop's own palette (Figma, Dec 2026) for the menu, product page,
+       cart and checkout. Fixed names, not the gold and ink scales: those
+       follow the admin's brand colour, which is orange in production. */
+    --color-navy: #17283d;
+    --color-navy-2: #223852;
+    --color-bronze: #795a30;
+    --color-sun: #d9ba82;
+    --color-cream: #fcfaf6;
+    --color-sand: #f2eadf;
+    --color-line: #ded5c5;
+    --color-soft: #55554f;
+
+    --font-ui: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Noto Sans Bengali';
+    --font-head: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif, 'Noto Sans Bengali';
+
     --ease-lux: cubic-bezier(0.22, 0.61, 0.36, 1);
     --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 }
@@ -406,6 +421,137 @@ html {
 }
 .hero-tail span { display: inline !important; font-style: normal !important; color: inherit !important; }
 @media (min-width: 1024px) { .hero-tail { font-size: 1.2rem; line-height: 1.8rem; } }
+
+/* ── Modern type and buttons (27 Dec 2026) ───────────────────────────────────
+   The owner's reference was an electronics shop with Inter / Plus Jakarta Sans
+   and one gradient. `.nc-ui` switches everything inside it to those two fonts
+   by re-pointing the font tokens, so .display, h1–h3 and font-display follow
+   without touching each heading. Appearance → "Menu and product page font"
+   turns it off (Layout.jsx). */
+.nc-ui {
+    --font-sans: var(--font-ui);
+    --font-serif: var(--font-head);
+    font-family: var(--font-ui);
+}
+.nc-ui .display, .nc-ui .font-display, .nc-ui h1, .nc-ui h2 {
+    font-weight: 700;
+    letter-spacing: -0.03em;
+}
+.nc-ui .display { line-height: 1.12; }
+.nc-ui .eyebrow { letter-spacing: 0.12em; font-weight: 600; }
+
+.brand-grad { background-image: linear-gradient(110deg, #17283d 0%, #2f4560 45%, #795a30 100%); }
+
+/* The buy buttons: dark Add to cart, gradient Buy now with a sweep of light. */
+.nc-btn {
+    position: relative; overflow: hidden; isolation: isolate;
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    min-height: 3.5rem; padding: 0 1.25rem; border-radius: 1rem;
+    font-family: var(--font-ui); font-size: 15px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap;
+    color: #fff; background-color: #17283d;
+    transition: transform .22s cubic-bezier(.22,1,.36,1), box-shadow .22s, background-color .2s, opacity .2s;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; user-select: none;
+}
+.nc-btn:hover { background-color: #223852; transform: translateY(-2px); }
+.nc-btn:active { transform: scale(.975); transition-duration: .08s; }
+.nc-btn:disabled { opacity: .5; transform: none; cursor: not-allowed; }
+.nc-btn:focus-visible { outline: 3px solid #d9ba82; outline-offset: 2px; }
+.nc-btn-buy {
+    background-image: linear-gradient(110deg, #17283d 0%, #2f4560 45%, #795a30 100%);
+    box-shadow: 0 16px 30px -16px rgb(121 90 48 / .75), inset 0 1px 0 rgb(255 255 255 / .22);
+}
+.nc-btn-buy:hover { box-shadow: 0 22px 36px -16px rgb(121 90 48 / .85), inset 0 1px 0 rgb(255 255 255 / .22); }
+.nc-btn-buy::after {
+    content: ''; position: absolute; inset: 0 auto 0 -60%; width: 45%; z-index: -1; transform: skewX(-20deg);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / .3), transparent);
+}
+.nc-btn-buy:hover::after, .nc-btn-buy:focus-visible::after { left: 125%; transition: left .7s ease; }
+.nc-btn-light { background: #fff; color: #17283d; border: 1.5px solid #ded5c5; }
+.nc-btn-light:hover { background: #fcfaf6; border-color: #17283d; }
+
+/* Things that slide or fade in over the page. */
+@keyframes nc-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes nc-sheet { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes nc-rise { from { opacity: 0; transform: translateY(26px) scale(.975); } to { opacity: 1; transform: none; } }
+@keyframes nc-pulse { 50% { opacity: .45; } }
+.nc-fade { animation: nc-fade .22s ease both; }
+.nc-sheet { animation: nc-sheet .38s cubic-bezier(.22,1,.36,1) both; }
+@media (min-width: 640px) { .nc-sheet { animation: nc-rise .32s cubic-bezier(.22,1,.36,1) both; } }
+.nc-closing .nc-fade { animation: nc-fade .2s ease reverse both; }
+.nc-closing .nc-sheet { animation: nc-sheet .22s ease-in reverse both; }
+@media (min-width: 640px) { .nc-closing .nc-sheet { animation: nc-rise .18s ease-in reverse both; } }
+.nc-skel { border-radius: .5rem; background: #ece5d9; animation: nc-pulse 1.3s ease-in-out infinite; }
+
+/* Rows that arrive one after another: style="--i: n". */
+@keyframes nc-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.nc-in { animation: nc-in .42s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(var(--i, 0) * 55ms); }
+/* A number that has just changed. */
+@keyframes nc-tick { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: none; } }
+.nc-tick { animation: nc-tick .2s cubic-bezier(.22,1,.36,1); }
+
+/* The pop-up on the edge of the page (SidePop.jsx): a slim handle that rests
+   mostly off the screen, and a panel that opens out of it. */
+.nc-side { position: fixed; top: 46%; z-index: 30; transform: translateY(-50%); }
+.nc-side[data-side="left"] { left: 0; }
+.nc-side[data-side="right"] { right: 0; }
+.nc-side-handle {
+    position: relative; display: grid; place-items: center; width: 42px; height: 172px;
+    background: rgb(255 255 255 / .94); border: 1px solid #ded5c5; color: #17283d;
+    box-shadow: 0 18px 40px -20px rgb(23 40 61 / .55);
+    transition: transform .55s cubic-bezier(.22,1,.36,1);
+}
+.nc-side[data-side="left"] .nc-side-handle { border-left: 0; border-radius: 0 16px 16px 0; transform: translateX(-31px); }
+.nc-side[data-side="right"] .nc-side-handle { border-right: 0; border-radius: 16px 0 0 16px; transform: translateX(31px); }
+.nc-side .nc-side-handle:hover, .nc-side .nc-side-handle:focus-visible, .nc-side[data-out] .nc-side-handle { transform: none; }
+.nc-side-handle::before {
+    content: ''; position: absolute; top: 50%; width: 4px; height: 104px; margin-top: -52px; border-radius: 9px;
+    background: linear-gradient(180deg, #17283d, #795a30 60%, #d9ba82);
+}
+.nc-side[data-side="left"] .nc-side-handle::before { right: 3px; }
+.nc-side[data-side="right"] .nc-side-handle::before { left: 3px; }
+/* A few more pixels to hit, inside the page's own margin. */
+.nc-side-handle::after { content: ''; position: absolute; inset: 0 -5px; }
+.nc-side-words {
+    writing-mode: vertical-rl; font-size: 12.5px; font-weight: 600; letter-spacing: .02em; white-space: nowrap;
+    max-height: 150px; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .3s .1s;
+}
+.nc-side[data-side="left"] .nc-side-words { transform: rotate(180deg); margin-right: 8px; }
+.nc-side[data-side="right"] .nc-side-words { margin-left: 8px; }
+.nc-side .nc-side-handle:hover .nc-side-words, .nc-side .nc-side-handle:focus-visible .nc-side-words, .nc-side[data-out] .nc-side-words { opacity: 1; }
+@keyframes nc-unfold-left { from { opacity: 0; clip-path: inset(30% 96% 30% 0 round 26px); } to { opacity: 1; clip-path: inset(-20% -20% -20% -20% round 26px); } }
+@keyframes nc-unfold-right { from { opacity: 0; clip-path: inset(30% 0 30% 96% round 26px); } to { opacity: 1; clip-path: inset(-20% -20% -20% -20% round 26px); } }
+.nc-side-panel[data-side="left"] { animation: nc-unfold-left .5s cubic-bezier(.22,1,.36,1) both; }
+.nc-side-panel[data-side="right"] { animation: nc-unfold-right .5s cubic-bezier(.22,1,.36,1) both; }
+.nc-closing .nc-side-panel { animation: nc-fade .18s ease reverse both; }
+
+/* App feel (27 Dec 2026): a tap answers under the finger at once, no grey
+   flash and no 300 ms wait, and a page change cross-fades under a header that
+   stays put (the visits ask for it in inertia.jsx). */
+[data-shop] :is(a, button, summary, label, [role="button"]) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+@media (hover: none) {
+    [data-shop] :is(button, a.btn-primary, a.btn-outline, .nc-tap):not(:disabled):active { opacity: .82; }
+    [data-shop] .group > .relative:active .lux-card-media { transform: scale(.985); }
+}
+[data-shop] .lux-card-media { transition: box-shadow .5s var(--ease-lux), transform .18s ease; }
+@supports (view-transition-name: none) {
+    .nc-vt-header { view-transition-name: nc-header; }
+    .nc-vt-bottom { view-transition-name: nc-bottom; }
+    ::view-transition-group(*) { animation-duration: .22s; }
+    ::view-transition-old(root) { animation: nc-fade .12s ease reverse both; }
+    ::view-transition-new(root) { animation: nc-page .26s cubic-bezier(.22,1,.36,1) both; }
+    ::view-transition-old(nc-header), ::view-transition-new(nc-header),
+    ::view-transition-old(nc-bottom), ::view-transition-new(nc-bottom) { animation: none; }
+    ::view-transition-old(nc-header), ::view-transition-old(nc-bottom) { display: none; }
+}
+@keyframes nc-page { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .nc-fade, .nc-sheet, .nc-skel, .nc-in, .nc-tick, .nc-side-panel, .nc-closing .nc-fade, .nc-closing .nc-sheet, .nc-closing .nc-side-panel { animation-duration: .01ms; animation-delay: 0s; }
+    .nc-side-handle, .nc-side-words { transition: none; }
+    .nc-btn:hover, .nc-btn:active { transform: none; }
+    .nc-btn-buy::after { display: none; }
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
 
 /* An iPhone zooms the page in on any field whose text is under 16px, and does
    not zoom back out (whole-site test, 2026-12-25). Unlayered, so it wins over

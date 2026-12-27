@@ -422,6 +422,9 @@ Route::middleware('admin')->group(function () {
     Route::get('appearance', [AppearanceController::class, 'index'])->name('appearance');
     Route::post('appearance', [AppearanceController::class, 'update'])->name('appearance.update');
     Route::post('appearance/preview', [AppearanceController::class, 'preview'])->name('appearance.preview');
+    // The pop-up docked on the edge of the shop (new arrivals, a collection…).
+    Route::get('appearance/side-pop', [\App\Http\Controllers\Admin\SidePopController::class, 'index'])->name('appearance.side-pop');
+    Route::post('appearance/side-pop', [\App\Http\Controllers\Admin\SidePopController::class, 'update'])->name('appearance.side-pop.update');
 
     // Navigation menu builder
     Route::get('menu', [MenuController::class, 'index'])->name('menu');

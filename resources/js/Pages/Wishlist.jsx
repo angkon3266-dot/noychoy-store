@@ -100,7 +100,7 @@ export default function Wishlist({ shared, cards, pieces, shareUrl, customerName
         <div className={`${shell} pb-10`}>
             <div className="pt-8 lg:pt-14 pb-6 lg:pb-10">
                 <p className="eyebrow flex items-center gap-3"><span className="h-px w-8 bg-ink-900/25" aria-hidden="true" />{shared ? 'A wishlist for you' : 'Saved for later'}</p>
-                <h1 className="display mt-4 text-[2.4rem] sm:text-6xl lg:text-[4.2rem] leading-[1.05]">{shared ? `${shared.owner ? `${shared.owner}’s` : 'Their'} wishlist` : 'Your wishlist'}</h1>
+                <h1 className="display text-navy mt-3 text-[1.9rem] sm:text-4xl lg:text-5xl">{shared ? `${shared.owner ? `${shared.owner}’s` : 'Their'} wishlist` : 'Your wishlist'}</h1>
                 <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-ink-700/80">
                     {shared
                         ? `Every piece ${shared.owner || 'they'} would love. Pick one, or put the lot in the bag — it arrives gift-ready, and you pay on delivery.`
@@ -118,7 +118,7 @@ export default function Wishlist({ shared, cards, pieces, shareUrl, customerName
             ) : (
                 <>
                     {!shared && (
-                        <section className="mb-10 rounded-[28px] bg-ink-900 text-white p-6 sm:p-8 lg:flex items-center justify-between gap-10">
+                        <section className="mb-10 rounded-[24px] brand-grad text-white p-6 sm:p-8 lg:flex items-center justify-between gap-10">
                             <div className="max-w-lg">
                                 <h2 className="display !text-white text-3xl">Share your wishlist</h2>
                                 <p className="mt-2 text-sm text-white/70">A birthday, Eid, an anniversary coming up? Send your list and let them choose.</p>

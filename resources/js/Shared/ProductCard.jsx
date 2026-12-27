@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import Icon, { Star } from './Icons';
 import { useCart } from './CartContext';
 import { money, newEventId } from './format';
 import { rewardLabel, t } from './i18n';
 import OfferCountdown from './OfferCountdown';
 import { openQuickPick } from './QuickPick';
+import { openBuyNow } from './QuickCheckout';
+import { HeartGlyph, loveUrl, useLoved } from './Loved';
 
 // Storefront product card — data shape comes from ProductCardData::make().
 // `priority`: the first cards of a listing are the page's largest paint on a
@@ -14,27 +15,21 @@ export default function ProductCard({ product: p, priority = false }) {
     const { add, gift } = useCart();
     const { props } = usePage();
     const lang = props.chrome?.lang || 'en';
-    // One Buy now at a time: a double tap sent two posts and two Pixel
-    // AddToCarts. The server keeps a repeat to one piece anyway
-    // (CartService::ensure), so this only spares the second request.
-    const [buying, setBuying] = useState(false);
+    const { has, toggle } = useLoved();
+    const loved = has(p.id);
 
     const soldOut = !p.available && !p.preorder;
     const ladder = soldOut ? null : ladderHint(gift, p, lang);
 
     const buyNow = () => {
-        if (buying) return;
-        setBuying(true);
         // The id Buy now's AddToCart goes out under. The server sends it to
         // Meta and hands it back for the Pixel (`metaEvents`, fired by
-        // inertia.jsx on the checkout page) only if the piece really went in:
+        // QuickCheckout) only if the piece really went in:
         // pressed again with it already in the bag, nothing is added, and the
         // Pixel used to count an add all the same (2026-12-07).
         const eventId = newEventId('AddToCart');
-        // Buy now posts through Inertia: the server adds to the
-        // cart and redirects to /checkout, which renders in place.
-        router.post(p.buynow_url, { variant_id: '', qty: 1, event_id: eventId }, {
-            onFinish: () => setBuying(false),
+        openBuyNow(p.buynow_url, { variant_id: '', qty: 1, event_id: eventId }, {
+            name: p.name, image: p.thumb450 || p.thumb, qty: 1, price: p.price,
         });
     };
     const quickAdd = () => add(p.add_url, { variant_id: '', qty: 1 }, {
@@ -48,8 +43,8 @@ export default function ProductCard({ product: p, priority = false }) {
         const outline = onImage
             ? 'bg-white/85 text-ink-900 hover:bg-white backdrop-blur'
             : 'border border-ink-900/15 text-ink-900 hover:border-ink-900';
-        const solid = 'bg-ink-900 text-white hover:bg-ink-800';
-        const btn = 'flex items-center justify-center gap-1.5 rounded-full h-10 px-3 text-[12px] font-medium tracking-[0.04em] transition-colors duration-300';
+        const solid = 'brand-grad text-white hover:brightness-110';
+        const btn = 'flex items-center justify-center gap-1.5 rounded-xl h-10 px-3 whitespace-nowrap text-[12.5px] font-semibold transition duration-300';
 
         if (soldOut) {
             return <button type="button" disabled className={`${btn} w-full ${onImage ? 'bg-white/80 text-ink-500' : 'border border-ink-900/10 text-ink-400'} cursor-not-allowed`}>Sold out</button>;
@@ -67,10 +62,10 @@ export default function ProductCard({ product: p, priority = false }) {
         return (
             <div className="flex gap-1.5">
                 <button type="button" onClick={quickAdd} className={`${btn} ${onImage ? 'w-10 shrink-0 px-0' : 'flex-1'} ${outline}`} title="Add to cart" aria-label="Add to cart">
-                    <Icon name="bag" className="w-4 h-4" strokeWidth={1.7} />
+                    <Icon name="bag" className={`w-4 h-4 ${onImage ? '' : 'max-[359px]:hidden'}`} strokeWidth={1.7} />
                     {!onImage && <span>Add</span>}
                 </button>
-                <button type="button" disabled={buying} onClick={buyNow} className={`${btn} flex-1 ${solid} disabled:opacity-60`}>
+                <button type="button" onClick={buyNow} aria-haspopup="dialog" className={`${btn} flex-1 ${solid}`}>
                     {p.preorder ? 'Book now' : 'Buy now'}
                 </button>
             </div>
@@ -78,7 +73,7 @@ export default function ProductCard({ product: p, priority = false }) {
     };
 
     return (
-        <div className="group relative block">
+        <div className="group relative block" data-card>
             <div className="relative">
                 <Link href={p.url} className="block" tabIndex={-1} aria-hidden="true">
                     <div className="lux-card-media relative aspect-[4/5] overflow-hidden rounded-[18px] bg-mist-100">
@@ -117,22 +112,33 @@ export default function ProductCard({ product: p, priority = false }) {
                     </div>
                 </Link>
 
-                <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-2">
-                    {p.preorder ? (
-                        <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-semibold tracking-[0.06em] uppercase text-promo-700 backdrop-blur">Pre-order</span>
-                    ) : p.on_sale ? (
-                        <span className="rounded-full bg-gold-500 px-2.5 py-1 text-[11px] font-semibold text-ink-900">−{p.discount_percent}%</span>
-                    ) : <span />}
+                <div className="pointer-events-none absolute top-2.5 left-2.5 right-14 flex items-start gap-2">
                     {soldOut ? (
                         <span className="rounded-full bg-ink-900/85 px-2.5 py-1 text-[10.5px] font-medium tracking-[0.06em] uppercase text-white">Sold out</span>
-                    ) : p.warranty ? (
-                        // The warranty, seen from the grid (owner, 2026-11-27).
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/90 py-1 pl-1.5 pr-2.5 text-[10.5px] font-semibold text-success-700 shadow-sm backdrop-blur">
-                            <Icon name="shieldCheck" className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-                            {p.warranty}
-                        </span>
+                    ) : p.preorder ? (
+                        <span className="rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-semibold tracking-[0.06em] uppercase text-promo-700 backdrop-blur">Pre-order</span>
+                    ) : p.on_sale ? (
+                        <span className="rounded-full brand-grad px-2.5 py-1 text-[11px] font-semibold text-white">−{p.discount_percent}%</span>
                     ) : null}
                 </div>
+                {/* The warranty, seen from the grid (owner, 2026-11-27). */}
+                {!soldOut && p.warranty && (
+                    <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex max-w-[calc(100%-1.25rem)] items-center gap-1 rounded-full bg-white/90 py-1 pl-1.5 pr-2.5 text-[10.5px] font-semibold text-success-700 shadow-sm backdrop-blur transition-opacity duration-300 md:max-w-[calc(100%-4rem)] md:group-hover:opacity-0">
+                        <Icon name="shieldCheck" className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+                        <span className="truncate">{p.warranty}</span>
+                    </span>
+                )}
+
+                {/* The heart: kept in the header's loved items (27 Dec 2026). */}
+                <button
+                    type="button"
+                    onClick={() => toggle(p.id, loveUrl(p), !loved)}
+                    aria-pressed={loved}
+                    aria-label={loved ? `Remove ${p.name} from your loved items` : `Love ${p.name}`}
+                    className="absolute right-1.5 top-1.5 grid h-11 w-11 place-items-center text-navy"
+                >
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-white/90 shadow-sm backdrop-blur transition duration-200 hover:scale-105"><HeartGlyph on={loved} className="h-[18px] w-[18px]" /></span>
+                </button>
 
                 {/* Desktop: one quick-add button that is always there (owner,
                     2026-12-24) — the bar below only showed on hover, so a grid at
@@ -168,13 +174,13 @@ export default function ProductCard({ product: p, priority = false }) {
                 <div className="mt-1.5 flex items-baseline gap-2 flex-wrap">
                     {p.member ? (
                         <>
-                            <span className="text-[15px] font-semibold tracking-[-0.01em] text-ink-900">{p.has_variants ? 'From ' : ''}{p.member.price_text}</span>
+                            <span data-card-price className="text-[15px] font-semibold tracking-[-0.01em] text-ink-900">{p.has_variants ? 'From ' : ''}{p.member.price_text}</span>
                             <span className="text-xs text-ink-500 line-through">{p.price_text}</span>
                             <span className="rounded-full bg-ink-900 px-2 py-0.5 text-[10px] font-medium text-white">Member −{p.member.pct}%</span>
                         </>
                     ) : (
                         <>
-                            <span className={`text-[15px] font-semibold tracking-[-0.01em] ${p.on_sale ? 'text-danger-600' : 'text-ink-900'}`}>{p.has_variants ? 'From ' : ''}{p.price_text}</span>
+                            <span data-card-price className={`text-[15px] font-semibold tracking-[-0.01em] ${p.on_sale ? 'text-danger-600' : 'text-ink-900'}`}>{p.has_variants ? 'From ' : ''}{p.price_text}</span>
                             {p.on_sale && <span className="text-xs text-ink-500 line-through">{p.compare_text}</span>}
                         </>
                     )}

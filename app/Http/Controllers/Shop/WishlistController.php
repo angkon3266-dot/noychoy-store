@@ -23,10 +23,46 @@ class WishlistController extends Controller
     /** The visitor's own wishlist. */
     public function show(Request $request)
     {
+        return $this->render(self::lovedIds($request), null);
+    }
+
+    /** The header heart's pop-up: the same pieces, as small cards. */
+    public function mini(Request $request)
+    {
+        $products = $this->productsInOrder(self::lovedIds($request));
+
+        return response()->json([
+            'count' => $products->count(),
+            'items' => collect(ProductCardData::collection($products))->map(fn ($c, $i) => $c + [
+                'love_url' => route('product.love', $products[$i]),
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Pieces this visitor has loved that can still be shown: the header's
+     * number, and which cards wear a filled heart.
+     *
+     * @return array<int, int>
+     */
+    public static function lovedForChrome(Request $request): array
+    {
+        $ids = self::lovedIds($request);
+
+        return $ids === [] ? [] : Product::published()->whereIn('id', $ids)->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** @return array<int, int> newest first */
+    protected static function lovedIds(Request $request): array
+    {
         $customer = auth('customer')->user();
         $token = $request->cookie('visitor_token');
 
-        $ids = ProductLove::query()
+        if (! $customer && ! $token) {
+            return [];
+        }
+
+        return ProductLove::query()
             ->where(function ($q) use ($customer, $token) {
                 $q->whereRaw('1 = 0');
                 if ($customer) {
@@ -37,8 +73,6 @@ class WishlistController extends Controller
                 }
             })
             ->latest('id')->pluck('product_id')->unique()->values()->all();
-
-        return $this->render($ids, null);
     }
 
     /** Make (or reuse) the share link for this visitor's wishlist. */

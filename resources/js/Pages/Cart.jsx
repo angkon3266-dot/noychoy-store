@@ -10,6 +10,7 @@ import MemberPill from '../Shared/MemberPill';
 import { t } from '../Shared/i18n';
 import OfferCountdown from '../Shared/OfferCountdown';
 import BuyPromise from '../Shared/BuyPromise';
+import { openBagCheckout } from '../Shared/QuickCheckout';
 
 // Full cart page. Mutations go through Inertia (the server redirects back to
 // /cart with fresh props + flash) but never re-mount the page: `preserveState`
@@ -58,18 +59,19 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
     if (!visibleItems.length) {
         return (
             <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 lg:py-14">
-                <h1 className="display text-4xl sm:text-5xl mb-6">Your cart</h1>
+                <h1 className="display text-navy text-[1.9rem] sm:text-4xl mb-6">Your cart</h1>
                 <div className="card p-12 text-center">
-                    <p className="text-ink-700/70">Your cart is empty.</p>
-                    <Link href={urls.shop || '/shop'} className="btn-primary mt-4">Start shopping</Link>
+                    <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-sand text-navy"><Icon name="bag" className="h-6 w-6" strokeWidth={1.4} /></span>
+                    <p className="mt-5 text-soft">Your cart is empty.</p>
+                    <Link href={urls.shop || '/shop'} className="nc-btn mt-5">Start shopping</Link>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 lg:py-14">
-            <h1 className="display text-4xl sm:text-5xl mb-6">Your cart</h1>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 pb-10 lg:py-12">
+            <h1 className="display text-navy text-[1.9rem] sm:text-4xl mb-5">Your cart <span className="font-ui text-[15px] font-medium tracking-normal text-soft tabular-nums">({visibleItems.reduce((n, i) => n + i.qty, 0)})</span></h1>
 
             <GiftLadderBar gift={giftBar} />
 
@@ -109,11 +111,11 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                 <div className="min-w-0 lg:col-span-2 space-y-4">
                     {visibleItems.map((item) => (
                         <div key={item.key} className={`card p-4 flex flex-wrap sm:flex-nowrap gap-x-4 gap-y-2 items-center transition-opacity ${busyKey === item.key ? 'opacity-60' : ''}`}>
-                            <div className="w-20 h-24 rounded-xl bg-mist-100 overflow-hidden shrink-0">
+                            <div className="w-20 h-24 rounded-2xl bg-sand/60 overflow-hidden shrink-0">
                                 {item.image && <img src={item.image} className="w-full h-full object-cover" alt="" />}
                             </div>
                             <div className="flex-1 basis-[calc(100%-6rem)] sm:basis-0 min-w-0">
-                                <Link href={item.url} className="font-medium hover:text-gold-700">{item.name}</Link>
+                                <Link href={item.url} className="text-[14.5px] font-medium leading-snug text-navy hover:text-bronze">{item.name}</Link>
                                 {item.attributes && <p className="text-xs text-ink-700/70">{item.attributes}</p>}
                                 <p className="text-sm text-ink-900 font-semibold mt-1">{item.price_text}</p>
                                 {item.offer && (
@@ -128,21 +130,21 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                                     </p>
                                 )}
                             </div>
-                            <div className="ml-24 sm:ml-0 inline-flex items-center rounded-full border border-ink-900/15 bg-white">
-                                <button type="button" onClick={() => updateQty(item.key, item.qty - 1)} className="px-2.5 py-1.5 hover:text-gold-700" aria-label="Decrease quantity">−</button>
-                                <span className="w-8 text-center text-sm">{item.qty}</span>
-                                <button type="button" onClick={() => updateQty(item.key, Math.min(99, item.qty + 1))} className="px-2.5 py-1.5 hover:text-gold-700" aria-label="Increase quantity">+</button>
+                            <div className="ml-24 sm:ml-0 inline-flex items-center gap-1" role="group" aria-label={`Quantity of ${item.name}`}>
+                                <button type="button" onClick={() => updateQty(item.key, item.qty - 1)} className="grid h-10 w-10 place-items-center rounded-[10px] border border-line bg-white text-navy transition hover:border-navy" aria-label={item.qty > 1 ? 'Decrease quantity' : 'Remove'}>−</button>
+                                <span className="w-8 text-center text-sm font-semibold tabular-nums">{item.qty}</span>
+                                <button type="button" onClick={() => updateQty(item.key, Math.min(99, item.qty + 1))} className="grid h-10 w-10 place-items-center rounded-[10px] border border-line bg-white text-navy transition hover:border-navy" aria-label="Increase quantity">+</button>
                             </div>
                             <div className="ml-auto sm:ml-0 text-right sm:w-24">
                                 <p className="font-semibold">{item.line_total_text}</p>
-                                <button type="button" onClick={() => removeItem(item.key)} className="text-xs text-danger-600 hover:underline mt-1">Remove</button>
+                                <button type="button" onClick={() => removeItem(item.key)} className="mt-1 min-h-8 text-[13px] text-soft underline decoration-line underline-offset-4 hover:text-danger-600">Remove</button>
                             </div>
                         </div>
                     ))}
                 </div>
 
                 <div className="min-w-0 card p-6 h-fit">
-                    <h2 className="font-display text-2xl tracking-[-0.01em] text-ink-900 mb-4">Summary</h2>
+                    <h2 className="text-[1.3rem] text-navy mb-4">Summary</h2>
 
                     {coupon ? (
                         <div className="flex justify-between text-sm mb-2">
@@ -174,8 +176,8 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                                         : <>{summary.ship_inside_text} inside Dhaka<br /><span className="text-xs">{summary.ship_outside_text} outside</span></>}
                             </dd>
                         </div>
-                        <div className="flex justify-between font-semibold text-base border-t border-ink-100 pt-3">
-                            <dt>Total</dt><dd>{summary.total_text}</dd>
+                        <div className="flex items-baseline justify-between font-semibold text-navy border-t border-ink-100 pt-3">
+                            <dt className="text-[15px]">Total</dt><dd className="font-head text-[1.45rem] font-bold tracking-[-0.03em]">{summary.total_text}</dd>
                         </div>
                         {/* The zones cost different amounts and hers is chosen at
                             checkout: say which one this total is for. */}
@@ -229,7 +231,19 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                         </div>
                     )}
 
-                    <SmartLink href={urls.checkout || '/checkout'} className="btn-primary w-full mt-6">Proceed to checkout</SmartLink>
+                    {/* The order form opens over the cart; the address still works
+                        when opened in a new tab. */}
+                    <SmartLink
+                        href={urls.checkout || '/checkout'}
+                        onClick={(e) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+                            e.preventDefault();
+                            openBagCheckout(visibleItems.map((i) => ({ name: i.name, image: i.image, options: i.attributes, qty: i.qty, price_text: i.line_total_text })));
+                        }}
+                        className="nc-btn nc-btn-buy w-full mt-6"
+                    >
+                        Proceed to Checkout →
+                    </SmartLink>
                     <BuyPromise delivery={false} className="mt-3 text-center text-xs text-ink-700/80" />
                     <Link href={urls.shop || '/shop'} className="block text-center text-sm text-gold-700 hover:underline mt-3">Continue shopping</Link>
                 </div>
@@ -237,7 +251,7 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
 
             {suggestions.length > 0 && (
                 <section className="mt-14">
-                    <h2 className="display text-3xl sm:text-4xl mb-6">You may also like</h2>
+                    <h2 className="display text-navy text-[1.6rem] sm:text-3xl mb-6">You may also like</h2>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-8">
                         {suggestions.map((p) => <ProductCard key={p.id} product={p} />)}
                     </div>
