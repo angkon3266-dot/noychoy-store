@@ -81,6 +81,7 @@
         :root{
             --brand: {{ theme('primary') }};
             --accent: {{ theme('accent') }};
+            {{ \App\Support\Storefront\ButtonGradient::css() }}
             --bg: {{ theme('background', '#fbf8f1') }};
             --ink: {{ theme('text', theme('accent')) }};
 

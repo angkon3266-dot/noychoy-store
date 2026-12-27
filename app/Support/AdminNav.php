@@ -183,6 +183,7 @@ class AdminNav
         ['settings', 'Store settings', 'Settings', 'store name currency phone address email contact', 'find=Store settings', null],
         ['settings', 'Email (SMTP)', 'Settings', 'mail smtp email sending', 'find=Email (SMTP)', null],
         ['appearance', 'Branding & logo', 'Appearance', 'logo colours colors brand favicon', 'find=Branding', 'branding'],
+        ['appearance', 'Button gradient', 'Appearance', 'button colour color gradient orange buy now cart badge', 'find=Button gradient', 'branding'],
         ['appearance', 'Fonts', 'Appearance', 'font typeface heading body', 'find=Fonts', 'branding'],
         ['appearance', 'Announcement top bar', 'Appearance', 'announcement ticker top bar message', 'find=Announcement top bar', 'branding'],
         ['appearance', 'Pinned message', 'Appearance', 'pinned bar banner countdown', 'find=Pinned message', 'branding'],

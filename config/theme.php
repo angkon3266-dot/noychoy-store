@@ -42,6 +42,8 @@ return [
         'menu_icon_rotation' => 45,    // degrees the icon rotates when the menu is open
         'menu_icon_height' => 28,      // px — menu toggle icon size on mobile
         'primary' => '#9a6c2e',     // buttons/links
+        'button_from' => '#f38b18', // Buy now, Cart and badges fade from this…
+        'button_to' => '#fcfaf6',   // …to this (ButtonGradient)
         'accent' => '#b6863a',      // secondary highlights
         'background' => '#fbf8f1',  // page background
         'text' => '#161618',        // ink / headings
