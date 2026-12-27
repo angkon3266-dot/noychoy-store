@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/react';
 import Icon, { Messenger, Phone, WhatsApp } from '../Icons';
 import ShareButton from '../ShareButton';
 import SmartLink from '../SmartLink';
+import FloatingNav, { useFloatingNav } from './FloatingNav';
 import { SpinFab, SpinPrize, useSpin } from '../SpinWheel';
 
 // Floating stacks: share + back-to-top (left), spin / assistant / member
@@ -54,7 +55,8 @@ export default function FloatingStack() {
     const rightCount = [spinFab, ai, offers, floats.call, floats.messenger, floats.whatsapp].filter(Boolean).length;
     // A prize won on the wheel and not yet spent rides on top of the stack.
     const prize = !!(spin?.result?.won && spin.result.live);
-    const anyRight = rightCount > 0 || prize;
+    const nav = useFloatingNav();
+    const anyRight = rightCount > 0 || prize || nav.bag || nav.menu;
     // One button needs no launcher; two or more fold behind one on phones.
     const folded = rightCount > 1;
 
@@ -90,10 +92,11 @@ export default function FloatingStack() {
                 </button>
             </div>
 
-            {/* Right: spin, assistant, offers, call, messenger, WhatsApp */}
+            {/* Right: menu, bag, spin, assistant, offers, call, messenger, WhatsApp */}
             {anyRight && (
                 <div ref={stackRef} className={`fixed right-5 z-50 flex flex-col items-center gap-3 ${rightPos}`}>
                     {/* Out of the way while the stack is open on a phone. */}
+                    <FloatingNav {...nav} className={open ? 'max-md:hidden' : ''} />
                     {prize && <SpinPrize className={open ? 'hidden md:block' : ''} />}
                     <div
                         id="floating-contact"

@@ -35,6 +35,8 @@ class MenuController extends Controller
             'menu_json' => ['nullable', 'string'],
             'menu_desktop_trigger' => ['required', 'in:hover,click'],
             'menu_show_search' => ['nullable', 'boolean'],
+            'float_bag' => ['nullable', 'boolean'],
+            'float_menu' => ['nullable', 'boolean'],
             'menu_cta_label' => ['nullable', 'string', 'max:40'],
             'menu_cta_link' => ['nullable', 'string', 'max:255'],
         ]);
@@ -45,6 +47,8 @@ class MenuController extends Controller
         $theme = theme();
         $theme['menu_desktop_trigger'] = $data['menu_desktop_trigger'];
         $theme['menu_show_search'] = $request->boolean('menu_show_search');
+        $theme['float_bag'] = $request->boolean('float_bag');
+        $theme['float_menu'] = $request->boolean('float_menu');
         $theme['menu_cta_label'] = $data['menu_cta_label'] ?? null;
         $theme['menu_cta_link'] = $data['menu_cta_link'] ?? null;
         Setting::put('theme', $theme);

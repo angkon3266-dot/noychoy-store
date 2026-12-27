@@ -9,12 +9,12 @@ import PinnedMessage from './PinnedMessage';
 import Wordmark from './Wordmark';
 import { useCart } from '../CartContext';
 import { useMobileNav } from './MobileDrawer';
+import { BagCount, MenuGlyph, bagLabel, useFloatingNav } from './FloatingNav';
 import { HeartGlyph, useLoved } from '../Loved';
 import { t } from '../i18n';
 
 // The storefront header (redesigned 2026-10-24; restyled 27 Dec 2026 after the
-// owner's reference: his gradient on a labelled Cart button with its count, the
-// loved-items number beside it, a round menu button that turns into a cross,
+// owner's reference: the loved-items number, a bag with its count, a round menu button that turns into a cross,
 // and on phones a search field that is simply there. It folds away as she
 // scrolls down and is back the moment she scrolls up).
 //
@@ -34,6 +34,7 @@ export default function Header() {
     const [scrolled, setScrolled] = useState(false);
     const [tucked, setTucked] = useState(false);
     const loved = useLoved();
+    const floating = useFloatingNav();
     const [openMenu, setOpenMenu] = useState(null);
 
     useEffect(() => {
@@ -147,15 +148,18 @@ export default function Header() {
                                 <HeartGlyph on={loved.count > 0} className="h-[21px] w-[21px]" />
                                 <span className="tabular-nums" aria-hidden="true">({loved.count})</span>
                             </button>
-                            {/* `key`: the number pops each time it changes. */}
-                            <button type="button" onClick={openDrawer} aria-haspopup="dialog" className="sun-grad inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-bold shadow-[0_10px_22px_-12px_rgb(234_122_14/0.9)] transition duration-200 hover:-translate-y-px hover:shadow-[0_14px_26px_-12px_rgb(234_122_14/1)] active:scale-95 sm:px-[18px]" aria-label={count > 0 ? `Cart, ${count} item${count === 1 ? '' : 's'}` : 'Cart, empty'}>
-                                Cart <span key={count} className="pop-in tabular-nums" aria-hidden="true">{count}</span>
+                            {/* The bag and the menu button leave for the corner of the
+                                screen while they float (FloatingNav). On a desktop the bag keeps its
+                                place, or the menu beside it would shift. */}
+                            <button type="button" onClick={openDrawer} aria-haspopup="dialog" title="Cart" className={`${iconBtn} ${floating.bag ? 'hidden lg:grid lg:invisible' : 'grid'}`} aria-label={bagLabel(count)}>
+                                <Icon name="bag" className="w-[22px] h-[22px]" strokeWidth={1.6} />
+                                <BagCount count={count} className="right-0 top-0 bg-orange text-navy ring-cream" />
                             </button>
                             {/* The menu button; the admin's own icon when one is set. */}
                             <button
                                 type="button"
                                 onClick={nav.toggle}
-                                className={`lg:hidden grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors duration-200 ${nav.open ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy'}`}
+                                className={`lg:hidden ${floating.menu ? 'hidden' : 'grid'} h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors duration-200 ${nav.open ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy'}`}
                                 aria-label={nav.open ? 'Close menu' : 'Menu'}
                                 aria-expanded={nav.open}
                             >
@@ -227,17 +231,6 @@ export default function Header() {
 }
 
 /** Three lines that fold into a cross. */
-function MenuGlyph({ open }) {
-    const bar = 'absolute left-0 h-[2px] w-[18px] rounded-full bg-current transition duration-[220ms] ease-[cubic-bezier(.22,1,.36,1)]';
-    return (
-        <span className="relative block h-[14px] w-[18px]" aria-hidden="true">
-            <span className={`${bar} top-0 ${open ? 'translate-y-[6px] rotate-45' : ''}`} />
-            <span className={`${bar} top-[6px] ${open ? 'scale-x-0 opacity-0' : ''}`} />
-            <span className={`${bar} top-[12px] ${open ? '-translate-y-[6px] -rotate-45' : ''}`} />
-        </span>
-    );
-}
-
 function isCurrent(href, url) {
     if (!href) return false;
     try {

@@ -191,6 +191,7 @@ class AdminNav
         ['appearance', 'Floating contact buttons', 'Appearance', 'whatsapp messenger call button', 'find=Floating contact buttons', 'branding'],
         ['appearance', 'Recent purchase pop-ups', 'Appearance', 'social proof someone purchased popup notification sales', 'find=Recent purchase pop-ups', 'branding'],
         ['appearance', 'Marketing & tracking', 'Appearance', 'pixel google analytics gtag tracking code', 'find=Marketing & tracking', 'branding'],
+        ['menu', 'Floating bag and menu buttons', 'Menu', 'floating sticky bag cart menu button hamburger', 'find=Floating buttons', null],
         ['appearance.side-pop', 'New arrivals pop-up', 'Side pop-up', 'popup pop up side panel drawer deal message picture', null, null],
         ['appearance', 'Footer', 'Appearance', 'footer social links about copyright', 'find=Footer', 'branding'],
         ['appearance', 'Product page points', 'Appearance', 'product page bullet points pdp', 'find=Product page points', 'branding'],

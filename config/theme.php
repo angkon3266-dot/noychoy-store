@@ -125,6 +125,8 @@ return [
         // Navigation menu behaviour
         'menu_desktop_trigger' => 'hover',   // hover | click
         'menu_show_search' => true,          // show the search box in the header
+        'float_bag' => true,                 // the bag floats once the page scrolls
+        'float_menu' => true,                // so does the menu button (phones, tablets)
         // The header's one filled button. Defaulted to something the store sells:
         // an empty label used to leave the header with no call to action at all,
         // and the admin placeholder used to suggest order tracking.
