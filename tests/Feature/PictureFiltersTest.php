@@ -99,6 +99,31 @@ class PictureFiltersTest extends TestCase
         $this->assertNull($this->pictures('/category/sets'), 'not the stones of its sidebar');
     }
 
+    public function test_a_single_sub_category_gives_way_to_the_collections_and_never_repeats_the_page(): void
+    {
+        // Live on 27 Dec 2026: Earrings showed one tile (42 of its 47 pieces)
+        // instead of its collections, Necklace one tile with all ten.
+        $earrings = $this->category('Earrings', ['filters' => ['enabled' => true, 'facets' => []]]);
+        $premium = $this->category('Premium earrings', ['parent_id' => $earrings->id]);
+        $necklace = $this->category('Necklace');
+        $all = $this->category('Premium necklace', ['parent_id' => $necklace->id]);
+        $a = $this->piece('Ear A', $premium);
+        $b = $this->piece('Ear B', $premium);
+        $this->piece('Ear C', $earrings);
+        $this->piece('Neck A', $all);
+        $this->piece('Neck B', $all);
+
+        $this->assertSame(['premium-earrings' => 2], $this->counts($this->pictures('/category/earrings')), 'the only thing under it');
+
+        foreach (['Pearl Edit' => $a, 'Party Drops' => $b] as $name => $piece) {
+            Collection::create(['name' => $name, 'type' => 'manual', 'match' => 'all', 'is_active' => true])->products()->attach($piece->id);
+        }
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $this->assertEqualsCanonicalizing(['pearl-edit', 'party-drops'], array_keys($this->counts($this->pictures('/category/earrings'))));
+        $this->assertNull($this->pictures('/category/necklace'));
+    }
+
     public function test_a_category_without_sub_categories_shows_its_menu_links(): void
     {
         [$rings, $sets] = [$this->category('Rings'), $this->category('Sets')];

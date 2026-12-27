@@ -21,8 +21,9 @@ use Illuminate\Support\Facades\Cache;
  *   - Shop: the main categories, each a link to its own page.
  *   - A category: what it splits into, and nothing else. That is its
  *     sub-categories; or the collections offered in its own sidebar (Earrings:
- *     Pearl Edit, Party Drops…); or the links under it in the menu. None of
- *     the three: no row.
+ *     Pearl Edit, Party Drops…); or the links under it in the menu. A single
+ *     sub-category is not a split, so it waits behind the other two, and one
+ *     that holds every piece here is never shown. Nothing left: no row.
  *   - A collection, a search, best sellers: its collections or categories.
  *
  * Where a tile is one of the page's filters it carries the same parameter and
@@ -71,9 +72,18 @@ class PictureFilters
             return null;
         }
 
-        return $this->subCategories($category, $categories, $items, $base, $request, $own)
-            ?? ($collections ? $this->row($collections, $items, $base, $request, $own) : null)
-            ?? $this->menuLinks($category, $items);
+        $subs = $this->subCategories($category, $categories, $items, $base, $request, $own);
+        if ($subs && count($subs['tiles']) > 1) {
+            return $subs;
+        }
+
+        if ($collections && $row = $this->row($collections, $items, $base, $request, $own)) {
+            return $row;
+        }
+
+        $menu = $this->menuLinks($category, $items);
+
+        return $menu && count($menu['tiles']) > 1 ? $menu : ($subs ?? $menu);
     }
 
     /** The shop page: each main category that has pieces, fullest first, as a link. */
@@ -105,7 +115,7 @@ class PictureFilters
             }
         }
 
-        return $this->links($children->map(fn (Category $c) => $this->categoryLink($c))->all(), $this->allOf($category, $items));
+        return $this->links($this->splitting($children->map(fn (Category $c) => $this->categoryLink($c))->all(), $items), $this->allOf($category, $items));
     }
 
     /**
@@ -139,7 +149,13 @@ class PictureFilters
             }
         }
 
-        return $this->links(array_values($tiles), $this->allOf($category, $items));
+        return $this->links($this->splitting(array_values($tiles), $items), $this->allOf($category, $items));
+    }
+
+    /** Without the tiles that hold every piece of this page: a tap on one changes nothing. */
+    protected function splitting(array $tiles, array $items): array
+    {
+        return array_values(array_filter($tiles, fn ($t) => array_diff_key($items, $t['members']) !== []));
     }
 
     /** @return array{value: string, label: string, url: string, members: array<int,true>, active: bool} */
