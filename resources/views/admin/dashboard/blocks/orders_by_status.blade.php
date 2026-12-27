@@ -4,10 +4,10 @@
     <h2 class="font-semibold text-sm sm:text-base mb-2 sm:mb-4">Orders by status</h2>
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-x-4 gap-y-1.5 lg:gap-y-2">
         @foreach(\App\Models\Order::STATUSES as $key => $label)
-            <div class="flex min-w-0 items-center justify-between gap-2 text-xs sm:text-sm">
-                <span class="truncate text-ink-700/70" title="{{ $label }}">{{ $label }}</span>
-                <span class="badge bg-ink-100 text-ink-700 tabular-nums">{{ $statusCounts[$key] ?? 0 }}</span>
-            </div>
+            <a href="{{ route('admin.orders.index', ['status' => $key]) }}" class="flex min-w-0 items-center justify-between gap-2 text-xs sm:text-sm hover:opacity-75 transition">
+                <x-admin.status :status="$key" />
+                <span class="font-medium tabular-nums">{{ number_format($statusCounts[$key] ?? 0) }}</span>
+            </a>
         @endforeach
     </div>
 </div>

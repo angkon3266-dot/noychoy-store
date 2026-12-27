@@ -779,7 +779,7 @@ class CustomerCourierTiersTest extends TestCase
             ->get(route('admin.customers.index'))
             ->assertOk()
             ->assertSee('BDCourier is not set up — add the API key under Admin → Integrations to check customers.')
-            ->assertSee('<button type="button" class="btn-outline text-sm" disabled>🔍 Check next 50 customers</button>', false)
+            ->assertSeeInOrder(['<button type="button" class="btn-outline text-sm" disabled>', 'Check next 50 customers</button>'], false)
             ->assertDontSee(route('admin.customers.courier-check', $waiting));
 
         $this->actingAs($this->admin())

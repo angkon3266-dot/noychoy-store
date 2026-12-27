@@ -36,7 +36,7 @@
     </form>
 </div>
 
-<div class="grid grid-cols-3 gap-3 mb-4">
+<div class="stats grid grid-cols-3 gap-3 mb-4">
     <div class="card min-w-0 p-3 sm:p-4">
         <div class="text-[11px] sm:text-xs text-ink-700/60">Return rate</div>
         <div class="text-lg sm:text-xl font-semibold tabular-nums">{{ $shop['rate'] === null ? '—' : $pct($shop['rate']) }}</div>

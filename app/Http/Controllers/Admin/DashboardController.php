@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AbandonedCart;
 use App\Models\AdSpendDay;
 use App\Models\ContactMessage;
 use App\Models\Customer;
@@ -10,6 +11,8 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\RestockItem;
+use App\Models\Review;
+use App\Models\User;
 use App\Models\Visit;
 use App\Services\DashboardAnalytics;
 use App\Services\DashboardInsights;
@@ -17,8 +20,10 @@ use App\Services\GrowthInsights;
 use App\Services\LoyaltyService;
 use App\Services\Meta\MetaAdSpendSync;
 use App\Services\SteadfastService;
+use App\Support\AdminNav;
 use App\Support\AdVat;
 use App\Support\DashboardLayout;
+use App\Support\DashboardTrend;
 use App\Support\DateRange;
 use App\Support\ExpenseReport;
 use App\Support\ProductThumbs;
@@ -374,10 +379,24 @@ class DashboardController extends Controller
             ...$rowIds(is_array($deep['topSellers']) ? ($deep['topSellers']['rows'] ?? []) : []),
         ]), []);
 
-        // Unique visitors: all-time as the headline, plus the chosen window.
-        $stats['visitors_total'] = (int) $safe(fn () => Visit::distinct()->count('visitor_token'), 0);
+        // Unique visitors in the chosen window, and today's.
         $stats['visitors_today'] = (int) $safe(fn () => $todayRange->constrain(Visit::query())->distinct()->count('visitor_token'), 0);
         $stats['visitors_period'] = (int) $safe(fn () => $range->constrain(Visit::query())->distinct()->count('visitor_token'), 0);
+
+        // The same window before it, up to the same point, for the arrows
+        // beside the key figures.
+        $trend = $safe(fn () => DashboardTrend::for($range), null);
+        $before = $range->previousToDate();
+        $stats['change'] = ($trend['change'] ?? []) + [
+            'profit' => $stats['profit']['profit_change'] ?? null,
+            'visitors' => $before ? $safe(fn () => DashboardTrend::percent(
+                $stats['visitors_period'],
+                $before->constrain(Visit::query())->distinct()->count('visitor_token'),
+            ), null) : null,
+        ];
+
+        // What is waiting for someone, first on the page (2026-12-27).
+        $todo = $safe(fn () => $this->todo($request->user(), $stats, $statusCounts, $unreadMessages), []);
 
         // The summary row above every block (owner, 2026-12-17): the period's
         // add to cart → checkout → orders, the courier's money, and what the
@@ -404,8 +423,36 @@ class DashboardController extends Controller
         return view('admin.dashboard', compact(
             'stats', 'recentOrders', 'statusCounts', 'daily', 'dailyMax', 'lowStockProducts', 'restock',
             'mostLoved', 'totalLoves', 'topCategories', 'catMax', 'topCustomers', 'pointsOutstanding', 'pointsLiability',
-            'unreadMessages', 'recentMessages', 'deep', 'layout', 'range', 'thumbs', 'pulse'
+            'unreadMessages', 'recentMessages', 'deep', 'layout', 'range', 'thumbs', 'pulse', 'trend', 'todo'
         ));
+    }
+
+    /**
+     * The work waiting right now, whatever window the page shows: only what
+     * this person may open, and only what is not already at zero.
+     *
+     * @return list<array{label: string, count: int, url: string, icon: string, tone: string}>
+     */
+    protected function todo(?User $user, array $stats, Collection $statusCounts, int $unreadMessages): array
+    {
+        $may = fn (string $route) => AdminNav::allowed($user, $route);
+
+        return array_values(array_filter([
+            $may('orders.held') ? ['label' => 'to approve', 'count' => Order::awaitingApproval()->count(),
+                'url' => route('admin.orders.held'), 'icon' => 'shield', 'tone' => 'red'] : null,
+            $may('orders.index') ? ['label' => 'to process', 'count' => $stats['pending'] + $stats['processing'],
+                'url' => route('admin.orders.index', ['status' => 'pending,processing']), 'icon' => 'box', 'tone' => 'orange'] : null,
+            $may('orders.index') ? ['label' => 'to hand to the courier', 'count' => (int) ($statusCounts['booked'] ?? 0),
+                'url' => route('admin.orders.index', ['status' => 'booked']), 'icon' => 'truck', 'tone' => 'blue'] : null,
+            $may('abandoned.index') ? ['label' => 'carts to follow up', 'count' => AbandonedCart::open()->count(),
+                'url' => route('admin.abandoned.index'), 'icon' => 'cart', 'tone' => 'orange'] : null,
+            $may('messages') ? ['label' => 'unread messages', 'count' => $unreadMessages,
+                'url' => route('admin.messages'), 'icon' => 'chat', 'tone' => 'blue'] : null,
+            $may('reviews.index') ? ['label' => 'reviews to check', 'count' => Review::where('status', 'pending')->count(),
+                'url' => route('admin.reviews.index', ['status' => 'pending']), 'icon' => 'star', 'tone' => 'blue'] : null,
+            $may('products.index') ? ['label' => 'low in stock', 'count' => $stats['low_stock'],
+                'url' => '#block-low_stock', 'icon' => 'alert', 'tone' => 'red'] : null,
+        ], fn ($t) => $t && $t['count'] > 0));
     }
 
     /**

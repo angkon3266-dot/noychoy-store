@@ -37,7 +37,7 @@
 
 {{-- The tiles count the whole customer list whatever the filters say, so the
      picture does not change while the owner narrows the list below. --}}
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+<div class="stats grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
     @foreach(['today' => 'Today', '7d' => 'Next 7 days', '30d' => 'Next 30 days'] as $key => $label)
         <a href="{{ $occasionsUrl(['range' => $key, 'type' => 'all']) }}" class="card p-4 block hover:bg-gold-50 transition">
             <div class="text-xs text-ink-700/50">{{ $label }}</div>
@@ -173,7 +173,7 @@
                             @endif
                             @if($c->phone)
                                 <button type="button" @click="open = !open" aria-expanded="false" :aria-expanded="open" aria-controls="occasion-sms-{{ $rowKey }}"
-                                        class="btn-outline px-3 py-1.5 text-xs">💬 SMS</button>
+                                        class="btn-outline px-3 py-1.5 text-xs"><x-admin.icon name="chat" /> SMS</button>
                             @endif
                             <a href="{{ route('admin.orders.create', ['customer' => $c->id]) }}" class="btn-outline px-3 py-1.5 text-xs whitespace-nowrap">+ New order</a>
                         </div>

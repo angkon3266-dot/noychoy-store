@@ -59,9 +59,21 @@
      wrapped rows, scrolled so the chosen one is in view. ⚙ sits in the same row
      but outside the strip so nothing clips it. Neither is a block: the window
      and the arrange switch apply to every block, so they stay put. --}}
+@if(! empty($todo))
+    {{-- The day's work before the day's figures, as Shopify's home does. A
+         queue at zero is not listed; with nothing waiting there is no strip. --}}
+    <nav class="todo mb-4 sm:mb-5" aria-label="Waiting for you" data-todo>
+        @foreach($todo as $t)
+            <a href="{{ $t['url'] }}" class="todo-item">
+                <span class="todo-icon is-{{ $t['tone'] }}"><x-admin.icon :name="$t['icon']" /></span>
+                <span><b>{{ number_format($t['count']) }}</b> {{ $t['label'] }}</span>
+            </a>
+        @endforeach
+    </nav>
+@endif
 <div class="mb-3 sm:mb-4" x-data="{ custom: @js($range->isCustom()) }">
-    <div class="flex items-start gap-2">
-        <div class="relative min-w-0 flex-1 flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:gap-2 sm:overflow-visible"
+    <div class="flex items-center justify-between gap-2">
+        <div class="seg relative min-w-0"
              x-init="$nextTick(() => { const a = $el.querySelector('[data-current]'); if (a && $el.scrollWidth > $el.clientWidth) $el.scrollLeft = a.offsetLeft - ($el.clientWidth - a.offsetWidth) / 2 })">
             @foreach(\App\Support\DateRange::PRESETS as $key => $label)
                 <a href="{{ route('admin.dashboard', ['period' => $key]) }}"
@@ -87,7 +99,7 @@
              (sb-needs-js, see the admin layout) since it would do nothing. --}}
         <button type="button" @click="arranging ? cancel() : start()" :aria-pressed="arranging"
                 aria-label="Arrange dashboard" title="Arrange dashboard"
-                class="sb-needs-js btn-outline shrink-0 py-1.5 px-2.5 sm:px-3 text-xs" :class="arranging && 'bg-gold-100'">⚙<span class="sr-only sm:not-sr-only">Arrange</span></button>
+                class="sb-needs-js btn-outline shrink-0 py-1.5 px-2.5 sm:px-3 text-xs" :class="arranging && 'bg-gold-100'"><x-admin.icon name="sliders" /><span class="sr-only sm:not-sr-only">Arrange</span></button>
     </div>
 
     <form x-show="custom" x-cloak method="GET" action="{{ route('admin.dashboard') }}"
@@ -176,7 +188,7 @@
                 <button type="button" @click="toggle('{{ $key }}')" :aria-pressed="isHidden('{{ $key }}')"
                         aria-label="Hide {{ $block['title'] }}" :aria-label="isHidden('{{ $key }}') ? 'Show {{ $block['title'] }}' : 'Hide {{ $block['title'] }}'"
                         class="inline-flex h-7 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 text-ink-700/70 hover:bg-white hover:text-ink-900 whitespace-nowrap"
-                        x-text="isHidden('{{ $key }}') ? '👁 Show' : '👁 Hide'">👁 Hide</button>
+                        x-text="isHidden('{{ $key }}') ? 'Show' : 'Hide'">Hide</button>
             </div>
             @unless($placeholder)
                 {{-- Collapsed to the handle while hidden in arrange mode, so
@@ -209,6 +221,72 @@
 @push('scripts')
 <script>
 document.addEventListener('alpine:init', () => {
+    // The sales chart: this period as a line, the one before it dashed behind.
+    // Drawn here at the card's real width, so the text is never stretched, and
+    // redrawn when that width changes. Hover, a tap or the arrow keys read a
+    // point out, both periods at once.
+    Alpine.data('trendChart', (points) => ({
+        points, metric: 'sales', pick: null, w: 0, h: 0,
+        init() {
+            const size = () => { this.w = this.$refs.plot.clientWidth; this.h = this.$refs.plot.clientHeight; };
+            size();
+            new ResizeObserver(size).observe(this.$refs.plot);
+        },
+        get before() { return this.metric === 'sales' ? 'prevSales' : 'prevOrders'; },
+        money(v) { return this.metric === 'sales' ? '৳' + Math.round(v).toLocaleString('en-US') : v.toLocaleString('en-US'); },
+        short(v) {
+            if (this.metric !== 'sales') return String(v);
+            return '৳' + (v >= 100000 ? +(v / 100000).toFixed(1) + 'L' : v >= 1000 ? +(v / 1000).toFixed(1) + 'k' : v);
+        },
+        // Round steps, and only as many as reach over the tallest point.
+        get step() {
+            const max = Math.max(0, ...this.points.flatMap((p) => [p[this.metric] || 0, p[this.before] || 0]));
+            if (this.metric !== 'sales' && max <= 4) return 1;
+            const raw = (max || 4) / 4, mag = 10 ** Math.floor(Math.log10(raw));
+            const step = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+            return this.metric === 'sales' ? step : Math.ceil(step);
+        },
+        get ticks() {
+            const max = Math.max(0, ...this.points.flatMap((p) => [p[this.metric] || 0, p[this.before] || 0]));
+            return Math.max(2, Math.ceil(max / this.step));
+        },
+        x(i) { return 44 + (this.points.length < 2 ? .5 : i / (this.points.length - 1)) * Math.max(0, this.w - 56); },
+        y(v) { return this.h - 24 - (v / (this.step * this.ticks)) * (this.h - 34); },
+        path(key) {
+            return this.points.map((p, i) => p[key] === null ? null : (i ? 'L' : 'M') + this.x(i).toFixed(1) + ' ' + this.y(p[key]).toFixed(1)).filter(Boolean).join('');
+        },
+        get last() { return this.points.reduce((n, p, i) => p[this.metric] === null ? n : i, 0); },
+        get svg() {
+            if (!this.w) return '';
+            const line = this.path(this.metric), base = this.y(0);
+            const every = Math.max(1, Math.ceil(this.points.length / Math.max(2, Math.floor(this.w / 76))));
+            const grid = Array.from({ length: this.ticks + 1 }, (_, n) => n).map((n) => `<line x1="44" x2="${this.w - 12}" y1="${this.y(n * this.step)}" y2="${this.y(n * this.step)}" stroke="rgb(23 40 61 / ${n ? .07 : .16})"/>`
+                + `<text x="36" y="${this.y(n * this.step) + 4}" text-anchor="end">${this.short(n * this.step)}</text>`).join('');
+            const dates = this.points.map((p, i) => i % every ? '' : `<text x="${this.x(i)}" y="${this.h - 4}" text-anchor="middle">${p.label}</text>`).join('');
+            const at = this.pick, p = at === null ? null : this.points[at];
+            return '<defs><linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f38b18" stop-opacity=".2"/><stop offset="1" stop-color="#f38b18" stop-opacity="0"/></linearGradient></defs>'
+                + grid + dates
+                + `<path d="${this.path(this.before)}" fill="none" stroke="#a9aeb6" stroke-width="1.5" stroke-dasharray="4 4" stroke-linejoin="round"/>`
+                + `<path d="${line}L${this.x(this.last)} ${base}L${this.x(0)} ${base}Z" fill="url(#trend-fill)"/>`
+                + `<path d="${line}" fill="none" stroke="#d96f0a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+                + (p ? `<line x1="${this.x(at)}" x2="${this.x(at)}" y1="6" y2="${base}" stroke="rgb(23 40 61 / .25)"/>` : '')
+                + (p && p[this.before] !== null ? `<circle cx="${this.x(at)}" cy="${this.y(p[this.before])}" r="4" fill="#a9aeb6" stroke="#fff" stroke-width="2"/>` : '')
+                + (p && p[this.metric] !== null ? `<circle cx="${this.x(at)}" cy="${this.y(p[this.metric])}" r="5" fill="#d96f0a" stroke="#fff" stroke-width="2"/>` : '')
+                + (!p && this.points[this.last][this.metric] !== null ? `<circle cx="${this.x(this.last)}" cy="${this.y(this.points[this.last][this.metric])}" r="4" fill="#d96f0a" stroke="#fff" stroke-width="2"/>` : '');
+        },
+        at(e) {
+            const left = this.$refs.plot.getBoundingClientRect().left;
+            const i = Math.round((e.clientX - left - 44) / Math.max(1, this.w - 56) * (this.points.length - 1));
+            this.pick = Math.min(this.points.length - 1, Math.max(0, i));
+        },
+        move(by) { this.pick = Math.min(this.points.length - 1, Math.max(0, (this.pick ?? this.last) + by)); },
+        get tip() {
+            if (this.pick === null) return '';
+            const x = this.x(this.pick);
+            return x > this.w / 2 ? `right:${this.w - x + 12}px` : `left:${x + 12}px`;
+        },
+    }));
+
     // Arrange mode for the dashboard blocks — see the note at the top of the
     // page. Registered here rather than in app.js so it ships with the page
     // and needs no `npm run build`; this script runs while the page parses,

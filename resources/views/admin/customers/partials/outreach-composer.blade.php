@@ -51,8 +51,8 @@
         <div x-show="done" class="flex-1 min-h-0 overflow-y-auto px-5 py-6 space-y-3 text-sm">
             <p class="text-base font-medium">Done — <span x-text="queue.length"></span> customers.</p>
             <ul class="space-y-1 text-ink-700">
-                <li x-show="tally.whatsapp">💬 WhatsApp opened for <strong x-text="tally.whatsapp"></strong></li>
-                <li x-show="tally.sms">📱 SMS sent to <strong x-text="tally.sms"></strong></li>
+                <li x-show="tally.whatsapp"><x-admin.icon name="chat" /> WhatsApp opened for <strong x-text="tally.whatsapp"></strong></li>
+                <li x-show="tally.sms"><x-admin.icon name="phone" /> SMS sent to <strong x-text="tally.sms"></strong></li>
                 <li x-show="tally.skipped">⏭ Skipped <strong x-text="tally.skipped"></strong></li>
             </ul>
             <p class="text-xs text-ink-700/50">Each WhatsApp is logged when it opens — check WhatsApp that you pressed send on every chat.</p>
@@ -187,7 +187,7 @@
                     <button type="button" x-show="mode === 'queue' && qi > 0" @click="back()" class="btn-outline text-sm">← Back</button>
                     <button type="button" x-show="mode === 'queue' && queue.length" @click="advance('skipped')" class="btn-outline text-sm">Skip</button>
                     <button type="button" @click="sms()" x-show="mode === 'single' || queue.length" :disabled="busy || !message.trim()" class="btn-outline text-sm disabled:opacity-50">
-                        <span x-text="busy ? 'Sending…' : '💬 Send SMS'"></span>
+                        <span x-text="busy ? 'Sending…' : 'Send SMS'"></span>
                     </button>
                     <button type="button" @click="whatsapp()" x-show="mode === 'single' || queue.length" :disabled="!message.trim()"
                             class="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-4 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50">

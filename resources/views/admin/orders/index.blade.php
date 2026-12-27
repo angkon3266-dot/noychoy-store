@@ -24,28 +24,6 @@
                toggleAll(e){ this.sel = e.target.checked ? [...this.pageIds] : [] },
                selectBooked(){ this.sel = [...new Set([...this.sel, ...this.bookedIds])] } }">
 
-    @if($courierBalance !== null)
-        {{-- Courier wallet. This is the screen orders are booked from, so a
-             balance running dry belongs here rather than one order deep. --}}
-        @php $lowBalance = $courierBalance < 500; @endphp
-        <div class="mb-4 flex items-center gap-2 text-sm">
-            <span class="inline-flex items-center gap-2 rounded-lg px-3 py-2 font-medium
-                         {{ $lowBalance ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-ink-50 text-ink-700 border border-ink-100' }}">
-                🚚 Courier balance: <strong>৳{{ number_format($courierBalance, 0) }}</strong>
-                @if($lowBalance)
-                    <span class="text-xs font-normal">· low — top up Steadfast before booking more parcels</span>
-                @endif
-            </span>
-        </div>
-    @endif
-
-    {{-- A large share of this shop's orders arrive by phone or DM. Taking one
-         through the public storefront fired the Pixel from the owner's own
-         browser and attributed the sale to her session. --}}
-    <div class="mb-4">
-        <a href="{{ route('admin.orders.create') }}" class="btn-primary py-2 text-sm inline-block">+ New order (phone / Messenger)</a>
-    </div>
-
     {{-- Status slicer.
 
          The dropdown can only say one thing at a time, and the owner's day is
@@ -90,8 +68,6 @@
                 'multi' => route('admin.orders.index', $base + ['status' => $toggled ? implode(',', $toggled) : 'all']),
             ];
         };
-        $pillOn = 'border-gold-600 bg-gold-600 text-white shadow-sm';
-        $pillOff = 'border-ink-200 bg-white text-ink-700 hover:border-gold-300 hover:bg-gold-50';
         $multiSelected = count($selectedStatuses) > 1;
     @endphp
     @if($window ?? null)
@@ -101,32 +77,73 @@
             <a href="{{ route('admin.orders.index', array_filter(['q' => $search, 'trashed' => $trashed ? 1 : null, 'status' => request('status')])) }}" class="ml-auto text-gold-700 hover:underline">Show all dates</a>
         </div>
     @endif
-    <div class="mb-3 flex flex-wrap items-center gap-2"
+    <div class="grid xl:grid-cols-[1fr_320px] gap-5 items-start">
+    <div class="min-w-0">
+
+    <div class="card"
          {{-- Read in init(), inside a try: localStorage THROWS outright when site
               data is blocked, and an x-data that throws leaves the component
               dead — which is the one state where the pills must still work. --}}
          x-data="{ multi: false, init() { try { this.multi = localStorage.getItem('orderStatusMulti') === '1' } catch (e) {} } }">
+    <div class="lst-tabs lst-tabs-tools"
+         {{-- On a phone the tab that is on can sit past the edge: bring it in. --}}
+         x-init="$nextTick(() => { const on = $el.querySelector('.is-on'); if (on) $el.scrollLeft = Math.max(0, on.offsetLeft + on.offsetWidth + 16 + parseFloat(getComputedStyle($el).paddingRight) - $el.clientWidth) })">
 
         @php $allOn = $selectedStatuses === []; @endphp
         <a href="{{ route('admin.orders.index', $base + ['status' => 'all']) }}"
-           class="whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition {{ $allOn ? $pillOn : $pillOff }}">
-            All <span class="{{ $allOn ? 'text-white/80' : 'text-ink-700/60' }}">{{ $statusCounts->sum() }}</span>
+           class="lst-tab{{ $allOn ? ' is-on' : '' }}" @if($allOn) aria-current="page" @endif>
+            All <span>{{ $statusCounts->sum() }}</span>
         </a>
 
         @foreach($pillKeys as $key)
             @php $on = in_array($key, $selectedStatuses, true); $href = $pillHref($key); @endphp
             <a href="{{ $href['single'] }}" :href="multi ? @js($href['multi']) : @js($href['single'])"
-               class="whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition {{ $on ? $pillOn : $pillOff }}">
+               class="lst-tab{{ $on ? ' is-on' : '' }}" @if($on) aria-current="page" @endif>
                 {{ $statuses[$key] }}
-                <span class="{{ $on ? 'text-white/80' : 'text-ink-700/60' }}">{{ $statusCounts[$key] ?? 0 }}</span>
+                <span>{{ $statusCounts[$key] ?? 0 }}</span>
             </a>
         @endforeach
 
-        {{-- Kept together and pushed right, so wherever the pills wrap the
-             popover below opens leftwards from the right edge. Anchored at
-             the left it ran off a phone screen and scrolled the whole page
-             sideways once five pills pushed Edit pills mid-line. --}}
-        <div class="ml-auto flex items-center gap-3">
+    </div>
+    <div class="lst-bar">
+        <form method="GET" class="lst-form">
+            {{-- Without this, searching or changing the status from inside Trash
+                 dropped ?trashed and dumped you back into the live list. --}}
+            @if($trashed)<input type="hidden" name="trashed" value="1">@endif
+            <div class="lst-search">
+                <x-admin.icon name="search" />
+                <input name="q" type="search" value="{{ $search }}" placeholder="Order number, name or phone" aria-label="Search orders" class="input" enterkeyhint="search">
+            </div>
+            <select name="status" onchange="submitForm(this.form)" aria-label="Status" class="input lst-status" style="width: auto; max-width: 11rem">
+                @if($multiSelected)
+                    {{-- The tabs can express a set this dropdown cannot. Say so,
+                         rather than letting it read "All statuses" while the table
+                         is showing two. --}}
+                    <option value="{{ implode(',', $selectedStatuses) }}" selected>{{ count($selectedStatuses) }} statuses selected</option>
+                @endif
+                {{-- "all" is spelled out because an empty value means "use the
+                     default", which is Processing — the day's packing queue. --}}
+                <option value="all" @selected(! $multiSelected && $status==='all')>All statuses</option>
+                @foreach($statuses as $key => $label)
+                    <option value="{{ $key }}" @selected(! $multiSelected && $status===$key)>{{ $label }}</option>
+                @endforeach
+            </select>
+            <button class="sr-only">Search</button>
+        </form>
+        @if($trashed)
+            <a href="{{ route('admin.orders.index') }}" class="btn-outline whitespace-nowrap">← Back to active orders</a>
+        @else
+            <div class="lst-acts">
+                <a href="{{ route('admin.orders.labels') }}" target="_blank" class="btn-outline whitespace-nowrap"
+                   title="Labels for every order booked with the courier and still waiting to be handed over"><x-admin.icon name="printer" /> <span class="lst-word">Print all labels</span><span class="lst-short" aria-hidden="true">Labels</span></a>
+                <a href="{{ route('admin.orders.cards') }}" target="_blank" class="btn-outline whitespace-nowrap"
+                   title="Thank-you cards for every order currently being packed"><x-admin.icon name="heart" /> Cards</a>
+                <a href="{{ route('admin.orders.index', ['trashed' => 1]) }}" class="btn-outline whitespace-nowrap" title="Deleted orders"><x-admin.icon name="trash" /> <span class="lst-word">Trash</span>{{ $trashCount ? ' ('.$trashCount.')' : '' }}</a>
+            </div>
+        @endif
+        {{-- Kept together at the right, so the popover opens leftwards from
+             the edge and cannot run off a phone's screen. --}}
+        <div class="lst-tools">
         <label class="inline-flex cursor-pointer select-none items-center gap-1.5 text-xs text-ink-700/60"
                title="Off: a pill replaces the filter. On: pills add up, so you can watch Pending and Processing together.">
             <input type="checkbox" x-model="multi"
@@ -137,8 +154,8 @@
 
         <div class="relative" x-data="{ open: false, max: {{ $maxQuickFilters }}, picked: @js($quickFilters) }">
             <button type="button" @click="open = ! open"
-                    class="text-xs text-ink-700/45 hover:text-gold-700 hover:underline"
-                    title="Choose which statuses appear as pills">✎ Edit pills</button>
+                    class="text-xs text-ink-500 hover:text-ink-900 inline-flex items-center gap-1"
+                    title="Choose which statuses are tabs" aria-label="Edit tabs"><x-admin.icon name="sliders" /> <span class="lst-word">Edit tabs</span></button>
             <div x-show="open" x-cloak @click.outside="open = false"
                  class="absolute right-0 top-full z-30 mt-2 w-60 rounded-lg border border-ink-200 bg-white p-3 shadow-lg">
                 <p class="mb-2 text-xs text-ink-700/60">Pin up to {{ $maxQuickFilters }} statuses as pills.</p>
@@ -163,142 +180,37 @@
         </div>
         </div>
     </div>
-
-    <form method="GET" class="flex flex-wrap gap-2 mb-4">
-        {{-- Without this, searching or changing the status from inside Trash
-             dropped ?trashed and dumped you back into the live list. --}}
-        @if($trashed)<input type="hidden" name="trashed" value="1">@endif
-        <input name="q" value="{{ $search }}" placeholder="Order #, name or phone…" class="input py-2 w-64">
-        <select name="status" onchange="submitForm(this.form)" class="input py-2">
-            @if($multiSelected)
-                {{-- The pills can express a set this dropdown cannot. Say so,
-                     rather than letting it read "All statuses" while the table
-                     is showing two. --}}
-                <option value="{{ implode(',', $selectedStatuses) }}" selected>{{ count($selectedStatuses) }} statuses selected</option>
-            @endif
-            {{-- "all" is spelled out because an empty value means "use the
-                 default", which is Processing — the day's packing queue. --}}
-            <option value="all" @selected(! $multiSelected && $status==='all')>All statuses</option>
-            @foreach($statuses as $key => $label)
-                <option value="{{ $key }}" @selected(! $multiSelected && $status===$key)>{{ $label }}</option>
-            @endforeach
-        </select>
-        <button class="btn-outline">Search</button>
-        @if($trashed)
-            <a href="{{ route('admin.orders.index') }}" class="btn-outline whitespace-nowrap ml-auto">← Back to active orders</a>
-        @else
-            <a href="{{ route('admin.orders.labels') }}" target="_blank" class="btn-outline whitespace-nowrap ml-auto"
-               title="Labels for every order booked with the courier and still waiting to be handed over">🖨 Print all labels</a>
-            <a href="{{ route('admin.orders.cards') }}" target="_blank" class="btn-outline whitespace-nowrap"
-               title="Cards for every order currently being packed">💌 Thank-you cards</a>
-            <a href="{{ route('admin.orders.index', ['trashed' => 1]) }}" class="btn-outline whitespace-nowrap">🗑 Trash{{ $trashCount ? ' ('.$trashCount.')' : '' }}</a>
-        @endif
-    </form>
-
-    {{-- Bulk action bar (active orders only) --}}
-    @unless($trashed)
-    <div x-show="sel.length" x-cloak
-         class="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-gold-200 bg-gold-50 px-4 py-3">
-        <span class="text-sm font-medium"><span x-text="sel.length"></span> selected</span>
-
-        <form action="{{ route('admin.orders.bulk-shipped') }}" method="POST" class="inline-flex items-center gap-2"
-              x-show="selBooked.length"
-              onsubmit="return confirm('Mark the selected Booked-with-courier orders as Shipped?')">
-            @csrf
-            <template x-for="id in selBooked" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-            <button class="btn-primary py-2 text-sm">📦 Mark <span x-text="selBooked.length"></span> shipped</button>
-            <label class="flex items-center gap-1 text-xs text-ink-700/70" title="Sends each customer the order_shipped SMS">
-                <input type="checkbox" name="notify" value="1"> SMS customers
-            </label>
-        </form>
-
-        <form action="{{ route('admin.orders.bulk-steadfast') }}" method="POST" class="inline"
-              onsubmit="return confirm('Send the selected orders to Steadfast? Orders already booked are skipped.')">
-            @csrf
-            <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-            <button class="btn-primary py-2 text-sm">🚚 Send to Steadfast</button>
-        </form>
-
-        @if($bdCourierOn)
-            <form action="{{ route('admin.orders.bulk-courier-check') }}" method="POST" class="inline"
-                  onsubmit="return confirm('Look up courier history for the selected customers? Numbers already checked in the last 48 hours are skipped, and repeats count once — so this usually costs fewer credits than orders selected.')">
-                @csrf
-                <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-                <button class="btn-outline py-2 text-sm">🔍 Check courier history</button>
-            </form>
-        @endif
-
-        <button type="button" class="btn-outline py-2 text-sm"
-                @click="window.open('{{ route('admin.orders.labels') }}?ids=' + sel.join(','), '_blank')">
-            🖨 Print labels
-        </button>
-
-        <button type="button" class="btn-outline py-2 text-sm"
-                @click="window.open('{{ route('admin.orders.cards') }}?ids=' + sel.join(','), '_blank')">
-            💌 Print thank-you cards
-        </button>
-
-        <form action="{{ route('admin.orders.merge') }}" method="POST" class="inline"
-              onsubmit="return confirm('Merge the selected orders into one? This combines their items under the earliest order number and removes the others.')">
-            @csrf
-            <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-            <button class="btn-outline py-2 text-sm" x-show="sel.length >= 2">🔗 Merge orders</button>
-        </form>
-
-        <form action="{{ route('admin.orders.bulk-delete') }}" method="POST" class="inline"
-              onsubmit="return confirm('Move the selected order(s) to Trash? Stock from non-cancelled orders is returned to inventory. You can restore them from Trash.')">
-            @csrf
-            <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-            <button class="btn-outline py-2 text-sm !text-red-700 !border-red-200 hover:!bg-red-50">🗑 Delete</button>
-        </form>
-
-        <button type="button" class="text-sm text-ink-700/60 hover:underline ml-auto" @click="sel = []">Clear</button>
-    </div>
-    @endunless
-
-    <div class="grid xl:grid-cols-[1fr_320px] gap-6 items-start">
-    <div class="min-w-0">
-
     {{-- What the rows below add up to. The page, not the whole filter, so it
-         always reconciles with what she can see and count. --}}
-    <div class="card px-4 py-3 mb-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        <div>
-            <span class="text-ink-700/55">Orders</span>
-            <span class="ml-1.5 font-semibold tabular-nums">{{ number_format($pageTotals['orders']) }}</span>
-        </div>
-        <div>
-            <span class="text-ink-700/55">Items</span>
-            <span class="ml-1.5 font-semibold tabular-nums">{{ number_format($pageTotals['items']) }}</span>
-        </div>
-        <div>
-            <span class="text-ink-700/55">Value</span>
-            <span class="ml-1.5 font-semibold tabular-nums text-gold-700">{{ money($pageTotals['value']) }}</span>
-        </div>
+         always reconciles with what she can see and count. The courier wallet
+         is here too: this is the screen orders are booked from, so a balance
+         running dry belongs on it rather than one order deep. --}}
+    <div class="lst-sum">
+        <span><b>{{ number_format($pageTotals['orders']) }}</b> {{ \Illuminate\Support\Str::plural('order', $pageTotals['orders']) }}@if($orders->hasPages()) of {{ number_format($orders->total()) }}@endif</span>
+        <span><b>{{ number_format($pageTotals['items']) }}</b> {{ \Illuminate\Support\Str::plural('item', $pageTotals['items']) }}</span>
+        <span>Value <b>{{ money($pageTotals['value']) }}</b></span>
         @if(! $trashed && ($bookedOnPage = $orders->where('status', 'booked')->count()))
-            <button type="button" class="btn-outline py-1 px-2.5 text-xs" @click="selectBooked()"
-                    title="Tick every order on this page that is Booked with courier">
-                ☑ Select booked ({{ $bookedOnPage }})
-            </button>
+            <button type="button" class="font-medium text-gold-700 hover:underline" @click="selectBooked()"
+                    title="Tick every order on this page that is Booked with courier">Select booked ({{ $bookedOnPage }})</button>
         @endif
-        <span class="text-xs text-ink-700/45 ml-auto">
-            {{ $queueLabel }}@if($orders->hasPages()) · this page of {{ number_format($orders->total()) }}@endif
-        </span>
+        @if($courierBalance !== null)
+            @php $lowBalance = $courierBalance < 500; @endphp
+            <span class="ml-auto inline-flex items-center gap-1.5 {{ $lowBalance ? 'text-red-700' : '' }}">
+                <x-admin.icon name="wallet" /> Courier balance <b class="{{ $lowBalance ? '!text-red-700' : '' }}">৳{{ number_format($courierBalance, 0) }}</b>
+                @if($lowBalance)<span>· low, top up Steadfast before booking more parcels</span>@endif
+            </span>
+        @endif
     </div>
 
-    <div class="card overflow-x-auto">
-        <table class="w-full min-w-[640px] text-sm">
-            <thead class="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-700/60">
+    <div class="overflow-x-auto">
+        <table class="ol w-full text-sm">
+            <thead class="text-left">
                 <tr>
-                    <th class="px-3 py-3 w-8"><input type="checkbox" :checked="allChecked" @change="toggleAll($event)"></th>
-                    <th class="px-4 py-3">Order</th><th class="px-4 py-3">Customer</th>
-                    <th class="px-4 py-3">Products</th>
+                    <th><input type="checkbox" :checked="allChecked" @change="toggleAll($event)" aria-label="Select every order on this page"></th>
+                    <th>Order</th><th>Customer</th><th>Products</th>
                     @if($bdCourierOn)
-                        <th class="px-4 py-3" title="This customer's delivery record across every courier (BDCourier)">Courier History</th>
+                        <th title="This customer's delivery record across every courier (BDCourier)">Courier History</th>
                     @endif
-                    <th class="px-4 py-3">Source</th><th class="px-4 py-3">Items</th>
-                    <th class="px-4 py-3">Total</th>
-                    <th class="px-4 py-3" title="This order's Steadfast delivery status">Courier</th>
-                    <th class="px-4 py-3">Status</th><th class="px-4 py-3">Date</th>
+                    <th class="text-right">Total</th><th>Status</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-ink-100">
@@ -322,26 +234,24 @@
                         // BDCourier reputation, from cache only — never fetched on a page view.
                         $bdRow = $bdHistory[$order->customer_phone] ?? null;
                     @endphp
-                    <tr class="{{ $trashed ? 'opacity-70' : 'cursor-pointer' }} {{ $repeat ? 'bg-violet-50 hover:bg-violet-100' : 'hover:bg-ink-50' }}" @unless($trashed) onclick="window.location='{{ route('admin.orders.show', $order) }}'" @endunless>
-                        <td class="px-3 py-3" onclick="event.stopPropagation()">
-                            <input type="checkbox" value="{{ $order->id }}" x-model.number="sel">
+                    <tr class="{{ $trashed ? 'opacity-70' : 'cursor-pointer' }}" @unless($trashed) onclick="window.location='{{ route('admin.orders.show', $order) }}'" @endunless>
+                        <td class="ol-c-pick" onclick="event.stopPropagation()">
+                            <input type="checkbox" value="{{ $order->id }}" x-model.number="sel" aria-label="Select order {{ $order->order_number }}">
                         </td>
-                        <td class="px-4 py-3 font-medium text-gold-700">
-                            {{ $order->order_number }}
-                            @if($repeat)<span class="ml-1 align-middle badge bg-violet-100 text-violet-700 text-[10px]" title="Returning customer — {{ $orderCounts[$order->customer_phone] }} orders total">🔁 Repeat</span>@endif
-                            @if($booked)<div class="text-[10px] text-emerald-700 mt-0.5">📦 {{ $order->shipment->consignment_id }}</div>@endif
+                        <td class="ol-c-no">
+                            <span class="ol-no">{{ $order->order_number }}</span>@if($repeat)<span class="ol-back" title="Returning customer: {{ $orderCounts[$order->customer_phone] }} orders in all"><x-admin.icon name="repeat" /><span class="sr-only">Returning customer</span></span>@endif
+                            <div class="ol-sub">{{ store_time($order->created_at)->format('d M, g:i a') }}</div>
                         </td>
-                        <td class="px-4 py-3">
+                        <td class="ol-c-who">
                             <div class="flex items-center gap-2">
                                 <div class="min-w-0">
-                                    <div class="truncate">{{ $order->customer_name }}</div>
-                                    <div class="text-xs text-ink-700/50">{{ $order->customer_phone }}</div>
+                                    <div class="truncate font-medium">{{ $order->customer_name }}</div>
+                                    <div class="ol-sub">{{ $order->customer_phone }}</div>
                                 </div>
+                                <span class="ol-reach ml-auto">
                                 @if($tel = tel_link($order->customer_phone))
                                     {{-- stopPropagation: the row itself opens the order. --}}
-                                    <a href="{{ $tel }}" onclick="event.stopPropagation()"
-                                       class="shrink-0 grid h-7 w-7 place-items-center rounded-full bg-blue-100 text-blue-700 hover:bg-blue-200 transition"
-                                       title="Call {{ $order->customer_name }}">
+                                    <a href="{{ $tel }}" onclick="event.stopPropagation()" title="Call {{ $order->customer_name }}">
                                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                             <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.24.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"/>
                                         </svg>
@@ -349,18 +259,19 @@
                                 @endif
                                 @if($wa = wa_link($order->customer_phone, $waMessage($order)))
                                     <a href="{{ $wa }}" target="_blank" rel="noopener" onclick="event.stopPropagation()"
-                                       class="shrink-0 grid h-7 w-7 place-items-center rounded-full bg-green-100 text-green-700 hover:bg-green-200 transition"
+                                       class="is-wa"
                                        title="WhatsApp {{ $order->customer_name }}">
                                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                             <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 18.15h-.01a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.18 8.18 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.83 2.42a8.19 8.19 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.16.24-.64.8-.79.97-.14.16-.29.18-.54.06-.25-.13-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.01-.38.11-.5.11-.11.25-.29.37-.43.13-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.43h-.47c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.11-.22-.17-.47-.29Z"/>
                                         </svg>
                                     </a>
                                 @endif
+                                </span>
                             </div>
                         </td>
                         {{-- What was ordered, at a glance: the ordered size/colour's own
                              photo when it has one, the product's otherwise. --}}
-                        <td class="px-4 py-3">
+                        <td class="ol-c-items">
                             @php
                                 $thumbs = $order->items;
                                 $shown = $thumbs->take(4);
@@ -383,10 +294,11 @@
                                 @if($thumbs->count() > $shown->count())
                                     <span class="text-[11px] text-ink-700/50 pl-0.5" title="{{ $thumbs->slice(4)->pluck('name')->implode(', ') }}">+{{ $thumbs->count() - $shown->count() }}</span>
                                 @endif
+                                <span class="ol-sub pl-1">{{ $order->items_count }} {{ \Illuminate\Support\Str::plural('item', $order->items_count) }}</span>
                             </div>
                         </td>
                         @if($bdCourierOn)
-                            <td class="px-4 py-3 whitespace-nowrap">
+                            <td class="ol-c-history whitespace-nowrap">
                                 @if($bdRow)
                                     <span class="badge {{ $courierTones[$bdRow['risk']['tone']] ?? 'bg-ink-100 text-ink-700' }} text-[10px]"
                                           title="{{ $bdRow['risk']['note'] }}">{{ $bdRow['risk']['label'] }}</span>
@@ -397,7 +309,7 @@
                                         </div>
                                     @endif
                                     @if(! empty($bdRow['reports']))
-                                        <div class="text-[10px] text-red-700 mt-0.5" title="{{ count($bdRow['reports']) }} fraud report(s)">⚠️ {{ count($bdRow['reports']) }} report(s)</div>
+                                        <div class="text-[10px] text-red-700 mt-0.5" title="{{ count($bdRow['reports']) }} fraud report(s)"><x-admin.icon name="alert" /> {{ count($bdRow['reports']) }} report(s)</div>
                                     @endif
                                     @if($bdRow['stale'] ?? false)
                                         {{-- Shown rather than hidden: a paid-for answer from months ago
@@ -413,53 +325,35 @@
                                 @endif
                             </td>
                         @endif
-                        <td class="px-4 py-3">
-                            {{-- An order the AI assistant took, called out so it can be
-                                 checked before it is booked with the courier. --}}
-                            @if($order->source === 'chat')
-                                <span class="badge bg-gold-600 text-white text-[10px] mr-1" title="Taken by the AI assistant in chat">AI chat</span>
-                            @endif
-                            @if($order->source_channel)
-                                <span class="badge {{ \App\Support\TrafficSource::badgeClass($order->source_channel) }} text-[10px]"
-                                      title="{{ $order->source_campaign ? 'Campaign: '.$order->source_campaign : ($order->source_referrer ?: '') }}">
-                                    {{ \App\Support\TrafficSource::label($order->source_channel) }}
-                                </span>
-                            @else
-                                <span class="text-xs text-ink-700/35">—</span>
-                            @endif
+                        <td class="ol-c-total text-right whitespace-nowrap">
+                            <div class="font-medium tabular-nums">{{ money($order->total) }}</div>
+                            {{-- Where it came from. An order the AI assistant took is
+                                 called out so it can be checked before it is booked. --}}
+                            <div class="ol-sub">
+                                @if($order->source === 'chat')<span class="font-semibold text-gold-700" title="Taken by the AI assistant in chat">AI chat</span>@endif
+                                @if($order->source_channel)<span title="{{ $order->source_campaign ? 'Campaign: '.$order->source_campaign : ($order->source_referrer ?: '') }}">{{ \App\Support\TrafficSource::label($order->source_channel) }}</span>@endif
+                            </div>
                         </td>
-                        <td class="px-4 py-3">{{ $order->items_count }}</td>
-                        <td class="px-4 py-3">{{ money($order->total) }}</td>
-                        <td class="px-4 py-3">
-                            @if(filled($courierRaw))
-                                <span class="badge {{ $courierTones[$courierTone] ?? 'bg-ink-100 text-ink-700' }} text-[10px] whitespace-nowrap"
-                                      title="Steadfast: {{ $courierRaw }}">{{ $courierLabel }}</span>
-                            @elseif($booked)
-                                <span class="text-xs text-ink-700/35" title="Booked, no status yet">Booked</span>
-                            @else
-                                <span class="text-xs text-ink-700/35">—</span>
-                            @endif
-                        </td>
-                        <td class="px-4 py-3" onclick="event.stopPropagation()">
+                        <td class="ol-c-status" onclick="event.stopPropagation()">
                             @if($trashed)
                                 <div class="flex items-center gap-3">
-                                    <form action="{{ route('admin.orders.restore', $order) }}" method="POST">@csrf<button class="text-xs font-medium text-emerald-700 hover:underline">↩ Restore</button></form>
+                                    <form action="{{ route('admin.orders.restore', $order) }}" method="POST">@csrf<button class="text-xs font-medium text-emerald-700 hover:underline"><x-admin.icon name="repeat" /> Restore</button></form>
                                     <form action="{{ route('admin.orders.force-delete', $order) }}" method="POST" onsubmit="return confirm('Permanently delete order {{ $order->order_number }}? This cannot be undone.')">@csrf @method('DELETE')<button class="text-xs text-red-700 hover:underline">Delete forever</button></form>
                                 </div>
                             @else
                                 @if($locked)
                                     {{-- Courier confirmed delivery: goods gone, COD collected, status final. --}}
                                     <select disabled
-                                            class="rounded-md border border-ink-200 bg-ink-100 px-2 py-1 text-xs capitalize text-ink-700/60 cursor-not-allowed"
+                                            class="st st-{{ $order->status }}" aria-label="Status"
                                             title="Locked — the courier confirmed delivery.">
                                         <option>{{ $statuses[$order->status] ?? $order->status }}</option>
                                     </select>
-                                    <div class="text-[10px] text-ink-700/40 mt-0.5">🔒 confirmed by courier</div>
+                                    <div class="ol-sub"><x-admin.icon name="lock" /> confirmed by courier</div>
                                 @else
                                     <form action="{{ route('admin.orders.status', $order) }}" method="POST">
                                         @csrf
                                         <select name="status" onchange="submitForm(this.form)"
-                                                class="rounded-md border border-ink-200 bg-white px-2 py-1 text-xs capitalize">
+                                                class="st st-{{ $order->status }}" aria-label="Status of order {{ $order->order_number }}">
                                             @foreach($statuses as $key => $label)
                                                 <option value="{{ $key }}" @selected($order->status==$key)>{{ $label }}</option>
                                             @endforeach
@@ -467,20 +361,90 @@
                                     </form>
                                 @endif
                             @endif
+                            {{-- What Steadfast last said about the parcel, off the
+                                 stored shipment. --}}
+                            @if(! $locked && filled($courierRaw))
+                                <div class="ol-sub" title="Steadfast: {{ $courierRaw }}{{ $booked ? ' · parcel '.$order->shipment->consignment_id : '' }}">
+                                    <span class="{{ ['green' => 'text-green-700', 'amber' => 'text-amber-700', 'red' => 'text-red-700'][$courierTone] ?? '' }}"><x-admin.icon name="truck" /> {{ $courierLabel }}</span>
+                                </div>
+                            @elseif(! $locked && $booked)
+                                <div class="ol-sub" title="Booked, no status yet"><x-admin.icon name="truck" /> {{ $order->shipment->consignment_id }}</div>
+                            @endif
                         </td>
-                        <td class="px-4 py-3 text-ink-700/60">{{ store_time($order->created_at)->format('d M, g:i a') }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="{{ $bdCourierOn ? 11 : 10 }}" class="px-4 py-10 text-center text-ink-700/50">No orders found.</td></tr>
+                    <tr><td colspan="{{ $bdCourierOn ? 7 : 6 }}" class="ol-c-none px-4 py-10 text-center text-ink-700/50">No orders found.</td></tr>
                 @endforelse
             </tbody>
         </table>
     </div>
+    </div>
+    {{-- Bulk action bar (active orders only) --}}
+    @unless($trashed)
+    <div x-show="sel.length" x-cloak
+         class="lst-bulk">
+        <span class="px-1 font-semibold"><span x-text="sel.length"></span> selected</span>
+
+        <form action="{{ route('admin.orders.bulk-shipped') }}" method="POST" class="inline-flex items-center gap-2"
+              x-show="selBooked.length"
+              onsubmit="return confirm('Mark the selected Booked-with-courier orders as Shipped?')">
+            @csrf
+            <template x-for="id in selBooked" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
+            <button class="btn-primary text-xs"><x-admin.icon name="box" /> Mark <span x-text="selBooked.length"></span> shipped</button>
+            <label class="flex items-center gap-1 text-xs" title="Sends each customer the order_shipped SMS">
+                <input type="checkbox" name="notify" value="1"> SMS customers
+            </label>
+        </form>
+
+        <form action="{{ route('admin.orders.bulk-steadfast') }}" method="POST" class="inline"
+              onsubmit="return confirm('Send the selected orders to Steadfast? Orders already booked are skipped.')">
+            @csrf
+            <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
+            <button class="btn-primary text-xs"><x-admin.icon name="truck" /> Send to Steadfast</button>
+        </form>
+
+        @if($bdCourierOn)
+            <form action="{{ route('admin.orders.bulk-courier-check') }}" method="POST" class="inline"
+                  onsubmit="return confirm('Look up courier history for the selected customers? Numbers already checked in the last 48 hours are skipped, and repeats count once — so this usually costs fewer credits than orders selected.')">
+                @csrf
+                <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
+                <button class="btn-outline text-xs"><x-admin.icon name="search" /> Check courier history</button>
+            </form>
+        @endif
+
+        <button type="button" class="btn-outline text-xs"
+                @click="window.open('{{ route('admin.orders.labels') }}?ids=' + sel.join(','), '_blank')">
+            <x-admin.icon name="printer" /> Print labels
+        </button>
+
+        <button type="button" class="btn-outline text-xs"
+                @click="window.open('{{ route('admin.orders.cards') }}?ids=' + sel.join(','), '_blank')">
+            <x-admin.icon name="heart" /> Print thank-you cards
+        </button>
+
+        <form action="{{ route('admin.orders.merge') }}" method="POST" class="inline"
+              onsubmit="return confirm('Merge the selected orders into one? This combines their items under the earliest order number and removes the others.')">
+            @csrf
+            <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
+            <button class="btn-outline text-xs" x-show="sel.length >= 2"><x-admin.icon name="link" /> Merge orders</button>
+        </form>
+
+        <form action="{{ route('admin.orders.bulk-delete') }}" method="POST" class="inline"
+              onsubmit="return confirm('Move the selected order(s) to Trash? Stock from non-cancelled orders is returned to inventory. You can restore them from Trash.')">
+            @csrf
+            <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
+            <button class="btn-outline text-xs"><x-admin.icon name="trash" /> Delete</button>
+        </form>
+
+        <button type="button" class="ml-auto px-2 opacity-75 hover:opacity-100" @click="sel = []">Clear</button>
+    </div>
+    @endunless
+
     <div class="mt-6">{{ $orders->links() }}</div>
     </div>
 
     {{-- Fulfilment queue: the pieces inside whatever the list is showing. --}}
-    <aside class="card p-4 xl:sticky xl:top-4">
+    <aside class="card p-4 xl:sticky" style="top: 4.5rem">
         <div class="flex items-center justify-between gap-2 mb-1">
             <h2 class="font-semibold">To prepare · {{ $queueLabel }}</h2>
             <span class="badge bg-amber-100 text-amber-700 text-[10px] shrink-0">{{ $processingItems->sum('qty') }} units</span>
@@ -532,7 +496,7 @@
                             </div>
                         @endif
                     </div>
-                    <span class="shrink-0 font-semibold text-gold-700">×{{ $it->qty }}</span>
+                    <span class="shrink-0 font-semibold tabular-nums">×{{ $it->qty }}</span>
                 </div>
                 @if($ppQuick)
                     <div x-show="open" x-cloak class="mt-2 rounded-md bg-ink-50/70 p-2.5 space-y-2.5">
@@ -549,9 +513,9 @@
         @empty
             <p class="text-sm text-ink-700/50">
                 @if($queueLabel === 'Delivered')
-                    Every parcel here is delivered — nothing left to pack. 🎉
+                    Every parcel here is delivered — nothing left to pack.
                 @else
-                    Nothing left to pack in {{ $queueLabel }}. 🎉
+                    Nothing left to pack in {{ $queueLabel }}.
                 @endif
             </p>
         @endforelse

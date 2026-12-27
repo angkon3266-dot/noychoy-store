@@ -16,7 +16,7 @@
              The reminders screen is built alongside this page; its button
              waits for the route. --}}
         @if($tel = tel_link($customer->phone))
-            <a href="{{ $tel }}" class="btn-outline py-2 text-sm" title="Call {{ $customer->phone }}">📞 Call</a>
+            <a href="{{ $tel }}" class="btn-outline py-2 text-sm" title="Call {{ $customer->phone }}"><x-admin.icon name="phone" /> Call</a>
         @endif
 
         {{-- The manual order form, opened with this customer's name, number and
@@ -27,21 +27,21 @@
             <form action="{{ route('admin.customers.blocked.destroy', \App\Models\BlockedPhone::where('phone', bd_phone($customer->phone))->value('id')) }}" method="POST"
                   onsubmit="return confirm('Let {{ $customer->phone }} order again?')">
                 @csrf @method('DELETE')
-                <button class="btn-outline py-2 text-sm text-red-600">🚫 Blocked — unblock</button>
+                <button class="btn-outline py-2 text-sm text-red-600"><x-admin.icon name="ban" /> Blocked — unblock</button>
             </form>
         @else
             <form action="{{ route('admin.customers.blocked.quick') }}" method="POST"
                   onsubmit="return confirm('Block {{ $customer->phone }}? They will not be able to place an order.')">
                 @csrf
                 <input type="hidden" name="phone" value="{{ $customer->phone }}">
-                <button class="btn-outline py-2 text-sm">🚫 Block from ordering</button>
+                <button class="btn-outline py-2 text-sm"><x-admin.icon name="ban" /> Block from ordering</button>
             </form>
         @endif
 
         {{-- Wallet credit on this number (owner, 2026-11-03). --}}
         @php $walletRow = \App\Models\Wallet::where('phone', bd_phone($customer->phone))->first(); @endphp
         <a href="{{ $walletRow ? route('admin.customers.wallets.show', $walletRow) : route('admin.customers.wallets', ['phone' => $customer->phone]) }}"
-           class="btn-outline py-2 text-sm">💳 Wallet {{ money((float) ($walletRow->balance ?? 0)) }}</a>
+           class="btn-outline py-2 text-sm"><x-admin.icon name="wallet" /> Wallet {{ money((float) ($walletRow->balance ?? 0)) }}</a>
 
         <a href="{{ route('admin.orders.create', ['customer' => $customer->id]) }}" class="btn-primary py-2 text-sm">+ New order</a>
     </div>
@@ -50,7 +50,7 @@
 <div class="grid lg:grid-cols-3 gap-6 mt-4">
     <div class="lg:col-span-2 space-y-6">
         {{-- Summary --}}
-        <div class="grid grid-cols-3 gap-3">
+        <div class="stats grid grid-cols-3 gap-3">
             <div class="card p-4"><div class="text-xs text-ink-700/50">Orders</div><div class="text-2xl font-semibold">{{ $customer->total_orders }}</div></div>
             <div class="card p-4"><div class="text-xs text-ink-700/50">Lifetime spend</div><div class="text-2xl font-semibold">{{ money($customer->total_spent) }}</div></div>
             <div class="card p-4"><div class="text-xs text-ink-700/50">Avg. order</div><div class="text-2xl font-semibold">{{ money($customer->total_orders ? $customer->total_spent / $customer->total_orders : 0) }}</div></div>
@@ -138,7 +138,7 @@
                         <tr class="hover:bg-ink-50 cursor-pointer" onclick="window.location='{{ route('admin.orders.show', $o) }}'">
                             <td class="px-4 py-2 font-medium text-gold-700">{{ $o->order_number }}</td>
                             <td class="px-4 py-2">{{ money($o->total) }}</td>
-                            <td class="px-4 py-2"><span class="badge bg-gold-100 text-gold-800 capitalize">{{ $o->status }}</span></td>
+                            <td class="px-4 py-2"><x-admin.status :status="$o->status" /></td>
                             <td class="px-4 py-2 text-ink-700/60">{{ store_time($o->created_at)->format('d M Y') }}</td>
                         </tr>
                     @empty
@@ -284,7 +284,7 @@
             @if($customer->phone)
                 <button x-data type="button" @click="$dispatch('outreach', @js(\App\Http\Controllers\Admin\OutreachController::customerDetail($customer)))"
                         class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#25D366] px-4 py-2.5 text-sm font-semibold text-white hover:brightness-95">
-                    💬 WhatsApp / SMS from a template
+                    <x-admin.icon name="chat" /> WhatsApp / SMS from a template
                 </button>
             @else
                 <p class="text-sm text-ink-700/50">No phone number to message.</p>

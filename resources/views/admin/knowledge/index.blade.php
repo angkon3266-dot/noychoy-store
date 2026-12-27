@@ -12,7 +12,7 @@
     </p>
     <form action="{{ route('admin.knowledge.sync') }}" method="POST">
         @csrf
-        <button class="btn-outline" title="Regenerate every product's data block ({{ $productCount }} products); your written sections are preserved">↻ Sync products now</button>
+        <button class="btn-outline" title="Regenerate every product's data block ({{ $productCount }} products); your written sections are preserved"><x-admin.icon name="repeat" /> Sync products now</button>
     </form>
 </div>
 
@@ -21,11 +21,11 @@
     <div class="card p-3 text-sm max-h-[75vh] overflow-y-auto">
         @foreach($rootFiles as $f)
             <a href="{{ route('admin.knowledge.index', ['file' => $f]) }}"
-               class="block px-2 py-1 rounded {{ $selected === $f ? 'bg-gold-100 text-gold-800 font-medium' : 'hover:bg-ink-50' }}">📄 {{ $f }}</a>
+               class="block px-2 py-1 rounded {{ $selected === $f ? 'bg-gold-100 text-gold-800 font-medium' : 'hover:bg-ink-50' }}"><x-admin.icon name="file" /> {{ $f }}</a>
         @endforeach
         @foreach($tree as $folder => $files)
             <details class="mt-1" {{ $selected && str_starts_with($selected, $folder.'/') ? 'open' : '' }}>
-                <summary class="px-2 py-1 cursor-pointer font-medium text-ink-700">📁 {{ $folder }} <span class="text-xs text-ink-700/40">({{ $files->count() }})</span></summary>
+                <summary class="px-2 py-1 cursor-pointer font-medium text-ink-700"><x-admin.icon name="folder" /> {{ $folder }} <span class="text-xs text-ink-700/40">({{ $files->count() }})</span></summary>
                 @foreach($files as $f)
                     <a href="{{ route('admin.knowledge.index', ['file' => $f]) }}"
                        class="block pl-6 pr-2 py-1 rounded truncate {{ $selected === $f ? 'bg-gold-100 text-gold-800 font-medium' : 'hover:bg-ink-50' }}">{{ basename($f) }}</a>

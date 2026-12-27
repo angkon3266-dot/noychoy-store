@@ -142,7 +142,8 @@ class DashboardAnalytics
     public function periodComparison(DateRange $range): array
     {
         return $this->remember('cmp.'.$range->cacheKey(), function () use ($range) {
-            $previous = $range->previous();
+            // Up to the same point: today so far is not a whole yesterday.
+            $previous = $range->previousToDate();
 
             $cur = $this->profit($range);
             $prev = $previous ? $this->profit($previous) : null;

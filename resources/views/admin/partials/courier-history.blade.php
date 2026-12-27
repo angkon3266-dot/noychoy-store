@@ -70,7 +70,7 @@
                 @endif
 
                 @if($courierCheck->reports_count > 0)
-                    <p class="mb-3 text-xs text-red-700">⚠️ {{ $courierCheck->reports_count }} fraud report(s) from other merchants against this number.</p>
+                    <p class="mb-3 text-xs text-red-700"><x-admin.icon name="alert" /> {{ $courierCheck->reports_count }} fraud report(s) from other merchants against this number.</p>
                 @endif
 
                 <p class="mb-3 text-xs text-ink-700/45">
@@ -90,11 +90,11 @@
                     <form action="{{ $checkUrl }}" method="POST"
                           onsubmit="return confirm('{{ $courierCheck ? 'Refresh' : 'Look up' }} the courier history for {{ $phone }}? Uses one BDCourier credit.')">
                         @csrf
-                        <button class="btn-outline w-full">{{ $courierCheck ? '↻ Refresh courier history' : '🔍 Check courier history' }}</button>
+                        <button class="btn-outline w-full">{{ $courierCheck ? 'Refresh courier history' : 'Check courier history' }}</button>
                     </form>
                     <p class="mt-2 text-[11px] text-ink-700/40 text-center">Uses one BDCourier credit.</p>
                 @else
-                    <button type="button" class="btn-outline w-full" disabled>🔍 Check courier history</button>
+                    <button type="button" class="btn-outline w-full" disabled><x-admin.icon name="search" /> Check courier history</button>
                     <p class="mt-2 text-[11px] text-ink-700/40 text-center">BDCourier is not set up — add the API key under Admin → Integrations.</p>
                 @endif
             @endif

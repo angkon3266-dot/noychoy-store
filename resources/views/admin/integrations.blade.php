@@ -25,7 +25,7 @@
                 <div><label class="label">Webhook secret (optional)</label><input name="steadfast_webhook_secret" value="{{ $int['steadfast_webhook_secret'] ?? '' }}" class="input" placeholder="A token to secure the webhook"></div>
             </div>
             <div class="mt-4 rounded-lg bg-gold-100/60 p-4 text-sm">
-                <p class="font-medium">📡 Live tracking webhook</p>
+                <p class="font-medium"><x-admin.icon name="link" /> Live tracking webhook</p>
                 <p class="text-ink-700/70 mt-1">Add this URL at <a href="https://steadfast.com.bd/user/webhook/add" target="_blank" class="text-gold-700 underline">steadfast.com.bd/user/webhook/add</a> so delivery status updates automatically on the tracking page:</p>
                 <code class="mt-2 block break-all rounded bg-white border border-ink-100 px-3 py-2 text-xs">{{ $webhookUrl }}@if($int['steadfast_webhook_secret'] ?? false)?token={{ $int['steadfast_webhook_secret'] }}@endif</code>
             </div>

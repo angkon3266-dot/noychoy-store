@@ -286,7 +286,7 @@
                     <option value="richtext">Rich text / HTML</option>
                 </select>
                 <button type="button" @click="add()" class="btn-outline text-sm">+ Add section</button>
-                <button type="button" @click="preset()" class="btn-outline text-sm" title="Insert a proven layout you can then edit">✨ Start from a proven layout</button>
+                <button type="button" @click="preset()" class="btn-outline text-sm" title="Insert a proven layout you can then edit"><x-admin.icon name="spark" /> Start from a proven layout</button>
             </div>
         </div>
     </div>

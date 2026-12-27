@@ -3,7 +3,7 @@
 @if($unreadMessages > 0)
 <div class="card overflow-hidden border-gold-200 group" x-data="{ all: false }" :data-all="all">
     <div class="flex items-center justify-between gap-3 px-3 sm:px-5 py-2.5 sm:py-4 border-b border-ink-100 bg-gold-50/60">
-        <h2 class="font-semibold text-sm sm:text-base flex items-center gap-2">📨 New messages
+        <h2 class="font-semibold text-sm sm:text-base flex items-center gap-2"><x-admin.icon name="chat" /> New messages
             <span class="min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-xs font-semibold inline-flex items-center justify-center">{{ $unreadMessages }}</span>
         </h2>
         <a href="{{ route('admin.messages') }}" class="shrink-0 text-xs sm:text-sm text-gold-700 hover:underline">All messages →</a>

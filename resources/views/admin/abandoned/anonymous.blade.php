@@ -20,7 +20,7 @@
     @endforeach
 </div>
 
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+<div class="stats grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
     <div class="card p-4">
         <p class="text-xs uppercase tracking-wide text-ink-700/50">Carts, no contact</p>
         <p class="text-2xl font-semibold mt-1">{{ number_format($summary['sessions']) }}</p>
@@ -168,7 +168,7 @@
                     </td>
                     <td class="px-3 py-2 whitespace-nowrap">
                         <span class="badge {{ \App\Support\TrafficSource::badgeClass($s['channel']) }} text-[10px]">{{ $s['channel_label'] }}</span>
-                        @if($s['campaign'])<div class="text-[11px] text-ink-700/45 truncate max-w-[10rem]">🏷 {{ $s['campaign'] }}</div>@endif
+                        @if($s['campaign'])<div class="text-[11px] text-ink-700/45 truncate max-w-[10rem]"><x-admin.icon name="tag" /> {{ $s['campaign'] }}</div>@endif
                     </td>
                     <td class="px-3 py-2 text-xs text-ink-700/60 whitespace-nowrap">
                         {{ store_time(\Illuminate\Support\Carbon::parse($s['last_at']))?->diffForHumans() }}

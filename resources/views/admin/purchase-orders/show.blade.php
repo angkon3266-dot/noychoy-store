@@ -20,12 +20,12 @@
          attachment. Where the browser can't share files it downloads instead. --}}
     <div class="ml-auto" x-data="poShare(@js(route('admin.purchase-orders.pdf', $order)), @js($order->po_number.'.pdf'), @js('Purchase order '.$order->po_number.' from '.store_name()))">
         <button type="button" class="btn-primary text-sm py-1.5" @click="share()" :disabled="busy">
-            <span x-show="!busy">📤 Share PDF</span><span x-show="busy" x-cloak>Preparing PDF…</span>
+            <span x-show="!busy"><x-admin.icon name="upload" /> Share PDF</span><span x-show="busy" x-cloak>Preparing PDF…</span>
         </button>
         <p x-show="note" x-cloak x-text="note" class="mt-1 text-[11px] text-ink-700/60 max-w-xs"></p>
     </div>
-    <a href="{{ route('admin.purchase-orders.pdf', $order) }}" class="btn-outline text-sm py-1.5">⬇ Export PDF</a>
-    <a href="{{ route('admin.purchase-orders.export', $order) }}" class="btn-outline text-sm py-1.5">⬇ Export Excel</a>
+    <a href="{{ route('admin.purchase-orders.pdf', $order) }}" class="btn-outline text-sm py-1.5"><x-admin.icon name="download" /> Export PDF</a>
+    <a href="{{ route('admin.purchase-orders.export', $order) }}" class="btn-outline text-sm py-1.5"><x-admin.icon name="download" /> Export Excel</a>
     <a href="{{ route('admin.purchase-orders.edit', $order) }}" class="btn-outline text-sm py-1.5">Edit</a>
     <form action="{{ route('admin.purchase-orders.destroy', $order) }}" method="POST" onsubmit="return confirm('Delete this purchase order?')">
         @csrf @method('DELETE')

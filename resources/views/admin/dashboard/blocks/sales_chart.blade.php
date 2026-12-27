@@ -1,50 +1,44 @@
-{{-- Revenue over the selected window (days grouped once it gets long).
-
-     Thirty bars on a phone are ~10px each, and a ৳ label over every one of
-     them was unreadable soup. The per-bar labels now show only while they
-     fit (up to 7 bars on a phone, 14 above), the date axis thins to match,
-     and hovering or tapping the chart reads that bar's exact figure out in
-     the heading — so no bar's number is lost, it is one tap away. --}}
-@php
-    $bars = $daily->count();
-    $barFigures = $daily->map(fn ($d) => $d['label'].' · '.money($d['total']))->values()->all();
-    $axisEveryXs = max(1, (int) ceil($bars / 6));
-    $axisEverySm = max(1, (int) ceil($bars / 14));
-@endphp
-<div class="card p-3 sm:p-5"
-     x-data="{
-        pick: null,
-        figures: @js($barFigures),
-        at(e) {
-            const box = e.currentTarget.getBoundingClientRect();
-            const i = Math.floor((e.clientX - box.left) / box.width * this.figures.length);
-            this.pick = Math.min(this.figures.length - 1, Math.max(0, i));
-        },
-     }">
-    <div class="flex items-baseline justify-between gap-2 mb-2 sm:mb-4">
-        <h2 class="min-w-0 truncate font-semibold text-sm sm:text-base">Sales · {{ $range->label }}</h2>
-        <span class="shrink-0 text-xs font-medium tabular-nums text-gold-700" x-text="pick === null ? '' : figures[pick]"></span>
+{{-- Sales over the window, against the window before it (2026-12-27; it was
+     one gold bar a day, and "Today" a single bar the width of the card). The
+     figures are App\Support\DashboardTrend, the drawing is `trendChart` in
+     admin/dashboard. Hover, a tap or the arrow keys read out any point, and
+     the same figures are a table for a screen reader. --}}
+@if(! empty($trend['points']))
+<div class="card p-3 sm:p-5" x-data="trendChart(@js($trend['points']))">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mb-3 sm:mb-4">
+        <h2 class="font-semibold text-sm sm:text-base">Sales <span class="font-normal text-ink-500">· {{ $range->label }}</span></h2>
+        <div class="seg" role="group" aria-label="What the chart shows">
+            <button type="button" class="app-chip text-xs" @click="metric = 'sales'" :aria-pressed="metric === 'sales'" :data-current="metric === 'sales'" data-current>Sales</button>
+            <button type="button" class="app-chip text-xs" @click="metric = 'orders'" :aria-pressed="metric === 'orders'" :data-current="metric === 'orders'">Orders</button>
+        </div>
     </div>
-    <div class="flex items-end justify-between h-32 sm:h-44 {{ $bars > 14 ? 'gap-px sm:gap-1' : 'gap-1.5 sm:gap-3' }}"
-         @mousemove="at($event)" @click="at($event)" @mouseleave="pick = null">
-        @foreach($daily as $d)
-            @php
-                $i = $loop->index;
-                $axisXs = $i % $axisEveryXs === 0;
-                $axisSm = $i % $axisEverySm === 0;
-                $axisClass = $axisXs ? ($axisSm ? '' : 'sm:invisible') : ($axisSm ? 'invisible sm:visible' : 'invisible');
-                // A ~10px phone bar centres a 40px date on itself; the first
-                // one would hang over the card's edge, so it starts flush.
-                if ($i === 0 && $bars > 7) {
-                    $axisClass .= ' self-start sm:self-center';
-                }
-            @endphp
-            <div class="flex-1 min-w-0 flex flex-col items-center justify-end h-full">
-                <div class="{{ $bars > 14 ? 'hidden' : ($bars > 7 ? 'hidden sm:block' : '') }} mb-1 whitespace-nowrap text-[9px] sm:text-[10px] tabular-nums text-ink-700/50">{{ $d['total'] > 0 ? money($d['total']) : '' }}</div>
-                <div class="w-full rounded-t bg-gold-400/80 transition-opacity" :class="pick !== null && pick !== {{ $i }} && 'opacity-40'"
-                     style="height: {{ $d['total'] > 0 ? max(4, round($d['total'] / $dailyMax * 100)) : 1 }}%"></div>
-                <div class="{{ $axisClass }} mt-1 sm:mt-2 whitespace-nowrap text-[10px] sm:text-xs text-ink-700/50">{{ $d['label'] }}</div>
-            </div>
+    <div class="trend" x-ref="plot" tabindex="0" role="img" aria-label="Sales, {{ $range->label }}. The figures follow in a table."
+         @pointermove="at($event)" @pointerdown="at($event)" @pointerleave="pick = null" @blur="pick = null"
+         @keydown.left.prevent="move(-1)" @keydown.right.prevent="move(1)" @keydown.escape="pick = null">
+        <svg x-html="svg" aria-hidden="true"></svg>
+        <div class="trend-tip" x-show="pick !== null" x-cloak :style="tip" aria-live="polite">
+            <template x-if="pick !== null">
+                <div style="display:block">
+                    <div x-show="points[pick][metric] !== null"><span x-text="points[pick].label"></span><b x-text="points[pick][metric] === null ? '' : money(points[pick][metric])"></b></div>
+                    <div x-show="points[pick][before] !== null" style="opacity:.7"><span x-text="points[pick].was"></span><span x-text="points[pick][before] === null ? '' : money(points[pick][before])"></span></div>
+                </div>
+            </template>
+        </div>
+    </div>
+    @if($trend['compared'])
+        <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+            <span class="trend-key">{{ $range->label }}</span>
+            <span class="trend-key is-before">{{ $range->key === 'today' ? 'Yesterday' : ($range->key === 'yesterday' ? 'The day before' : 'The period before') }}</span>
+        </div>
+    @endif
+    <table class="sr-only">
+        <caption>Sales, {{ $range->label }}</caption>
+        <tr><th>When</th><th>Sales</th><th>Orders</th>@if($trend['compared'])<th>Sales, period before</th>@endif</tr>
+        @foreach($trend['points'] as $pt)
+            @if($pt['sales'] !== null)
+                <tr><td>{{ $pt['label'] }}</td><td>{{ money($pt['sales']) }}</td><td>{{ $pt['orders'] }}</td>@if($trend['compared'])<td>{{ money($pt['prevSales']) }}</td>@endif</tr>
+            @endif
         @endforeach
-    </div>
+    </table>
 </div>
+@endif

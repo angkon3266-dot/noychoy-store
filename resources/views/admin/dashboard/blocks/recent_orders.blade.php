@@ -15,14 +15,14 @@
             @forelse($recentOrders as $order)
                 <tr class="{{ $loop->index >= 5 ? 'hidden md:table-row group-data-[all]:table-row' : '' }} hover:bg-ink-50">
                     <td class="pl-3 pr-2 py-2 sm:px-5 sm:py-3 align-top sm:align-middle">
-                        <a href="{{ route('admin.orders.show', $order) }}" class="font-medium text-gold-700 hover:underline">{{ $order->order_number }}</a>
+                        <a href="{{ route('admin.orders.show', $order) }}" class="ol-no hover:underline">{{ $order->order_number }}</a>
                         <div class="sm:hidden text-[11px] whitespace-nowrap text-ink-700/50">{{ $order->created_at->diffForHumans(null, null, true) }}</div>
                     </td>
                     <td class="px-2 py-2 sm:px-5 sm:py-3 align-top sm:align-middle">{{ $order->customer_name }}<div class="text-[11px] sm:text-xs text-ink-700/50">{{ $order->customer_phone }}</div></td>
                     <td class="pl-2 pr-3 py-2 sm:px-5 sm:py-3 align-top sm:align-middle text-right sm:text-left whitespace-nowrap tabular-nums">{{ money($order->total) }}
-                        <div class="sm:hidden mt-0.5"><span class="badge px-2 text-[10px] bg-gold-100 text-gold-800 capitalize">{{ $order->status }}</span></div>
+                        <div class="sm:hidden mt-0.5"><x-admin.status :status="$order->status" /></div>
                     </td>
-                    <td class="hidden sm:table-cell px-5 py-3"><span class="badge bg-gold-100 text-gold-800 capitalize">{{ $order->status }}</span></td>
+                    <td class="hidden sm:table-cell px-5 py-3"><x-admin.status :status="$order->status" /></td>
                     <td class="hidden sm:table-cell px-5 py-3 text-ink-700/60">{{ $order->created_at->diffForHumans() }}</td>
                 </tr>
             @empty

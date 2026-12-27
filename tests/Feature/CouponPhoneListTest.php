@@ -197,7 +197,7 @@ class CouponPhoneListTest extends TestCase
 
         $this->actingAs($this->admin())->get(route('admin.coupons.index'))
             ->assertOk()
-            ->assertSee('📱 3 numbers');
+            ->assertSee('3 numbers');
     }
 
     public function test_a_coupon_that_does_not_apply_itself_is_never_saved_waiting_for_a_phone_list(): void
