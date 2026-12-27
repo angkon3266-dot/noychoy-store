@@ -144,6 +144,8 @@ class HandleInertiaRequests extends Middleware
                     'url' => theme('menu_cta_link') ?: route('shop'),
                 ] : null,
             ],
+            // How long a product card shows each of its two photos (SecondPhoto.jsx).
+            'photoSeconds' => (float) theme('card_photo_seconds', 2),
             // Admin → Menu → Floating buttons: the bag and the menu button follow
             // the shopper down the page (FloatingNav.jsx).
             'floatNav' => [

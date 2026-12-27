@@ -161,6 +161,18 @@
         <p class="text-xs text-ink-700/50 mt-3">The words turn navy or white by themselves, whichever reads better.</p>
     </div>
 
+    {{-- The two photos of a product card (SecondPhoto.jsx) --}}
+    <div class="card p-6" x-show="tab==='branding'">
+        <h2 class="font-semibold mb-1">Changing product photos</h2>
+        <p class="text-xs text-ink-700/60 mb-4">Product cards on the screen change between their first and second photo by themselves. The second photo is the second one in the product's photo list.</p>
+        <label class="label" for="card-photo-seconds">How long each photo stays</label>
+        <select id="card-photo-seconds" name="card_photo_seconds" class="input max-w-xs">
+            @foreach(['1' => '1 second, very fast', '1.5' => '1.5 seconds, fast', '2' => '2 seconds, normal', '3' => '3 seconds, slow', '4' => '4 seconds, very slow', '0' => 'Off, keep the first photo'] as $seconds => $label)
+                <option value="{{ $seconds }}" @selected((float) ($theme['card_photo_seconds'] ?? 2) === (float) $seconds)>{{ $label }}</option>
+            @endforeach
+        </select>
+    </div>
+
     {{-- Fonts --}}
     <div class="card p-6" x-show="tab==='branding'">
         <h2 class="font-semibold mb-1">Fonts</h2>
