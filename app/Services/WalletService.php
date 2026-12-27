@@ -154,8 +154,8 @@ class WalletService
      * Give back the credit an order spent, when it unwinds (cancelled,
      * returned, partially delivered — Order::NOT_SALES). Once per order:
      * `wallet_refunded_at` is stamped in the same transaction, so a status
-     * flip-flop cannot refund twice. Like refunded points, booking the order
-     * again later does not take the credit back.
+     * flip-flop cannot refund twice. An order made live again spends it again
+     * (respendForOrder()), which clears the stamp for the next cancellation.
      */
     public function refundForOrder(Order $order, ?string $why = null): ?WalletTransaction
     {
@@ -179,8 +179,28 @@ class WalletService
     }
 
     /**
-     * Spend an order's credit again when a rejected order is brought back
-     * (TransitionOrderStatus::restoreRejected) or one comes out of the Trash.
+     * What respendForOrder() would find missing, without taking anything: the
+     * question asked before a cancelled order is booked with the courier again,
+     * when a refusal has to come before the parcel is booked.
+     *
+     * @return float|null How much the wallet is short, or null when all is well.
+     */
+    public function shortForRespend(Order $order): ?float
+    {
+        $amount = round((float) $order->wallet_amount, 2);
+        if ($amount <= 0 || $order->wallet_refunded_at === null) {
+            return null;
+        }
+
+        $balance = round($this->balanceFor($order->customer_phone), 2);
+
+        return $balance < $amount ? round($amount - $balance, 2) : null;
+    }
+
+    /**
+     * Spend an order's credit again when a cancelled or returned order is made
+     * live again (TransitionOrderStatus), a rejected one is brought back
+     * (restoreRejected) or one comes out of the Trash.
      * Only what refundForOrder()
      * returned, and the refund stamp is cleared so a later cancellation gives
      * it back once more. The minimum spend is not asked again: the order met

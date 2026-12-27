@@ -134,12 +134,23 @@ class WalletTest extends TestCase
         $order = Order::sole();
 
         app(TransitionOrderStatus::class)->handle($order, 'cancelled');
+        app(TransitionOrderStatus::class)->handle($order->fresh(), 'cancelled');   // a repeat refunds nothing more
+        $this->assertEquals(400, app(WalletService::class)->balanceFor('01712345678'));
+        $this->assertDatabaseCount('wallet_transactions', 3); // credit, spend, one refund
+
+        // Made live again, the order is discounted by that credit again — so
+        // it is spent again, rather than left with her on top of the discount.
         app(TransitionOrderStatus::class)->handle($order->fresh(), 'processing');
+        $this->assertEquals(0, app(WalletService::class)->balanceFor('01712345678'));
+        $this->assertNull($order->fresh()->wallet_refunded_at);
+
+        // And a second cancellation gives it back a second time, once.
+        app(TransitionOrderStatus::class)->handle($order->fresh(), 'cancelled');
         app(TransitionOrderStatus::class)->handle($order->fresh(), 'cancelled');
 
         $this->assertEquals(400, app(WalletService::class)->balanceFor('01712345678'));
         $this->assertNotNull($order->fresh()->wallet_refunded_at);
-        $this->assertDatabaseCount('wallet_transactions', 3); // credit, spend, one refund
+        $this->assertDatabaseCount('wallet_transactions', 5); // credit, spend, refund, spend again, refund
     }
 
     public function test_the_checkout_learns_the_balance_when_the_number_is_typed(): void

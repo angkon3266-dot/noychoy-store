@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\MetaOAuthController;
 use App\Models\MetaSyncLog;
 use App\Services\Meta\Credentials\MetaCredentialResolver;
 use App\Services\Meta\Credentials\MetaCredentials;
+use App\Support\ThrottledLog;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -120,8 +121,16 @@ class MetaTokenRefresher
 
     private function fail(string $reason): bool
     {
+        // A network error quotes the address it was calling, and that address
+        // carries the app secret and the token being exchanged. Neither goes
+        // into the sync log or laravel.log.
+        $reason = (string) preg_replace('/\b(client_secret|fb_exchange_token|access_token)=[^&\s"\']+/i', '$1=[hidden]', $reason);
+
         $this->log('failed', $reason);
-        Log::warning('Meta OAuth token refresh failed', ['reason' => $reason]);
+        // An error, at most once an hour: a token that cannot be renewed means
+        // the catalogue and server events stop when it runs out, and a warning
+        // never reaches production's log. The job retries daily.
+        ThrottledLog::error('meta.token_refresh_failed', 'Meta OAuth token refresh failed', ['reason' => $reason]);
 
         return false;
     }

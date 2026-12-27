@@ -1573,6 +1573,11 @@ class ProductController extends Controller
                 // Card-sized srcset variant, cut AFTER any watermark so the
                 // small copy carries the same stamp as the original.
                 $optimizer->variant($stored, 450);
+                // And the middle size. Without it a new product's photo had
+                // only the 450 and the full original to offer, so the homepage
+                // band and a phone's product page took the original: 277 KB
+                // where 60 KB would do (review of 27 Dec 2026).
+                $optimizer->variant($stored, 900);
                 $paths[] = $stored;
             }
         }

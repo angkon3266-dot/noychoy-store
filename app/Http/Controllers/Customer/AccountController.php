@@ -11,8 +11,23 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 
-class AccountController extends Controller
+class AccountController extends Controller implements \Illuminate\Routing\Controllers\HasMiddleware
 {
+    /**
+     * A changed password signs every other browser out of the account pages.
+     *
+     * The session remembers which password it was opened with (the guard
+     * stores it at login) and this checks it on each request. Without it,
+     * resetting a password — or Google taking an account back from whoever
+     * registered its email — left that person's open session reading orders
+     * and addresses for as long as they kept it alive (site review,
+     * 2026-12-27). Runs after auth:customer, so it reads the customer guard.
+     */
+    public static function middleware(): array
+    {
+        return [\Illuminate\Session\Middleware\AuthenticateSession::class];
+    }
+
     protected function customer()
     {
         return auth('customer')->user();
@@ -21,11 +36,24 @@ class AccountController extends Controller
     public function index(\App\Services\LoyaltyService $loyalty)
     {
         $customer = $this->customer();
-        $orders = $customer->orders()->with('shipment')->latest()->take(5)->get();
-        $waiting = $customer->orders()->where('is_held', true)->where('status', \App\Models\Order::HELD);
+        // visibleOrders(), here and on every page below: orders placed as a
+        // guest on this number stay out until the account has proven the
+        // number is its own (Customer::visibleOrders()).
+        $orders = $customer->visibleOrders()->with('shipment')->latest()->take(5)->get();
+        $waiting = $customer->visibleOrders()->where('is_held', true)->where('status', \App\Models\Order::HELD);
+
+        // The stored rollups count every order on the number. An account that
+        // may not see the guest ones is given totals of what it can see, or
+        // "3 orders · ৳9,000" above an empty list tells it what was hidden.
+        if ($customer->seesGuestOrders()) {
+            [$orderCount, $orderSpend] = [(int) $customer->total_orders, (float) $customer->total_spent];
+        } else {
+            $sales = $customer->visibleOrders()->whereNotIn('status', \App\Models\Order::NOT_SALES);
+            [$orderCount, $orderSpend] = [(clone $sales)->count(), (float) (clone $sales)->sum('total')];
+        }
 
         $memberPercent = member_pricing()->basePercent();
-        $memberSaved = (float) $customer->orders()->sum('member_discount');
+        $memberSaved = (float) $customer->visibleOrders()->sum('member_discount');
         $memberUsage = member_pricing()->enabled() ? member_pricing()->usageStatus($customer) : null;
         $points = (int) $customer->points;
         $tier = $loyalty->enabled() ? $loyalty->tierFor($customer) : null;
@@ -37,8 +65,8 @@ class AccountController extends Controller
                 // Plus any order of hers held for approval (OrderScreening):
                 // it is in her list below, and the rollups leave it out until
                 // it is approved — "0 orders" above one order gave it away.
-                'totalOrders' => $customer->total_orders + (clone $waiting)->count(),
-                'totalSpentText' => money($customer->total_spent + (float) (clone $waiting)->sum('total')),
+                'totalOrders' => $orderCount + (clone $waiting)->count(),
+                'totalSpentText' => money($orderSpend + (float) (clone $waiting)->sum('total')),
             ],
             'stats' => [
                 'loved' => $customer->loves()->count(),
@@ -111,7 +139,8 @@ class AccountController extends Controller
 
     public function orders()
     {
-        $orders = $this->customer()->orders()->with('shipment')->latest()->paginate(15);
+        $customer = $this->customer();
+        $orders = $customer->visibleOrders()->with('shipment')->latest()->paginate(15);
 
         return \Inertia\Inertia::render('Account/Orders', [
             'pageTitle' => 'My Orders',
@@ -119,6 +148,10 @@ class AccountController extends Controller
                 'data' => collect($orders->items())->map(fn ($o) => $this->orderRow($o))->values(),
                 'links' => $orders->linkCollection(),
             ],
+            // True while the number is not proven: the page then says where
+            // an order placed without signing in has gone. Said to every such
+            // account alike, so it tells nobody that one is waiting.
+            'guestOrdersHidden' => ! $customer->seesGuestOrders(),
         ])->withViewData(['pageTitle' => 'My Orders']);
     }
 
@@ -167,7 +200,9 @@ class AccountController extends Controller
     public function subscribePush(Request $request)
     {
         $data = $request->validate([
-            'endpoint' => ['required', 'string', 'max:1000'],
+            // The server posts to this address later, so it must be a real
+            // push service and nothing else (WebPushService::allowedEndpoint).
+            'endpoint' => ['required', 'string', 'max:1000', \App\Services\WebPushService::endpointRule()],
             'keys.p256dh' => ['required', 'string', 'max:255'],
             'keys.auth' => ['required', 'string', 'max:255'],
         ]);
@@ -183,6 +218,8 @@ class AccountController extends Controller
                 'last_used_at' => now(),
             ],
         );
+
+        \App\Services\WebPushService::keepNewestFor($this->customer()->id);
 
         return response()->json(['ok' => true]);
     }
@@ -239,7 +276,7 @@ class AccountController extends Controller
 
     public function order(string $orderNumber, \App\Services\SteadfastService $steadfast)
     {
-        $order = $this->customer()->orders()
+        $order = $this->customer()->visibleOrders()
             ->where('order_number', $orderNumber)
             ->with(['items', 'shipment'])   // no history: this page renders neither notes nor the status trail
             ->firstOrFail();
@@ -351,7 +388,20 @@ class AccountController extends Controller
             $data[$occasion.'_month'] = $day > 0 && $month > 0 ? $month : null;
         }
 
-        $customer->update($data);
+        // A new number or email is typed, not proven: whatever was proven
+        // about the old one does not carry over. Otherwise an account could
+        // prove its own number, then switch to someone else's and read the
+        // orders she places as a guest (site review, 2026-12-27).
+        $customer->fill($data);
+        if (\App\Models\Customer::tracksOrderOrigin()) {
+            if ($customer->isDirty('phone')) {
+                $customer->forceFill(['phone_verified_at' => null]);
+            }
+            if ($customer->isDirty('email')) {
+                $customer->forceFill(['email_verified_at' => null]);
+            }
+        }
+        $customer->save();
 
         if ($data['locale']) {
             \App\Support\Locale::remember($data['locale']);
@@ -540,7 +590,7 @@ class AccountController extends Controller
     // ── Reorder ──────────────────────────────────────────────────────────────
     public function reorder(string $orderNumber, CartService $cart)
     {
-        $order = $this->customer()->orders()->where('order_number', $orderNumber)->with('items')->firstOrFail();
+        $order = $this->customer()->visibleOrders()->where('order_number', $orderNumber)->with('items')->firstOrFail();
 
         $added = 0;
         $skipped = 0;

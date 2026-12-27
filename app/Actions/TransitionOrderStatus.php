@@ -35,25 +35,42 @@ class TransitionOrderStatus
 
     /**
      * @param  string  $by  Who made the change, for the history entry.
+     * @param  bool  $force  True when the move has already happened in the world
+     *                       (the courier reported it, or the parcel is booked):
+     *                       a cancelled order made live again is then never
+     *                       refused, see reclaimOnReopen().
      * @return bool True if the status actually changed.
+     *
+     * @throws CheckoutException When a cancelled or returned order cannot be
+     *                           made live again (never with $force).
      */
-    public function handle(Order $order, string $status, ?string $note = null, string $by = 'System'): bool
+    public function handle(Order $order, string $status, ?string $note = null, string $by = 'System', bool $force = false): bool
     {
-        $changed = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $status, $note, $by) {
-            // Decide from the row as it is NOW, not as the caller loaded it.
-            // The courier paths hold an order across a Steadfast call of up to
-            // 30 s; if the webhook cancelled (and restocked) it meanwhile, the
-            // stale copy still read "shipped, not restocked" and restocked it a
-            // second time — or paid a delivery's points twice. The row lock
-            // makes the second caller wait, then see the first one's work.
-            // withHeld(): an order held for approval is resolved through here too.
-            $locked = Order::withHeld()->whereKey($order->getKey())->lockForUpdate()->first();
-            if ($locked) {
-                $order->setRawAttributes($locked->getAttributes(), true);
+        try {
+            $changed = \Illuminate\Support\Facades\DB::transaction(function () use ($order, $status, $note, $by, $force) {
+                // Decide from the row as it is NOW, not as the caller loaded it.
+                // The courier paths hold an order across a Steadfast call of up to
+                // 30 s; if the webhook cancelled (and restocked) it meanwhile, the
+                // stale copy still read "shipped, not restocked" and restocked it a
+                // second time — or paid a delivery's points twice. The row lock
+                // makes the second caller wait, then see the first one's work.
+                // withHeld(): an order held for approval is resolved through here too.
+                $locked = Order::withHeld()->whereKey($order->getKey())->lockForUpdate()->first();
+                if ($locked) {
+                    $order->setRawAttributes($locked->getAttributes(), true);
+                }
+
+                return $this->transition($order, $status, $note, $by, $force);
+            });
+        } catch (CheckoutException $e) {
+            // Refused, and the transaction is undone — but the caller's copy
+            // may still show points it took before the wallet came up short.
+            if ($stored = Order::withHeld()->whereKey($order->getKey())->first()) {
+                $order->setRawAttributes($stored->getAttributes(), true);
             }
 
-            return $this->transition($order, $status, $note, $by);
-        });
+            throw $e;
+        }
 
         // Outside the lock: a push is an HTTP call, never something to hold
         // an order row for.
@@ -310,11 +327,120 @@ class TransitionOrderStatus
         return $short;
     }
 
+    /**
+     * What an order gave back when it stopped being a sale, and what is in the
+     * way of taking it again: the pieces (checked like checkout checks them),
+     * the points and the wallet credit it was part-paid with.
+     *
+     * With $take the points and the credit are spent again here, each all or
+     * nothing; without it nothing is written and no row is locked.
+     *
+     * Not the coupon: cancelling never gave its use back.
+     *
+     * @return array{stock: list<string>, points: ?int, wallet: ?float} Empty, null, null when all is well.
+     */
+    protected function reopenShortfalls(Order $order, bool $take): array
+    {
+        $loyalty = app(LoyaltyService::class);
+        $wallet = app(WalletService::class);
+
+        // Locks in checkout's order: products, then the customer, then the wallet.
+        return [
+            'stock' => $order->stock_restored
+                ? self::stockShortfalls($order, ...self::stockFor($order->items()->get(), lock: $take))
+                : [],
+            'points' => $take ? $loyalty->respendForOrder($order) : $loyalty->shortForRespend($order),
+            'wallet' => $take ? $wallet->respendForOrder($order) : $wallet->shortForRespend($order),
+        ];
+    }
+
+    /** The refusal an administrator reads for those shortfalls, or null when there are none. */
+    protected function reopenRefusalFor(Order $order, array $short): ?string
+    {
+        $why = array_filter([
+            $short['stock'] !== []
+                ? 'Not enough stock to reopen it: '.implode('; ', $short['stock'])
+                    .'. If you do have it, correct the stock on the product page and try again.'
+                : null,
+            $short['points'] !== null
+                ? 'It was part-paid with points, which went back to the customer, and the customer is now '
+                    .$short['points'].' points short.'
+                : null,
+            $short['wallet'] !== null
+                ? 'It was part-paid with '.money($order->wallet_amount).' of wallet credit, which went back to '
+                    .$order->customer_phone.', and the wallet is now '.money($short['wallet'])
+                    .' short. Add it under Customers → Wallets and try again.'
+                : null,
+        ]);
+
+        return $why ? 'Order '.$order->order_number.' was not reopened. '.implode(' ', $why) : null;
+    }
+
+    /**
+     * Why a cancelled or returned order cannot be made live again, in words,
+     * or null when it can. Reads only: "Book again" asks before it books the
+     * parcel, because a refusal after that would leave a consignment at the
+     * courier for an order that stayed cancelled.
+     */
+    public function reopenRefusal(Order $order): ?string
+    {
+        return $this->reopenRefusalFor($order, $this->reopenShortfalls($order, take: false));
+    }
+
+    /**
+     * An order leaving cancelled / returned for a live status takes back what
+     * the cancellation returned. It used to take only the stock, unchecked: the
+     * points and wallet credit stayed with the customer although the order was
+     * live again at the discounted total, and a piece sold in the meantime
+     * sent the stock count below zero.
+     *
+     * An administrator's change is refused when anything is short, and nothing
+     * moves. With $force the parcel is already out or delivered, so the order
+     * goes live regardless: whatever can be taken is taken, and the rest comes
+     * back as words for the order's history.
+     *
+     * @return list<string> What could not be taken; always empty without $force.
+     *
+     * @throws CheckoutException
+     */
+    protected function reclaimOnReopen(Order $order, bool $force): array
+    {
+        $short = $this->reopenShortfalls($order, take: true);
+
+        if (! $force) {
+            if (($why = $this->reopenRefusalFor($order, $short)) !== null) {
+                throw new CheckoutException($why);
+            }
+
+            return [];
+        }
+
+        return array_values(array_filter([
+            $short['stock'] !== []
+                ? 'the stock count could not be lowered in full ('.implode('; ', $short['stock']).'), so it stops at zero'
+                : null,
+            $short['points'] !== null
+                ? 'the points it was part-paid with ('.money($order->points_discount).' off) stay with the customer, who is now '
+                    .$short['points'].' points short'
+                : null,
+            $short['wallet'] !== null
+                ? 'the '.money($order->wallet_amount).' of wallet credit it was part-paid with stays with '
+                    .$order->customer_phone.', whose wallet is now '.money($short['wallet']).' short'
+                : null,
+        ]));
+    }
+
     /** handle()'s work, on a freshly locked order. */
-    protected function transition(Order $order, string $status, ?string $note, string $by): bool
+    protected function transition(Order $order, string $status, ?string $note, string $by, bool $force = false): bool
     {
         // The stored value: on a storefront request a held order reads "processing".
         $from = $order->getRawOriginal('status') ?? $order->status;
+
+        // Before anything is written, so a refusal leaves the order as it was.
+        // Not from "held": an order waiting for approval never gave anything back.
+        $reopens = $from !== $status && $from !== Order::HELD
+            && in_array($from, Order::NOT_SALES, true) && ! in_array($status, Order::NOT_SALES, true);
+        $notTaken = $reopens ? $this->reclaimOnReopen($order, $force) : [];
 
         $order->update(['status' => $status]);
         $order->history()->create([
@@ -330,7 +456,24 @@ class TransitionOrderStatus
             return false;
         }
 
-        $this->syncStock($order, $from, $status);
+        // Forced, the count stops at zero rather than going below it.
+        $this->syncStock($order, $from, $status, floorAtZero: $force);
+
+        if ($notTaken !== []) {
+            // The order's total still counts these as paid, and nothing else
+            // will ever say so: a line in the history for whoever opens the
+            // order, and one in the log (production only keeps errors).
+            $order->history()->create([
+                'status' => $status,
+                'note' => 'Made live again after being '.str_replace('_', ' ', $from)
+                    .', but not everything could be taken back: '.implode('; ', $notTaken)
+                    .'. Check the stock and what the customer owes by hand.',
+                'created_by' => 'System',
+            ]);
+            \Illuminate\Support\Facades\Log::error('Order '.$order->order_number.' was reopened with shortfalls', [
+                'order_id' => $order->getKey(), 'from' => $from, 'to' => $status, 'not_taken' => $notTaken,
+            ]);
+        }
 
         // Into or out of cancelled/returned, the order stops or starts being a
         // sale, so the customer's order count and spend follow it.
@@ -415,11 +558,15 @@ class TransitionOrderStatus
             return false;
         }
 
+        // Forced: the courier is saying what happened to the parcel. A
+        // cancelled order it then reports delivered is live again whether or
+        // not the stock and the customer's credit are still there to take.
         return $this->handle(
             $order,
             $target,
             'Courier reported: '.$rawCourierStatus,
             $by,
+            force: true,
         );
     }
 
@@ -435,8 +582,10 @@ class TransitionOrderStatus
      * the courier cancelled — and marking the order Returned once the parcel
      * physically arrives used to take them off the shelf again (2026-09-19),
      * because leaving "cancelled" for anything re-reserved.
+     *
+     * $floorAtZero is for a re-reserve nobody could refuse (see adjustStock()).
      */
-    public function syncStock(Order $order, string $from, string $to): void
+    public function syncStock(Order $order, string $from, string $to, bool $floorAtZero = false): void
     {
         $nowReleased = in_array($to, self::RELEASE_STATUSES, true);
         $nowLive = ! $nowReleased && $to !== 'returned';
@@ -445,13 +594,21 @@ class TransitionOrderStatus
             $this->adjustStock($order, +1);         // return to inventory
             $order->update(['stock_restored' => true]);
         } elseif ($nowLive && $order->stock_restored) {
-            $this->adjustStock($order, -1);         // re-reserve
+            $this->adjustStock($order, -1, $floorAtZero);   // re-reserve
             $order->update(['stock_restored' => false]);
         }
     }
 
-    /** Add ($sign=+1) or remove ($sign=-1) this order's line quantities from stock. */
-    public function adjustStock(Order $order, int $sign): void
+    /**
+     * Add ($sign=+1) or remove ($sign=-1) this order's line quantities from stock.
+     *
+     * With $floorAtZero a removal takes what is there and stops: the courier
+     * delivered a parcel the shop had cancelled and restocked, and the piece
+     * was sold again meanwhile, so there is nothing left to take off. A count
+     * below zero would say nothing more, and reads as a mistake everywhere it
+     * is shown. Pre-orders are left alone: they sell past zero on purpose.
+     */
+    public function adjustStock(Order $order, int $sign, bool $floorAtZero = false): void
     {
         $order->loadMissing('items');
 
@@ -470,13 +627,19 @@ class TransitionOrderStatus
             // A variable product's stock_quantity is the sum of its variants, so
             // the parent moves with the variant rather than instead of it.
             $product = Product::whereKey($item->product_id)->lockForUpdate()->first();
+            $floor = $floorAtZero && $delta < 0 && $product && ! $product->isPreorder();
+            $capped = fn (int $have) => $floor ? max($delta, -max(0, $have)) : $delta;
+
             if ($product && $product->manage_stock) {
-                $product->increment('stock_quantity', $delta);
+                $product->increment('stock_quantity', $capped((int) $product->stock_quantity));
                 $product->refresh();
                 $product->update(['in_stock' => $product->stock_quantity > 0]);
             }
 
-            if ($item->variant_id) {
+            if ($item->variant_id && $floor) {
+                $variant = ProductVariant::whereKey($item->variant_id)->lockForUpdate()->first();
+                $variant?->increment('stock_quantity', $capped((int) $variant->stock_quantity));
+            } elseif ($item->variant_id) {
                 ProductVariant::where('id', $item->variant_id)->increment('stock_quantity', $delta);
             }
         }

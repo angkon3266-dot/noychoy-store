@@ -99,7 +99,7 @@ class AdminNav
             ['knowledge.index', 'Knowledge', 'What the chat assistant knows about the shop.', 'M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25'],
             ['users.index', 'Staff & roles', 'Who can sign in, and what each role can open.', 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z'],
             ['api-tokens', 'Claude connector', 'Let Claude read and manage the shop for you.', 'M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z'],
-            ['profile', 'My profile', 'Your name, email and password.', 'M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z'],
+            ['profile', 'My profile', 'Your name, email, password and two-step sign-in.', 'M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z'],
         ];
 
         return collect($cards)
@@ -165,7 +165,7 @@ class AdminNav
         ['users.index', 'Staff & roles', 'Settings', 'users staff manager admin login access'],
         ['api-tokens', 'Claude connector', 'Settings', 'claude mcp token api connector'],
         ['knowledge.index', 'Knowledge', 'Settings', 'assistant ai knowledge base answers faq'],
-        ['profile', 'My profile', 'Settings', 'password email name account'],
+        ['profile', 'My profile', 'Settings', 'password email name account two-step sign-in security'],
         ['system-config.integrations', 'Integrations', 'Settings', 'steadfast courier sms google whatsapp feed api keys'],
         ['system-config.whatsapp', 'WhatsApp', 'Settings', 'whatsapp cloud api business messages templates replies order updates'],
         ['system-config.backups', 'Backups', 'Settings', 'restore backup'],
@@ -235,6 +235,7 @@ class AdminNav
         ['orders.held', 'Rejected orders: make one live again', 'Orders', 'rejected reject restore undo bring back live again recover cancelled fake order', 'rejected-orders', null],
         ['system-config.integrations', 'Meta product catalog feed', 'Integrations', 'facebook catalogue feed csv', 'find=Meta product catalog feed', null],
         ['system-config.integrations', 'Google Shopping feed', 'Integrations', 'google merchant shopping feed', 'find=Google Shopping feed', null],
+        ['profile', 'Two-step sign-in', 'My profile', 'two step factor 2fa authenticator app code backup codes sign in login security phone otp', 'two-step', null],
     ];
 
     /**

@@ -24,6 +24,11 @@
     <link rel="apple-touch-icon" href="{{ $fav ?: asset('favicon.ico') }}">
     {{-- Same brand fonts as the React root — the landing pages an ad points
          at should not render in a different typeface from the storefront. --}}
+    {{-- Inter, before the stylesheet asks for it: the header, the prices and
+         nearly all the text are set in it (brand_font_preloads). --}}
+    @foreach(brand_font_preloads() as $fontFile)
+        <link rel="preload" href="{{ $fontFile }}" as="font" type="font/woff2" crossorigin>
+    @endforeach
     @if($fontCss = brand_font_css())
         {{-- Inline, not a <link>: a stylesheet request blocks first paint (helpers: brand_font_css). --}}
         <style>{!! $fontCss !!}</style>

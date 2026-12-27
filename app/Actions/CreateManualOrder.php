@@ -64,12 +64,22 @@ class CreateManualOrder
             $subtotal = 0.0;
             $resolved = [];
 
+            // One locked model per product and per option, and a running count
+            // of what the lines so far have asked of each. The same ring on two
+            // lines (one at the list price, one at a price agreed on the phone)
+            // used to load two copies: each passed the stock check against the
+            // full count, and a last piece sold twice left the stock at −1.
+            $products = [];
+            $variants = [];
+            $asked = [];
+
             foreach ($lines as $line) {
                 $qty = max(1, (int) ($line['qty'] ?? 1));
+                $productId = (int) ($line['product_id'] ?? 0);
 
                 // Locked for the same reason checkout locks: two people must
                 // not be able to sell the same last unit.
-                $product = Product::whereKey($line['product_id'] ?? null)->lockForUpdate()->first();
+                $product = $products[$productId] ??= Product::whereKey($productId)->lockForUpdate()->first();
 
                 if (! $product) {
                     throw new CheckoutException('One of the chosen products no longer exists.');
@@ -77,23 +87,32 @@ class CreateManualOrder
 
                 $variant = null;
                 if (! empty($line['variant_id'])) {
-                    $variant = ProductVariant::whereKey($line['variant_id'])
+                    $variantId = (int) $line['variant_id'];
+                    $variant = $variants[$variantId] ??= ProductVariant::whereKey($variantId)
                         ->where('product_id', $product->id)->lockForUpdate()->first();
 
-                    if (! $variant) {
+                    // The id comes from the browser: an option of another
+                    // product is as wrong as one that is gone.
+                    if (! $variant || (int) $variant->product_id !== (int) $product->id) {
                         throw new CheckoutException('The chosen option for "'.$product->name.'" is no longer available.');
                     }
+                } elseif ($product->has_variants) {
+                    // Nobody can pack "a ring" with no size, and its stock is
+                    // counted per option: without one the line took a piece off
+                    // the product's total and off no option at all.
+                    throw new CheckoutException('"'.$product->name.'" has options — choose which one before saving.');
                 }
 
                 // A pre-order sells at zero stock, here as on the site.
                 $limited = ! $product->isPreorder();
 
-                if ($limited && $variant && (int) $variant->stock_quantity < $qty) {
-                    throw new CheckoutException('Only '.max(0, (int) $variant->stock_quantity).' of "'.$product->name.'" left in stock.');
-                }
+                $key = $product->id.':'.($variant?->id ?? 0);
+                $asked[$key] = ($asked[$key] ?? 0) + $qty;
+                $left = $variant ? (int) $variant->stock_quantity : (int) $product->stock_quantity;
 
-                if ($limited && ! $variant && $product->manage_stock && (int) $product->stock_quantity < $qty) {
-                    throw new CheckoutException('Only '.max(0, (int) $product->stock_quantity).' of "'.$product->name.'" left in stock.');
+                if ($limited && ($variant || $product->manage_stock) && $left < $asked[$key]) {
+                    throw new CheckoutException('Only '.max(0, $left).' of "'.$product->name.'" left in stock'
+                        .($asked[$key] > $qty ? ', and this order has '.$asked[$key].' across its lines.' : '.'));
                 }
 
                 // The owner can override a price — she may have agreed a figure

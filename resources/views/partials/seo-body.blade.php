@@ -62,7 +62,9 @@
 {{-- email_off: Cloudflare otherwise swaps every address in here for a link
      that crawlers find broken (/cdn-cgi/l/email-protection). --}}
 <!--email_off-->
-<div id="seo-shell" style="max-width:64rem;margin:0 auto;padding:2rem 1.25rem;font-family:var(--font-sans,system-ui,sans-serif);color:var(--color-ink-900,#2a1a00);line-height:1.6">
+{{-- System fonts on purpose (27 Dec 2026): set in the brand fonts, this block made every
+     page download Playfair Display and Instrument Sans for text almost nobody sees. --}}
+<div id="seo-shell" style="max-width:64rem;margin:0 auto;padding:2rem 1.25rem;font-family:system-ui,sans-serif;color:var(--color-ink-900,#2a1a00);line-height:1.6">
     <p style="font-size:.95rem;margin:0 0 1.25rem">
         <a href="{{ route('home') }}" style="color:inherit">{{ store_name() }}</a>
         @if($isProductPage && $product->category)
@@ -74,7 +76,7 @@
         @endif
     </p>
 
-    <h1 style="font-family:var(--font-serif,Georgia,serif);font-size:1.9rem;font-weight:600;margin:0 0 .75rem">{{ $heading }}</h1>
+    <h1 style="font-family:Georgia,serif;font-size:1.9rem;font-weight:600;margin:0 0 .75rem">{{ $heading }}</h1>
 
     @if($isProductPage)
         <p style="font-size:1.35rem;font-weight:600;margin:0 0 .5rem">
@@ -91,7 +93,7 @@
              alone; React draws them, so crawlers need them here too. --}}
         @foreach(\App\Models\ContentTemplate::cleanSections($product->content_sections ?? []) as $story)
             @if($story['heading'] !== '')
-                <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.25rem;margin:1.25rem 0 .35rem">{{ $story['heading'] }}</h2>
+                <h2 style="font-family:Georgia,serif;font-size:1.25rem;margin:1.25rem 0 .35rem">{{ $story['heading'] }}</h2>
             @endif
             @if($story['body'] !== '')
                 <p style="margin:0 0 1rem">{{ $story['body'] }}</p>
@@ -103,7 +105,7 @@
             $seoReviews = $product->shownReviews()->filter(fn ($r) => filled($r->title) || filled($r->body));
         @endphp
         @if($seoSpecs->isNotEmpty())
-            <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.25rem;margin:1.25rem 0 .35rem">Details</h2>
+            <h2 style="font-family:Georgia,serif;font-size:1.25rem;margin:1.25rem 0 .35rem">Details</h2>
             <ul style="padding:0 0 0 1.1rem;margin:0 0 1rem">
                 @foreach($seoSpecs as $spec)
                     <li>{{ $spec['label'] }}: {{ $spec['value'] }}</li>
@@ -111,7 +113,7 @@
             </ul>
         @endif
         @if($seoReviews->isNotEmpty())
-            <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.25rem;margin:1.25rem 0 .35rem">Customer reviews</h2>
+            <h2 style="font-family:Georgia,serif;font-size:1.25rem;margin:1.25rem 0 .35rem">Customer reviews</h2>
             <p style="margin:0 0 .5rem">{{ $product->average_rating }} out of 5, from {{ $product->review_count }} {{ Str::plural('review', $product->review_count) }}</p>
             <ul style="padding:0 0 0 1.1rem;margin:0 0 1rem">
                 @foreach($seoReviews as $review)
@@ -145,7 +147,7 @@
     @endif
 
     @if(! empty($seoItems))
-        <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.25rem;margin:1.75rem 0 .75rem">
+        <h2 style="font-family:Georgia,serif;font-size:1.25rem;margin:1.75rem 0 .75rem">
             {{ $isProductPage ? 'You may also like' : (filled($seoHtml ?? null) ? 'Shop '.$seoListName : $heading) }}
         </h2>
         <ul style="list-style:none;padding:0;margin:0 0 1.5rem;display:grid;gap:.4rem">
@@ -160,7 +162,7 @@
     @endif
 
     @if(! empty($seoGuides))
-        <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.1rem;margin:1.75rem 0 .5rem">Buying guides</h2>
+        <h2 style="font-family:Georgia,serif;font-size:1.1rem;margin:1.75rem 0 .5rem">Buying guides</h2>
         <ul style="list-style:none;padding:0;margin:0 0 1.5rem;display:grid;gap:.4rem">
             @foreach($seoGuides as $item)
                 <li><a href="{{ $item['url'] }}" style="color:inherit">{{ $item['title'] }}</a></li>
@@ -169,7 +171,7 @@
     @endif
 
     @if($seoNav)
-        <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.1rem;margin:1.75rem 0 .5rem">Shop by category</h2>
+        <h2 style="font-family:Georgia,serif;font-size:1.1rem;margin:1.75rem 0 .5rem">Shop by category</h2>
         <ul style="list-style:none;padding:0;margin:0 0 1.5rem;display:flex;flex-wrap:wrap;gap:.35rem 1rem">
             @foreach($seoNav as $item)
                 <li><a href="{{ $item['url'] }}" style="color:inherit">{{ $item['name'] }}</a></li>
@@ -178,7 +180,7 @@
     @endif
 
     @if($seoCollections)
-        <h2 style="font-family:var(--font-serif,Georgia,serif);font-size:1.1rem;margin:1.75rem 0 .5rem">Shop by occasion</h2>
+        <h2 style="font-family:Georgia,serif;font-size:1.1rem;margin:1.75rem 0 .5rem">Shop by occasion</h2>
         <ul style="list-style:none;padding:0;margin:0 0 1.5rem;display:flex;flex-wrap:wrap;gap:.35rem 1rem">
             @foreach($seoCollections as $item)
                 <li><a href="{{ $item['url'] }}" style="color:inherit">{{ $item['name'] }}</a></li>

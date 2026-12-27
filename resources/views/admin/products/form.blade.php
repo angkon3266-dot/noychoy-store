@@ -484,9 +484,9 @@
             <!-- SEO -->
             <div class="card p-6 space-y-4"
                  x-data="{
-                    mt: '{{ addslashes(old('meta_title', $product->meta_title)) }}',
-                    md: '{{ addslashes(old('meta_description', $product->meta_description)) }}',
-                    slug: '{{ addslashes(old('slug', $product->slug)) }}',
+                    mt: '{{ addslashes(old('meta_title', $product->meta_title) ?? '') }}',
+                    md: '{{ addslashes(old('meta_description', $product->meta_description) ?? '') }}',
+                    slug: '{{ addslashes(old('slug', $product->slug) ?? '') }}',
                     name: @js(old('name', $product->name)),
                     get title(){ return this.mt || this.name || 'Product title'; }
                  }">

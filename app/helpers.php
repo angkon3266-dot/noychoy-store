@@ -52,6 +52,60 @@ if (! function_exists('image_srcset')) {
     }
 }
 
+if (! function_exists('storefront_fonts')) {
+    /**
+     * The storefront's own typefaces: one variable file per family, cut by
+     * scripts/build-fonts.mjs and kept in public/fonts (27 Dec 2026).
+     *
+     * @return array<int, array{family:string, file:string, weight:string}>
+     */
+    function storefront_fonts(): array
+    {
+        static $fonts = null;
+
+        if ($fonts !== null) {
+            return $fonts;
+        }
+
+        $list = resource_path('fonts/storefront.json');
+        $rows = is_file($list) ? json_decode((string) file_get_contents($list), true) : null;
+
+        // A row whose file is not on disk is left out rather than printed as a
+        // rule that 404s: the page then falls back to the system font for that
+        // family, which is what a missing font should look like.
+        return $fonts = collect(is_array($rows) ? $rows : [])
+            ->filter(fn ($row) => is_array($row) && filled($row['family'] ?? null) && filled($row['file'] ?? null)
+                && is_file(public_path($row['file'])))
+            ->values()->all();
+    }
+}
+
+if (! function_exists('brand_font_preloads')) {
+    /**
+     * Font files worth fetching before the page's CSS asks for them.
+     *
+     * Two at most. The shop's name in the header (an 11 KB cut of its own), on
+     * every page; and Inter while Appearance has the menu and product pages
+     * set in it, because it is then the face of the prices and nearly all the
+     * text on every page but the homepage. The others load when a page first
+     * uses them, so they never stand in front of the product photo.
+     *
+     * @return array<int, string>
+     */
+    function brand_font_preloads(): array
+    {
+        $wanted = ['Playfair Wordmark'];
+        if (theme('storefront_font', 'modern') === 'modern') {
+            $wanted[] = 'Inter';
+        }
+
+        return collect(storefront_fonts())
+            ->whereIn('family', $wanted)
+            ->map(fn ($row) => asset($row['file']))
+            ->values()->all();
+    }
+}
+
 if (! function_exists('brand_font_css')) {
     /**
      * The @font-face rules themselves, to print into a <style> in <head>.
@@ -69,6 +123,20 @@ if (! function_exists('brand_font_css')) {
             return $css;
         }
 
+        // One rule per family since 27 Dec 2026 (storefront_fonts()). Before
+        // that this printed the build's Bunny manifest: 116 rules, one per
+        // weight per alphabet, about 30 KB of every page's HTML.
+        if ($own = storefront_fonts()) {
+            return $css = collect($own)->map(fn ($row) => sprintf(
+                '@font-face{font-family:"%s";font-style:normal;font-weight:%s;font-display:swap;src:url("%s") format("woff2")}',
+                $row['family'],
+                $row['weight'] ?? '400 700',
+                asset($row['file']),
+            ))->implode("
+");
+        }
+
+        // No cut fonts in this checkout: fall back to the build's manifest.
         // Only the storefront's own families: the manifest also holds the
         // printed thank-you card's typefaces, which no shopper page needs.
         $manifest = public_path('build/fonts-manifest.json');

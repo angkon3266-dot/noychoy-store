@@ -1,0 +1,32 @@
+[
+    {
+        "family": "Inter",
+        "file": "fonts/inter-eb510ae765.woff2",
+        "weight": "400 700",
+        "bytes": 28672
+    },
+    {
+        "family": "Plus Jakarta Sans",
+        "file": "fonts/plus-jakarta-sans-338fe7be83.woff2",
+        "weight": "600 800",
+        "bytes": 17700
+    },
+    {
+        "family": "Playfair Display",
+        "file": "fonts/playfair-display-5de26d2a63.woff2",
+        "weight": "500 700",
+        "bytes": 33324
+    },
+    {
+        "family": "Instrument Sans",
+        "file": "fonts/instrument-sans-1aec45dc0f.woff2",
+        "weight": "400 600",
+        "bytes": 27692
+    },
+    {
+        "family": "Playfair Wordmark",
+        "file": "fonts/playfair-wordmark-8b65f082c8.woff2",
+        "weight": "500",
+        "bytes": 11116
+    }
+]

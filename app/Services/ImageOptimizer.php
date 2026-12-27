@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\SafeRemoteFetch;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -60,8 +61,11 @@ class ImageOptimizer
     public function storeWebpFromUrl(string $url, string $dir = 'products', int $maxWidth = 1600, int $quality = 82): string
     {
         try {
-            $binary = @file_get_contents($url);
-            if ($binary === false || $binary === '') {
+            // The address comes from a box somebody typed in. Only a public
+            // http(s) one is fetched (never file://, this machine or the
+            // host's own network), and for ten seconds at most.
+            $binary = SafeRemoteFetch::get($url, 10);
+            if ($binary === null || $binary === '') {
                 return $url;
             }
 

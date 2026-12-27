@@ -117,7 +117,8 @@ class SteadfastService
                 try {
                     return $this->statusByConsignmentId($consignmentId)['delivery_status'] ?? null;
                 } catch (\Throwable $e) {
-                    Log::warning('Steadfast status lookup failed', ['cid' => $consignmentId, 'error' => $e->getMessage()]);
+                    // An error, at most once an hour: a warning never reaches production's log.
+                    \App\Support\ThrottledLog::error('steadfast.status_lookup_failed', 'Steadfast status lookup failed', ['cid' => $consignmentId, 'error' => $e->getMessage()]);
 
                     return null;
                 }
@@ -184,7 +185,8 @@ class SteadfastService
                 // mean a fresh API call on every single page load.
                 return is_numeric($raw) ? (float) $raw : false;
             } catch (\Throwable $e) {
-                Log::warning('Steadfast balance lookup failed', ['error' => $e->getMessage()]);
+                // An error, at most once an hour: a warning never reaches production's log.
+                \App\Support\ThrottledLog::error('steadfast.balance_lookup_failed', 'Steadfast balance lookup failed', ['error' => $e->getMessage()]);
 
                 return false;
             }
@@ -519,7 +521,8 @@ class SteadfastService
         try {
             $response = $this->statusByInvoice(rawurlencode($invoice));
         } catch (\Throwable $e) {
-            Log::warning('Steadfast invoice lookup failed', ['invoice' => $invoice, 'error' => $e->getMessage()]);
+            // An error, at most once an hour: a warning never reaches production's log.
+            \App\Support\ThrottledLog::error('steadfast.invoice_lookup_failed', 'Steadfast invoice lookup failed', ['invoice' => $invoice, 'error' => $e->getMessage()]);
 
             return null;
         }
@@ -597,7 +600,9 @@ class SteadfastService
             return false;
         }
 
-        return app(TransitionOrderStatus::class)->handle($order, $target, $note, $by);
+        // Forced: the customer has the parcel, so an order that was cancelled
+        // here goes live again even if its stock or credit cannot be retaken.
+        return app(TransitionOrderStatus::class)->handle($order, $target, $note, $by, force: true);
     }
 
     /**
@@ -672,7 +677,9 @@ class SteadfastService
             return false;
         }
 
-        return app(TransitionOrderStatus::class)->handle($order, $progress, "Steadfast update: {$raw}", $by);
+        // Forced, so courier news never fails here: the check above reads a
+        // copy, and the order can be cancelled before handle() locks the row.
+        return app(TransitionOrderStatus::class)->handle($order, $progress, "Steadfast update: {$raw}", $by, force: true);
     }
 
     /**

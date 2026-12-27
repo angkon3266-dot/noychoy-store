@@ -54,6 +54,19 @@ class GenerateImageVariants extends Command
             $optimizer->variant($path, (int) $this->option('mid-width')) ? $made++ : $skipped++;
         }
 
+        // Collection pictures. The shop's picture filters draw them as 88px
+        // tiles and were handed the full upload (97 KB for one tile on
+        // 27 Dec 2026) because nothing ever cut a small copy of them.
+        foreach (\App\Models\Collection::whereNotNull('image')->pluck('image') as $path) {
+            if (blank($path) || str_starts_with((string) $path, 'http')) {
+                $skipped++;
+
+                continue;
+            }
+            $optimizer->variant($path, (int) $this->option('card-width')) ? $made++ : $skipped++;
+            $optimizer->variant($path, (int) $this->option('mid-width')) ? $made++ : $skipped++;
+        }
+
         // Homepage hero assets → a mid-size variant for the hero panel.
         $heroPaths = collect([home_content('hero_image'), home_content('promise_image')])
             ->merge(collect(home_content('hero_slides') ?? [])->pluck('image'))

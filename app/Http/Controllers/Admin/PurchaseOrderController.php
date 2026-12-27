@@ -14,6 +14,7 @@ use App\Support\PurchaseOrderLines;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\Rule;
 
 class PurchaseOrderController extends Controller
 {
@@ -264,7 +265,7 @@ class PurchaseOrderController extends Controller
 
     public function update(Request $request, PurchaseOrder $purchaseOrder)
     {
-        $data = $this->validateData($request);
+        $data = $this->validateData($request, $purchaseOrder);
 
         // Saving replaces every line, and the form saves itself while it is
         // being typed in: all or nothing, one save at a time, so a failure
@@ -327,12 +328,21 @@ class PurchaseOrderController extends Controller
         return redirect()->route('admin.purchase-orders.index')->with('success', 'Purchase order deleted.');
     }
 
-    protected function validateData(Request $request): array
+    /**
+     * Shared by store and update. $purchaseOrder is the one being edited, so it
+     * may keep its own number; any other PO's number is refused here with a
+     * message, where it used to reach the database's unique index and come
+     * back as a 500 (25 Dec 2026).
+     */
+    protected function validateData(Request $request, ?PurchaseOrder $purchaseOrder = null): array
     {
         return $request->validate([
             'supplier_id' => ['required', 'exists:suppliers,id'],
             'status' => ['required', 'in:'.implode(',', array_keys(PurchaseOrder::STATUSES))],
-            'po_number' => ['nullable', 'string', 'max:40'],
+            'po_number' => [
+                'nullable', 'string', 'max:40',
+                Rule::unique('purchase_orders', 'po_number')->ignore($purchaseOrder?->getKey()),
+            ],
             'currency' => ['nullable', 'string', 'max:8'],
             'exchange_rate' => ['nullable', 'numeric', 'min:0'],
             'courier_name' => ['nullable', 'string', 'max:2000'],
@@ -343,6 +353,8 @@ class PurchaseOrderController extends Controller
             'ordered_at' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'ship_to' => ['nullable', 'string', 'max:5000'],
+        ], [
+            'po_number.unique' => 'Another purchase order already uses this number.',
         ]);
     }
 

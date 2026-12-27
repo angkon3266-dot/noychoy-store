@@ -102,6 +102,100 @@ class WebPushService
         return $d;
     }
 
+    // ── Where a notification may be sent ─────────────────────────────────────
+
+    /** The push services browsers actually hand out: Chrome/Edge/Android, Safari. */
+    protected const PUSH_HOSTS = ['fcm.googleapis.com', 'web.push.apple.com'];
+
+    /** …and the ones that sit on a subdomain: Firefox, Windows (Edge), Apple. */
+    protected const PUSH_HOST_SUFFIXES = ['.push.services.mozilla.com', '.notify.windows.com', '.push.apple.com'];
+
+    /** How many devices one member keeps. */
+    public const DEVICES_PER_MEMBER = 5;
+
+    /**
+     * Is this address one of the real push services, over HTTPS?
+     *
+     * A subscription's endpoint comes from the browser as free text and the
+     * server posts to it later. Unchecked, that is a way to make the server
+     * call whatever it can reach — http://127.0.0.1:6379, the host's metadata
+     * address, a stranger's site (site review, 2026-12-27). Both the
+     * subscribe routes and send() ask here, so there is one list.
+     */
+    public static function allowedEndpoint(?string $endpoint): bool
+    {
+        $endpoint = (string) $endpoint;
+
+        // Plain printable ASCII only, and no backslash: spaces, control
+        // characters and "\" are where URL parsers stop agreeing with curl
+        // about which host is meant.
+        if ($endpoint === '' || preg_match('/[^\x21-\x7e]|\\\\/', $endpoint)) {
+            return false;
+        }
+
+        $parts = parse_url($endpoint);
+
+        if (! is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https') {
+            return false;
+        }
+
+        // "https://fcm.googleapis.com@evil.example/" names evil.example.
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
+
+        if (isset($parts['port']) && (int) $parts['port'] !== 443) {
+            return false;
+        }
+
+        $host = strtolower((string) ($parts['host'] ?? ''));
+
+        if (in_array($host, self::PUSH_HOSTS, true)) {
+            return true;
+        }
+
+        foreach (self::PUSH_HOST_SUFFIXES as $suffix) {
+            if (strlen($host) > strlen($suffix) && str_ends_with($host, $suffix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** allowedEndpoint() as a validation rule, for the subscribe routes. */
+    public static function endpointRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if (! is_string($value) || ! static::allowedEndpoint($value)) {
+                $fail('Notifications are not supported on this browser yet.');
+            }
+        };
+    }
+
+    /**
+     * Keep a member's newest few devices and forget the rest.
+     *
+     * Nobody has more than a handful of browsers, and without a cap one
+     * signed-in script could add rows without end — each of them a request
+     * the server makes on every campaign. Staff devices are never counted or
+     * removed here (PushSubscription::customers()).
+     */
+    public static function keepNewestFor(?int $customerId, int $keep = self::DEVICES_PER_MEMBER): void
+    {
+        if (! $customerId) {
+            return;
+        }
+
+        $extra = PushSubscription::customers()->where('customer_id', $customerId)
+            ->orderByDesc('last_used_at')->orderByDesc('id')
+            ->pluck('id')->slice($keep);
+
+        if ($extra->isNotEmpty()) {
+            PushSubscription::whereIn('id', $extra->all())->delete();
+        }
+    }
+
     /**
      * Send one notification to one subscription.
      * Returns the HTTP status (201/200 = delivered). 404/410 = gone (prune it).
@@ -114,6 +208,18 @@ class WebPushService
     {
         if (! $this->ready()) {
             return 0;
+        }
+
+        // Checked again here, not only when the browser subscribed: a row
+        // saved before the check existed, or by a route that does not run it,
+        // must never be posted to. Answered as "gone", which every caller
+        // already treats as "drop it and do not retry".
+        if (! static::allowedEndpoint($sub->endpoint)) {
+            $this->lastResult = ['status' => 410, 'error' => 'Not a push service address; subscription removed.', 'body' => null];
+            Log::warning('WebPush endpoint refused', ['id' => $sub->id, 'host' => parse_url((string) $sub->endpoint, PHP_URL_HOST)]);
+            $sub->delete();
+
+            return 410;
         }
 
         try {
@@ -137,6 +243,13 @@ class WebPushService
                 CURLOPT_HTTPHEADER => $headers,
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => 15,
+                // HTTPS to the push service and nowhere else: no other
+                // scheme, and no redirect to follow somewhere the host check
+                // above never saw.
+                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+                CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
+                CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_MAXREDIRS => 0,
             ]);
             $response = curl_exec($ch);
             $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);

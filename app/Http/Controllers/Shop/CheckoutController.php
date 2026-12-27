@@ -476,11 +476,18 @@ class CheckoutController extends Controller
         ])->withViewData(['pageTitle' => 'Order Confirmed']);
     }
 
-    /** This browser placed the order, or it belongs to the signed-in customer. */
+    /**
+     * This browser placed the order, or the signed-in customer may open it.
+     *
+     * "May open" is Customer::canSee(), not customer_id alone: an order placed
+     * as a guest lands on whichever account holds that phone number, and an
+     * account that has not proven the number must not read the name and
+     * address on it (site review, 2026-12-27).
+     */
     protected function isTheirs(Order $order): bool
     {
         return in_array($order->order_number, (array) session('placed_orders', []), true)
-            || (auth('customer')->check() && (int) $order->customer_id === (int) auth('customer')->id());
+            || (bool) auth('customer')->user()?->canSee($order);
     }
 
     /**
@@ -534,11 +541,34 @@ class CheckoutController extends Controller
                 ->with('error', 'That account already has a password — please sign in.');
         }
 
+        // Only the row this very order made. The proof above is that the
+        // order is yours — but an order can be placed on anyone's number, and
+        // it lands on the row that number already has. Without this, ordering
+        // once on a regular's number and claiming it handed over her account:
+        // her name, her dates, her points (site review, 2026-12-27). A number
+        // with history gets its password by the code sent to the phone.
+        $madeHere = $customer->created_at && $order->created_at
+            && $customer->created_at->gte($order->created_at->copy()->subMinutes(2))
+            && ! Order::withoutGlobalScopes()->where('customer_id', $customer->id)->whereKeyNot($order->id)->exists();
+
+        if (! $madeHere) {
+            return redirect()->route('customer.login')
+                ->with('error', 'This number has ordered with us before. Use "Forgot password" to set a password for it.');
+        }
+
         $data = $request->validate([
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ]);
 
         $customer->update(['password' => $data['password']]);
+
+        // The order this browser placed shows in the new account straight
+        // away: she typed every line of it herself. The number is still not
+        // proven (nothing was sent to it), so a later guest order on it waits
+        // like any other (Customer::visibleOrders()).
+        if (in_array($orderNumber, (array) session('placed_orders', []), true) && \App\Models\Customer::tracksOrderOrigin()) {
+            $order->forceFill(['placed_signed_in' => true])->saveQuietly();
+        }
 
         // A guest who arrived on an invite link and now becomes a member.
         Referral::attach($customer, $request);

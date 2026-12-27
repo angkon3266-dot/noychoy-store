@@ -140,6 +140,8 @@ class SiteReview20261227Test extends TestCase
         $customer = Customer::create(['name' => 'Rima', 'phone' => '01712345678', 'password' => 'old-secret']);
         $text = '';
         $sms = Mockery::mock(SmsService::class)->makePartial();
+        // A code is only offered while SMS is switched on (AccountSafety20261227Test).
+        $sms->shouldReceive('isEnabled')->andReturn(true);
         $sms->shouldReceive('send')->once()->andReturnUsing(function ($to, $message) use (&$text) {
             $text = $message;
 

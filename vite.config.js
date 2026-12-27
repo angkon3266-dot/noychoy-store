@@ -42,23 +42,17 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/inertia.jsx', 'resources/js/admin-replay.js'],
             refresh: true,
             fonts: [
-                // latin only. Without this the build also ships Cyrillic,
-                // Vietnamese and latin-ext cuts of every weight — 18 preloaded
-                // files for a shop that sells in English and Bengali, all
-                // competing with the hero image on a phone connection.
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
-                    subsets: ['latin'],
-                }),
-                bunny('Playfair Display', {
-                    weights: [500, 600, 700],
-                    subsets: ['latin'],
-                }),
-                // The menu, product page, cart and checkout (27 Dec 2026, owner:
-                // "follow that font"): Inter for reading, Plus Jakarta Sans
-                // for titles. Playfair stays the homepage's.
+                // The storefront's own four families (Instrument Sans, Playfair
+                // Display, Inter, Plus Jakarta Sans) are no longer fetched here.
+                // Since 27 Dec 2026 each is one variable file in public/fonts,
+                // cut by scripts/build-fonts.mjs and printed by
+                // brand_font_css(): about 107 KB for every weight of all four,
+                // where this list shipped twelve files and over 200 KB.
+                //
+                // Inter stays in this list for the ADMIN only: its Blade layouts
+                // load it with @fonts(['inter']), which reads this build's
+                // manifest. No shopper page asks for these files any more.
                 bunny('Inter', { weights: [400, 500, 600, 700], subsets: ['latin'] }),
-                bunny('Plus Jakarta Sans', { weights: [600, 700, 800], subsets: ['latin'] }),
                 // The printed thank-you card's typefaces (App\Support\ThankYouCard).
                 // Never preloaded, and kept out of the storefront's inline
                 // font CSS by brand_font_css() — only the card sheet loads them.

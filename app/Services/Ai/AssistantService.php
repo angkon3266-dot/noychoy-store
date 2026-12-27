@@ -446,7 +446,9 @@ class AssistantService
             $lines[] = 'Pieces they loved (a strong hint for gift ideas — search these styles): '.$loved->pluck('name')->implode('; ').'.';
         }
 
-        $recent = $customer->orders()->latest()->take(3)->get();
+        // visibleOrders(), here and in my_orders: the assistant tells an
+        // account only what its own order pages would show it.
+        $recent = $customer->visibleOrders()->latest()->take(3)->get();
         if ($recent->isNotEmpty()) {
             $lines[] = 'Recent orders: '.$recent->map(fn ($o) => $o->order_number.' ('.(Order::STATUSES[$o->status] ?? $o->status).', '.store_time($o->created_at)->format('d M').')')->implode('; ').'. Use the my_orders tool for details.';
         }
@@ -462,7 +464,7 @@ class AssistantService
             return ['signed_in' => false, 'reason' => 'The customer is not signed in. Ask for the order number and phone, then use order_status.'];
         }
 
-        $orders = $customer->orders()->with(['items', 'shipment', 'history'])->latest()->take(5)->get();
+        $orders = $customer->visibleOrders()->with(['items', 'shipment', 'history'])->latest()->take(5)->get();
 
         return [
             'signed_in' => true,

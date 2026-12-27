@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Services\SmsService;
+use App\Support\ThrottledLog;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -54,7 +55,10 @@ class SendBroadcastSms implements ShouldQueue
         $ok = $sms->send(implode(',', $phones), $this->message);
 
         if (! $ok) {
-            Log::warning('SMS broadcast chunk not accepted', [
+            // An error, at most once an hour (a broadcast is many chunks, and
+            // each is tried twice): a warning never reaches production's log.
+            // A count, never the numbers themselves.
+            ThrottledLog::error('sms.broadcast_chunk_not_accepted', 'SMS broadcast chunk not accepted', [
                 'recipients' => count($phones),
                 'attempt' => $this->attempts(),
             ]);

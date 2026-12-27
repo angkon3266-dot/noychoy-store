@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Setting;
 use App\Models\Shipment;
 use App\Services\SteadfastService;
+use App\Support\ThrottledLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -25,8 +26,12 @@ class SteadfastWebhookController extends Controller
         $secret = (string) data_get(Setting::get('integrations', []), 'steadfast_webhook_secret');
         $provided = (string) ($request->query('token') ?? $request->header('X-Webhook-Token') ?? '');
         if (blank($secret) || ! hash_equals($secret, $provided)) {
-            Log::warning('Steadfast webhook rejected', [
-                'reason' => blank($secret) ? 'no secret configured' : 'token mismatch',
+            // An error, once an hour for each reason: while this goes on, no
+            // delivery news arrives by webhook at all, and a warning never
+            // reaches production's log. Which of the two it is, never the token.
+            $reason = blank($secret) ? 'no secret configured' : 'token mismatch';
+            ThrottledLog::error('steadfast.webhook.rejected.'.str_replace(' ', '_', $reason), 'Steadfast webhook rejected', [
+                'reason' => $reason,
                 'ip' => $request->ip(),
             ]);
 

@@ -180,7 +180,15 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // On by default on the live site since 27 Dec 2026. Left unset, Laravel
+    // decides from whether the request looks like HTTPS, and PHP on this host
+    // never sees it as HTTPS (the proxy in front of it ends the TLS; that is
+    // also why FORCE_HTTPS is off there), so the session, XSRF and visitor
+    // cookies were all going out without Secure. Every visitor reaches the
+    // site over HTTPS, so the flag costs nothing and keeps the cookies off a
+    // plain-http request. Local and test runs stay as they were.
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'
+        && str_starts_with((string) env('APP_URL'), 'https://')),
 
     /*
     |--------------------------------------------------------------------------

@@ -292,7 +292,7 @@ export function SgSpotlight({ spot, num }) {
                         {image ? (
                             <img
                                 src={image}
-                                {...(spot.image900 ? { srcSet: `${spot.image900} 900w, ${image} 1600w`, sizes: '(min-width: 1024px) 45vw, 100vw' } : {})}
+                                {...((spot.image450 || spot.image900) ? { srcSet: [spot.image450 && `${spot.image450} 450w`, spot.image900 && `${spot.image900} 900w`, `${image} 1600w`].filter(Boolean).join(', '), sizes: '(min-width: 1024px) 45vw, 100vw' } : {})}
                                 alt="" loading="lazy" decoding="async"
                                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1200ms] ease-out hover:scale-[1.03]"
                             />

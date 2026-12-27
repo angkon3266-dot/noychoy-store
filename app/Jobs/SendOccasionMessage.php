@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Services\NotificationService;
 use App\Services\SmsService;
 use App\Support\Occasions;
+use App\Support\ThrottledLog;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -103,7 +104,8 @@ class SendOccasionMessage implements ShouldQueue
             // Nothing reached them: un-stamp so tomorrow's pass (or a fixed
             // gateway) gets another go instead of a silent year-long skip.
             $customer->forceFill([RunOccasions::stampColumn($this->occasion, $this->kind) => null])->saveQuietly();
-            Log::warning('Occasion message was not delivered; un-stamped.', ['customer' => $customer->id, 'occasion' => $this->occasion, 'kind' => $this->kind]);
+            // An error, at most once an hour: a warning never reaches production's log.
+            ThrottledLog::error('sms.occasion_not_delivered', 'Occasion message was not delivered; un-stamped.', ['customer' => $customer->id, 'occasion' => $this->occasion, 'kind' => $this->kind]);
         }
     }
 

@@ -368,7 +368,9 @@ Route::get('/privacy-policy', [PageController::class, 'legal'])->defaults('page'
 Route::get('/terms-and-conditions', [PageController::class, 'legal'])->defaults('page', 'terms')->name('page.terms');
 Route::get('/refund-policy', [PageController::class, 'legal'])->defaults('page', 'refund')->name('page.refund');
 Route::get('/contact', [PageController::class, 'contact'])->name('page.contact');
-Route::post('/contact', [PageController::class, 'submitContact'])->name('page.contact.submit');
+// Five messages in ten minutes from one address: a form anyone can post to
+// was otherwise a way to fill the admin's inbox table without limit.
+Route::post('/contact', [PageController::class, 'submitContact'])->name('page.contact.submit')->middleware('throttle:5,10');
 
 // The chat assistant. Every call costs money at OpenAI, so it sits behind the
 // `assistant` limiter (per IP, minute / hour / day) as well as the session.

@@ -25,11 +25,56 @@ class PasswordResetController extends Controller
         return 'pwotp:'.bd_phone($phone);
     }
 
-    public function showForgot()
+    /** Wrong codes tried against the code now waiting for this number. */
+    protected function triesKey(string $phone): string
+    {
+        return $this->cacheKey($phone).':tries';
+    }
+
+    public const NO_SMS = 'We can\'t send codes by text right now. Message us on WhatsApp and we\'ll help you get back in.';
+
+    public const NO_EMAIL = 'We can\'t send reset emails right now. Message us on WhatsApp and we\'ll help you get back in.';
+
+    /**
+     * Can a reset email actually leave the server? The "log" mailer writes it
+     * to a file and "array" keeps it in memory; either way nobody receives it.
+     * Read after App\Services\MailConfigurator has applied the admin's SMTP.
+     */
+    protected function mailCanDeliver(): bool
+    {
+        return ! in_array(config('mail.default'), ['log', 'array', null], true);
+    }
+
+    /**
+     * Where to send someone we cannot send a code to: the shop's WhatsApp
+     * with the first line written, or the contact page when no number is set.
+     * A local 01… number gets the 88 wa.me insists on (as AssistantService).
+     */
+    protected function helpLink(): array
+    {
+        $digits = preg_replace('/\D/', '', (string) theme('whatsapp_number'));
+        if (strlen($digits) === 11 && str_starts_with($digits, '01')) {
+            $digits = '88'.$digits;
+        }
+
+        return $digits !== ''
+            ? ['label' => 'Message us on WhatsApp', 'url' => 'https://wa.me/'.$digits.'?text='.rawurlencode('Hi, I need help getting back into my '.store_name().' account.')]
+            : ['label' => 'Contact us', 'url' => route('page.contact')];
+    }
+
+    public function showForgot(SmsService $sms)
     {
         return \Inertia\Inertia::render('Auth/ForgotPassword', [
             'pageTitle' => 'Forgot password',
             'old' => ['email' => old('email'), 'phone' => old('phone')],
+            // Said before she types anything: with SMS switched off the page
+            // used to take the number and answer "we sent a code" that was
+            // never sent (site review, 2026-12-27). The same for everybody,
+            // so it says nothing about which numbers have accounts.
+            'smsAvailable' => $sms->isEnabled(),
+            'emailAvailable' => $this->mailCanDeliver(),
+            'noSmsText' => self::NO_SMS,
+            'help' => $this->helpLink(),
         ])->withViewData(['pageTitle' => 'Forgot password']);
     }
 
@@ -39,12 +84,20 @@ class PasswordResetController extends Controller
             'phone' => ['required', 'string', new \App\Rules\BdPhone],
         ], ['phone.regex' => 'Enter a valid Bangladeshi mobile number.']);
 
+        // Nothing can be sent: say so, whoever the number belongs to, rather
+        // than walk her to a page that waits for a code that is not coming.
+        if (! $sms->isEnabled()) {
+            return redirect()->route('customer.password.forgot')->withInput()->with('error', self::NO_SMS);
+        }
+
         $customer = Customer::where('phone', bd_phone($data['phone']))->first();
 
         // Always behave the same way to avoid leaking which numbers exist.
         if ($customer) {
             $otp = (string) random_int(100000, 999999);
-            Cache::put($this->cacheKey($data['phone']), ['otp' => Hash::make($otp), 'tries' => 0], now()->addMinutes(10));
+            Cache::put($this->cacheKey($data['phone']), ['otp' => Hash::make($otp)], now()->addMinutes(10));
+            // A new code starts its own count (reset() says why it is separate).
+            Cache::put($this->triesKey($data['phone']), 0, now()->addMinutes(10));
 
             // Editable template (Admin → Integrations → SMS templates → "Password reset code").
             $template = $sms->template('password_reset') ?: 'Your {store} password reset code is {code}. Valid for {minutes} minutes.';
@@ -77,16 +130,34 @@ class PasswordResetController extends Controller
         ]);
 
         $key = $this->cacheKey($data['phone']);
+        $triesKey = $this->triesKey($data['phone']);
         $record = Cache::get($key);
 
-        if (! $record || ($record['tries'] ?? 0) >= 5) {
+        if (! $record) {
+            Cache::forget($triesKey);
+
+            return back()->withInput()->with('error', 'Code expired or too many attempts. Please request a new code.');
+        }
+
+        // Count the attempt BEFORE checking it, in one atomic step. The count
+        // used to be read, the code checked (a slow hash), and the count
+        // written back — so twenty guesses sent at once all read "0 tries"
+        // and all got checked, and five-per-code became as many as fit in
+        // one burst. increment() cannot be raced: each request gets its own
+        // number, and the sixth onward is refused without a check.
+        // add() only makes the counter if it is missing, with the same life
+        // as the code, so a counter never outlives it.
+        Cache::add($triesKey, 0, now()->addMinutes(10));
+        $attempt = (int) Cache::increment($triesKey);
+
+        if ($attempt > 5) {
             Cache::forget($key);
+            Cache::forget($triesKey);
+
             return back()->withInput()->with('error', 'Code expired or too many attempts. Please request a new code.');
         }
 
         if (! Hash::check($data['otp'], $record['otp'])) {
-            $record['tries'] = ($record['tries'] ?? 0) + 1;
-            Cache::put($key, $record, now()->addMinutes(10));
             return back()->withInput()->with('error', 'Incorrect code. Please try again.');
         }
 
@@ -96,7 +167,12 @@ class PasswordResetController extends Controller
         }
 
         $customer->update(['password' => $data['password']]); // hashed cast
+        // The code went to the phone and came back: the number is hers. From
+        // here the account also shows orders placed on it without signing in
+        // (Customer::visibleOrders()).
+        $customer->markPhoneVerified();
         Cache::forget($key);
+        Cache::forget($triesKey);
         auth('customer')->login($customer);
 
         return redirect()->route('account')->with('success', 'Password updated — you are now logged in.');
@@ -108,6 +184,12 @@ class PasswordResetController extends Controller
     public function sendEmailLink(Request $request)
     {
         $data = $request->validate(['email' => ['required', 'email']]);
+
+        // As sendOtp(): no pretending a link is on its way when no email can
+        // leave the server. Said to everyone, account or not.
+        if (! $this->mailCanDeliver()) {
+            return back()->withInput()->with('error', self::NO_EMAIL);
+        }
 
         $customer = Customer::where('email', $data['email'])->first();
 
@@ -156,6 +238,9 @@ class PasswordResetController extends Controller
         }
 
         $customer->update(['password' => $data['password']]);
+        // The link was sent to this address and came back, so the address is
+        // hers (GoogleController reads this before trusting an email match).
+        $customer->markEmailVerified();
         Cache::forget($cacheKey);
         auth('customer')->login($customer);
 

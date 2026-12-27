@@ -77,6 +77,7 @@ class CatalogApi
                 $this->watermark->applyToPath($path);
             }
             $this->optimizer->variant($path, 450);
+            $this->optimizer->variant($path, 900);   // the middle size: see ProductController
         }
 
         // First image of a product is its primary whether asked for or not —

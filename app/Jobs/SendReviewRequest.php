@@ -7,6 +7,7 @@ use App\Mail\ReviewRequestMail;
 use App\Models\Order;
 use App\Services\ReviewThankYouOffer;
 use App\Services\SmsService;
+use App\Support\ThrottledLog;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -119,7 +120,9 @@ class SendReviewRequest implements ShouldQueue
         if (! $smsOk && ! $mailOk) {
             $order->forceFill(['review_request_sent_at' => null])->saveQuietly();
 
-            Log::warning('Review request reached nobody; un-stamped so it can be retried.', [
+            // An error, at most once an hour: a warning never reaches
+            // production's log, and this is how an empty SMS balance shows.
+            ThrottledLog::error('sms.review_request_reached_nobody', 'Review request reached nobody; un-stamped so it can be retried.', [
                 'order' => $order->order_number,
                 'had_email' => filled($order->customer_email),
             ]);

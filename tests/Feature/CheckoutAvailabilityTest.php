@@ -100,6 +100,10 @@ class CheckoutAvailabilityTest extends TestCase
     public function test_reorder_skips_a_piece_whose_size_was_deleted_instead_of_adding_it_without_one(): void
     {
         $c = Customer::create(['name' => 'Real', 'phone' => '01711111112', 'password' => bcrypt('x')]);
+        // Her number is proven, so the account shows every order on it —
+        // the one below is written without saying who placed it
+        // (Customer::visibleOrders(), AccountSafety20261227Test).
+        $c->forceFill(['phone_verified_at' => now()])->save();
         $sized = $this->product(['has_variants' => true]);
         $v = ProductVariant::create([
             'product_id' => $sized->id, 'sku' => 'V9', 'attributes' => ['Size' => '7'],

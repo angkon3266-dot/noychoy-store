@@ -112,12 +112,36 @@ class GoogleController extends Controller
         $customer = Customer::where('google_id', $googleId)->first()
             ?? Customer::where('email', $email)->first();
 
+        $notice = 'Signed in with Google.';
+
         if ($customer) {
+            // The first time Google vouches for the address on an account
+            // whose email nobody ever proved, the account becomes the Google
+            // user's and whoever set its password is let go. Registration
+            // takes any email unchecked, so a stranger could sign up with
+            // someone's Gmail and a password of their own and wait: her
+            // "Continue with Google" matched by email and landed in the
+            // account he still held the key to (site review, 2026-12-27).
+            $taking = $confirmed && Customer::tracksOrderOrigin()
+                && $customer->email_verified_at === null
+                && strcasecmp((string) $customer->email, (string) $email) === 0;
+
+            if ($taking && filled($customer->password)) {
+                // Random rather than empty, so the row is still a member to
+                // Customer::isMember() (occasion offers read it).
+                $customer->forceFill(['password' => Str::random(40), 'remember_token' => null]);
+                $notice = 'Signed in with Google. We reset this account\'s old password to keep it safe — use Google to sign in, or "Forgot password" to set a new one.';
+            }
+
             $customer->forceFill([
                 'google_id' => $googleId,
                 'avatar' => $profile['picture'] ?? $customer->avatar,
                 'name' => $customer->name ?: ($profile['name'] ?? 'Customer'),
             ])->save();
+
+            if ($taking) {
+                $customer->markEmailVerified();
+            }
         } else {
             $customer = Customer::create([
                 'name' => $profile['name'] ?? 'Customer',
@@ -125,6 +149,8 @@ class GoogleController extends Controller
                 'google_id' => $googleId,
                 'avatar' => $profile['picture'] ?? null,
             ]);
+            // Google confirmed the address before we got here.
+            $customer->markEmailVerified();
 
             // A brand-new member, exactly like register(): attribute the
             // invite they arrived on, and pay the welcome bonus.
@@ -139,6 +165,6 @@ class GoogleController extends Controller
         Auth::guard('customer')->login($customer, true);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('account'))->with('success', 'Signed in with Google.');
+        return redirect()->intended(route('account'))->with('success', $notice);
     }
 }

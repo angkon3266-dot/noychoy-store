@@ -121,6 +121,16 @@ Schedule::command('logs:prune')->dailyAt('04:10')->name('logs-prune')->withoutOv
 // ago and not starred, or under five seconds (Admin → Session recordings).
 Schedule::command('recordings:prune')->hourlyAt(25)->name('recordings-prune')->withoutOverlapping(120);
 
+// Small copies of any picture that has none yet (a collection picture, a
+// photo added through a path that skipped it). Only missing ones are made,
+// so most nights this reads the list and does nothing.
+Schedule::command('images:variants')->dailyAt('04:40')->name('images-variants')->withoutOverlapping(120);
+
+// Daily: forget failed jobs older than 30 days. Nothing else empties
+// `failed_jobs`, so it only ever grew; a month is long enough to read why one
+// failed (`queue:why`) before it goes.
+Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:25')->name('queue-prune-failed')->withoutOverlapping(120);
+
 // Hourly: follow every open Steadfast consignment to its live status, so a
 // delivered, partially delivered or cancelled parcel moves its order even when
 // the courier's webhook for it never arrived (most never do).

@@ -103,7 +103,10 @@ return Application::configure(basePath: dirname(__DIR__))
             '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32',
             '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
         ], headers: Request::HEADER_X_FORWARDED_FOR
-            | Request::HEADER_X_FORWARDED_HOST
+            // X-Forwarded-Host is not trusted (27 Dec 2026): Cloudflare never
+            // sends it, so the only thing it could ever carry is a host name
+            // somebody made up, and that name would end up in every link the
+            // page builds. The site's host is the Host header and APP_URL.
             | Request::HEADER_X_FORWARDED_PORT
             | Request::HEADER_X_FORWARDED_PROTO);
 
@@ -149,5 +152,22 @@ return Application::configure(basePath: dirname(__DIR__))
             return back()->withErrors([
                 'throttle' => "Too many tries in a short time. Please wait {$wait} seconds and try again.",
             ]);
+        });
+
+        // A link inside the shop that leads nowhere (or to a page being
+        // updated) is opened as a whole page, so the shopper lands on the
+        // shop's own error page (resources/views/errors) instead of seeing it
+        // squeezed into Inertia's pop-up over the page she was on. Only for
+        // page visits: a failed save keeps its pop-up, so a form she has
+        // filled in is still underneath it. Left alone with APP_DEBUG on,
+        // where the pop-up carries the stack trace a developer wants.
+        $exceptions->respond(function ($response, \Throwable $e, Request $request) {
+            if (config('app.debug') || ! $request->header('X-Inertia') || ! $request->isMethod('GET')) {
+                return $response;
+            }
+
+            return in_array($response->getStatusCode(), [403, 404, 503], true)
+                ? \Inertia\Inertia::location($request->fullUrl())
+                : $response;
         });
     })->create();

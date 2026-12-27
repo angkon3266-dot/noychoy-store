@@ -39,6 +39,11 @@
          Display were being built, committed and deployed on every release, and
          no page ever emitted a @font-face for them. Self-hosted, so no
          third-party request and no Google Fonts privacy question. --}}
+    {{-- Inter, before the stylesheet asks for it: the header, the prices and
+         nearly all the text are set in it (brand_font_preloads). --}}
+    @foreach(brand_font_preloads() as $fontFile)
+        <link rel="preload" href="{{ $fontFile }}" as="font" type="font/woff2" crossorigin>
+    @endforeach
     @if($fontCss = brand_font_css())
         {{-- Inline, not a <link>: a stylesheet request blocks first paint (helpers: brand_font_css). --}}
         <style>{!! $fontCss !!}</style>
@@ -147,7 +152,7 @@
          for as long as the bundle takes to arrive. Re-introducing Inertia SSR
          would replace both this and the shell. --}}
     <script data-page="app" type="application/json">{!! json_encode($page, JSON_HEX_TAG) !!}</script>
-    <div id="app">@include('partials.seo-body')</div>
+    <div id="app">@include('partials.first-paint')@include('partials.seo-body')</div>
     @unless($noTracking ?? false)
         @include('partials.web-push')
         @include('partials.ai-chat')

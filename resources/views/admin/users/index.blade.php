@@ -15,7 +15,7 @@
             @csrf
             <div><label class="label">Name *</label><input name="name" value="{{ old('name') }}" class="input" required></div>
             <div><label class="label">Email (login) *</label><input name="email" type="email" value="{{ old('email') }}" class="input" required></div>
-            <div><label class="label">Password *</label><input name="password" type="text" class="input" required placeholder="min 8 characters"></div>
+            <div><label class="label">Password *</label><input name="password" type="text" class="input" required placeholder="at least 10 characters"></div>
             <div>
                 <label class="label">Role *</label>
                 <select name="role" class="input">

@@ -44,6 +44,10 @@ class Customer extends Authenticatable
         'anniversary_reminded_at' => 'datetime',
         'anniversary_wished_at' => 'datetime',
         'gift_profile' => 'array',
+        // Not fillable on purpose: only the code that has seen the proof sets
+        // them (markPhoneVerified / markEmailVerified).
+        'phone_verified_at' => 'datetime',
+        'email_verified_at' => 'datetime',
     ];
 
     /**
@@ -72,6 +76,106 @@ class Customer extends Authenticatable
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    // ── Which orders the account itself may open ─────────────────────────────
+
+    /**
+     * The orders this account is shown when it is signed in.
+     *
+     * orders() is every order on the customer row, and a row is found by its
+     * phone number — which a guest checkout types freely and registration
+     * never checked. So "on this row" is not "hers": anyone could register a
+     * number first and wait for its owner to order (site review, 2026-12-27).
+     *
+     * An order placed without signing in is therefore shown only once the
+     * account has proven the number (phone_verified_at). Orders placed while
+     * signed in to it, and orders from before that day, are always shown.
+     * The account pages and the thank-you page both read this rule; the back
+     * office, the rollups and loyalty still go by customer_id.
+     */
+    public function visibleOrders(): HasMany
+    {
+        $orders = $this->orders();
+
+        if ($this->seesGuestOrders() || ! static::tracksOrderOrigin()) {
+            return $orders;
+        }
+
+        return $orders->where(fn ($q) => $q
+            ->whereNull('orders.placed_signed_in')
+            ->orWhere('orders.placed_signed_in', true));
+    }
+
+    /** The same rule for one order already in hand. */
+    public function canSee(Order $order): bool
+    {
+        if ((int) $order->customer_id !== (int) $this->getKey()) {
+            return false;
+        }
+
+        return $this->seesGuestOrders() || $order->placed_signed_in !== false;
+    }
+
+    /** Has this account proven the phone number its guest orders arrive on? */
+    public function seesGuestOrders(): bool
+    {
+        return $this->phone_verified_at !== null;
+    }
+
+    /** The number was proven just now: a code sent to it by SMS came back. */
+    public function markPhoneVerified(): void
+    {
+        if (static::tracksOrderOrigin() && $this->phone_verified_at === null) {
+            $this->forceFill(['phone_verified_at' => now()])->save();
+        }
+    }
+
+    /** The email was proven just now: Google vouched for it, or its reset link was used. */
+    public function markEmailVerified(): void
+    {
+        if (static::tracksOrderOrigin() && $this->email_verified_at === null) {
+            $this->forceFill(['email_verified_at' => now()])->save();
+        }
+    }
+
+    protected static bool $originColumns = false;
+
+    /**
+     * False only between a deploy's code landing and its migration running
+     * (the three columns arrive together). Nothing may name a column that is
+     * not there yet, least of all the checkout. Same shape as
+     * Order::hasHoldColumns(): remembered once true, asked again while false.
+     */
+    public static function tracksOrderOrigin(): bool
+    {
+        if (static::$originColumns) {
+            return true;
+        }
+
+        try {
+            if (\Illuminate\Support\Facades\Cache::get('orders.origin_column') === true) {
+                return static::$originColumns = true;
+            }
+        } catch (\Throwable $e) {
+            // fall through to the schema
+        }
+
+        try {
+            if (! \Illuminate\Support\Facades\Schema::hasColumn('orders', 'placed_signed_in')) {
+                return false;
+            }
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        try {
+            \Illuminate\Support\Facades\Cache::forever('orders.origin_column', true);
+        } catch (\Throwable $e) {
+            // remembered for this process only
+        }
+
+        return static::$originColumns = true;
     }
 
     /**

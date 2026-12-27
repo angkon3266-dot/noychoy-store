@@ -110,6 +110,29 @@ class CancelledOrdersTest extends TestCase
         $this->assertSame(3, $p->fresh()->stock_quantity);
     }
 
+    public function test_reopening_is_refused_once_the_restocked_pieces_have_been_sold(): void
+    {
+        $p = $this->product(2);
+        $order = $this->checkout($p, 2);
+        $this->move($order, 'cancelled');
+        $this->assertSame(2, $p->fresh()->stock_quantity);
+
+        // One of the two went to somebody else. Reopening used to take both
+        // anyway and leave the count at −1.
+        Product::whereKey($p->id)->update(['stock_quantity' => 1]);
+
+        try {
+            $this->move($order, 'processing');
+            $this->fail('The order was reopened without the stock to fill it.');
+        } catch (\App\Exceptions\CheckoutException $e) {
+            $this->assertStringContainsString('only 1 of "'.$p->name.'" left', $e->getMessage());
+        }
+
+        $this->assertSame('cancelled', $order->fresh()->status);
+        $this->assertSame(1, $p->fresh()->stock_quantity);
+        $this->assertTrue((bool) $order->fresh()->stock_restored);
+    }
+
     public function test_an_order_typed_in_already_cancelled_takes_no_stock(): void
     {
         $p = $this->product(5);

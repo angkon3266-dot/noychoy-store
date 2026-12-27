@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\AbandonedCart;
 use App\Models\Order;
 use App\Services\SmsService;
+use App\Support\ThrottledLog;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -77,7 +78,9 @@ class SendAbandonedCartSms implements ShouldQueue
             // cart ages out of the max-hours window instead of looping forever.
             $cart->stampQuietly(['sms_reminded_at' => null]);
 
-            Log::warning('Abandoned-cart SMS was not accepted; un-stamped for retry.', [
+            // An error, at most once an hour: reminders going nowhere is lost
+            // sales, and a warning never reaches production's log.
+            ThrottledLog::error('sms.abandoned_cart_not_accepted', 'Abandoned-cart SMS was not accepted; un-stamped for retry.', [
                 'cart' => $cart->id,
             ]);
         }

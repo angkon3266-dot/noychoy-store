@@ -349,19 +349,47 @@ class LoyaltyService
     }
 
     /**
-     * Spend an order's points again when a rejected order is brought back
-     * (TransitionOrderStatus::restoreRejected) or one comes out of the Trash: exactly what
-     * refundRedemptionForOrder() returned, read off the ledger because the
-     * refund zeroes points_redeemed.
+     * The points an order has to take again to be live: what its first refund
+     * returned, read off the ledger because the refund zeroes points_redeemed.
+     * Nothing while the order still holds its points.
+     */
+    protected function pointsToRespend(\App\Models\Order $order): int
+    {
+        if ((int) $order->points_redeemed > 0) {
+            return 0;
+        }
+
+        return max(0, (int) PointTransaction::where('customer_id', $order->customer_id)->where('type', 'refund_redeem')
+            ->where('reference_type', $order->getMorphClass())->where('reference_id', $order->getKey())->sum('points'));
+    }
+
+    /**
+     * What respendForOrder() would find missing, without taking anything: the
+     * question asked before a cancelled order is booked with the courier again.
+     *
+     * @return int|null How many points the customer is short, or null when all is well.
+     */
+    public function shortForRespend(\App\Models\Order $order): ?int
+    {
+        $returned = $this->pointsToRespend($order);
+        $balance = $returned > 0 ? (int) Customer::whereKey($order->customer_id)->value('points') : 0;
+
+        return $balance < $returned ? $returned - max(0, $balance) : null;
+    }
+
+    /**
+     * Spend an order's points again when a cancelled or returned order is made
+     * live again (TransitionOrderStatus), a rejected one is brought back
+     * (restoreRejected) or one comes out of the Trash: exactly what
+     * refundRedemptionForOrder() returned.
      *
      * @return int|null How many points the customer is short, or null when all is well.
      */
     public function respendForOrder(\App\Models\Order $order): ?int
     {
         return DB::transaction(function () use ($order) {
-            $returned = (int) PointTransaction::where('customer_id', $order->customer_id)->where('type', 'refund_redeem')
-                ->where('reference_type', $order->getMorphClass())->where('reference_id', $order->getKey())->sum('points');
-            if ($returned <= 0 || (int) $order->points_redeemed > 0) {
+            $returned = $this->pointsToRespend($order);
+            if ($returned <= 0) {
                 return null;
             }
 

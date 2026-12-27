@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('title', 'Page not found')
+@section('code', 'Page not found')
+@section('heading', 'We can’t find that page')
+@section('message', 'The link may be old, or the piece may have sold out and been taken down. Everything we have right now is in the shop.')

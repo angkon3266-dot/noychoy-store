@@ -76,7 +76,7 @@ class ReviewController extends Controller
         // Same three-way allow list as the confirmation page.
         $allowed = $request->hasValidSignature()
             || in_array($orderNumber, (array) session('placed_orders', []), true)
-            || (auth('customer')->check() && (int) $order->customer_id === (int) auth('customer')->id());
+            || (bool) auth('customer')->user()?->canSee($order);
 
         if (! $allowed) {
             return redirect()->route('track')

@@ -33,13 +33,22 @@ return [
     | Response headers
     |--------------------------------------------------------------------------
     |
-    | Strict-Transport-Security is deliberately absent: Cloudflare already sends
-    | it, and two HSTS headers on one response is worse than one. Turn this on
-    | only if the edge stops doing it.
+    | Strict-Transport-Security is sent from here since 27 Dec 2026. It used to
+    | be left to Cloudflare, but the live site was checked that day and no page
+    | carried it: a visitor on shared Wi-Fi could be handed the plain-http site
+    | once and have her session read. Six months, this host only — the mail
+    | and webmail names are not behind Cloudflare, so no includeSubDomains.
+    | Production only (browsers ignore it over plain http anyway); set
+    | HSTS_MAX_AGE=0 to switch it off, and do that first if HSTS is ever turned
+    | on at the edge, because two of these on one response is worse than one.
     |
     */
 
     'headers' => [
+        'Strict-Transport-Security' => ($hsts = (int) env('HSTS_MAX_AGE', env('APP_ENV') === 'production' ? 15552000 : 0)) > 0
+            ? 'max-age='.$hsts
+            : null,
+
         'X-Content-Type-Options' => 'nosniff',
 
         // The storefront is never framed by a third party, and the admin least

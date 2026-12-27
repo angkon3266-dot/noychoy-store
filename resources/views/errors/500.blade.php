@@ -1,0 +1,5 @@
+@extends('errors.layout')
+@section('title', 'Something went wrong')
+@section('code', 'Something went wrong')
+@section('heading', 'That didn’t work, and it’s our fault')
+@section('message', 'Please try again in a minute. If you were placing an order, check “Track an order” before ordering again so it isn’t sent twice.')

@@ -15,6 +15,10 @@
             <h1 class="text-xl font-semibold">Log in to {{ store_name() }}</h1>
         </div>
         <div class="card p-6">
+            {{-- Why a session was ended (AdminSession): a role change, or two-step switched on elsewhere. --}}
+            @if(session('status'))
+                <div class="rounded-md bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2 text-sm mb-4">{{ session('status') }}</div>
+            @endif
             @if($errors->any())
                 <div class="rounded-md bg-red-50 border border-red-200 text-red-800 px-4 py-2 text-sm mb-4">{{ $errors->first() }}</div>
             @endif

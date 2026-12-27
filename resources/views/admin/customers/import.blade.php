@@ -2,6 +2,11 @@
 @section('title', 'Import customers')
 @section('heading', 'Import customers')
 
+{{-- A file of the wrong type or size is refused before anything is read. --}}
+@section('flash')
+    @include('admin.partials.form-errors')
+@endsection
+
 @section('content')
 <a href="{{ route('admin.customers.index') }}" class="text-sm text-gold-700 hover:underline">← All customers</a>
 

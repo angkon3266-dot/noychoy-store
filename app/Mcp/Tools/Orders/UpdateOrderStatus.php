@@ -51,9 +51,15 @@ class UpdateOrderStatus extends OrderTool
             throw new ToolError("Order {$order->order_number} is locked: the courier has confirmed delivery, so its status can no longer be changed.");
         }
 
-        app(TransitionOrderStatus::class)->handle(
-            $order, $data['status'], $data['note'] ?? 'Changed through the Claude connector', Auth::user()->name,
-        );
+        try {
+            app(TransitionOrderStatus::class)->handle(
+                $order, $data['status'], $data['note'] ?? 'Changed through the Claude connector', Auth::user()->name,
+            );
+        } catch (\App\Exceptions\CheckoutException $e) {
+            // A cancelled or returned order that cannot be made live again
+            // (its stock, points or wallet credit is gone). Nothing changed.
+            throw new ToolError($e->getMessage());
+        }
 
         return $this->json([
             'order_number' => $order->order_number,

@@ -40,7 +40,9 @@
                     </div>
                     <div>
                         <label class="label">PO number</label>
-                        <input name="po_number" x-ref="poNumber" value="{{ old('po_number', $order->po_number) }}" class="input" placeholder="Auto-generated if blank">
+                        {{-- No browser suggestions: they offer the numbers of earlier
+                             POs, and a number can belong to one PO only. --}}
+                        <input name="po_number" x-ref="poNumber" value="{{ old('po_number', $order->po_number) }}" class="input" placeholder="Auto-generated if blank" autocomplete="off">
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                         <div><label class="label">Ordered</label><input type="date" name="ordered_at" x-ref="orderedAt" value="{{ old('ordered_at', $order->ordered_at?->format('Y-m-d')) }}" class="input"></div>
@@ -551,13 +553,18 @@
                     this.timer = setTimeout(() => this.save(), 8000);
                 }
                 this.saving = false;
-                if (this.submitAfterSave) { this.submitAfterSave = false; this.$nextTick(() => this.$refs.form.submit()); return; }
+                if (this.submitAfterSave) { this.submitAfterSave = false; this.dirty = false; this.$nextTick(() => this.$refs.form.submit()); return; }
                 if (this.dirty && this.state !== 'error') this.save();
             },
             onSubmit(e) {
                 clearTimeout(this.timer);
                 // A create still in flight would be duplicated by the normal POST — wait for it.
-                if (this.saving) { e.preventDefault(); this.submitAfterSave = true; }
+                if (this.saving) { e.preventDefault(); this.submitAfterSave = true; return; }
+                // This POST carries everything. Left "dirty", leaving the page
+                // also fired the background save beside it (see beforeunload):
+                // on a new PO that was two creates, and with a typed PO number
+                // the second one met the unique index and came back as a 500.
+                this.dirty = false;
             },
             attrPresets: ['Logo', 'Color', 'Size', 'Finish', 'Material', 'Style'],
             currency: '{{ old('currency', $order->currency ?: 'USD') }}',

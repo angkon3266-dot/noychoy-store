@@ -429,8 +429,9 @@ class CustomerController extends Controller
         ];
 
         // Names and addresses are typed by strangers at checkout, and a cell
-        // starting with = + - @ runs as a formula in Excel.
-        $cell = fn ($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'".$v : $v;
+        // starting with = + - @ runs as a formula in Excel — also when spaces,
+        // tabs or line breaks come first, which Excel skips over.
+        $cell = fn ($v) => is_string($v) && preg_match('/^\s*[=+\-@]/', $v) ? "'".$v : $v;
 
         return response()->streamDownload(function () use ($rows, $cell) {
             $out = fopen('php://output', 'w');
@@ -711,7 +712,10 @@ class CustomerController extends Controller
                 continue;
             }
 
-            $row = array_combine($cols, array_pad($line, count($cols), null));
+            // Exactly the header's width: a row with a cell too many (a comma
+            // in an unquoted address, a trailing comma) made array_combine
+            // throw, which stopped the import halfway with no summary.
+            $row = array_combine($cols, array_pad(array_slice($line, 0, count($cols)), count($cols), null));
             $rawPhone = trim((string) ($row['phone'] ?? ''));
             $name = trim((string) ($row['name'] ?? ''));
 

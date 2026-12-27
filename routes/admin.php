@@ -48,10 +48,15 @@ use Illuminate\Support\Facades\Route;
 // Auth (no admin middleware)
 Route::get('login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('login', [AuthController::class, 'login'])->name('login.post')->middleware('throttle:5,1');
+// The second step, for accounts with two-step sign-in on: the password was
+// right, nobody is signed in yet, and the code from the phone is still owed.
+Route::get('login/code', [AuthController::class, 'showCode'])->name('login.code');
+Route::post('login/code', [AuthController::class, 'code'])->name('login.code.post')->middleware('throttle:10,1');
 Route::post('logout', [AuthController::class, 'logout'])->name('logout');
 
-// Protected admin area
-Route::middleware('admin')->group(function () {
+// Protected admin area. AdminSession goes first: it signs a session out when
+// the account's password or role has changed since that session signed in.
+Route::middleware([\App\Http\Middleware\AdminSession::class, 'admin'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
     // Notification bell (alerts are computed live; only read state is stored)
@@ -442,6 +447,16 @@ Route::middleware('admin')->group(function () {
     // My profile (any admin user — change own name/email/password)
     Route::get('profile', [ProfileController::class, 'edit'])->name('profile');
     Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
+    // Two-step sign-in, each user for their own account. Named under
+    // `profile.` so every role that has a profile can reach them.
+    Route::post('profile/two-step/start', [ProfileController::class, 'twoStepStart'])->name('profile.two-step.start');
+    Route::post('profile/two-step/cancel', [ProfileController::class, 'twoStepCancel'])->name('profile.two-step.cancel');
+    Route::post('profile/two-step/confirm', [ProfileController::class, 'twoStepConfirm'])
+        ->middleware('throttle:10,1')->name('profile.two-step.confirm');
+    Route::post('profile/two-step/backup-codes', [ProfileController::class, 'twoStepCodes'])
+        ->middleware('throttle:10,1')->name('profile.two-step.codes');
+    Route::delete('profile/two-step', [ProfileController::class, 'twoStepOff'])
+        ->middleware('throttle:10,1')->name('profile.two-step.off');
 
     // ── Meta Integration (Super Admin only) ────────────────────────────────
     // Everything sits behind `meta.gate`, which admits role=admin only. The

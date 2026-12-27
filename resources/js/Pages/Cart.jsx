@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SpinCard } from '../Shared/SpinWheel';
 import { Link, router, usePage } from '@inertiajs/react';
 import Layout from '../Shared/Chrome/Layout';
@@ -27,13 +27,46 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
     const [dropped, setDropped] = useState([]);
     const undrop = (key) => setDropped((d) => d.filter((k) => k !== key));
 
-    const updateQty = (key, qty) => {
+    // Quantities as tapped, ahead of the server. Each tap used to send its own
+    // request computed from the number the server last confirmed, and a new
+    // request cancels the one before it: four quick taps on + left the line at
+    // 2 (review of 27 Dec 2026). Now the number moves at once, taps add up
+    // here, and one request carries where she stopped.
+    const [wanted, setWanted] = useState({});
+    const timers = useRef({});
+    useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), []);
+
+    const qtyOf = (item) => wanted[item.key] ?? item.qty;
+
+    const sendQty = (key, qty) => {
         setBusyKey(key);
         router.patch(cartUrls.update, { key, qty }, {
             preserveScroll: true,
             preserveState: true,
-            onFinish: () => setBusyKey(null),
+            onFinish: () => {
+                setBusyKey((k) => (k === key ? null : k));
+                // Let go of the tapped number only if it is still the one that
+                // was sent: a tap made while this was in flight has its own
+                // request on the way.
+                setWanted((w) => {
+                    if (w[key] !== qty) return w;
+                    const { [key]: _sent, ...rest } = w;
+                    return rest;
+                });
+            },
         });
+    };
+
+    const stepQty = (item, by) => {
+        const next = Math.min(99, qtyOf(item) + by);
+        clearTimeout(timers.current[item.key]);
+        if (next < 1) {
+            setWanted(({ [item.key]: _gone, ...rest }) => rest);
+            removeItem(item.key);
+            return;
+        }
+        setWanted((w) => ({ ...w, [item.key]: next }));
+        timers.current[item.key] = setTimeout(() => sendQty(item.key, next), 350);
     };
 
     const removeItem = (key) => {
@@ -50,10 +83,29 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
 
     const visibleItems = items.filter((i) => !dropped.includes(i.key));
 
+    // Why a code was refused, said beside the field. The shop's own banner
+    // for it sits at the very top of the page, which on a phone is a screen
+    // and a half above the coupon box: she tapped Apply, the field emptied,
+    // and nothing she could see explained why.
+    const [couponError, setCouponError] = useState(null);
+    const [applying, setApplying] = useState(false);
+
     const applyCoupon = (e) => {
         e.preventDefault();
-        if (!code.trim()) return;
-        router.post(cartUrls.couponApply, { code }, { preserveScroll: true, onSuccess: () => setCode('') });
+        if (!code.trim() || applying) return;
+        setApplying(true);
+        router.post(cartUrls.couponApply, { code }, {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: (page) => {
+                const refused = page.props?.flash?.error || page.props?.errors?.code;
+                setCouponError(refused || null);
+                // A refused code stays in the box so she can correct it.
+                if (!refused) setCode('');
+            },
+            onError: (errors) => setCouponError(errors?.code || 'That code could not be checked. Please try again.'),
+            onFinish: () => setApplying(false),
+        });
     };
 
     if (!visibleItems.length) {
@@ -71,7 +123,7 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
 
     return (
         <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 pb-10 lg:py-12">
-            <h1 className="display text-navy text-[1.9rem] sm:text-4xl mb-5">Your cart <span className="font-ui text-[15px] font-medium tracking-normal text-soft tabular-nums">({visibleItems.reduce((n, i) => n + i.qty, 0)})</span></h1>
+            <h1 className="display text-navy text-[1.9rem] sm:text-4xl mb-5">Your cart <span className="font-ui text-[15px] font-medium tracking-normal text-soft tabular-nums">({visibleItems.reduce((n, i) => n + qtyOf(i), 0)})</span></h1>
 
             <GiftLadderBar gift={giftBar} />
 
@@ -131,9 +183,9 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                                 )}
                             </div>
                             <div className="ml-24 sm:ml-0 inline-flex items-center gap-1" role="group" aria-label={`Quantity of ${item.name}`}>
-                                <button type="button" onClick={() => updateQty(item.key, item.qty - 1)} className="grid h-10 w-10 place-items-center rounded-[10px] border border-line bg-white text-navy transition hover:border-navy" aria-label={item.qty > 1 ? 'Decrease quantity' : 'Remove'}>−</button>
-                                <span className="w-8 text-center text-sm font-semibold tabular-nums">{item.qty}</span>
-                                <button type="button" onClick={() => updateQty(item.key, Math.min(99, item.qty + 1))} className="grid h-10 w-10 place-items-center rounded-[10px] border border-line bg-white text-navy transition hover:border-navy" aria-label="Increase quantity">+</button>
+                                <button type="button" onClick={() => stepQty(item, -1)} className="grid h-10 w-10 place-items-center rounded-[10px] border border-line bg-white text-navy transition hover:border-navy" aria-label={qtyOf(item) > 1 ? 'Decrease quantity' : 'Remove'}>−</button>
+                                <span className="w-8 text-center text-sm font-semibold tabular-nums" aria-live="polite">{qtyOf(item)}</span>
+                                <button type="button" onClick={() => stepQty(item, 1)} disabled={qtyOf(item) >= 99} className="grid h-10 w-10 place-items-center rounded-[10px] border border-line bg-white text-navy transition hover:border-navy disabled:opacity-40" aria-label="Increase quantity">+</button>
                             </div>
                             <div className="ml-auto sm:ml-0 text-right sm:w-24">
                                 <p className="font-semibold">{item.line_total_text}</p>
@@ -152,10 +204,13 @@ export default function Cart({ items, summary, coupon, giftBar, freeBar, offersP
                             <button type="button" onClick={() => router.delete(cartUrls.couponRemove, { preserveScroll: true })} className="text-xs text-danger-600 hover:underline">remove</button>
                         </div>
                     ) : (
-                        <form onSubmit={applyCoupon} className="flex gap-2 mb-4">
-                            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Coupon code" className="input py-2" />
-                            <button className="btn-outline">Apply</button>
-                        </form>
+                        <div className="mb-4">
+                            <form onSubmit={applyCoupon} className="flex gap-2">
+                                <input value={code} onChange={(e) => { setCode(e.target.value); setCouponError(null); }} placeholder="Coupon code" aria-label="Coupon code" aria-invalid={couponError ? 'true' : undefined} aria-describedby={couponError ? 'cart-coupon-error' : undefined} autoCapitalize="characters" autoComplete="off" className={`input py-2 ${couponError ? 'border-danger-600' : ''}`} />
+                                <button className="btn-outline" disabled={applying}>{applying ? 'Checking…' : 'Apply'}</button>
+                            </form>
+                            {couponError && <p id="cart-coupon-error" role="alert" className="mt-2 text-[13px] leading-snug text-danger-600">{couponError}</p>}
+                        </div>
                     )}
 
                     <dl className="space-y-2 text-sm border-t border-ink-100 pt-4">

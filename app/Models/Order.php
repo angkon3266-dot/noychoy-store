@@ -211,6 +211,9 @@ class Order extends Model
         'held_at' => 'datetime',
         'hold_meta' => 'array',
         'hold_resolved_at' => 'datetime',
+        // true = placed by the signed-in account, false = placed without
+        // signing in, null = from before 27 Dec 2026 (Customer::canSee()).
+        'placed_signed_in' => 'boolean',
     ];
 
     /** Same canonical 01XXXXXXXXX form as Customer::phone, so the two always join. */

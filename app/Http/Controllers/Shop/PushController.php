@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Shop;
 
 use App\Http\Controllers\Controller;
 use App\Models\PushSubscription;
+use App\Services\WebPushService;
 use Illuminate\Http\Request;
 
 /**
@@ -16,7 +17,11 @@ class PushController extends Controller
     public function subscribe(Request $request)
     {
         $data = $request->validate([
-            'endpoint' => ['required', 'string', 'max:1000'],
+            // The server posts to this address later. Left as free text it was
+            // a way to make the server call anything it can reach — its own
+            // Redis, the host's metadata address — so it must be a real push
+            // service (WebPushService::allowedEndpoint, site review 2026-12-27).
+            'endpoint' => ['required', 'string', 'max:1000', WebPushService::endpointRule()],
             'keys.p256dh' => ['required', 'string', 'max:255'],
             'keys.auth' => ['required', 'string', 'max:255'],
         ]);
@@ -32,6 +37,11 @@ class PushController extends Controller
                 'last_used_at' => now(),
             ],
         );
+
+        // A member's devices are capped. A guest row carries nothing that
+        // says whose browser it is, so guests are held by the route's
+        // throttle alone.
+        WebPushService::keepNewestFor(auth('customer')->id());
 
         return response()->json(['ok' => true]);
     }

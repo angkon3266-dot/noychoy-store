@@ -588,8 +588,28 @@
         @if(session('success'))<div class="m-4 rounded-md bg-green-50 border border-green-200 text-green-800 px-4 py-3 text-sm">{{ session('success') }}</div>@endif
         @if(session('warning'))<div class="m-4 rounded-md bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">{{ session('warning') }}</div>@endif
         @if(session('error'))<div class="m-4 rounded-md bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">{{ session('error') }}</div>@endif
-        {{-- A page with no field errors of its own puts them here. --}}
-        @yield('flash')
+        {{-- Why a save was refused. A page that words its own puts it in a
+             `flash` section; every other page gets this list, because a form
+             that fails validation and says nothing reads as "it isn't
+             saving". Some pages print their errors inside the page instead:
+             only what the page has not already shown is listed here, so
+             nothing is silent and nothing is said twice. --}}
+        @hasSection('flash')
+            @yield('flash')
+        @elseif(isset($errors) && $errors->any())
+            @php
+                $pageHtml = $__env->yieldContent('content');
+                $unshownErrors = array_values(array_filter($errors->all(), fn ($message) => ! str_contains($pageHtml, e($message))));
+            @endphp
+            @if($unshownErrors)
+                <div class="m-4 rounded-md bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">
+                    <p class="font-medium">Not saved — please fix {{ count($unshownErrors) === 1 ? 'this' : 'these' }} and try again:</p>
+                    <ul class="mt-1 list-disc pl-5 space-y-0.5">
+                        @foreach($unshownErrors as $message)<li>{{ $message }}</li>@endforeach
+                    </ul>
+                </div>
+            @endif
+        @endif
         @if(session('import_errors') && count(session('import_errors')))
             <div class="m-4 rounded-md bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm">
                 <p class="font-medium mb-1">Some rows were skipped:</p>

@@ -35,7 +35,10 @@ Route::post('oauth/token', [OAuthController::class, 'token'])
     ->middleware('throttle:30,1')->name('oauth.token');
 Route::options('oauth/{any}', [OAuthController::class, 'preflight'])->where('any', 'register|token');
 
-Route::middleware('web')->group(function () {
+// AdminSession: a back-office session ended by a password or role change must
+// not be able to approve a connector either (it lets a signed-out visitor
+// through to the sign-in redirect unchanged).
+Route::middleware(['web', \App\Http\Middleware\AdminSession::class])->group(function () {
     Route::get('oauth/authorize', [OAuthController::class, 'showAuthorize'])->name('oauth.authorize');
     Route::post('oauth/authorize', [OAuthController::class, 'approve'])
         ->middleware('throttle:20,1')->name('oauth.approve');

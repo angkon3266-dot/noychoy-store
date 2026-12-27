@@ -203,6 +203,9 @@ class AssistantChatTest extends TestCase
     {
         $this->enable();
         $customer = \App\Models\Customer::create(['name' => 'Areeba Khan', 'phone' => '01711111122', 'password' => 'secret-pass', 'points' => 250]);
+        // The order below is written straight to the table, as a guest's would be:
+        // only an account that has proven its number is told about those.
+        $customer->markPhoneVerified();
         $order = Order::create([
             'order_number' => 'NC-2002', 'customer_id' => $customer->id, 'customer_name' => 'Areeba Khan', 'customer_phone' => '01711111122',
             'shipping_address' => 'House 9, Dhanmondi', 'subtotal' => 1150, 'shipping_cost' => 80, 'discount' => 0, 'total' => 1230,

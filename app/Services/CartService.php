@@ -8,6 +8,7 @@ use App\Models\Offer;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Models\SavedCart;
 use App\Models\Setting;
 use Illuminate\Support\Collection;
 
@@ -83,14 +84,28 @@ class CartService
 
     public function items(): Collection
     {
-        return collect(session($this->sessionKey, []));
+        return collect($this->lines());
+    }
+
+    /**
+     * The raw cart lines, after putting a saved bag back if this session has
+     * none yet. Every method that reads the lines to change them goes through
+     * here: the first request of a new session can be the add itself (a tab
+     * left open past the session's two hours), and writing the new piece over
+     * an unread saved bag would lose the rest of it.
+     */
+    protected function lines(): array
+    {
+        $this->restoreSaved();
+
+        return session($this->sessionKey, []);
     }
 
     public function add(Product $product, ?ProductVariant $variant, int $qty = 1): void
     {
         $qty = max(1, $qty);
         $key = static::lineKey($product->id, $variant?->id);
-        $items = session($this->sessionKey, []);
+        $items = $this->lines();
 
         if (isset($items[$key])) {
             $items[$key]['qty'] += $qty;
@@ -100,6 +115,7 @@ class CartService
 
         session([$this->sessionKey => $items]);
         $this->forgetMemo();
+        $this->persist();
     }
 
     /**
@@ -117,7 +133,7 @@ class CartService
     public function ensure(Product $product, ?ProductVariant $variant, int $qty = 1): int
     {
         $qty = max(1, $qty);
-        $have = (int) (session($this->sessionKey, [])[static::lineKey($product->id, $variant?->id)]['qty'] ?? 0);
+        $have = (int) ($this->lines()[static::lineKey($product->id, $variant?->id)]['qty'] ?? 0);
 
         if ($have >= $qty) {
             return 0;
@@ -201,7 +217,7 @@ class CartService
 
     public function update(string $key, int $qty): void
     {
-        $items = session($this->sessionKey, []);
+        $items = $this->lines();
         if (! isset($items[$key])) {
             return;
         }
@@ -212,19 +228,146 @@ class CartService
         }
         session([$this->sessionKey => $items]);
         $this->forgetMemo();
+        $this->persist();
     }
 
     public function remove(string $key): void
     {
-        $items = session($this->sessionKey, []);
+        $items = $this->lines();
         unset($items[$key]);
         session([$this->sessionKey => $items]);
         $this->forgetMemo();
+        $this->persist();
     }
 
     public function clear(): void
     {
-        session()->forget([$this->sessionKey, $this->couponKey, $this->pointsKey]);
+        // An empty list rather than no list at all: "no list" is how
+        // restoreSaved() recognises a new session, and a bag just emptied by
+        // an order must not be looked up again on the next page.
+        session()->forget([$this->couponKey, $this->pointsKey]);
+        session([$this->sessionKey => []]);
+        $this->forgetMemo();
+        $this->persist();
+    }
+
+    // ── The bag outlives the session ────────────────────────────────────────
+    //
+    // A session ends after two idle hours, and the bag went with it: add a
+    // piece in the morning, come back in the evening, find it empty (review of
+    // 27 Dec 2026). The lines are now also kept in saved_carts under the
+    // two-year visitor cookie and put back when a new session starts. Only the
+    // shopper's own bag is kept: the assistant's scoped carts are not hers to
+    // find later.
+
+    /** The visitor cookie, or null where there is nobody to keep a bag for. */
+    protected function savedCartOwner(): ?string
+    {
+        if ($this->sessionKey !== 'cart' || ! app()->bound('request') || ! request()->hasSession()) {
+            return null;
+        }
+
+        $token = request()->cookie('visitor_token');
+
+        return is_string($token) && $token !== '' ? $token : null;
+    }
+
+    /**
+     * Keep a copy of the bag as it now stands (or drop the copy when it is
+     * empty). Never allowed to fail the cart change that called it.
+     */
+    protected function persist(): void
+    {
+        if (! $token = $this->savedCartOwner()) {
+            return;
+        }
+
+        $items = collect(session($this->sessionKey, []))->map(fn ($line) => [
+            'product_id' => (int) ($line['product_id'] ?? 0),
+            'variant_id' => ($line['variant_id'] ?? null) ? (int) $line['variant_id'] : null,
+            'qty' => max(1, (int) ($line['qty'] ?? 1)),
+        ])->filter(fn ($line) => $line['product_id'] > 0)->values()->all();
+
+        try {
+            if ($items === []) {
+                SavedCart::where('visitor_token', $token)->delete();
+
+                return;
+            }
+
+            SavedCart::updateOrCreate(['visitor_token' => $token], [
+                'items' => $items,
+                'coupon_code' => session($this->couponKey) ?: null,
+            ]);
+
+            // Housekeeping without a scheduled job: now and then, drop the
+            // copies nobody came back for.
+            if (random_int(1, 200) === 1) {
+                SavedCart::where('updated_at', '<', now()->subDays(SavedCart::KEEP_DAYS))->delete();
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Put the saved bag back, once, at the start of a session.
+     *
+     * "Start of a session" is a session with no cart list at all; the list is
+     * written here even when nothing was saved, so this costs one query per
+     * session and none per page. Lines are rebuilt from the catalogue as it is
+     * today (price, offers, picture), and a piece that is no longer published,
+     * or whose variation is gone, is left out.
+     */
+    protected function restoreSaved(): void
+    {
+        if (session()->has($this->sessionKey) || ! $token = $this->savedCartOwner()) {
+            return;
+        }
+
+        // A visitor whose cookie was made on this very request has no history.
+        if (request()->attributes->get(\App\Http\Middleware\TrackVisit::FRESH)) {
+            return;
+        }
+
+        $items = [];
+
+        try {
+            $saved = SavedCart::where('visitor_token', $token)
+                ->where('updated_at', '>=', now()->subDays(SavedCart::KEEP_DAYS))
+                ->first();
+
+            foreach ((array) ($saved?->items ?? []) as $line) {
+                $product = Product::published()->find($line['product_id'] ?? null);
+                if (! $product) {
+                    continue;
+                }
+
+                $variant = null;
+                if (! empty($line['variant_id'])) {
+                    $variant = ProductVariant::where('product_id', $product->id)
+                        ->where('id', $line['variant_id'])->where('is_active', true)->first();
+                    if (! $variant) {
+                        continue;
+                    }
+                } elseif ($product->has_variants) {
+                    continue;
+                }
+
+                $rebuilt = static::lineFor($product, $variant, min(99, max(1, (int) ($line['qty'] ?? 1))));
+                $items[$rebuilt['key']] = $rebuilt;
+            }
+
+            // The code comes back with the bag; whether it still applies is
+            // decided where it always is, in the discount cascade.
+            if ($items !== [] && filled($saved->coupon_code) && ! session()->has($this->couponKey)) {
+                session([$this->couponKey => $saved->coupon_code]);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        session([$this->sessionKey => $items]);
         $this->forgetMemo();
     }
 
@@ -829,12 +972,14 @@ class CartService
     {
         session([$this->couponKey => $coupon->code]);
         $this->forgetMemo();
+        $this->persist();
     }
 
     public function removeCoupon(): void
     {
         session()->forget($this->couponKey);
         $this->forgetMemo();
+        $this->persist();
     }
 
     /**

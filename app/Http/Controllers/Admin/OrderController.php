@@ -423,6 +423,57 @@ class OrderController extends Controller
             }
         }
 
+        // The discount box shows one figure, and part of it may be money the
+        // customer has already handed over: wallet credit and points taken at
+        // checkout. Typing 0 used to put that part back on the total while the
+        // credit stayed spent, so she was charged for it twice (wallet ৳400 in
+        // a ৳400 discount: the total rose by ৳400 and the wallet stayed empty).
+        // Only a lowering is refused. A cancelled order counts too: its credit
+        // is back with her for now, but making the order live again takes it
+        // once more (TransitionOrderStatus), against this same discount. The
+        // one order it lets go is a live one whose credit could not be taken
+        // back when the courier delivered it after a cancellation — there the
+        // discount is the only thing left to correct.
+        $live = ! in_array($order->status, Order::NOT_SALES, true);
+        $spent = round(
+            ($live && $order->wallet_refunded_at !== null ? 0 : (float) $order->wallet_amount)
+            + ($live && (int) $order->points_redeemed === 0 ? 0 : (float) $order->points_discount),
+            2,
+        );
+        if ($data['discount'] + 0.005 < $spent && $data['discount'] + 0.005 < (float) $order->discount) {
+            return back()->with('error', 'The discount cannot go below '.money($spent)
+                .': that part is wallet credit and points already used on this order.');
+        }
+
+        try {
+            $this->applyAmendment($order, $data);
+        } catch (\App\Exceptions\CheckoutException $e) {
+            // Not enough stock for a raised quantity or an added piece. The
+            // transaction is undone, so no line and no count has moved.
+            return back()->with('error', $e->getMessage());
+        }
+
+        // Her lifetime spend is the sum of these totals: minimum-spend coupons,
+        // segments and the customer list all read it.
+        $order->customer?->recountOrders();
+
+        // A value change on a booked parcel leaves the courier collecting the
+        // old COD until the order is booked again — say so where it was made.
+        if ($order->shipment?->consignment_id) {
+            return back()->with('warning',
+                'Order updated. The courier still has the old amount — use Book again with courier to send the new one.');
+        }
+
+        return back()->with('success', 'Order updated.');
+    }
+
+    /**
+     * amend()'s writes, all or nothing.
+     *
+     * @throws \App\Exceptions\CheckoutException When a piece is not in stock (moveStock()).
+     */
+    protected function applyAmendment(Order $order, array $data): void
+    {
         DB::transaction(function () use ($order, $data) {
             $itemsById = $order->items->keyBy('id');
             $subtotal = 0.0;
@@ -563,19 +614,6 @@ class OrderController extends Controller
                 'created_by' => auth()->user()?->name ?? 'Admin',
             ]);
         });
-
-        // Her lifetime spend is the sum of these totals: minimum-spend coupons,
-        // segments and the customer list all read it.
-        $order->customer?->recountOrders();
-
-        // A value change on a booked parcel leaves the courier collecting the
-        // old COD until the order is booked again — say so where it was made.
-        if ($order->shipment?->consignment_id) {
-            return back()->with('warning',
-                'Order updated. The courier still has the old amount — use Book again with courier to send the new one.');
-        }
-
-        return back()->with('success', 'Order updated.');
     }
 
     /**
@@ -1277,7 +1315,7 @@ class OrderController extends Controller
 
                 if (in_array($order->status, Order::PRE_BOOKING_STATUSES, true)) {
                     app(TransitionOrderStatus::class)->handle(
-                        $order, 'booked', 'Consignment created at Steadfast', auth()->user()?->name ?? 'Admin',
+                        $order, 'booked', 'Consignment created at Steadfast', auth()->user()?->name ?? 'Admin', force: true,
                     );
                 }
 
@@ -1443,9 +1481,16 @@ class OrderController extends Controller
         // Stock release/re-reserve, loyalty award, history and web push all live
         // in the shared action, so the Steadfast webhook applies exactly the same
         // effects when the courier moves an order.
-        app(TransitionOrderStatus::class)->handle(
-            $order, $data['status'], $data['note'] ?? null, auth()->user()->name,
-        );
+        try {
+            app(TransitionOrderStatus::class)->handle(
+                $order, $data['status'], $data['note'] ?? null, auth()->user()->name,
+            );
+        } catch (\App\Exceptions\CheckoutException $e) {
+            // A cancelled or returned order that cannot be made live again:
+            // its stock was sold, or the customer has since spent the points
+            // or wallet credit the cancellation gave back. Nothing changed.
+            return back()->with('error', $e->getMessage());
+        }
 
         if ($request->boolean('notify')) {
             $template = match ($data['status']) {
@@ -1466,6 +1511,14 @@ class OrderController extends Controller
     /**
      * Move stock for a single order line. Positive puts units back on the
      * shelf, negative takes them off.
+     *
+     * Taking is checked first, under a row lock, by checkout's rules: a raised
+     * quantity or an added piece used to come off unchecked, so amending an
+     * order to more than the shop had left the count below zero — and a
+     * shopper buying the last one at the same moment could be sold it too.
+     * Product before variant, the order checkout locks them in.
+     *
+     * @throws \App\Exceptions\CheckoutException When there is not enough to take.
      */
     protected function moveStock(\App\Models\OrderItem $item, int $by): void
     {
@@ -1473,11 +1526,34 @@ class OrderController extends Controller
             return;
         }
 
-        if ($item->variant_id && ($variant = \App\Models\ProductVariant::find($item->variant_id))) {
-            $variant->increment('stock_quantity', $by);
+        $product = $item->product_id
+            ? \App\Models\Product::whereKey($item->product_id)->lockForUpdate()->first()
+            : null;
+        $variant = $item->variant_id
+            ? \App\Models\ProductVariant::whereKey($item->variant_id)->lockForUpdate()->first()
+            : null;
+
+        // A pre-order sells past zero, and an uncounted product goes by its
+        // "sold out" switch (PlaceOrder::validateLines).
+        if ($by < 0 && $product && ! $product->isPreorder()) {
+            $need = -$by;
+            $left = match (true) {
+                ! $product->manage_stock && ! $product->in_stock => 0,
+                $variant !== null => (int) $variant->stock_quantity,
+                (bool) $product->manage_stock => (int) $product->stock_quantity,
+                default => $need,
+            };
+
+            if ($left < $need) {
+                throw new \App\Exceptions\CheckoutException(
+                    'Not enough stock for "'.$item->name.'": this change needs '.$need.' more and '
+                    .($left <= 0 ? 'none is left' : 'only '.$left.' '.($left === 1 ? 'is' : 'are').' left')
+                    .'. Nothing was changed. If you do have it, correct the stock on the product page and try again.'
+                );
+            }
         }
 
-        $product = $item->product_id ? \App\Models\Product::find($item->product_id) : null;
+        $variant?->increment('stock_quantity', $by);
 
         if ($product && $product->manage_stock) {
             $product->increment('stock_quantity', $by);
@@ -1577,6 +1653,18 @@ class OrderController extends Controller
                 // If deleting released this order's stock and it's back as an active
                 // order, re-reserve it. (Cancelled/returned orders keep stock freed.)
                 if ($order->stock_restored && ! in_array($order->status, Order::NOT_SALES, true)) {
+                    // Checked like a reopened order: a piece sold while this
+                    // order sat in the Trash used to send the count below zero.
+                    $short = TransitionOrderStatus::stockShortfalls(
+                        $order, ...TransitionOrderStatus::stockFor($order->items()->get(), lock: true),
+                    );
+                    if ($short !== []) {
+                        throw new \App\Exceptions\CheckoutException(
+                            'Order '.$order->order_number.' was not restored. Not enough stock: '.implode('; ', $short)
+                            .'. If you do have it, correct the stock on the product page and try again.'
+                        );
+                    }
+
                     $this->adjustStock($order, -1);
                     $order->update(['stock_restored' => false]);
                     $this->respendOnRestore($order);
@@ -1594,6 +1682,13 @@ class OrderController extends Controller
     /** Permanently delete a trashed order (and its items/history). */
     public function forceDelete(Order $order)
     {
+        // The route also finds live orders (it has to look in the Trash), and
+        // only moving an order to the Trash gives back its stock, points and
+        // wallet credit. Deleting a live one outright kept all three for good.
+        if (! $order->trashed()) {
+            return back()->with('error', 'Move the order to the Trash first.');
+        }
+
         $number = $order->order_number;
         DB::transaction(function () use ($order) {
             $order->history()->delete();
@@ -1680,7 +1775,7 @@ class OrderController extends Controller
             // customer gets the "on its way" push, rather than a day early.
             if (in_array($order->status, Order::PRE_BOOKING_STATUSES, true)) {
                 app(TransitionOrderStatus::class)->handle(
-                    $order, 'booked', 'Consignment created at Steadfast', auth()->user()?->name ?? 'Admin',
+                    $order, 'booked', 'Consignment created at Steadfast', auth()->user()?->name ?? 'Admin', force: true,
                 );
             }
 
@@ -1710,7 +1805,9 @@ class OrderController extends Controller
      *
      * Status: an order still being prepared, or one that was cancelled or
      * returned, is booked again, which puts it back on the label queue (and,
-     * from cancelled, takes its released stock back). An order already booked,
+     * from cancelled, takes back its released stock and the points and wallet
+     * credit it was part-paid with — or is refused, before anything is booked,
+     * when one of them is gone). An order already booked,
      * shipped or delivered keeps its status and gets a history note instead —
      * so the customer is never re-notified about a parcel that did not change
      * status.
@@ -1756,8 +1853,17 @@ class OrderController extends Controller
 
             $from = $order->status;
             $locked = $order->isStatusLocked();
+            $reopens = in_array($from, Order::NOT_SALES, true) && ! $locked;
             $pointsWereRefunded = (float) $order->points_discount > 0 && (int) $order->points_redeemed === 0;
             $walletWasRefunded = (float) $order->wallet_amount > 0 && $order->wallet_refunded_at !== null;
+
+            // Booking a cancelled or returned order again makes it live, which
+            // takes back its stock and the points and wallet credit it was
+            // part-paid with. Asked before the parcel is booked: a refusal
+            // afterwards would leave a consignment for a cancelled order.
+            if ($reopens && ($why = app(TransitionOrderStatus::class)->reopenRefusal($order)) !== null) {
+                return back()->with('error', $why.' Nothing was booked.');
+            }
 
             $shipment = $steadfast->createForOrder($order, rebook: true);
 
@@ -1775,23 +1881,27 @@ class OrderController extends Controller
                 .' replaces '.$previous->consignment_id.' (COD '.money($shipment->cod_amount).')';
             $fromLabel = Order::STATUSES[$from] ?? $from;
 
-            $reopens = in_array($from, Order::NOT_SALES, true) && ! $locked;
-
             if (in_array($from, Order::PRE_BOOKING_STATUSES, true) || $reopens) {
                 // The shared action, so stock, payment and history move exactly as
                 // they do for any other status change — and "booked" sends the
-                // customer nothing.
-                app(TransitionOrderStatus::class)->handle($order, 'booked', $note, $by);
+                // customer nothing. Forced: the parcel is booked now, so the
+                // order follows it even if the stock or the customer's balance
+                // changed in the seconds since they were checked above.
+                app(TransitionOrderStatus::class)->handle($order, 'booked', $note, $by, force: true);
                 $statusLine = 'The order moved from '.$fromLabel.' to Booked with courier.';
 
-                if ($reopens && $pointsWereRefunded) {
-                    $statusLine .= ' The points the customer spent on it were refunded when it was '.$from
-                        .', and booking again does not take them back.';
+                $pointsLeft = $reopens && $pointsWereRefunded && (int) $order->points_redeemed === 0;
+                $walletLeft = $reopens && $walletWasRefunded && $order->wallet_refunded_at !== null;
+
+                if ($reopens && $pointsWereRefunded && ! $pointsLeft) {
+                    $statusLine .= ' The points refunded when it was '.$from.' have been taken again.';
                 }
-                if ($reopens && $walletWasRefunded) {
-                    $statusLine .= ' The '.money($order->wallet_amount).' wallet credit spent on it went back to '
-                        .$order->customer_phone.' when it was '.$from.', and booking again does not take it back — '
-                        .'take it off in Customers → Wallets if it should be.';
+                if ($reopens && $walletWasRefunded && ! $walletLeft) {
+                    $statusLine .= ' The '.money($order->wallet_amount).' of wallet credit that went back to '
+                        .$order->customer_phone.' when it was '.$from.' has been taken again.';
+                }
+                if ($pointsLeft || $walletLeft) {
+                    $statusLine .= ' Not everything it was part-paid with could be taken back — see the order history.';
                 }
             } else {
                 $order->history()->create(['status' => $from, 'note' => $note, 'created_by' => $by]);

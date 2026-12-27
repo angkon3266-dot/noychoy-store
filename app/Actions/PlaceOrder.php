@@ -257,16 +257,19 @@ class PlaceOrder
             // running firstOrCreate() unconditionally created a junk customer row
             // (0 orders, never used) whenever a member shipped to a different
             // number — a gift — which then skewed segments and CRM counts.
-            $customer = auth('customer')->user() ?? Customer::firstOrCreate(
+            //
+            // A guest checkout never writes an email onto the customer row,
+            // new or existing (site review, 2026-12-27). The phone here is
+            // free text, so anyone could type someone else's number beside
+            // their own address — and an email on the row is a key to it: the
+            // reset link goes there, and Google signs in whoever owns it. The
+            // email she typed stays on the order (customer_email), which is
+            // where the invoice is sent from.
+            $signedIn = auth('customer')->user();
+            $customer = $signedIn ?? Customer::firstOrCreate(
                 ['phone' => $data['phone']],
-                ['name' => $data['name'], 'email' => $data['email'] ?? null],
+                ['name' => $data['name']],
             );
-
-            // Backfill an email a repeat guest provides on a later order —
-            // firstOrCreate only sets it on creation.
-            if (blank($customer->email) && filled($data['email'] ?? null)) {
-                $customer->update(['email' => $data['email']]);
-            }
 
             // Special dates typed at checkout (optional). First answer wins:
             // a guest's second order never overwrites what they told us before.
@@ -328,6 +331,14 @@ class PlaceOrder
                 // falls back rather than writing a junk value.
                 'source' => $source,
             ]);
+
+            // Whether the account itself placed this, or a guest who typed its
+            // number: an account that has not proven the number is only shown
+            // the first kind (Customer::visibleOrders()). Not a fillable
+            // column, so it cannot arrive from a form.
+            if (Customer::tracksOrderOrigin()) {
+                $order->forceFill(['placed_signed_in' => $signedIn !== null])->saveQuietly();
+            }
 
             // The locked products double as the landed-cost snapshot (margin
             // reporting stays accurate even if the product's cost changes later).
