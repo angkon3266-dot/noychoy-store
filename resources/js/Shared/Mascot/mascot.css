@@ -22,7 +22,7 @@
    inside is one screen tall, so everything on it is still placed from the
    top-left corner of the screen. */
 .nc-stage { position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 0; z-index: 44; pointer-events: none; }
-.nc-sheet { position: absolute; left: 0; right: 0; bottom: 0; height: var(--nc-vh, 100vh); overflow: hidden; }
+.nc-stage-sheet { position: absolute; left: 0; right: 0; bottom: 0; height: var(--nc-vh, 100vh); overflow: hidden; }
 .nc-stage * { pointer-events: none !important; }
 .nc-actor { position: absolute; left: 0; top: 0; width: var(--nc-size, 50px); will-change: transform, opacity; filter: drop-shadow(0 2px 2px rgb(13 24 41 / .2)); }
 /* Turning round is a quick squash through her middle, not a mirror flip. */

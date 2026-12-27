@@ -1167,7 +1167,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
     return (
         <>
             <div className="nc-stage" aria-hidden="true">
-            <div ref={stage} className="nc-sheet">
+            <div ref={stage} className="nc-stage-sheet">
                 {flash && <div className="nc-flash" />}
                 <div ref={actor} className={`nc-actor ${look.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-size': `${size}px`, opacity: 0 }}>
                     <Girl pose={look.pose} face={look.face} outfit={look.outfit} style={{ '--nc-point': `${look.point}deg` }} />
