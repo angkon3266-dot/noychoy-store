@@ -5,7 +5,7 @@
 @section('content')
 @if(session('success'))<div class="mb-4 rounded-md bg-green-50 border border-green-200 text-green-800 px-4 py-2.5 text-sm">{{ session('success') }}</div>@endif
 
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+<div class="stats grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
     <div class="card p-4"><div class="text-xs text-ink-700/50">Open POs</div><div class="text-2xl font-semibold">{{ $summary['open'] }}</div></div>
     <div class="card p-4"><div class="text-xs text-ink-700/50">Open value</div><div class="text-2xl font-semibold">{{ number_format($summary['value_open'], 2) }}</div></div>
 </div>

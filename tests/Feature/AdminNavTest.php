@@ -87,7 +87,7 @@ class AdminNavTest extends TestCase
         $this->actingAs($admin)->get(route('admin.users.index'))
             ->assertOk()
             ->assertSee('href="'.route('admin.settings.hub').'"', false)
-            ->assertSee('is-active text-white', false);
+            ->assertSee('whitespace-nowrap is-active"', false);
 
         // Moved off the sidebar, still found by Ctrl+K.
         $labels = collect(AdminNav::searchIndex($admin))->pluck('label');

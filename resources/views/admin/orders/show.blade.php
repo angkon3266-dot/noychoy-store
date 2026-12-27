@@ -63,7 +63,7 @@
     <div id="courier-drift" class="mb-4 rounded-xl border-2 border-amber-300 bg-amber-50 px-4 py-3 text-sm">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0 flex-1">
-                <p class="font-semibold text-amber-900">⚠️ Out of date with the courier</p>
+                <p class="font-semibold text-amber-900"><x-admin.icon name="alert" /> Out of date with the courier</p>
                 <p class="mt-0.5 text-amber-900/80">
                     This order changed after consignment <strong>#{{ $currentShipment->consignment_id }}</strong> was booked.
                     Steadfast still has the old details, and the parcel goes out with them unless you book it again.
@@ -87,7 +87,7 @@
                       onsubmit="return confirm({{ \Illuminate\Support\Js::from($rebookConfirm) }})">
                     @csrf
                     <input type="hidden" name="replaces" value="{{ $currentShipment->id }}">
-                    <button class="btn-primary text-sm py-1.5">↻ Book again with courier</button>
+                    <button class="btn-primary text-sm py-1.5"><x-admin.icon name="repeat" /> Book again with courier</button>
                     @if($codNeedsConfirm)
                         <label class="mt-1.5 flex max-w-xs items-start gap-1.5 text-xs text-amber-900">
                             <input type="checkbox" name="confirm_cod" value="1" required class="mt-0.5">
@@ -177,10 +177,10 @@
                 discount: {{ (float) $order->discount }},
                 adjustments: {{ Illuminate\Support\Js::from(collect($order->adjustments ?? [])->map(fn($a) => ['label'=>$a['label'],'amount'=>(float)$a['amount']])->values()) }},
              })">
-            <div class="px-5 py-4 border-b border-ink-100 flex items-center justify-between">
+            <div class="px-5 py-4 border-b border-ink-100 flex flex-wrap items-center justify-between gap-2">
                 <h2 class="font-semibold">Items &amp; amounts</h2>
                 <div class="flex items-center gap-2">
-                    <span class="badge bg-gold-100 text-gold-800 capitalize">{{ $order->status }}</span>
+                    <x-admin.status :status="$order->status" />
                     {{-- Nothing ever moved this off 'unpaid' before, so the shop
                          had no record of which cash-on-delivery money had
                          actually come in. Delivery now sets it automatically;
@@ -195,7 +195,7 @@
                             @endforeach
                         </select>
                     </form>
-                    <button type="button" @click="editing = !editing" class="btn-outline text-xs py-1" x-text="editing ? 'Cancel' : '✎ Amend amounts'"></button>
+                    <button type="button" @click="editing = !editing" class="btn-outline text-xs py-1" x-text="editing ? 'Cancel' : 'Amend amounts'"></button>
                 </div>
             </div>
 
@@ -486,7 +486,7 @@
             <div class="flex items-center justify-between mb-2">
                 <h2 class="font-semibold">Customer</h2>
                 @if($insight['is_repeat'])
-                    <span class="badge bg-violet-100 text-violet-700">🔁 Repeat ({{ $insight['total'] + 1 }} orders)</span>
+                    <span class="badge bg-violet-100 text-violet-700"><x-admin.icon name="repeat" /> Repeat ({{ $insight['total'] + 1 }} orders)</span>
                 @else
                     <span class="badge bg-ink-100 text-ink-700">New customer</span>
                 @endif
@@ -500,7 +500,7 @@
                     <p class="mt-1 text-xs text-ink-700/50">{{ $order->is_inside_dhaka ? 'Inside Dhaka' : 'Outside Dhaka' }}</p>
                     @if($order->notes)<p class="mt-2 rounded bg-gold-100/60 p-2 text-xs">Note: {{ $order->notes }}</p>@endif
 
-                    <button type="button" @click="edit = true" class="mt-3 text-xs text-gold-700 hover:underline">✎ Correct these details</button>
+                    <button type="button" @click="edit = true" class="mt-3 text-xs text-gold-700 hover:underline"><x-admin.icon name="pencil" /> Correct these details</button>
                     @if($order->shipment?->consignment_id)
                         <p class="mt-1 text-xs text-ink-700/50">
                             Booked with the courier — a correction here is not sent to Steadfast until you use
@@ -517,7 +517,7 @@
                     @php $canBlock = (bool) auth()->user()?->canAccess('customers'); @endphp
                     @if($blockedPhone)
                         <div class="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
-                            <p class="font-medium">🚫 This number is blocked from ordering.</p>
+                            <p class="font-medium"><x-admin.icon name="ban" /> This number is blocked from ordering.</p>
                             @if($blockedPhone->reason)<p class="mt-0.5">{{ $blockedPhone->reason }}</p>@endif
                             <p class="mt-0.5 text-red-800/60">Blocked {{ store_time($blockedPhone->created_at)->format('d M Y') }}{{ $blockedPhone->blockedBy ? ' by '.$blockedPhone->blockedBy->name : '' }}</p>
                             @if($canBlock)
@@ -530,7 +530,7 @@
                         </div>
                     @elseif($canBlock && bd_phone((string) $order->customer_phone) !== '')
                         <div x-data="{ blocking: false }" class="mt-3 border-t border-ink-100 pt-3">
-                            <button type="button" x-show="!blocking" @click="blocking = true" class="text-xs text-red-600 hover:underline">🚫 Block this number</button>
+                            <button type="button" x-show="!blocking" @click="blocking = true" class="text-xs text-red-600 hover:underline"><x-admin.icon name="ban" /> Block this number</button>
                             <form x-show="blocking" x-cloak action="{{ route('admin.customers.blocked.quick') }}" method="POST" class="space-y-2"
                                   onsubmit="return confirm(@js('Block '.$order->customer_phone.'? They will not be able to place another order.'))">
                                 @csrf
@@ -633,8 +633,8 @@
         <!-- Delivery reliability (from this store's own order history) -->
         @php
             $riskStyles = [
-                'high'   => ['border-red-300 bg-red-50',     'bg-red-100 text-red-700',     '⚠️ High delivery risk'],
-                'medium' => ['border-amber-300 bg-amber-50', 'bg-amber-100 text-amber-700', '⚠️ Caution'],
+                'high'   => ['border-red-300 bg-red-50',     'bg-red-100 text-red-700',     'High delivery risk'],
+                'medium' => ['border-amber-300 bg-amber-50', 'bg-amber-100 text-amber-700', 'Caution'],
                 'low'    => ['border-green-300 bg-green-50', 'bg-green-100 text-green-700', '✓ Reliable'],
                 'none'   => ['border-ink-100',               'bg-ink-100 text-ink-700',     'No history yet'],
             ];
@@ -695,7 +695,7 @@
             @if($order->isStatusLocked())
                 {{-- Courier confirmed delivery: goods handed over, COD collected. --}}
                 <div class="rounded-lg border border-green-200 bg-green-50 px-3 py-3 text-sm">
-                    <p class="font-medium text-green-800">🔒 Delivered — status locked</p>
+                    <p class="font-medium text-green-800"><x-admin.icon name="lock" /> Delivered — status locked</p>
                     <p class="mt-1 text-green-900/70 text-xs">
                         Steadfast has confirmed this order was delivered, so its status is final
                         and can no longer be changed.
@@ -828,7 +828,7 @@
                     @if(! empty($bdCourier['reports']))
                         <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-3 mb-3">
                             <p class="text-sm font-semibold text-red-800">
-                                ⚠️ Fraud reports ({{ count($bdCourier['reports']) }})
+                                <x-admin.icon name="alert" /> Fraud reports ({{ count($bdCourier['reports']) }})
                             </p>
                             <ul class="mt-2 space-y-2">
                                 @foreach($bdCourier['reports'] as $r)
@@ -852,7 +852,7 @@
                 <form action="{{ route('admin.orders.courier-check', $order) }}" method="POST">
                     @csrf
                     <button class="btn-outline w-full">
-                        {{ $bdCourier ? '↻ Re-check courier history' : '🔍 Check courier history' }}
+                        {{ $bdCourier ? 'Re-check courier history' : 'Check courier history' }}
                     </button>
                 </form>
                 <p class="mt-2 text-[11px] text-ink-700/40 text-center">Uses one BDCourier credit.</p>
@@ -886,12 +886,12 @@
                 <div class="mt-3 grid grid-cols-2 gap-2">
                     <form action="{{ route('admin.orders.steadfast.refresh', $order) }}" method="POST">@csrf<button class="btn-outline w-full">Refresh status</button></form>
                     @if($order->isAwaitingLabel())
-                        <a href="{{ route('admin.orders.labels', ['ids' => $order->id]) }}" target="_blank" class="btn-outline w-full text-center">🖨 Print label</a>
+                        <a href="{{ route('admin.orders.labels', ['ids' => $order->id]) }}" target="_blank" class="btn-outline w-full text-center"><x-admin.icon name="printer" /> Print label</a>
                     @else
                         <span class="btn-outline w-full text-center opacity-50 cursor-not-allowed"
-                              title="Labels print while the order is booked with the courier and waiting to be handed over">🖨 Print label</span>
+                              title="Labels print while the order is booked with the courier and waiting to be handed over"><x-admin.icon name="printer" /> Print label</span>
                     @endif
-                    <a href="{{ route('admin.orders.cards', ['ids' => $order->id]) }}" target="_blank" class="btn-outline w-full text-center">💌 Print thank-you card</a>
+                    <a href="{{ route('admin.orders.cards', ['ids' => $order->id]) }}" target="_blank" class="btn-outline w-full text-center"><x-admin.icon name="heart" /> Print thank-you card</a>
                 </div>
 
                 {{-- A changed COD, a corrected address, a replacement parcel: a
@@ -910,7 +910,7 @@
                                 <span>Collect {{ money($courierNow['cod_amount']) }} on delivery — #{{ $currentShipment->consignment_id }} was booked as prepaid (COD {{ money(0) }})</span>
                             </label>
                         @endif
-                        <button class="btn-outline w-full">↻ Book again with courier</button>
+                        <button class="btn-outline w-full"><x-admin.icon name="repeat" /> Book again with courier</button>
                     </form>
                     <p class="mt-1 text-[11px] text-ink-700/45 text-center">
                         Sends a new consignment with the order as it is now. The current one is not cancelled at Steadfast.
@@ -959,7 +959,7 @@
 
         <!-- Thank-you card message for this customer -->
         <div class="card p-5">
-            <h2 class="font-semibold mb-1">💌 Thank-you card</h2>
+            <h2 class="font-semibold mb-1"><x-admin.icon name="heart" /> Thank-you card</h2>
             <p class="text-xs text-ink-700/60 mb-3">
                 The words under “Dear {{ \App\Support\ThankYouCard::firstName($order) ?: 'customer' }},” on the folded card.
                 Leave it empty for a quote picked at random from your list.
@@ -977,10 +977,10 @@
                     <button class="btn-outline w-full">Save message</button>
                     @if($packing)
                         <a href="{{ route('admin.orders.cards', ['ids' => $order->id]) }}" target="_blank"
-                           class="btn-outline w-full text-center">🖨 Print card</a>
+                           class="btn-outline w-full text-center"><x-admin.icon name="printer" /> Print card</a>
                     @else
                         <span class="btn-outline w-full text-center opacity-50 cursor-not-allowed"
-                              title="Cards print while the order is being packed">🖨 Print card</span>
+                              title="Cards print while the order is being packed"><x-admin.icon name="printer" /> Print card</span>
                     @endif
                 </div>
                 @unless($packing)

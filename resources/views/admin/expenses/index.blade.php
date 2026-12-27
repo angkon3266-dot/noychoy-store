@@ -45,7 +45,7 @@
 </div>
 
 {{-- The four figures. --}}
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4 sm:mb-6">
+<div class="stats grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4 sm:mb-6">
     <div class="card min-w-0 p-3 sm:p-4">
         <div class="text-[11px] sm:text-xs text-ink-700/60">Spent</div>
         <div class="text-lg sm:text-xl font-semibold tabular-nums">{{ money($r['spent']) }}</div>
@@ -229,7 +229,7 @@
                                 @if($e->paid_to)<span>to {{ $e->paid_to }}</span>@endif
                                 @if($e->paid_via)<span>by {{ $e->paid_via }}</span>@endif
                                 @if($e->user)<span>logged by {{ $e->user->name }}</span>@endif
-                                @if($e->receipt_path)<a href="{{ route('admin.expenses.receipt', $e) }}" target="_blank" rel="noopener" class="text-gold-700 hover:underline">📎 Receipt</a>@endif
+                                @if($e->receipt_path)<a href="{{ route('admin.expenses.receipt', $e) }}" target="_blank" rel="noopener" class="text-gold-700 hover:underline"><x-admin.icon name="clip" /> Receipt</a>@endif
                             </div>
                         </div>
                         <div class="shrink-0 text-right">

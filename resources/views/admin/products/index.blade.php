@@ -65,7 +65,7 @@
         <button class="btn-outline shrink-0">Filter</button>
         </div>
     </form>
-    <div class="flex gap-2 lg:ml-auto">
+    <div class="lst-scroll flex gap-2 lg:ml-auto">
         {{-- Carries the filters, so this exports the list actually on screen --}}
         <a href="{{ route('admin.products.export', request()->query()) }}" data-list-export class="btn-outline"
            title="Download these products as a CSV — opens in Excel">Export CSV</a>
@@ -141,7 +141,6 @@
                     <th class="px-4 py-3">Category</th>
                     <th class="px-4 py-3">Price &amp; stock</th>
                     <th class="px-4 py-3">Margin</th>
-                    <th class="px-4 py-3">Status</th>
                     <th></th>
                 </tr>
             </thead>
@@ -151,7 +150,7 @@
                     <td class="px-4 py-3 max-lg:p-0"><input type="checkbox" value="{{ $product->id }}" x-model.number="sel"></td>
                     <td class="px-4 py-3 max-lg:col-start-2 max-lg:p-0">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded bg-gold-100 overflow-hidden shrink-0">
+                            <div class="w-10 h-10 rounded-lg bg-ink-100 overflow-hidden shrink-0">
                                 <img src="{{ $product->thumbnail }}" data-row-thumb
                                      class="w-full h-full object-cover {{ $product->thumbnail ? '' : 'hidden' }}" alt="">
                             </div>
@@ -166,7 +165,7 @@
                                         {{ \App\Models\Product::sourceLabel($src['url']) }}@if($src['from_po'])<span class="text-ink-700/50">(PO)</span>@endif
                                     </a>
                                 @endif
-                                <div class="font-medium">{{ $product->name }} @if($product->is_featured)<span class="badge bg-gold-100 text-gold-700 text-[10px]">★</span>@endif
+                                <div><a href="{{ route('admin.products.edit', $product) }}" class="pl-name">{{ $product->name }}</a> @if($product->is_featured)<span class="text-gold-500" title="Featured on the home page">★</span>@endif
                                     @if($product->meta_video === false)<span class="badge bg-ink-100 text-ink-600 text-[10px]" title="This product's videos are not sent to the Meta catalogue">No Meta video</span>@endif</div>
                                 <div class="text-xs text-ink-700/50 flex items-center gap-1.5 flex-wrap">
                                     {{-- Saves itself on blur / Enter — no button, no reload. --}}
@@ -183,7 +182,7 @@
                                               :class="state === 'error' ? 'text-red-600' : 'text-green-700'"
                                               class="whitespace-nowrap"></span>
                                     </span>
-                                    <span class="badge {{ $product->has_variants ? 'bg-violet-100 text-violet-700' : 'bg-ink-100 text-ink-600' }} text-[10px]">{{ $product->type_label }}</span>
+                                    @if($product->has_variants)<span class="badge bg-violet-100 text-violet-700 text-[10px]">{{ $product->type_label }}</span>@endif
                                     @if($product->sku)<span>{{ $product->sku }}</span>@endif
                                     @foreach($product->tag_list as $t)<span class="badge bg-gold-50 text-gold-700 text-[10px]">{{ $t }}</span>@endforeach
                                 </div>
@@ -215,11 +214,11 @@
                                    @disabled(!$product->manage_stock) placeholder="∞" @keydown.enter.prevent="save($el.form)">
                             {{-- Publish/draft without opening the editor. Saves with
                                  the row, so the status badge updates in place. --}}
-                            <select name="status" class="input py-1 w-24 text-xs" title="Published or draft" @change="save($el.form)">
+                            <select name="status" class="st pl-status" title="Published or draft" aria-label="Status" @change="save($el.form)">
                                 <option value="published" @selected($product->status === 'published')>Published</option>
                                 <option value="draft" @selected($product->status === 'draft')>Draft</option>
                             </select>
-                            <button class="text-xs text-gold-700 hover:underline whitespace-nowrap" :disabled="busy"
+                            <button class="pl-save text-xs text-gold-700 hover:underline whitespace-nowrap" :disabled="busy"
                                     x-text="busy ? '…' : (state === 'saved' ? '✓ Saved' : (state === 'error' ? 'Retry' : 'Save'))"
                                     :class="state === 'error' && 'text-red-600'"></button>
                         </form>
@@ -232,15 +231,18 @@
                             <span class="text-xs text-ink-700/40">—</span>
                         @endif
                     </td>
-                    {{-- The row's own Published/Draft select says the same on a phone. --}}
-                    <td class="px-4 py-3 max-lg:hidden"><span data-status-badge class="badge {{ $product->status=='published' ? 'bg-green-100 text-green-700' : 'bg-ink-100 text-ink-700' }} capitalize">{{ $product->status }}</span></td>
+                    {{-- The row's own Published/Draft select says the same, in the same
+                         colours; this one only carries the state for the scripts. --}}
+                    <td class="hidden"><span data-status-badge class="badge {{ $product->status=='published' ? 'bg-green-100 text-green-700' : 'bg-ink-100 text-ink-700' }} capitalize">{{ $product->status }}</span></td>
                     <td class="px-4 py-3 text-right whitespace-nowrap max-lg:col-start-2 max-lg:p-0 max-lg:text-left max-lg:whitespace-normal max-lg:leading-7">
-                        <button type="button" @click="q=!q" class="text-gold-700 hover:underline" x-text="q ? 'Close' : 'Quick edit'"></button>
-                        <a href="{{ route('admin.products.edit', $product) }}" class="text-ink-700/70 hover:underline ml-2">Edit</a>
-                        <form action="{{ route('admin.products.duplicate', $product) }}" method="POST" data-row-action="duplicate" data-no-lock class="inline">@csrf<button class="text-ink-700/70 hover:underline ml-2">Duplicate</button></form>
-                        <form action="{{ route('admin.products.destroy', $product) }}" method="POST" data-row-action="delete" data-no-lock class="inline" onsubmit="return confirm('Delete this product?')">
-                            @csrf @method('DELETE')<button class="text-red-600 hover:underline ml-2">Delete</button>
-                        </form>
+                        <span class="pl-act">
+                            <button type="button" @click="q=!q" :aria-expanded="q" class="btn-outline whitespace-nowrap py-1 px-2.5 text-xs" x-text="q ? 'Close' : 'Quick edit'">Quick edit</button>
+                            <a href="{{ route('admin.products.edit', $product) }}" class="lst-icon" title="Edit" aria-label="Edit {{ $product->name }}"><x-admin.icon name="pencil" /></a>
+                            <form action="{{ route('admin.products.duplicate', $product) }}" method="POST" data-row-action="duplicate" data-no-lock class="inline">@csrf<button class="lst-icon" title="Duplicate" aria-label="Duplicate {{ $product->name }}"><x-admin.icon name="copy" /></button></form>
+                            <form action="{{ route('admin.products.destroy', $product) }}" method="POST" data-row-action="delete" data-no-lock class="inline" onsubmit="return confirm('Delete this product?')">
+                                @csrf @method('DELETE')<button class="lst-icon is-danger" title="Delete" aria-label="Delete {{ $product->name }}"><x-admin.icon name="trash" /></button>
+                            </form>
+                        </span>
                     </td>
                 </tr>
                 {{-- Inline quick-edit: price, stock, add images & video links without opening the full editor --}}

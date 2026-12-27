@@ -100,7 +100,7 @@
                             @endforeach
                             @foreach($s['campaigns'] as $camp)
                                 <div class="flex justify-between text-xs text-ink-700/70 pl-2">
-                                    <span class="truncate">🏷 {{ $camp['name'] }}</span>
+                                    <span class="truncate"><x-admin.icon name="tag" /> {{ $camp['name'] }}</span>
                                     <span class="whitespace-nowrap ml-2">{{ number_format($camp['visitors']) }}</span>
                                 </div>
                             @endforeach

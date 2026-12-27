@@ -126,7 +126,7 @@
                     <span class="ho-chip">{{ $order->is_inside_dhaka ? 'Inside Dhaka' : 'Outside Dhaka' }}</span>
                 </p>
                 @if(filled($order->notes))
-                    <p class="ho-note">📝 {{ $order->notes }}</p>
+                    <p class="ho-note"><x-admin.icon name="file" /> {{ $order->notes }}</p>
                 @endif
                 @if($telHref || $waHref)
                     <div class="ho-contact">
@@ -182,7 +182,7 @@
 
                 @if(! empty($record['reports']))
                     <div class="ho-reports" style="margin-top:.75rem">
-                        <p class="t">⚠️ Fraud reports ({{ count($record['reports']) }})</p>
+                        <p class="t"><x-admin.icon name="alert" /> Fraud reports ({{ count($record['reports']) }})</p>
                         <ul>
                             @foreach($record['reports'] as $r)
                                 <li>
@@ -223,7 +223,7 @@
                     <p class="ho-empty">Never ordered here before.</p>
                 @endif
                 @if($wasRejected)
-                    <p class="ho-flag">✋ {{ $wasRejected }} earlier order{{ $wasRejected === 1 ? '' : 's' }} from this number rejected here.</p>
+                    <p class="ho-flag"><x-admin.icon name="ban" /> {{ $wasRejected }} earlier order{{ $wasRejected === 1 ? '' : 's' }} from this number rejected here.</p>
                 @endif
             </div>
 
@@ -293,7 +293,7 @@
     @endif
 
     <details class="ho-fold" id="order-check" @if($errors->any()) open @endif>
-        <summary>⚙️ Check settings <em>{{ $settings['enabled'] ? 'On' : 'Off' }}</em></summary>
+        <summary><x-admin.icon name="sliders" /> Check settings <em>{{ $settings['enabled'] ? 'On' : 'Off' }}</em></summary>
         <form action="{{ route('admin.orders.held.settings') }}" method="POST" class="ho-fold-body">
             @csrf
             <p class="text-xs text-ink-700/60 mb-4">

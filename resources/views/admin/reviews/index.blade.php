@@ -302,7 +302,7 @@
                     @if($review->status !== 'hidden')
                         <form action="{{ route('admin.reviews.status', $review) }}" method="POST">@csrf @method('PATCH')<input type="hidden" name="status" value="hidden"><button class="text-xs text-ink-600 hover:underline">⊘ Turn off</button></form>
                     @endif
-                    <button type="button" @click="edit = true" class="text-xs text-ink-600 hover:underline text-left">✎ Edit</button>
+                    <button type="button" @click="edit = true" class="text-xs text-ink-600 hover:underline text-left"><x-admin.icon name="pencil" /> Edit</button>
                     <form action="{{ route('admin.reviews.destroy', $review) }}" method="POST" onsubmit="return confirm('Delete this review permanently?')">@csrf @method('DELETE')<button class="text-xs text-red-600 hover:underline">Delete</button></form>
                 </div>
             </div>

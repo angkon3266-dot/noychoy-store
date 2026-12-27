@@ -79,11 +79,11 @@
         <template x-if="live && live.ok">
             <div>
                 <p x-show="live.browser_total > 0" class="text-sm text-green-700 mb-3">
-                    ✅ The browser Pixel is reaching Meta. Latest hour with browser events:
+                    <x-admin.icon name="check" /> The browser Pixel is reaching Meta. Latest hour with browser events:
                     <span class="font-medium" x-text="hourRange(live.last_browser_hour)"></span>.
                 </p>
                 <p x-show="live.browser_total === 0" class="text-sm text-red-700 mb-3">
-                    ❌ Meta received no browser Pixel events in the last 24 hours<span x-show="live.server_total > 0"> — only the server’s copies</span>.
+                    <x-admin.icon name="cross" /> Meta received no browser Pixel events in the last 24 hours<span x-show="live.server_total > 0"> — only the server’s copies</span>.
                 </p>
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
@@ -156,8 +156,8 @@
                 </button>
                 <template x-if="tokenInfo">
                     <span class="text-sm" :class="tokenInfo.valid ? 'text-green-700' : 'text-red-700'">
-                        <span x-show="tokenInfo.valid">✅ Valid<span x-show="tokenInfo.expires_at"> · expires <span x-text="new Date(tokenInfo.expires_at*1000).toISOString().slice(0,10)"></span></span></span>
-                        <span x-show="!tokenInfo.valid">❌ <span x-text="tokenInfo.error || 'Invalid'"></span></span>
+                        <span x-show="tokenInfo.valid"><x-admin.icon name="check" /> Valid<span x-show="tokenInfo.expires_at"> · expires <span x-text="new Date(tokenInfo.expires_at*1000).toISOString().slice(0,10)"></span></span></span>
+                        <span x-show="!tokenInfo.valid"><x-admin.icon name="cross" /> <span x-text="tokenInfo.error || 'Invalid'"></span></span>
                     </span>
                 </template>
             </div>

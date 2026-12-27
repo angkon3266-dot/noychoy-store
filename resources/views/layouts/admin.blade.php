@@ -157,11 +157,9 @@
                 height: 1rem;
                 padding: 0 .1875rem;
                 font-size: 9px;
-                box-shadow: 0 0 0 2px #161618;
             }
 
             html.sb-collapsed .sb-foot-link { display: flex; align-items: center; padding-top: .5rem; padding-bottom: .5rem; }
-            html.sb-collapsed .sb-foot-link:hover { background-color: rgb(255 255 255 / .05); }
             html.sb-collapsed .sb-foot-icon { display: block; }
 
             /* The folded rail has no room for section names: every icon shows. */
@@ -212,19 +210,6 @@
             border-bottom-color: rgb(22 22 24 / .06);
         }
 
-        /* Sidebar: softer type, and the page you are on marked with a gold
-           edge rather than a grey slab. */
-        .sb-aside { background: linear-gradient(180deg, #1a1a1d 0%, #141416 100%); }
-        .sb-link { color: rgb(245 237 218 / .66); transition: background-color 150ms ease, color 150ms ease; }
-        .sb-link:hover { background-color: rgb(255 255 255 / .045); color: #fff; }
-        .sb-link.is-active {
-            background-color: rgb(255 255 255 / .07);
-            color: #fff;
-            box-shadow: inset 2px 0 0 var(--color-gold-400);
-        }
-        .sb-link.is-active svg { color: var(--color-gold-300); }
-        .sb-group-head { transition: color 150ms ease; }
-
         /* Flash messages read as part of the page, not stamped on it. */
         #admin-flash > div { border-radius: 12px; }
 
@@ -274,7 +259,12 @@
     <script type="speculationrules">
         {"prefetch": [{"where": {"selector_matches": ".sb-nav a, .sb-foot a[href*='/admin']"}, "eagerness": "moderate"}]}
     </script>
+    {{-- The storefront's Inter, so the admin reads the same on every device. --}}
+    @fonts(['inter'])
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    {{-- The admin's look, last so it has the final word. Served as it stands
+         (public/css/admin.css), so a change to it needs no `npm run build`. --}}
+    <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v={{ @filemtime(public_path('css/admin.css')) }}">
     {{-- Alpine is bundled via Vite (resources/js/app.js) — no CDN. --}}
 </head>
 {{-- `sidebar` is the phone drawer; `rail` is the folded desktop sidebar. They
@@ -309,9 +299,10 @@
           tip(label) {
               return this.rail ? label : null;
           },
-          // Which sidebar sections are open, remembered per browser.
+          // Which sidebar sections are open, remembered per browser. Orders
+          // starts open: it is where the day is spent.
           navOpen(key) {
-              try { return !! JSON.parse(localStorage.getItem('adminNavOpen') || '{}')[key]; } catch (e) { return false; }
+              try { return !! (JSON.parse(localStorage.getItem('adminNavOpen') || '{}')[key] ?? key === 'orders'); } catch (e) { return key === 'orders'; }
           },
           setNavOpen(key, open) {
               try {
@@ -331,17 +322,18 @@
     <div class="sb-backdrop fixed inset-0 z-40" data-sidebar-backdrop @click="closeDrawer()" aria-hidden="true"></div>
 
     <!-- Sidebar -->
-    <aside id="admin-sidebar" x-ref="sidebar" class="sb-aside fixed inset-y-0 left-0 z-40 w-60 bg-ink-900 text-gold-100/80 flex flex-col">
-        <div class="sb-head h-16 flex items-center justify-between gap-2 px-5 border-b border-white/10 shrink-0">
+    <aside id="admin-sidebar" x-ref="sidebar" class="sb-aside fixed inset-y-0 left-0 z-40 w-60 flex flex-col">
+        <div class="sb-head flex items-center justify-between gap-2 px-4 shrink-0">
             {{-- The rail has no room for the name, so it shows the first letter
                  in its place; the name stays in the link for screen readers. --}}
-            <a href="{{ route('admin.dashboard') }}" class="sb-brand min-w-0 font-display text-xl font-bold text-gold-300" :title="tip(@js(store_name()))">
+            <a href="{{ route('admin.dashboard') }}" class="sb-brand min-w-0 flex items-center gap-2 font-display font-bold" :title="tip(@js(store_name()))">
+                <span class="sb-logo" aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr(store_name(), 0, 1)) }}</span>
                 <span class="sb-label block truncate">{{ store_name() }}</span>
-                <span class="sb-mark h-9 w-9 place-items-center rounded-lg bg-white/5 text-lg" aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr(store_name(), 0, 1)) }}</span>
+                <span class="sb-mark h-9 w-9 place-items-center rounded-lg text-lg" aria-hidden="true">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr(store_name(), 0, 1)) }}</span>
             </a>
 
             <button type="button" x-ref="sidebarClose" @click="closeDrawer()"
-                    class="sb-needs-js md:hidden grid h-9 w-9 shrink-0 place-items-center rounded-lg text-gold-100/70 hover:text-white hover:bg-white/10 transition"
+                    class="sb-needs-js md:hidden grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-700/70 hover:text-ink-900 hover:bg-ink-100 transition"
                     aria-label="Close menu" aria-controls="admin-sidebar">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
@@ -383,11 +375,11 @@
         <nav class="sb-nav p-3 flex-1 overflow-y-auto min-h-0" aria-label="Admin">
             {{-- Every page and the settings inside them, by name (Ctrl+K anywhere). --}}
             <button type="button" @click="$dispatch('admin-search')"
-                    class="sb-link sb-search mb-2 flex w-full items-center gap-3 whitespace-nowrap rounded-lg border border-white/10 px-3 py-2 text-sm text-gold-100/60 hover:bg-white/5 hover:text-white"
+                    class="sb-link sb-search mb-2 flex w-full items-center whitespace-nowrap"
                     :title="tip('Search (Ctrl+K)')">
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
                 <span class="sb-label flex-1 text-left">Search…</span>
-                <kbd class="sb-label rounded border border-white/15 px-1.5 font-sans text-[10px] text-gold-100/50">Ctrl K</kbd>
+                <kbd class="sb-label rounded border px-1.5 font-sans text-[10px]">Ctrl K</kbd>
             </button>
 
             @foreach($navGroups as $g)
@@ -398,7 +390,7 @@
                 @endphp
                 @if($g['label'] === null)
                     {{-- Unnamed groups: Dashboard at the top, Settings at the foot. --}}
-                    <div class="space-y-0.5 {{ $loop->first ? '' : 'sb-rule mt-3 pt-3 border-t border-white/10' }}">
+                    <div class="space-y-0.5 {{ $loop->first ? '' : 'sb-rule mt-3 pt-3 border-t' }}">
                         @foreach($g['items'] as $item)
                             @include('layouts._admin-nav-link', ['item' => $item])
                         @endforeach
@@ -406,16 +398,15 @@
                 @else
                     {{-- A section opens by itself when you are inside it, and
                          otherwise stays as you last left it. --}}
-                    <div class="sb-group mt-1" x-data="{ key: @js($g['key']), open: @js($groupActive) || navOpen(@js($g['key'])) }"
+                    <div class="sb-group{{ $groupActive ? ' is-here' : '' }}" x-data="{ key: @js($g['key']), open: @js($groupActive) || navOpen(@js($g['key'])) }"
                          x-init="$watch('open', v => setNavOpen(key, v))">
-                        <button type="button" @click="open = !open" :aria-expanded="open" aria-controls="nav-{{ $g['key'] }}"
-                                class="sb-group-head flex w-full items-center gap-2 rounded-lg px-3 pt-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-gold-100/45 hover:text-gold-100/80">
-                            <span class="flex-1 text-left">{{ $g['label'] }}</span>
+                        <button type="button" @click="open = !open" :aria-expanded="open" aria-expanded="{{ $groupActive ? 'true' : 'false' }}" aria-controls="nav-{{ $g['key'] }}" class="sb-group-head">
+                            <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $g['icon'] ?? $g['items'][0][2] }}"/></svg>
+                            <span class="flex-1 truncate">{{ $g['label'] }}</span>
                             @if($groupBadge > 0)
-                                <span x-show="!open" @if($groupActive) x-cloak @endif
-                                      class="min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold tracking-normal inline-flex items-center justify-center">{{ $groupBadge > 9 ? '9+' : $groupBadge }}</span>
+                                <span x-show="!open" @if($groupActive) x-cloak @endif class="sb-count">{{ $groupBadge > 99 ? '99+' : $groupBadge }}</span>
                             @endif
-                            <svg class="h-3.5 w-3.5 shrink-0 transition" :class="open && 'rotate-180'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            <svg class="sb-caret" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
                         </button>
                         <div id="nav-{{ $g['key'] }}" class="sb-group-items space-y-0.5" x-show="open" @unless($groupActive) x-cloak @endunless>
                             @foreach($g['items'] as $item)
@@ -427,18 +418,18 @@
             @endforeach
         </nav>
         {{-- The wide sidebar keeps its text links; the rail swaps them for icons. --}}
-        <div class="sb-foot shrink-0 p-3 border-t border-white/10 whitespace-nowrap overflow-hidden">
-            <a href="{{ route('home') }}" target="_blank" class="sb-foot-link block rounded-lg text-xs text-gold-100/50 hover:text-white px-3 py-1" :title="tip('View store')">
+        <div class="sb-foot shrink-0 p-3 whitespace-nowrap overflow-hidden">
+            <a href="{{ route('home') }}" target="_blank" class="sb-foot-link block rounded-lg" :title="tip('View store')">
                 <svg class="sb-foot-icon w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
                 <span class="sb-label"><span aria-hidden="true">↗</span> View store</span>
             </a>
             {{-- Here rather than under Settings, so managers and staff — who
                  have no Settings page — can still change their password. --}}
-            <a href="{{ route('admin.profile') }}" class="sb-foot-link block rounded-lg text-sm px-3 py-2 hover:bg-white/5" :title="tip('My profile')">
+            <a href="{{ route('admin.profile') }}" class="sb-foot-link block rounded-lg" :title="tip('My profile')">
                 <svg class="sb-foot-icon w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
-                <span class="sb-label">My profile <span class="text-gold-100/40">· {{ auth()->user()->name ?? '' }}</span></span>
+                <span class="sb-label">My profile <span class="text-ink-500">· {{ auth()->user()->name ?? '' }}</span></span>
             </a>
-            <form action="{{ route('admin.logout') }}" method="POST">@csrf<button class="sb-foot-link w-full text-left text-sm px-3 py-2 hover:bg-white/5 rounded-lg" :title="tip('Log out')">
+            <form action="{{ route('admin.logout') }}" method="POST">@csrf<button class="sb-foot-link w-full text-left rounded-lg" :title="tip('Log out')">
                 <svg class="sb-foot-icon w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/></svg>
                 <span class="sb-label">Log out</span>
             </button></form>
@@ -494,8 +485,8 @@
 
             <div class="app-bar-end">
                 @if(\App\Support\AdminNav::allowed(auth()->user(), 'orders.create'))
-                    <a href="{{ route('admin.orders.create') }}" class="app-circle" aria-label="New order" title="New order">
-                        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>
+                    <a href="{{ route('admin.orders.create') }}" class="app-new" aria-label="New order" title="Take an order by phone or Messenger">
+                        <x-admin.icon name="plus" /><span class="app-new-word">New order</span>
                     </a>
                 @endif
                 <button type="button" @click="bell = false; $dispatch('admin-search')" class="app-circle sb-needs-js" aria-label="Search pages and settings" title="Search (Ctrl+K)">

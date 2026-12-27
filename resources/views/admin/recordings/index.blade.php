@@ -10,7 +10,7 @@
     <span class="font-mono">****</span> before it leaves their phone, and nothing is recorded on account pages.
 </p>
 
-<div class="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-5">
+<div class="stats grid grid-cols-2 lg:grid-cols-6 gap-3 mb-5">
     @foreach([
         ['all', 'Recorded visits', $summary['total'], ''],
         ['checkout', 'Left at checkout', $summary['checkout'], 'text-rose-700'],
@@ -105,7 +105,7 @@
                         </td>
                         <td class="px-4 py-2.5 whitespace-nowrap">
                             <span class="inline-flex rounded-full px-2 py-0.5 text-xs ring-1 {{ $badge }}">{{ $label }}</span>
-                            @if($rec->rage_clicks)<span class="ml-1 text-xs text-rose-700" title="Tapped the same spot 3+ times in a second">😤 {{ $rec->rage_clicks }}</span>@endif
+                            @if($rec->rage_clicks)<span class="ml-1 text-xs text-rose-700" title="Tapped the same spot 3+ times in a second"><x-admin.icon name="alert" /> {{ $rec->rage_clicks }}</span>@endif
                         </td>
                         <td class="px-4 py-2.5 tabular-nums">{{ $rec->durationLabel() }}</td>
                         <td class="px-4 py-2.5 tabular-nums">{{ $rec->pages }}</td>

@@ -329,7 +329,7 @@
 
     @if($mode === 'development')
         {{-- ── Development Mode (manual) ────────────────────────────────── --}}
-        <div class="rounded-md bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2.5 text-sm">⚠ Development Mode uses a manually-pasted System User token. Best for testing or before your production Meta App is ready.</div>
+        <div class="rounded-md bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2.5 text-sm"><x-admin.icon name="alert" /> Development Mode uses a manually-pasted System User token. Best for testing or before your production Meta App is ready.</div>
 
         <form action="{{ route('admin.meta.save') }}" method="POST" class="card p-5 space-y-4">
             @csrf
@@ -382,7 +382,7 @@
             </div>
 
             @if($configured)
-                <div class="rounded-md bg-green-50 border border-green-200 text-green-800 px-4 py-2.5 text-sm">✅ Connected to <strong>{{ $snapshot['connected_catalog_name'] ?? 'your catalog' }}</strong>. Automatic sync is enabled. Use <em>Reconnect</em> above to refresh the token.</div>
+                <div class="rounded-md bg-green-50 border border-green-200 text-green-800 px-4 py-2.5 text-sm"><x-admin.icon name="check" /> Connected to <strong>{{ $snapshot['connected_catalog_name'] ?? 'your catalog' }}</strong>. Automatic sync is enabled. Use <em>Reconnect</em> above to refresh the token.</div>
             @elseif($oauthConfigured)
                 <p class="text-sm text-ink-700/70">Connect your Facebook account — no manual token copy/paste. You'll grant catalog access and pick your Business &amp; Commerce Catalog.</p>
                 <a href="{{ route('admin.meta.oauth.redirect') }}" class="inline-flex items-center gap-3 rounded-lg bg-[#1877F2] hover:bg-[#1568d8] text-white font-semibold px-6 py-3.5 text-base shadow-sm transition">

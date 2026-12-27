@@ -171,7 +171,7 @@ class CustomerOutreachTest extends TestCase
 
         $this->actingAs($this->admin())
             ->get(route('admin.customers.index'))
-            ->assertOk()->assertSee('💳 ৳500')->assertSee('Add wallet credit');
+            ->assertOk()->assertSee('Wallet ৳500')->assertSee('Add wallet credit');
 
         $detail = \App\Http\Controllers\Admin\OutreachController::customerDetail($rich->fresh());
         $this->assertSame('৳500', $detail['walletBalance']);

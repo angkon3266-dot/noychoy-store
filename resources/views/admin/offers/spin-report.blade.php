@@ -23,7 +23,7 @@
 </div>
 
 {{-- Headline figures --}}
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+<div class="stats grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
     <div class="card p-4">
         <div class="text-xs text-ink-700/55">Spins</div>
         <div class="text-2xl font-semibold mt-1">{{ number_format($totals['spins']) }}</div>

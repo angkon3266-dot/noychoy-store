@@ -4,9 +4,9 @@
 
 @section('content')
 @if($product->exists)
-    <div class="flex items-center justify-between gap-3 mb-3">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
         <p class="text-sm text-ink-700/50">Product ID <span class="font-semibold text-ink-700">#{{ $product->serial }}</span>@if($product->sku) · SKU {{ $product->sku }}@endif</p>
-        <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
             @php
                 // Block form on purpose: Blade's one-line php directive, in a file
                 // that also uses the block form, swallows everything after it.
@@ -296,7 +296,7 @@
                     <div class="space-y-2">
                         <div class="flex items-center justify-between">
                             <p class="text-sm font-medium"><span x-text="variants.length"></span> variation(s)</p>
-                            <button type="button" @click="generate()" class="text-xs text-gold-700 hover:underline">↻ Regenerate</button>
+                            <button type="button" @click="generate()" class="text-xs text-gold-700 hover:underline"><x-admin.icon name="repeat" /> Regenerate</button>
                         </div>
                         <div class="grid grid-cols-12 gap-2 text-xs text-ink-700/60 px-1">
                             <span class="col-span-1">Image</span><span class="col-span-3">Variation</span><span class="col-span-2">Price ৳</span><span class="col-span-2">Compare ৳</span><span class="col-span-2">Stock</span><span class="col-span-2">SKU</span>
@@ -357,7 +357,7 @@
                     <div class="flex flex-wrap gap-2 justify-end">
                         <button type="button" @click="addFlatOffer()" class="btn-outline py-1.5">+ Simple discount</button>
                         <button type="button" @click="addOffer()" class="btn-outline py-1.5">+ Quantity tier</button>
-                        <button type="button" @click="offerPreset()" class="btn-outline py-1.5" x-show="!offers.length">✨ Suggest tiers</button>
+                        <button type="button" @click="offerPreset()" class="btn-outline py-1.5" x-show="!offers.length"><x-admin.icon name="spark" /> Suggest tiers</button>
                     </div>
                 </div>
 
@@ -415,7 +415,7 @@
                                 <p class="text-[11px] mt-2" :class="offerPercent(o) > 0 ? 'text-green-700' : 'text-ink-700/45'"
                                    x-text="offerSummary(o)"></p>
                                 <p x-show="o.preorder_only && !isPreorder" class="text-[11px] mt-1 text-amber-700">
-                                    ⚠ This product isn’t marked as a pre-order, so this offer stays hidden until you tick
+                                    <x-admin.icon name="alert" /> This product isn’t marked as a pre-order, so this offer stays hidden until you tick
                                     “Pre-order” above (or its category is a pre-order category).
                                 </p>
                             </div>
@@ -644,7 +644,7 @@
             {{-- isPreorder lives on the parent productForm scope so the offers
                  panel can warn when a pre-order-only offer would never show. --}}
             <div class="card p-6 space-y-4">
-                <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="is_preorder" value="1" x-model="isPreorder" @checked(old('is_preorder', $product->is_preorder))> 📅 Pre-order item</label>
+                <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="is_preorder" value="1" x-model="isPreorder" @checked(old('is_preorder', $product->is_preorder))> <x-admin.icon name="calendar" /> Pre-order item</label>
                 <p class="text-xs text-ink-700/60 -mt-2">Shows a "Book now" button instead of the normal buy button. Sellable even with zero stock. Tip: you can also flag a whole category as pre-order under Categories.</p>
                 <div x-show="isPreorder" x-cloak class="space-y-3">
                     <div>
@@ -764,7 +764,7 @@
                             <p class="text-xs text-ink-700/50 mt-1">Drag &amp; drop videos here, or click to choose. Max upload on this server: <strong>{{ upload_limit_mb() }} MB</strong> per file. Bigger videos are dropped before upload — compress them first (or paste a YouTube link instead).</p>
                             <div class="flex flex-wrap gap-2 mt-2" x-show="previews.length" x-cloak>
                                 <template x-for="(p, i) in previews" :key="i">
-                                    <span class="inline-flex items-center gap-1 text-xs bg-ink-100 rounded px-2 py-1">🎬 <span class="truncate max-w-[160px]" x-text="p.name"></span></span>
+                                    <span class="inline-flex items-center gap-1 text-xs bg-ink-100 rounded px-2 py-1"><x-admin.icon name="play" /> <span class="truncate max-w-[160px]" x-text="p.name"></span></span>
                                 </template>
                             </div>
                         </div>

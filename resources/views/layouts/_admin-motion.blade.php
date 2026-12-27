@@ -35,27 +35,8 @@
         z-index: -1;
         border-radius: inherit;
         pointer-events: none;
-        background: linear-gradient(90deg, rgb(201 162 90 / .16), rgb(255 255 255 / .05) 70%);
-        box-shadow: inset 2px 0 0 var(--color-gold-400), inset 0 0 0 1px rgb(255 255 255 / .04);
     }
     .sb-pill.is-first { view-transition-name: sb-pill; }
-
-    /* A warm light in the sidebar's top corner, and the store name in gold
-       foil rather than flat gold. */
-    .sb-aside {
-        background:
-            radial-gradient(120% 38% at 0% 0%, rgb(201 162 90 / .13), transparent 62%),
-            radial-gradient(90% 30% at 100% 100%, rgb(201 162 90 / .06), transparent 70%),
-            linear-gradient(180deg, #1a1a1d 0%, #141416 100%);
-    }
-    .sb-brand .sb-label {
-        background: linear-gradient(100deg, var(--color-gold-300) 0%, #f6e7c1 22%, var(--color-gold-400) 44%, var(--color-gold-300) 100%);
-        background-size: 220% 100%;
-        background-position: 100% 0;
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-    }
 
     /* The dashboard's chosen period: named so it can slide to the next one. */
     [data-admin] main [data-range-current] { view-transition-name: dash-range; }
@@ -88,16 +69,11 @@
     }
     [data-admin] main a.card:hover { --mx-glow: 1; }
 
-    /* Table rows: a gold edge on the row under the pointer. */
-    [data-admin] main tbody tr:hover > td:first-child,
-    [data-admin] main tbody tr:hover > th:first-child { box-shadow: inset 2px 0 0 var(--color-gold-400); }
-
     /* Thin, quiet scrollbars in the panels that scroll. */
     [data-admin] .sb-nav, [data-admin] main .overflow-y-auto, [data-admin] main .overflow-auto, [data-admin] main .overflow-x-auto {
         scrollbar-width: thin;
         scrollbar-color: rgb(22 22 24 / .18) transparent;
     }
-    [data-admin] .sb-nav { scrollbar-color: rgb(255 255 255 / .14) transparent; }
 
     /* Search palette: frosted backdrop. */
     [data-admin] .mx-palette-backdrop { backdrop-filter: blur(6px) saturate(1.2); -webkit-backdrop-filter: blur(6px) saturate(1.2); }

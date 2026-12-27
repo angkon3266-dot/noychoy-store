@@ -10,7 +10,7 @@
     call, WhatsApp or text her the cart she left behind.
 </p>
 
-<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+<div class="stats grid grid-cols-3 gap-3 mb-5">
     <div class="card p-4">
         <p class="text-xs uppercase tracking-wide text-ink-700/50">Waiting for follow-up</p>
         <p class="text-2xl font-semibold mt-1">{{ number_format($openCount) }}</p>
@@ -68,7 +68,7 @@
                  ajax layer posts to "[object HTMLInputElement]". --}}
             <input type="hidden" name="bulk_action" value="sms">
             <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-            <button class="btn-primary py-2 text-sm">💬 Send SMS</button>
+            <button class="btn-primary py-2 text-sm"><x-admin.icon name="chat" /> Send SMS</button>
         </form>
 
         <form action="{{ route('admin.abandoned.bulk') }}" method="POST" class="inline">
@@ -86,7 +86,7 @@
                 @csrf
                 <input type="hidden" name="bulk_action" value="courier">
                 <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-                <button class="btn-outline py-2 text-sm">🔍 Courier history</button>
+                <button class="btn-outline py-2 text-sm"><x-admin.icon name="search" /> Courier history</button>
             </form>
         @endif
 
@@ -96,7 +96,7 @@
                 @csrf
                 <input type="hidden" name="bulk_action" value="block">
                 <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-                <button class="btn-outline py-2 text-sm !text-red-700 !border-red-200 hover:!bg-red-50">🚫 Block numbers</button>
+                <button class="btn-outline py-2 text-sm !text-red-700 !border-red-200 hover:!bg-red-50"><x-admin.icon name="ban" /> Block numbers</button>
             </form>
         @endif
 
@@ -107,7 +107,7 @@
                  ajax layer posts to "[object HTMLInputElement]". --}}
             <input type="hidden" name="bulk_action" value="delete">
             <template x-for="id in sel" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
-            <button class="btn-outline py-2 text-sm !text-red-700 !border-red-200 hover:!bg-red-50">🗑 Delete</button>
+            <button class="btn-outline py-2 text-sm !text-red-700 !border-red-200 hover:!bg-red-50"><x-admin.icon name="trash" /> Delete</button>
         </form>
 
         <button type="button" class="text-sm text-ink-700/60 hover:underline ml-auto" @click="sel = []">Clear</button>
@@ -138,7 +138,7 @@
                             <div class="font-medium">{{ $cart->name ?: 'Unnamed shopper' }}</div>
                             <div class="text-xs text-ink-700/60">{{ $cart->phone }}</div>
                             @if(isset($blocked[$cart->phone]))
-                                <span class="badge mt-0.5 bg-red-100 text-red-700">🚫 Blocked</span>
+                                <span class="badge mt-0.5 bg-red-100 text-red-700"><x-admin.icon name="ban" /> Blocked</span>
                             @endif
                             @if($check = $cart->courierCheck)
                                 @php

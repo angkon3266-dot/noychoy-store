@@ -11,14 +11,14 @@
     $nextBatch = min($courier['batchSize'], $courier['unchecked']);
     $batchRunning = (bool) ($courier['batch']['running'] ?? false);
 @endphp
-<div class="flex flex-wrap items-center justify-end gap-2 mb-3">
+<div class="lst-scroll flex flex-wrap items-center justify-end gap-2 mb-3">
     {{-- The birthdays page is built alongside this one; the button waits for its route. --}}
     @if(\Illuminate\Support\Facades\Route::has('admin.customers.occasions'))
-        <a href="{{ route('admin.customers.occasions') }}" class="btn-outline text-sm">🎂 Birthdays &amp; anniversaries</a>
+        <a href="{{ route('admin.customers.occasions') }}" class="btn-outline text-sm"><x-admin.icon name="cake" /> Birthdays &amp; anniversaries</a>
     @endif
-    <a href="{{ route('admin.customers.blocked') }}" class="btn-outline text-sm">🚫 Blocked numbers</a>
-    <a href="{{ route('admin.customers.wallets') }}" class="btn-outline text-sm">💳 Wallets</a>
-    <a href="{{ route('admin.customers.outreach.templates') }}" class="btn-outline text-sm">💬 Message templates</a>
+    <a href="{{ route('admin.customers.blocked') }}" class="btn-outline text-sm"><x-admin.icon name="ban" /> Blocked numbers</a>
+    <a href="{{ route('admin.customers.wallets') }}" class="btn-outline text-sm"><x-admin.icon name="wallet" /> Wallets</a>
+    <a href="{{ route('admin.customers.outreach.templates') }}" class="btn-outline text-sm"><x-admin.icon name="chat" /> Message templates</a>
     <a href="{{ route('admin.customers.all-offers') }}" class="btn-outline text-sm inline-flex items-center gap-1.5">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
         Member offers
@@ -31,14 +31,14 @@
          it will cost before it starts. --}}
     @if(! $courier['configured'])
         <span class="text-xs text-ink-700/50">BDCourier is not set up — add the API key under Admin → Integrations to check customers.</span>
-        <button type="button" class="btn-outline text-sm" disabled>🔍 Check next {{ $courier['batchSize'] }} customers</button>
+        <button type="button" class="btn-outline text-sm" disabled><x-admin.icon name="search" /> Check next {{ $courier['batchSize'] }} customers</button>
     @else
         <form action="{{ route('admin.customers.courier-batch') }}" method="POST"
               onsubmit="return confirm('Look up courier history for the next {{ $nextBatch }} customers who have never been checked, biggest spenders first? Uses up to {{ $nextBatch }} BDCourier credits.')">
             @csrf
             <button class="btn-outline text-sm" @disabled($batchRunning || $nextBatch === 0)
                     title="{{ $batchRunning ? 'A batch is already running — wait for it to finish.' : ($nextBatch === 0 ? 'Every customer with a phone number has been checked.' : 'Looks up the next '.$nextBatch.' never-checked customers on BDCourier, one credit each.') }}">
-                🔍 Check next {{ $courier['batchSize'] }} customers
+                <x-admin.icon name="search" /> Check next {{ $courier['batchSize'] }} customers
                 <span class="text-xs font-normal text-ink-700/55 tabular-nums">{{ number_format($courier['unchecked']) }} unchecked</span>
             </button>
         </form>
@@ -50,7 +50,7 @@
     <div class="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm">
         <span class="text-green-800">Let {{ $sent['phone'] }} know about the credit:</span>
         <a href="{{ $sent['url'] }}" target="_blank" rel="noopener"
-           class="inline-flex items-center gap-1.5 rounded-md bg-green-600 px-3 py-1.5 font-medium text-white hover:bg-green-700">💬 Message on WhatsApp</a>
+           class="inline-flex items-center gap-1.5 rounded-md bg-green-600 px-3 py-1.5 font-medium text-white hover:bg-green-700"><x-admin.icon name="chat" /> Message on WhatsApp</a>
     </div>
 @endif
 {{-- Bulk credit just added: a prefilled WhatsApp for each number. Each
@@ -72,7 +72,7 @@
     </details>
 @endif
 {{-- Analytics --}}
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+<div class="stats grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
     <div class="card p-4"><div class="text-xs text-ink-700/50">Total customers</div><div class="text-2xl font-semibold">{{ number_format($analytics['total']) }}</div></div>
     <div class="card p-4"><div class="text-xs text-ink-700/50">Repeat buyers</div><div class="text-2xl font-semibold">{{ number_format($analytics['repeat']) }}</div><div class="text-xs text-ink-700/40">{{ $analytics['total'] ? round($analytics['repeat']/$analytics['total']*100) : 0 }}% of base</div></div>
     <div class="card p-4"><div class="text-xs text-ink-700/50">Avg. spend</div><div class="text-2xl font-semibold">{{ money($analytics['avg_spend']) }}</div></div>
@@ -103,8 +103,8 @@
     <label class="flex items-center gap-1.5 text-sm px-1"><input type="checkbox" name="lapsed" value="1" onchange="submitForm(this.form)" @checked(request('lapsed'))> Lapsed 30d+</label>
     <label class="flex items-center gap-1.5 text-sm px-1" title="Hide customers sent a WhatsApp or SMS from here in the last 7 days"><input type="checkbox" name="unmessaged" value="1" onchange="submitForm(this.form)" @checked(request('unmessaged'))> Not messaged 7d</label>
     <button class="btn-outline">Filter</button>
-    <a href="{{ route('admin.customers.export', request()->query()) }}" class="btn-outline ml-auto">⬇ Export Excel</a>
-    <a href="{{ route('admin.customers.import') }}" class="btn-outline">⬆ Import CSV</a>
+    <a href="{{ route('admin.customers.export', request()->query()) }}" class="btn-outline ml-auto"><x-admin.icon name="download" /> Export Excel</a>
+    <a href="{{ route('admin.customers.import') }}" class="btn-outline"><x-admin.icon name="upload" /> Import CSV</a>
 </form>
 
 {{-- Batch progress. A batch runs in the background for a few minutes, so the
@@ -192,13 +192,13 @@
     <div x-show="sel.length" x-cloak class="mb-4 rounded-lg border border-gold-200 bg-gold-50 p-4">
         <div class="flex flex-wrap items-center gap-3">
             <span class="text-sm font-medium"><span x-text="sel.length"></span> selected</span>
-            <button type="button" @click="showOffer = !showOffer; showWallet = false" class="btn-primary py-2 text-sm">🎁 Apply personalised offer</button>
-            <button type="button" @click="showWallet = !showWallet; showOffer = false; $nextTick(() => showWallet && $refs.bulkAmount.focus())" class="btn-outline py-2 text-sm bg-white">💳 Add wallet credit</button>
+            <button type="button" @click="showOffer = !showOffer; showWallet = false" class="btn-primary py-2 text-sm"><x-admin.icon name="gift" /> Apply personalised offer</button>
+            <button type="button" @click="showWallet = !showWallet; showOffer = false; $nextTick(() => showWallet && $refs.bulkAmount.focus())" class="btn-outline py-2 text-sm bg-white"><x-admin.icon name="wallet" /> Add wallet credit</button>
             {{-- Send queue (owner, 2026-12-12): one template + links, then step
                  through the ticked customers one by one in WhatsApp / SMS. --}}
             <button type="button" @click="$dispatch('outreach-queue', { ids: sel })"
                     class="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-2 text-sm font-semibold text-white hover:brightness-95">
-                💬 Message one by one
+                <x-admin.icon name="chat" /> Message one by one
             </button>
             <button type="button" @click="sel = []" class="text-sm text-ink-700/60 hover:underline ml-auto">Clear</button>
         </div>
@@ -237,8 +237,8 @@
             <input name="expires_at" type="date" class="input">
             <textarea name="message" rows="2" class="input sm:col-span-2" placeholder="Message (optional) — used in the web push and SMS. Empty = auto-written from the title & reward."></textarea>
             <div class="sm:col-span-2 flex flex-wrap items-center gap-5 text-sm">
-                <label class="flex items-center gap-2"><input type="checkbox" name="send_push" value="1" checked> 🔔 Send web push + bell notification</label>
-                <label class="flex items-center gap-2"><input type="checkbox" name="send_sms" value="1"> 💬 Also send SMS <span class="text-xs text-ink-700/50">(uses SMS credits)</span></label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="send_push" value="1" checked> <x-admin.icon name="bell" /> Send web push + bell notification</label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="send_sms" value="1"> <x-admin.icon name="chat" /> Also send SMS <span class="text-xs text-ink-700/50">(uses SMS credits)</span></label>
             </div>
             <button class="btn-primary sm:col-span-2">Apply offer to <span x-text="sel.length"></span> customer(s)</button>
         </form>
@@ -260,7 +260,7 @@
                         <div x-data="{ l: @js(\App\Http\Controllers\Admin\OutreachController::lastLabel($c->lastOutreach)) }"
                              @outreach-logged.window="if ($event.detail.id === {{ $c->id }}) l = $event.detail.label"
                              x-show="l" @style(['display: none' => ! $c->lastOutreach])
-                             class="mt-0.5 text-[10px] text-green-700" title="Last promotional message sent from here">💬 <span x-text="l">{{ \App\Http\Controllers\Admin\OutreachController::lastLabel($c->lastOutreach) }}</span></div>
+                             class="mt-0.5 text-[10px] text-green-700" title="Last promotional message sent from here"><x-admin.icon name="chat" /> <span x-text="l">{{ \App\Http\Controllers\Admin\OutreachController::lastLabel($c->lastOutreach) }}</span></div>
                     </td>
                     {{-- The tier, in its colour, with the parcel count, and the
                          delivered rate beside it. Read from the stored lookup
@@ -300,7 +300,7 @@
                     <td class="px-4 py-3 text-gold-700">{{ number_format($c->points) }}</td>
                     <td class="px-4 py-3 text-ink-700/60">{{ store_time($c->last_order_at)?->format('d M Y') ?? '—' }}</td>
                     <td class="px-4 py-3">
-                        @if($c->total_orders > 1)<span class="badge bg-violet-100 text-violet-700 text-[10px]">🔁 Repeat</span>@endif
+                        @if($c->total_orders > 1)<span class="badge bg-violet-100 text-violet-700 text-[10px]"><x-admin.icon name="repeat" /> Repeat</span>@endif
                         @if($c->password)<span class="badge bg-gold-100 text-gold-800 text-[10px]">Member</span>@else<span class="badge bg-ink-100 text-ink-600 text-[10px]">Guest</span>@endif
                     </td>
                     {{-- A repeat buyer on the phone, straight into the order form
@@ -328,7 +328,7 @@
                                     @click.stop="$dispatch('wallet-topup', @js(['phone' => bd_phone($c->phone), 'name' => $c->name, 'balance' => money($bal), 'min' => $min]))"
                                     class="rounded-lg border px-2.5 py-1 text-xs font-medium {{ $bal > 0 ? 'border-green-200 bg-white text-green-700 hover:bg-green-50' : 'border-ink-200 bg-white text-ink-700 hover:border-gold-300 hover:bg-gold-50' }}"
                                     title="{{ $bal > 0 ? 'Wallet '.money($bal).($min !== null ? ', on orders of '.money($min).' or more' : '').' — add more' : 'Add wallet credit' }}">
-                                💳 {{ $bal > 0 ? money($bal) : 'Add' }}
+                                <x-admin.icon name="wallet" /> {{ $bal > 0 ? money($bal) : 'Add' }}
                             </button>
                         @endif
                         <a href="{{ route('admin.orders.create', ['customer' => $c->id]) }}" onclick="event.stopPropagation()"

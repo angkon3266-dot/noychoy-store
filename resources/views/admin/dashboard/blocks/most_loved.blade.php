@@ -23,7 +23,7 @@
                 <div class="w-16 shrink-0 sm:w-auto sm:shrink sm:flex-1 h-1.5 sm:h-2 rounded-full bg-ink-50 overflow-hidden">
                     <div class="h-full rounded-full bg-red-400" style="width: {{ round($p->loves_count / $lovedMax * 100) }}%"></div>
                 </div>
-                <span class="shrink-0 w-14 sm:w-16 text-right font-medium tabular-nums text-red-600">❤️ {{ number_format($p->loves_count) }}</span>
+                <span class="shrink-0 w-14 sm:w-16 text-right font-medium tabular-nums text-red-600"><x-admin.icon name="heart" /> {{ number_format($p->loves_count) }}</span>
             </div>
         @empty
             <p class="text-sm text-ink-700/50">No love reactions yet. They'll appear here as customers tap the ❤️ on products.</p>

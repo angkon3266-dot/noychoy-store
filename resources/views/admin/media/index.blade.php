@@ -10,7 +10,7 @@
 @if(session('success'))<div class="mb-4 rounded-md bg-green-50 border border-green-200 text-green-800 px-4 py-2.5 text-sm">{{ session('success') }}</div>@endif
 @if(session('error'))<div class="mb-4 rounded-md bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 text-sm">{{ session('error') }}</div>@endif
 
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+<div class="stats grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
     <div class="card p-4"><div class="text-xs text-ink-700/50">Files (filtered)</div><div class="text-2xl font-semibold">{{ number_format($count) }}</div></div>
     <div class="card p-4"><div class="text-xs text-ink-700/50">Total size (filtered)</div><div class="text-2xl font-semibold">{{ $totalSize >= 1048576 ? round($totalSize/1048576,1).' MB' : round($totalSize/1024).' KB' }}</div></div>
 </div>
@@ -32,7 +32,7 @@
 {{-- Watermark settings --}}
 <div class="card p-4 mb-4" x-data="watermarkPanel('{{ $watermark['type'] }}', '{{ route('admin.media.watermark-preview') }}')">
     <button type="button" @click="open = !open; if(open) $nextTick(() => refresh())" class="w-full flex items-center justify-between text-left">
-        <span class="text-sm font-medium">🖋️ Watermark settings
+        <span class="text-sm font-medium"><x-admin.icon name="pencil" /> Watermark settings
             <span class="text-xs font-normal text-ink-700/50">— {{ $watermark['type'] === 'logo' ? 'Logo' : 'Text' }} · {{ str_replace('-', ' ', $watermark['position']) }} · {{ $watermark['opacity'] }}%
                 @unless($watermarkReady)<span class="text-amber-600">· needs a {{ $watermark['type'] === 'logo' ? 'logo' : 'font' }}</span>@endunless
             </span>

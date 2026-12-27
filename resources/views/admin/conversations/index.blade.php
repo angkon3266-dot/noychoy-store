@@ -8,7 +8,7 @@
     are actually looking for — and which questions the assistant could not answer.
 </p>
 
-<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+<div class="stats grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
     <div class="card p-4">
         <p class="text-xs uppercase tracking-wide text-ink-700/50">Conversations</p>
         <p class="text-2xl font-semibold mt-1">{{ number_format($totals['all']) }}</p>

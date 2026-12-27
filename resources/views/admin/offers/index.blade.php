@@ -124,7 +124,7 @@
          }">
     <a href="{{ route('admin.offers.spin-report') }}"
        class="mb-3 flex items-center justify-between gap-3 rounded-md border border-gold-200 bg-gold-50 px-3 py-2 text-sm text-gold-800 hover:bg-gold-100">
-        <span>📊 <strong>Spin report</strong> — spins, prizes, discount given and where spinners came from</span>
+        <span><x-admin.icon name="chart" /> <strong>Spin report</strong> — spins, prizes, discount given and where spinners came from</span>
         <span aria-hidden="true">→</span>
     </a>
     <p class="text-xs text-ink-700/60 mb-3">

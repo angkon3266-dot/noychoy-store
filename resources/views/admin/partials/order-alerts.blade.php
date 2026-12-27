@@ -16,7 +16,7 @@
 <div class="card p-5" x-data="adminOrderAlerts({{ Js::from($vapid) }}, {{ $pushReady ? 'true' : 'false' }})" x-cloak>
     <div class="flex items-start justify-between gap-3">
         <div>
-            <h2 class="font-semibold">🛍 New order alerts on this device</h2>
+            <h2 class="font-semibold"><x-admin.icon name="bag" /> New order alerts on this device</h2>
             <p class="text-xs text-ink-700/60 mt-1 max-w-xl">
                 Get a push notification the moment an order is placed — even when the admin panel is closed.
                 Turn it on once per device you want alerted.

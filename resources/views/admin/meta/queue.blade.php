@@ -6,7 +6,7 @@
 <div class="max-w-4xl space-y-6" x-data="metaQueue()">
     @include('admin.meta._nav')
 
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="stats grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div class="card p-4"><div class="text-xs text-ink-700/50">Waiting</div><div class="text-2xl font-semibold mt-1" x-text="q.waiting"></div></div>
         <div class="card p-4"><div class="text-xs text-ink-700/50">Running</div><div class="text-2xl font-semibold mt-1 text-gold-700" x-text="q.running"></div></div>
         <div class="card p-4"><div class="text-xs text-ink-700/50">Completed today</div><div class="text-2xl font-semibold mt-1 text-green-600" x-text="q.completed_today"></div></div>

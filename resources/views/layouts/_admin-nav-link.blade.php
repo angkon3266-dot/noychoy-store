@@ -12,7 +12,12 @@
     $navOwn = request()->attributes->get('admin_nav_own');
     if ($navOwn === null) {
         $navOwn = collect(\App\Support\AdminNav::groups())->flatMap(fn ($g) => $g['items'])->pluck(0)
-            ->first(fn ($r) => request()->routeIs('admin.'.$r)) ?? '';
+            ->first(fn ($r) => request()->routeIs('admin.'.$r))
+            // A page with no link of its own (New order, an order) lights the
+            // first link of its family, not every link that shares the prefix.
+            ?? collect(\App\Support\AdminNav::groups())->flatMap(fn ($g) => $g['items'])->pluck(0)
+                ->first(fn ($r) => request()->routeIs('admin.'.\Illuminate\Support\Str::before($r, '.').'.*'))
+            ?? '';
         request()->attributes->set('admin_nav_own', $navOwn);
     }
     $navActive = $navOwn !== ''
@@ -26,14 +31,14 @@
     if ($pillFirst) request()->attributes->set('admin_nav_pill', true);
 @endphp
 <a href="{{ route('admin.'.$route) }}"
-   class="sb-link flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm {{ $navActive ? 'is-active text-white' : 'hover:text-white' }}"
+   class="sb-link flex items-center whitespace-nowrap {{ $navActive ? 'is-active' : '' }}"
    @if($navActive) aria-current="page" @endif
    :title="tip(@js($badgeShown ? $label.' · '.$badge['count'].' '.$badge['title'] : $label))">
     @if($navActive)<span class="sb-pill{{ $pillFirst ? ' is-first' : '' }}" aria-hidden="true"></span>@endif
     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $icon }}"/></svg>
     <span class="sb-label">{{ $label }}</span>
     @if($badgeShown)
-        <span class="sb-badge ml-auto min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold inline-flex items-center justify-center"
-              title="{{ $badge['count'] }} {{ $badge['title'] }}">{{ $badge['count'] > 9 ? '9+' : $badge['count'] }}</span>
+        <span class="sb-badge ml-auto px-1 font-semibold inline-flex items-center justify-center"
+              title="{{ $badge['count'] }} {{ $badge['title'] }}">{{ $badge['count'] > 99 ? '99+' : $badge['count'] }}</span>
     @endif
 </a>

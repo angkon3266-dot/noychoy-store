@@ -52,8 +52,8 @@ class AbandonedCartBlockTest extends TestCase
             ->assertOk()
             ->assertSee('Block 01712345678', false)
             ->assertDontSee('Block 01812345678', false)
-            ->assertSee('🚫 Blocked')
-            ->assertSee('🚫 Block numbers');
+            ->assertSee('Blocked</span>', false)
+            ->assertSee('Block numbers');
     }
 
     public function test_bulk_block_adds_every_selected_number_once(): void

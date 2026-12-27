@@ -200,7 +200,9 @@ class DateRange
             return null;
         }
 
-        $length = $this->start->diffInSeconds($this->end);
+        // Whole seconds: the end carries microseconds, and those put the start
+        // of the window a moment before midnight, on the day before.
+        $length = (int) $this->start->diffInSeconds($this->end);
         $end = $this->start->copy()->subSecond();
 
         return new self(
@@ -208,6 +210,27 @@ class DateRange
             'previous period',
             $end->copy()->subSeconds($length),
             $end,
+        );
+    }
+
+    /**
+     * The previous window, cut at the point this one has reached: at 1 pm,
+     * "today" is measured against yesterday up to 1 pm. Against the whole of
+     * yesterday every morning would read as a collapse (2026-12-27).
+     */
+    public function previousToDate(): ?self
+    {
+        $previous = $this->previous();
+
+        if (! $previous || ! $this->end->isFuture()) {
+            return $previous;
+        }
+
+        return new self(
+            $this->key.'.prevtodate',
+            'previous period to date',
+            $previous->start->copy(),
+            $previous->start->copy()->addSeconds((int) $this->start->diffInSeconds(now())),
         );
     }
 

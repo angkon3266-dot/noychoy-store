@@ -29,7 +29,7 @@
         <form action="{{ route('admin.abandoned.sms', $cart) }}" method="POST" class="inline"
               onsubmit="return confirm('Text her the cart link now? This spends SMS credit.')">
             @csrf
-            <button class="btn-outline py-2 text-sm" @disabled(! $smsReady || $cart->recovered)>💬 Send SMS</button>
+            <button class="btn-outline py-2 text-sm" @disabled(! $smsReady || $cart->recovered)><x-admin.icon name="chat" /> Send SMS</button>
         </form>
 
         {{-- She has her on the phone and the customer says yes. This takes the
@@ -215,7 +215,7 @@
             <div class="flex items-center justify-between mb-2">
                 <h2 class="font-semibold">This number</h2>
                 @if($insight['is_repeat'] ?? false)
-                    <span class="badge bg-violet-100 text-violet-700">🔁 Repeat ({{ $insight['total'] }} {{ \Illuminate\Support\Str::plural('order', $insight['total']) }})</span>
+                    <span class="badge bg-violet-100 text-violet-700"><x-admin.icon name="repeat" /> Repeat ({{ $insight['total'] }} {{ \Illuminate\Support\Str::plural('order', $insight['total']) }})</span>
                 @else
                     <span class="badge bg-ink-100 text-ink-700">First-time</span>
                 @endif
@@ -251,7 +251,7 @@
                  the same list as Customers → Blocked numbers. --}}
             @if($blockedPhone)
                 <div class="mt-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-800">
-                    <p class="font-medium">🚫 This number is blocked from ordering.</p>
+                    <p class="font-medium"><x-admin.icon name="ban" /> This number is blocked from ordering.</p>
                     @if($blockedPhone->reason)<p class="mt-0.5">{{ $blockedPhone->reason }}</p>@endif
                     <p class="mt-0.5 text-red-800/60">Blocked {{ store_time($blockedPhone->created_at)->format('d M Y') }}{{ $blockedPhone->blockedBy ? ' by '.$blockedPhone->blockedBy->name : '' }}</p>
                     @if($canBlock)
@@ -264,7 +264,7 @@
                 </div>
             @elseif($canBlock && bd_phone((string) $cart->phone) !== '')
                 <div x-data="{ blocking: false }" class="mt-3 border-t border-ink-100 pt-3">
-                    <button type="button" x-show="!blocking" @click="blocking = true" class="text-xs text-red-600 hover:underline">🚫 Block this number</button>
+                    <button type="button" x-show="!blocking" @click="blocking = true" class="text-xs text-red-600 hover:underline"><x-admin.icon name="ban" /> Block this number</button>
                     <form x-show="blocking" x-cloak action="{{ route('admin.customers.blocked.quick') }}" method="POST" class="space-y-2"
                           onsubmit="return confirm(@js('Block '.$cart->phone.'? They will not be able to place an order.'))">
                         @csrf

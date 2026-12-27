@@ -22,7 +22,7 @@
 <div class="mb-6">@include('admin.partials.order-alerts')</div>
 
 {{-- ── Campaign performance summary ───────────────────────────────────────── --}}
-<div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+<div class="stats grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
     <div class="card p-4"><p class="text-xs text-ink-700/50">Campaigns sent</p><p class="text-xl font-bold">{{ number_format($sum['campaigns']) }}</p></div>
     <div class="card p-4"><p class="text-xs text-ink-700/50">Total reach</p><p class="text-xl font-bold">{{ number_format($sum['reach']) }}</p></div>
     <div class="card p-4"><p class="text-xs text-ink-700/50">Clicks</p><p class="text-xl font-bold">{{ number_format($sum['clicks']) }}</p></div>

@@ -56,7 +56,7 @@
                     <div class="flex flex-wrap justify-end gap-2">
                         <button type="button" @click="pickProducts('all')" class="btn-primary text-sm py-1.5">+ Add from your products</button>
                         <button type="button" @click="pickProducts('restock')" class="btn-outline text-sm py-1.5">Restock list{{ $restockCount ? ' ('.$restockCount.')' : '' }}</button>
-                        <button type="button" @click="$dispatch('open-po-picker', { except: poId, currency })" class="hidden sm:inline-flex btn-outline text-sm py-1.5">↺ Add from earlier PO</button>
+                        <button type="button" @click="$dispatch('open-po-picker', { except: poId, currency })" class="hidden sm:inline-flex btn-outline text-sm py-1.5"><x-admin.icon name="repeat" /> Add from earlier PO</button>
                         <button type="button" @click="addItemAndFocus()" class="hidden sm:inline-flex btn-outline text-sm py-1.5">+ Blank line</button>
                     </div>
                 </div>
@@ -97,7 +97,7 @@
                                 <div class="flex flex-wrap items-center gap-2 mt-2">
                                     <input :name="`items[${i}][product_link]`" x-model="item.product_link" class="input flex-1 min-w-[180px]" placeholder="Supplier link (optional)">
                                     <input :name="`items[${i}][image_url]`" x-model="item.image_url" class="input flex-1 min-w-[180px]" placeholder="Image URL (optional)">
-                                    <button type="button" x-show="item.product_link" @click="fetchImg(item)" title="Take the photo from the supplier link" class="btn-outline text-xs py-2 whitespace-nowrap">🖼 Auto-fetch</button>
+                                    <button type="button" x-show="item.product_link" @click="fetchImg(item)" title="Take the photo from the supplier link" class="btn-outline text-xs py-2 whitespace-nowrap"><x-admin.icon name="image" /> Auto-fetch</button>
                                 </div>
 
                                 {{-- Attributes --}}
@@ -200,7 +200,7 @@
          (the Items header ones scroll out of sight). --}}
     <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2">
         <button type="button" @click="$dispatch('open-po-picker', { except: poId, currency })"
-                class="btn-outline bg-white rounded-full shadow-lg px-4 py-3 text-sm font-semibold whitespace-nowrap">↺ Earlier PO</button>
+                class="btn-outline bg-white rounded-full shadow-lg px-4 py-3 text-sm font-semibold whitespace-nowrap"><x-admin.icon name="repeat" /> Earlier PO</button>
         <button type="button" @click="addItemAndFocus()"
                 class="btn-outline bg-white rounded-full shadow-lg px-4 py-3 text-sm font-semibold whitespace-nowrap">+ Blank</button>
         <button type="button" @click="pickProducts('all')"

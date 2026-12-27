@@ -14,8 +14,9 @@
            @if($on) aria-current="page" @endif aria-label="{{ $t[1] }}" title="{{ $t[1] }}">
             <span class="app-tab-icon">
                 <svg fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $t[2] }}"/></svg>
-                @if($count > 0)<span class="app-tab-badge" aria-hidden="true">{{ $count > 9 ? '9+' : $count }}</span>@endif
+                @if($count > 0)<span class="app-tab-badge" aria-hidden="true">{{ $count > 99 ? '99+' : $count }}</span>@endif
             </span>
+            <span class="app-tab-label" aria-hidden="true">{{ $t[1] === 'Abandoned carts' ? 'Carts' : $t[1] }}</span>
             @if($on)<span class="app-tab-bar" aria-hidden="true"></span>@endif
         </a>
     @endforeach

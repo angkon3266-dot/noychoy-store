@@ -15,7 +15,7 @@
 
     @if(!empty($section['env_managed']))
         <div class="rounded-md bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 text-sm mb-4">
-            ⚠ <strong>Safe database wizard.</strong> New credentials are tested first and only applied if the connection succeeds. If anything fails, the previous configuration is automatically restored — you can't be locked out.
+            <x-admin.icon name="alert" /> <strong>Safe database wizard.</strong> New credentials are tested first and only applied if the connection succeeds. If anything fails, the previous configuration is automatically restored — you can't be locked out.
         </div>
     @endif
 
@@ -47,7 +47,7 @@
             <div>
                 <label class="label flex items-center gap-2">
                     {{ $f['label'] }}
-                    @if(!empty($f['sensitive']))<span class="text-[10px] text-ink-700/40">🔒 encrypted</span>@endif
+                    @if(!empty($f['sensitive']))<span class="text-[10px] text-ink-700/40"><x-admin.icon name="lock" /> encrypted</span>@endif
                     @if(!empty($f['coming_soon']))<span class="badge bg-ink-100 text-ink-700 text-[10px]">wiring soon</span>@endif
                 </label>
 
