@@ -69,4 +69,28 @@ class SiteHardening20261227Test extends TestCase
 
         $this->assertStringNotContainsString('made-up.example', $page->getContent());
     }
+
+    public function test_the_stored_secure_cookie_switch_is_turned_on_only_where_the_shop_is_https(): void
+    {
+        $migration = require database_path('migrations/2026_12_27_240000_secure_cookies_on_the_https_site.php');
+        \Illuminate\Support\Facades\DB::table('system_configs')->insert([
+            'section' => 'security', 'key' => 'security.session_secure', 'value' => '0', 'is_encrypted' => false,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $stored = fn () => \Illuminate\Support\Facades\DB::table('system_configs')->where('key', 'security.session_secure')->value('value');
+
+        // A development copy on plain http keeps its cookies as they are.
+        config(['app.url' => 'http://localhost']);
+        $migration->up();
+        $this->assertSame('0', $stored());
+
+        config(['app.url' => 'https://noychoy.com']);
+        $migration->up();
+        $this->assertSame('1', $stored());
+
+        // And the stored value is what the running site then uses.
+        app(\App\Services\SystemConfig\SystemConfigRepository::class)->flush();
+        app(\App\Services\SystemConfig\ConfigApplier::class)->apply();
+        $this->assertTrue(config('session.secure'));
+    }
 }
