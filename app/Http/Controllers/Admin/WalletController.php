@@ -54,6 +54,7 @@ class WalletController extends Controller
                 (float) ($lastCredit[$w->id] ?? $w->balance),
                 (float) $w->balance,
                 $customers[$w->phone]->name ?? null,
+                $w,
             ),
         ]);
 

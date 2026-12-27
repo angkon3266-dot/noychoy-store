@@ -1570,18 +1570,23 @@ class OrderController extends Controller
     /** Restore a soft-deleted order (re-reserving stock if it is still active). */
     public function restore(Order $order)
     {
-        DB::transaction(function () use ($order) {
-            $order->restore();
+        try {
+            DB::transaction(function () use ($order) {
+                $order->restore();
 
-            // If deleting released this order's stock and it's back as an active
-            // order, re-reserve it. (Cancelled/returned orders keep stock freed.)
-            if ($order->stock_restored && ! in_array($order->status, Order::NOT_SALES, true)) {
-                $this->adjustStock($order, -1);
-                $order->update(['stock_restored' => false]);
-            }
+                // If deleting released this order's stock and it's back as an active
+                // order, re-reserve it. (Cancelled/returned orders keep stock freed.)
+                if ($order->stock_restored && ! in_array($order->status, Order::NOT_SALES, true)) {
+                    $this->adjustStock($order, -1);
+                    $order->update(['stock_restored' => false]);
+                    $this->respendOnRestore($order);
+                }
 
-            $this->recomputeCustomer($order->customer);
-        });
+                $this->recomputeCustomer($order->customer);
+            });
+        } catch (\App\Exceptions\CheckoutException $e) {
+            return back()->with('error', $e->getMessage());
+        }
 
         return back()->with('success', "Order {$order->order_number} restored.");
     }
@@ -1612,6 +1617,27 @@ class OrderController extends Controller
         if (! $order->stock_restored && in_array($order->status, ['pending', 'confirmed', 'processing', 'booked'], true)) {
             $this->adjustStock($order, +1);
             $order->update(['stock_restored' => true]);
+
+            // What the customer paid with goes back too, as a cancellation
+            // does it: the order is never going out.
+            app(\App\Services\LoyaltyService::class)->refundRedemptionForOrder($order, 'deleted');
+            app(\App\Services\WalletService::class)->refundForOrder($order, 'deleted');
+        }
+    }
+
+    /** Take back the points and wallet credit that deleting the order returned. */
+    protected function respendOnRestore(Order $order): void
+    {
+        $refuse = fn (string $why) => throw new \App\Exceptions\CheckoutException(
+            'Order '.$order->order_number.' was not restored: '.$why
+        );
+
+        if (($missing = app(\App\Services\LoyaltyService::class)->respendForOrder($order)) !== null) {
+            $refuse('it was part-paid with points, and the customer is now '.$missing.' points short.');
+        }
+        if (($missing = app(\App\Services\WalletService::class)->respendForOrder($order->fresh())) !== null) {
+            $refuse('it was part-paid with '.money($order->wallet_amount).' of wallet credit, and the wallet is now '
+                .money($missing).' short. Add it under Customers → Wallets and try again.');
         }
     }
 

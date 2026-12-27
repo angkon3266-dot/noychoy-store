@@ -15,6 +15,7 @@ use App\Services\ImageOptimizer;
 use App\Services\NotificationService;
 use App\Services\StockAlertService;
 use App\Services\WatermarkService;
+use App\Support\MediaUsage;
 use App\Support\Storefront\PdpPoints;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -719,20 +720,23 @@ class ProductController extends Controller
         $copy->views = 0;
         $copy->saveWithUniqueSerial();
 
+        $photoOf = [];   // the original's photo id => the copy's
         foreach ($product->images as $img) {
-            $copy->images()->create([
+            $photoOf[$img->id] = $copy->images()->create([
                 'path' => $img->path,
                 'alt' => $img->alt,
                 'position' => $img->position,
                 'is_primary' => $img->is_primary,
-            ]);
+            ])->id;
         }
         foreach ($product->variants as $v) {
             $copy->variants()->create([
                 'attributes' => $v->attributes,
                 'sku' => $v->sku,
                 'price' => $v->price,
+                'compare_at_price' => $v->compare_at_price,
                 'stock_quantity' => $v->stock_quantity,
+                'image_id' => $photoOf[$v->image_id] ?? null,
                 'is_active' => $v->is_active,
             ]);
         }
@@ -1253,10 +1257,9 @@ class ProductController extends Controller
 
         $images = $product->images()->whereIn('id', $data['image_ids'])->get();
         foreach ($images as $image) {
-            if (! str_starts_with($image->path, 'http')) {
-                Storage::disk('public')->delete($image->path);
-            }
             $image->delete();
+            // A duplicated product shares its photos with the original.
+            MediaUsage::deleteIfUnused($image->path);
         }
 
         // Make sure the product still has a primary image.
@@ -1272,10 +1275,9 @@ class ProductController extends Controller
         $productId = $image->product_id;
         $wasPrimary = (bool) $image->is_primary;
 
-        if (! str_starts_with($image->path, 'http')) {
-            Storage::disk('public')->delete($image->path);
-        }
         $image->delete();
+        // A duplicated product shares its photos with the original.
+        MediaUsage::deleteIfUnused($image->path);
 
         // A gallery with no primary shows nothing on the storefront, so the
         // next image inherits the star when the primary one is deleted.

@@ -12,7 +12,7 @@
         The changes below will be applied. A safety backup is created automatically first.
     </div>
 
-    <div class="card overflow-hidden">
+    <div class="card overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-700/60">
                 <tr><th class="px-4 py-3">Setting</th><th class="px-4 py-3">Current</th><th class="px-4 py-3">After import</th></tr>

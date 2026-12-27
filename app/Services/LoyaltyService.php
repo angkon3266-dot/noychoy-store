@@ -106,6 +106,10 @@ class LoyaltyService
 
         return DB::transaction(function () use ($customer, $points, $type, $description, $reference) {
             if ($reference) {
+                // Two requests paying for the same thing wait here for each
+                // other, so the second one sees the first one's row below.
+                Customer::whereKey($customer->getKey())->lockForUpdate()->first(['id']);
+
                 $exists = PointTransaction::where('customer_id', $customer->id)
                     ->where('type', $type)
                     ->where('reference_type', $reference->getMorphClass())
@@ -116,6 +120,14 @@ class LoyaltyService
                 }
             }
 
+            return $this->record($customer, $points, $type, $description, $reference);
+        });
+    }
+
+    /** Write a points movement and move the balance with it. No duplicate check: award() is the way in. */
+    private function record(Customer $customer, int $points, string $type, ?string $description, ?Model $reference): PointTransaction
+    {
+        return DB::transaction(function () use ($customer, $points, $type, $description, $reference) {
             $tx = PointTransaction::create([
                 'customer_id' => $customer->id,
                 'points' => $points,
@@ -308,7 +320,7 @@ class LoyaltyService
      * type + reference, so reusing 'redeem' would be silently swallowed by the
      * original deduction.
      */
-    public function refundRedemptionForOrder(\App\Models\Order $order): ?PointTransaction
+    public function refundRedemptionForOrder(\App\Models\Order $order, ?string $why = null): ?PointTransaction
     {
         $spent = (int) $order->points_redeemed;
 
@@ -316,15 +328,17 @@ class LoyaltyService
             return null;
         }
 
-        // An order brought back after a rejection has had its points returned
-        // once already; award() would take this second return for a repeat.
+        // An order brought back (after a rejection, or out of the Trash) has
+        // had its points returned once already, and award() would take another
+        // return for a repeat. points_redeemed is what guards it: it only holds
+        // points that are spent right now.
         $again = PointTransaction::where('type', 'redeem_again')
             ->where('reference_type', $order->getMorphClass())->where('reference_id', $order->getKey())->exists();
 
-        $tx = $this->award(
-            $order->customer, $spent, $again ? 'refund_redeem_again' : 'refund_redeem',
-            'Order '.$order->order_number.' cancelled — points returned', $order,
-        );
+        $note = 'Order '.$order->order_number.' '.($why ?? 'cancelled').' — points returned';
+        $tx = $again
+            ? $this->record($order->customer, $spent, 'refund_redeem_again', $note, $order)
+            : $this->award($order->customer, $spent, 'refund_redeem', $note, $order);
 
         if ($tx) {
             // Zeroed so a status flip-flop cannot refund the same points twice.
@@ -336,7 +350,7 @@ class LoyaltyService
 
     /**
      * Spend an order's points again when a rejected order is brought back
-     * (TransitionOrderStatus::restoreRejected): exactly what
+     * (TransitionOrderStatus::restoreRejected) or one comes out of the Trash: exactly what
      * refundRedemptionForOrder() returned, read off the ledger because the
      * refund zeroes points_redeemed.
      *
@@ -356,7 +370,7 @@ class LoyaltyService
                 return $returned - max(0, $balance);
             }
 
-            $this->award($customer, -$returned, 'redeem_again', 'Redeemed on order '.$order->order_number.' (made live again)', $order);
+            $this->record($customer, -$returned, 'redeem_again', 'Redeemed on order '.$order->order_number.' (made live again)', $order);
             // The return counted towards lifetime points, as award() does
             // with every credit; undone with it, or the member tier would keep them.
             $customer->decrement('points_lifetime', min($returned, (int) $customer->points_lifetime));

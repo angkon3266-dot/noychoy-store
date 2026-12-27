@@ -12,7 +12,7 @@
         <div class="card p-3"><div class="text-xs text-ink-700/50">Version B</div>#{{ $b->id }} · {{ store_time($b->created_at)->format('d M H:i') }} · {{ $b->user_name }}</div>
     </div>
 
-    <div class="card overflow-hidden">
+    <div class="card overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-700/60">
                 <tr><th class="px-4 py-3">Field</th><th class="px-4 py-3">A</th><th class="px-4 py-3">B</th></tr>

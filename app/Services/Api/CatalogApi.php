@@ -8,9 +8,9 @@ use App\Models\ProductImage;
 use App\Services\ImageOptimizer;
 use App\Services\StockAlertService;
 use App\Services\WatermarkService;
+use App\Support\MediaUsage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * The catalogue operations an outside agent can perform, in one place.
@@ -107,14 +107,9 @@ class CatalogApi
     {
         $wasPrimary = $image->is_primary;
 
-        if (! str_starts_with($image->path, 'http')) {
-            Storage::disk('public')->delete([
-                $image->path,
-                $this->optimizer->variantPath($image->path, 450),
-            ]);
-        }
-
         $image->delete();
+        // A duplicated product shares its photos with the original.
+        MediaUsage::deleteIfUnused($image->path);
 
         // Never leave a product with images but no primary.
         if ($wasPrimary && $next = $product->images()->orderBy('position')->first()) {

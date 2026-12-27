@@ -38,7 +38,7 @@
             </thead>
             <tbody class="divide-y divide-ink-100">
                 @forelse($categories as $cat)
-                    @php $productCount = $cat->totalProductCount(); @endphp
+                    @php $productCount = $productCounts[$cat->id] ?? 0; @endphp
                     <tr class="{{ $cat->parent_id ? 'bg-ink-50/40' : '' }}">
                         <td class="px-4 py-3">
                             <span class="block {{ $cat->parent_id ? 'pl-6 text-ink-700/90' : 'font-medium' }}">

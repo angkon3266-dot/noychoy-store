@@ -101,6 +101,13 @@ class GoogleController extends Controller
             return redirect()->route('customer.login')->with('error', 'Google did not return an email address.');
         }
 
+        // An address Google has not confirmed proves nothing about whose it is,
+        // so it may not open (or claim) the account that uses it here.
+        $confirmed = filter_var($profile['email_verified'] ?? false, FILTER_VALIDATE_BOOL);
+        if (! $confirmed && ! Customer::where('google_id', $googleId)->exists()) {
+            return redirect()->route('customer.login')->with('error', 'Google has not confirmed this email address yet. Confirm it with Google, or log in with your phone number.');
+        }
+
         // Match by google_id, then by email; otherwise create a new account.
         $customer = Customer::where('google_id', $googleId)->first()
             ?? Customer::where('email', $email)->first();

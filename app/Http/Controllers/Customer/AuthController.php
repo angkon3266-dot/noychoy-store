@@ -74,6 +74,10 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ], [
             'phone.regex' => 'Please enter a valid Bangladeshi mobile number (e.g. 01XXXXXXXXX).',
+            // Ordering as a guest makes the account row, so this is mostly a
+            // buyer who never had a password rather than a second sign-up.
+            'phone.unique' => 'This number already has an account, from an earlier order or sign-up. Use "Forgot password" on the login page to set a password for it.',
+            'email.unique' => 'This email already has an account. Log in, or use "Forgot password" to set a new password.',
         ]);
 
         $customer = Customer::create([
