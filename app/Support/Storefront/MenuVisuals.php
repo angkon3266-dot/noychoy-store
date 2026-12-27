@@ -187,7 +187,10 @@ class MenuVisuals
         $path = '/'.trim((string) parse_url($url, PHP_URL_PATH), '/');
 
         if (preg_match('#^/collection/([^/]+)$#', $path, $m)) {
-            $collection = ProductCollection::active()->where('slug', $m[1])->first();
+            // A menu link to a collection that was merged into another still
+            // opens the other (CatalogController::collection): picture that one.
+            $collection = ProductCollection::active()->where('slug', $m[1])->first()
+                ?? ProductCollection::active()->where('slug', config('seo.merged_collections')[$m[1]] ?? '')->first();
 
             return $collection ? [
                 'query' => app(CollectionService::class)->query($collection),

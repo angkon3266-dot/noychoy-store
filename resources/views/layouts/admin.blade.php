@@ -452,10 +452,10 @@
              twice. The app tabs are layouts/_admin-tabs, the look and the
              scroll behaviour layouts/_admin-app. --}}
         <header class="sb-header app-header sticky top-0 z-[35]"
-                x-data="adminAlerts({ feed: '{{ route('admin.alerts.feed') }}', read: '{{ route('admin.alerts.read') }}', readAll: '{{ route('admin.alerts.read-all') }}', unread: {{ $alertUnread }}, items: @js(\App\Services\AdminAlerts::present($alertList)), latestOrderAt: {{ app(\App\Services\AdminAlerts::class)->latestOrderEvent(auth()->user())['at'] ?? 0 }} })"
+                x-data="adminAlerts({ feed: '{{ route('admin.alerts.feed') }}', read: '{{ route('admin.alerts.read') }}', readAll: '{{ route('admin.alerts.read-all') }}', hide: '{{ route('admin.alerts.hide') }}', unread: {{ $alertUnread }}, items: @js(\App\Services\AdminAlerts::present($alertList)), latestOrderAt: {{ app(\App\Services\AdminAlerts::class)->latestOrderEvent(auth()->user())['at'] ?? 0 }} })"
                 x-init="start()"
                 x-effect="document.body.classList.toggle('app-sheet-open', bell)"
-                @click.outside="bell = false" @keydown.escape.window="bell = false">
+                @click.outside="closeBell()" @keydown.escape.window="closeBell()">
           <div class="app-bar">
             <div class="app-bar-start">
                 {{-- Desktop fold/unfold. The icon's direction comes from the
@@ -472,7 +472,7 @@
                 {{-- Phone: the drawer opens from here, beside the title, so the
                      tab row is five and Home sits in its middle. --}}
                 @php $menuWaiting = $navBadges['orders.held']['count'] ?? 0; @endphp
-                <button type="button" data-menu-button @click="bell = false; openDrawer()" class="app-circle app-menu-btn sb-needs-js"
+                <button type="button" data-menu-button @click="closeBell(); openDrawer()" class="app-circle app-menu-btn sb-needs-js"
                         aria-label="Open menu" title="Menu" aria-controls="admin-sidebar" aria-expanded="false" :aria-expanded="sidebar">
                     <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"/></svg>
                     @if($menuWaiting > 0)<span class="app-tab-dot" aria-hidden="true"></span>@endif
@@ -489,78 +489,98 @@
                         <x-admin.icon name="plus" /><span class="app-new-word">New order</span>
                     </a>
                 @endif
-                <button type="button" @click="bell = false; $dispatch('admin-search')" class="app-circle sb-needs-js" aria-label="Search pages and settings" title="Search (Ctrl+K)">
+                <button type="button" @click="closeBell(); $dispatch('admin-search')" class="app-circle sb-needs-js" aria-label="Search pages and settings" title="Search (Ctrl+K)">
                     <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/></svg>
                 </button>
 
-                {{-- Everything wanting attention, in one place. Alerts are derived
-                     from live data, so one disappears by itself once it's dealt
-                     with — the read state only silences things you can't fix now. --}}
+                {{-- Everything wanting attention, in one place, and it works the
+                     way Facebook's does (owner, 27 Dec 2026: "if I open it,
+                     things should be marked, I don't need to mark
+                     separately"): the red number is what is new since the bell
+                     was last opened; opening it reads the lot, and what was
+                     new stays under "New" with its blue dot until the bell is
+                     closed. Alerts are derived from live data, so one leaves
+                     by itself once it is dealt with; × takes one off this
+                     admin's list before that. --}}
                 <div class="app-bell-wrap relative shrink-0">
-                    <button type="button" @click="bell = !bell"
+                    <button type="button" @click="toggleBell()"
                             class="app-bell-btn app-circle relative" :class="bell && 'is-open'"
                             :aria-expanded="bell" aria-label="Notifications">
                         <svg :class="pulse && 'mx-ring'" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
                         </svg>
                         <span x-show="unread > 0" x-cloak
-                              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-semibold inline-flex items-center justify-center"
-                              :class="pulse && 'animate-ping-once'"
+                              class="nb-badge" :class="pulse && 'animate-ping-once'"
                               x-text="unread > 9 ? '9+' : unread"></span>
                     </button>
 
                     <div x-show="bell" x-cloak x-transition:enter="mx-pop-enter" x-transition:enter-start="mx-pop-from" x-transition:enter-end="mx-pop-to" x-transition:leave="mx-pop-leave" x-transition:leave-start="mx-pop-to" x-transition:leave-end="mx-pop-from"
-                         class="sb-pop app-sheet absolute right-0 top-12 z-50 w-[22rem] max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-y-auto rounded-xl border border-ink-100 bg-white text-ink-900 shadow-2xl">
-                        <div class="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-ink-100 sticky top-0 bg-white z-10">
-                            <span class="app-sheet-title">Notifications</span>
-                            <div class="flex items-center gap-3">
+                         class="sb-pop app-sheet nb absolute right-0 top-12 z-50 rounded-xl border border-ink-100 bg-white text-ink-900 shadow-2xl" role="dialog" aria-label="Your notifications">
+                        <div class="nb-head">
+                            <div class="nb-head-row">
+                                <span class="app-sheet-title">Notifications</span>
                                 {{-- New orders chime unless this is switched off
                                      (kept per browser). --}}
-                                <button type="button" @click="toggleSound()" class="text-xs text-ink-700/60 hover:text-ink-900"
-                                        :title="sound ? 'New-order sound is on' : 'New-order sound is off'"
-                                        x-text="sound ? '🔔 Sound on' : '🔕 Sound off'"></button>
-                                <button type="button" x-show="unread > 0" x-cloak @click="readAll()"
-                                        class="app-link text-xs font-semibold hover:underline">Mark all read</button>
+                                <button type="button" @click="toggleSound()" class="nb-sound" :aria-pressed="sound"
+                                        :title="sound ? 'New-order sound is on' : 'New-order sound is off'">
+                                    <svg x-show="sound" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/></svg>
+                                    <svg x-show="!sound" x-cloak fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l2.25-2.25M19.5 12l-2.25 2.25m-10.5-6l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z"/></svg>
+                                    <span x-text="sound ? 'Sound on' : 'Sound off'"></span>
+                                </button>
+                            </div>
+                            {{-- All, or one kind. A kind with nothing in it has no tab. --}}
+                            <div class="nb-tabs" x-show="tabs.length > 2" x-cloak>
+                                <template x-for="t in tabs" :key="t.id">
+                                    <button type="button" class="nb-tab" :class="filter === t.id && 'is-on'" @click="filter = t.id" :aria-pressed="filter === t.id">
+                                        <span x-text="t.label"></span><span class="nb-tab-n" x-show="t.fresh" x-text="t.fresh"></span>
+                                    </button>
+                                </template>
                             </div>
                         </div>
 
                         {{-- Desktop pop-ups need the browser's permission, and
                              asking has to come from a click. --}}
-                        <button type="button" x-show="canAskDesktop" x-cloak @click="askDesktop()"
-                                class="block w-full text-left px-4 py-2 text-xs bg-gold-50 text-gold-800 hover:bg-gold-100 border-b border-ink-50">
+                        <button type="button" x-show="canAskDesktop" x-cloak @click="askDesktop()" class="nb-ask">
                             Show new orders as pop-ups on this computer →
                         </button>
 
-                        <template x-for="a in items" :key="a.key">
-                            <div class="border-b border-ink-50 last:border-0" :class="a.read ? 'app-read' : 'app-unread'">
-                                <button type="button" @click="open(a)" class="w-full text-left px-4 pt-3 hover:bg-ink-50 transition flex gap-3"
-                                        :class="a.actions && a.actions.length ? 'pb-1' : 'pb-3'">
-                                    <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                                          :class="a.read ? 'bg-ink-300' : (a.level === 'urgent' ? 'bg-red-500' : (a.level === 'warning' ? 'bg-amber-500' : 'bg-sky-500'))"></span>
-                                    <template x-if="a.image">
-                                        <img :src="a.image" alt="" loading="lazy" class="h-10 w-10 shrink-0 rounded object-cover bg-ink-50">
-                                    </template>
-                                    <span class="min-w-0">
-                                        <span class="block text-sm font-medium" x-text="a.title"></span>
-                                        <span class="block text-xs text-ink-700/60 mt-0.5" x-text="a.body"></span>
-                                        <span class="block text-[11px] text-ink-700/40 mt-1" x-text="a.at"></span>
-                                    </span>
-                                </button>
-                                {{-- Answered right here, e.g. a sold-out product:
-                                     draft it, or take pre-orders. --}}
-                                <template x-if="a.actions && a.actions.length">
-                                    <div class="flex flex-wrap gap-2 px-4 pb-3 pl-9">
-                                        <template x-for="act in a.actions" :key="act.url">
-                                            <button type="button" @click="run(a, act)" :disabled="busy"
-                                                    class="rounded-full border border-gold-300 px-3 py-1 text-xs font-medium text-gold-800 hover:bg-gold-50 disabled:opacity-50"
-                                                    x-text="act.label"></button>
+                        <template x-for="group in groups" :key="group.id">
+                            <section>
+                                <h3 class="nb-group" x-text="group.label"></h3>
+                                <template x-for="a in group.items" :key="a.key">
+                                    <div class="nb-row" :class="a.fresh && 'is-new'">
+                                        <button type="button" @click="open(a)" class="nb-main">
+                                            <span class="nb-pic" :class="'nb-' + a.kind">
+                                                <template x-if="a.image"><img :src="a.image" alt="" loading="lazy"></template>
+                                                <template x-if="!a.image"><svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" :d="glyph(a.kind)"/></svg></template>
+                                                <i class="nb-level" :class="'nb-' + a.level" aria-hidden="true"></i>
+                                            </span>
+                                            <span class="nb-text">
+                                                <span class="nb-title" x-text="a.title"></span>
+                                                <span class="nb-body" x-text="a.body"></span>
+                                                <span class="nb-at" x-text="a.at"></span>
+                                            </span>
+                                            <span class="nb-dot" x-show="a.fresh" aria-label="New"></span>
+                                        </button>
+                                        <button type="button" class="nb-x" @click.stop="hide(a)" title="Remove this notification" aria-label="Remove this notification">&times;</button>
+                                        {{-- Answered right here, e.g. a sold-out product:
+                                             draft it, or take pre-orders. --}}
+                                        <template x-if="a.actions && a.actions.length">
+                                            <div class="nb-acts">
+                                                <template x-for="(act, n) in a.actions" :key="act.url">
+                                                    <button type="button" @click="run(a, act)" :disabled="busy" class="nb-act" :class="n === 0 && 'is-first'" x-text="act.label"></button>
+                                                </template>
+                                            </div>
                                         </template>
                                     </div>
                                 </template>
-                            </div>
+                            </section>
                         </template>
 
-                        <p x-show="!items.length" class="px-4 py-8 text-center text-sm text-ink-700/50">Nothing needs your attention.</p>
+                        <div x-show="!shown.length" class="nb-empty">
+                            <svg fill="none" stroke="currentColor" stroke-width="1.4" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/></svg>
+                            <p x-text="items.length ? 'Nothing of this kind right now.' : 'You are all caught up.'"></p>
+                        </div>
                     </div>
 
                     {{-- New-order toast: appears the moment the poll sees an id

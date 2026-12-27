@@ -206,6 +206,7 @@ class AdminNav
         ['appearance', 'Homepage sections', 'Appearance', 'homepage builder hero sections order slides', null, 'homepage'],
         ['appearance', 'Conversion features', 'Appearance', 'sticky buy bar low stock urgency recently viewed exit intent', 'find=Conversion features', 'homepage'],
         ['appearance', 'Animated characters', 'Appearance', 'mascot girl character animation delivery boy cart runner checkout bag thank you party dancing confetti gift 50 taka coin long browsing phones only', 'find=Animated characters', 'homepage'],
+        ['appearance', 'What the mascot says, and how often', 'Appearance', 'mascot girl speech lines talk say teach her per page per product category gap seconds times visit small talk best seller tap rope', 'find=What she says, and how often', 'homepage'],
         ['appearance', 'Gift orders', 'Appearance', 'gift message wrap', 'find=Gift orders', 'homepage'],
         ['appearance', 'Discover page', 'Appearance', 'discover tiles', 'find=Discover page', 'homepage'],
         ['appearance', 'Storefront filters', 'Appearance', 'filters price colour material', 'find=Storefront filters', 'filters'],

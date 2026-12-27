@@ -252,7 +252,7 @@ class MascotGiftTest extends TestCase
             ->assertSee('name="mascot_tip_amount"', false)
             ->assertSee('name="mascot_fine_amount"', false)
             ->assertSee('name="mascot_stack_min"', false)
-            ->assertSee('name="mascot_lines"', false);
+            ->assertSee('mascot_script_present', false);
 
         $this->actingAs($admin)->post(route('admin.appearance.update'), [
             'homepage_template' => 'storefront', 'mascot_girl' => '1', 'mascot_gift' => '1',
@@ -266,10 +266,11 @@ class MascotGiftTest extends TestCase
             ->where('chrome.mascot.tip.amount', 20)
             ->where('chrome.mascot.fine', null)
             ->where('chrome.mascot.stack', null)
+            // The first version's text box still reads, as rows.
             ->where('chrome.mascot.lines', [
-                ['keys' => ['moissanite'], 'say' => 'Egulo GRA certificate shoho ashe!'],
-                ['keys' => ['ring', 'angti'], 'say' => 'Size niye chinta nai.'],
-                ['keys' => ['*'], 'say' => 'Dekhe pochondo kore tobei taka diben.'],
+                ['on' => 'word', 'keys' => ['moissanite'], 'say' => 'Egulo GRA certificate shoho ashe!', 'times' => 1],
+                ['on' => 'word', 'keys' => ['ring', 'angti'], 'say' => 'Size niye chinta nai.', 'times' => 1],
+                ['on' => 'all', 'say' => 'Dekhe pochondo kore tobei taka diben.', 'times' => 1],
             ]));
         $this->postJson('/gift/fine')->assertOk()->assertJson(['ok' => false]);
 
@@ -315,6 +316,124 @@ class MascotGiftTest extends TestCase
         $items = $this->getJson('/gift/picks')->assertOk()->json('items');
         $this->assertSame([$second->id, $first->id], array_column($items, 'id'));
         $this->assertNotEmpty($items[0]['url']);
+        $this->assertNotEmpty($items[0]['price_text']);
+    }
+
+    // ── What she says, where and how often (owner, 27 Dec 2026, evening) ──
+
+    public function test_out_of_the_box_she_talks_as_she_always_did(): void
+    {
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page
+            ->where('chrome.mascot.lines', [])
+            ->where('chrome.mascot.talk', ['on' => true, 'own' => true, 'chat' => true, 'first' => 4, 'gap' => 18, 'page' => 2, 'visit' => 16])
+            ->where('chrome.mascot.best.url', route('mascot.best')));
+    }
+
+    public function test_the_owner_decides_what_she_says_where_and_how_often(): void
+    {
+        $category = \App\Models\Category::create(['name' => 'Moissanite Rings', 'slug' => 'moissanite-rings']);
+        $piece = $this->product(2400);
+        $admin = User::firstOrCreate(['email' => 'talk@b.test'], ['name' => 'Admin', 'password' => bcrypt('secret'), 'role' => 'admin']);
+        // An older list, in the first version's text box: the rows take over from it.
+        $this->theme(['mascot_lines' => 'ring: An old line.']);
+
+        $this->actingAs($admin)->get(route('admin.appearance'))->assertOk()
+            ->assertSee('An old line.', false)
+            ->assertSee('name="mascot_talk_gap"', false)
+            ->assertSee('name="mascot_talk_visit"', false)
+            ->assertSee('name="mascot_best"', false);
+
+        $this->actingAs($admin)->post(route('admin.appearance.update'), [
+            'homepage_template' => 'storefront', 'mascot_girl' => '1', 'mascot_script_present' => '1',
+            // Small talk and the best-seller tap left un-ticked.
+            'mascot_talk' => '1', 'mascot_talk_own' => '1',
+            'mascot_talk_first' => '8', 'mascot_talk_gap' => '45', 'mascot_talk_page' => '1', 'mascot_talk_visit' => '6',
+            'mascot_script' => [
+                ['on' => 'prod', 'ref' => (string) $piece->id, 'say' => 'Eta   amar favourite!', 'times' => '3'],
+                ['on' => 'cat', 'ref' => (string) $category->id, 'say' => 'Egulo GRA certificate shoho ashe!', 'times' => '2'],
+                ['on' => 'word', 'ref' => 'Ring , angti, *', 'say' => 'Size niye chinta nai.', 'times' => '1'],
+                ['on' => 'home', 'ref' => 'ignored', 'say' => 'Welcome!', 'times' => '20'],
+                // Nothing to say, no category chosen: both dropped.
+                ['on' => 'all', 'ref' => '', 'say' => '   ', 'times' => '1'],
+                ['on' => 'cat', 'ref' => '', 'say' => 'No category.', 'times' => '1'],
+            ],
+        ])->assertSessionHasNoErrors();
+        auth()->logout();
+        Setting::flushMemo();
+
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page
+            ->where('chrome.mascot.talk', ['on' => true, 'own' => true, 'chat' => false, 'first' => 8, 'gap' => 45, 'page' => 1, 'visit' => 6])
+            ->where('chrome.mascot.best', null)
+            ->where('chrome.mascot.lines', [
+                ['on' => 'prod', 'id' => $piece->id, 'say' => 'Eta amar favourite!', 'times' => 3],
+                ['on' => 'cat', 'slug' => 'moissanite-rings', 'say' => 'Egulo GRA certificate shoho ashe!', 'times' => 2],
+                ['on' => 'word', 'keys' => ['ring', 'angti'], 'say' => 'Size niye chinta nai.', 'times' => 1],
+                ['on' => 'home', 'say' => 'Welcome!', 'times' => 20],
+            ]));
+        $this->assertSame('', (string) theme('mascot_lines'));
+
+        // Every line removed and "she talks" un-ticked: both are saved as such.
+        $this->actingAs($admin)->post(route('admin.appearance.update'), [
+            'homepage_template' => 'storefront', 'mascot_girl' => '1', 'mascot_script_present' => '1', 'mascot_best' => '1',
+        ])->assertSessionHasNoErrors();
+        auth()->logout();
+        Setting::flushMemo();
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page
+            ->where('chrome.mascot.lines', [])
+            ->where('chrome.mascot.talk.on', false)
+            ->where('chrome.mascot.best.url', route('mascot.best')));
+    }
+
+    public function test_a_line_for_a_category_that_is_gone_is_not_sent(): void
+    {
+        $this->theme(['mascot_script' => [
+            ['on' => 'cat', 'ref' => '999999', 'say' => 'Nobody home.', 'times' => 1],
+            ['on' => 'all', 'ref' => '', 'say' => 'Still here.', 'times' => 2],
+        ]]);
+
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page
+            ->where('chrome.mascot.lines', [['on' => 'all', 'say' => 'Still here.', 'times' => 2]]));
+    }
+
+    // ── Tapped, she hauls up a best seller (owner, 27 Dec 2026, evening) ──
+
+    public function test_she_hauls_up_what_has_really_sold_most(): void
+    {
+        $quiet = $this->product(900);
+        $star = $this->product(1200);
+        $runnerUp = $this->product(700);
+        $returned = $this->product(800);
+        $soldOut = $this->product(600);
+        foreach ([$quiet, $star, $runnerUp, $returned, $soldOut] as $p) {
+            \App\Models\ProductImage::create(['product_id' => $p->id, 'path' => 'products/b'.$p->id.'.webp', 'position' => 1, 'is_primary' => true]);
+        }
+        $sell = function (Product $p, int $qty, string $status = 'delivered') {
+            $order = \App\Models\Order::create([
+                'order_number' => 'B'.uniqid(), 'status' => $status, 'customer_name' => 'Buyer', 'customer_phone' => '01700000000',
+                'shipping_address' => 'Road 1', 'subtotal' => $p->price * $qty, 'shipping_cost' => 0, 'discount' => 0,
+                'total' => $p->price * $qty, 'payment_method' => 'cod', 'payment_status' => 'unpaid', 'source' => 'admin',
+            ]);
+            $order->items()->create([
+                'product_id' => $p->id, 'name' => $p->name, 'price' => $p->price, 'quantity' => $qty, 'subtotal' => $p->price * $qty,
+            ]);
+        };
+        $sell($runnerUp, 3);
+        $sell($star, 5);
+        $sell($star, 4);
+        // What came back is not a sale, and neither is what cannot be bought now.
+        $sell($returned, 40, 'returned');
+        $sell($soldOut, 30);
+        $soldOut->update(['in_stock' => false, 'stock_quantity' => 0]);
+
+        $items = $this->getJson('/gift/best')->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex')
+            ->json('items');
+        $ids = array_column($items, 'id');
+        $this->assertSame([$star->id, $runnerUp->id], array_slice($ids, 0, 2));
+        $this->assertNotContains($soldOut->id, $ids);
+        // The list is filled out with other pieces, so a young shop has something to show.
+        $this->assertContains($quiet->id, $ids);
+        $this->assertNotEmpty($items[0]['image']);
         $this->assertNotEmpty($items[0]['price_text']);
     }
 }

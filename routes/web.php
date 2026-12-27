@@ -254,6 +254,9 @@ Route::post('/gift/delivery', [\App\Http\Controllers\Shop\MascotGiftController::
 // pulled down, which only ever comes out of what she gave (MascotGift).
 Route::get('/gift/picks', [\App\Http\Controllers\Shop\MascotGiftController::class, 'picks'])
     ->middleware(ReadOnlySession::class)->name('mascot.picks');
+// The best sellers she pulls up from below on a rope when she is tapped.
+Route::get('/gift/best', [\App\Http\Controllers\Shop\MascotGiftController::class, 'best'])
+    ->middleware(ReadOnlySession::class)->name('mascot.best');
 Route::post('/gift/tip', [\App\Http\Controllers\Shop\MascotGiftController::class, 'tip'])->name('mascot.tip')
     ->middleware('throttle:6,10')->block(15, 20);
 Route::post('/gift/fine', [\App\Http\Controllers\Shop\MascotGiftController::class, 'fine'])->name('mascot.fine')

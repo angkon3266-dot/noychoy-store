@@ -177,9 +177,70 @@
         box-shadow: 0 0 0 2px #fff;
     }
 
-    /* Notifications: unread ones on Facebook's pale blue. */
-    .app-sheet .app-unread { background-color: var(--app-accent-soft); }
-    .app-sheet .app-read { opacity: .55; }
+    /* Notifications, the way Facebook's panel reads: a round picture with a
+       small coloured mark, bold while new, a blue dot at the right, "New"
+       above "Earlier". Read ones keep their full ink: at 55% they were hard
+       to read at all. */
+    .nb-badge {
+        position: absolute; top: -.25rem; right: -.25rem;
+        min-width: 1.1875rem; height: 1.1875rem; padding: 0 .3125rem; border-radius: 999px;
+        background-color: var(--app-red); color: #fff; font: 700 11px/1.1875rem var(--app-font); text-align: center;
+        box-shadow: 0 0 0 2px #fff;
+    }
+    .nb { width: 23.5rem; max-width: calc(100vw - 1.5rem); max-height: min(78vh, 44rem); overflow-y: auto; overscroll-behavior: contain; padding-bottom: .5rem; }
+    .nb-head { position: sticky; top: 0; z-index: 2; background: #fff; padding: .875rem 1rem .5rem; }
+    .nb-head-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+    .nb .app-sheet-title { font-size: 1.375rem; font-weight: 800; letter-spacing: -.02em; }
+    .nb-sound { display: inline-flex; align-items: center; gap: .375rem; padding: .3125rem .625rem; border-radius: 999px; background: var(--app-chip); color: #1c1e21; font: 600 12px/1 var(--app-font); }
+    .nb-sound:hover { background: var(--app-chip-hover); }
+    .nb-sound svg { width: 1rem; height: 1rem; }
+    .nb-tabs { display: flex; gap: .375rem; margin-top: .75rem; overflow-x: auto; scrollbar-width: none; }
+    .nb-tabs::-webkit-scrollbar { display: none; }
+    .nb-tab { display: inline-flex; align-items: center; gap: .375rem; flex: none; padding: .4375rem .75rem; border-radius: 999px; color: #1c1e21; font: 600 13.5px/1 var(--app-font); }
+    .nb-tab:hover { background: var(--app-chip); }
+    .nb-tab.is-on { background: var(--app-accent-soft); color: var(--app-accent); }
+    .nb-tab-n { min-width: 1.125rem; height: 1.125rem; padding: 0 .25rem; border-radius: 999px; background: var(--app-accent); color: #fff; font: 700 10.5px/1.125rem var(--app-font); text-align: center; }
+    .nb-ask { display: block; width: calc(100% - 1rem); margin: 0 .5rem .25rem; padding: .625rem .75rem; border-radius: .625rem; background: var(--app-accent-soft); color: var(--app-accent); font: 600 12.5px/1.3 var(--app-font); text-align: left; }
+    .nb-group { padding: .625rem 1rem .25rem; color: #1c1e21; font: 700 15px/1.2 var(--app-font); }
+    .nb-row { position: relative; margin: 0 .5rem; border-radius: .625rem; }
+    .nb-row:hover, .nb-row:focus-within { background: #f2f2f2; }
+    .nb-main { display: flex; align-items: flex-start; gap: .75rem; width: 100%; padding: .5rem 2.25rem .5rem .5rem; text-align: left; border-radius: .625rem; }
+    .nb-pic { position: relative; flex: none; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 999px; background: var(--app-chip); color: #1c1e21; }
+    .nb-pic > img { width: 100%; height: 100%; border-radius: 999px; object-fit: cover; }
+    .nb-pic > svg { width: 1.5rem; height: 1.5rem; }
+    .nb-pic.nb-orders { background: #e7f0ff; color: #0866ff; }
+    .nb-pic.nb-stock { background: #fff1dc; color: #b45309; }
+    .nb-pic.nb-customers { background: #e3f6ea; color: #15803d; }
+    .nb-pic.nb-shop { background: #efe9fb; color: #6d28d9; }
+    .nb-level { position: absolute; right: -.125rem; bottom: -.125rem; width: 1.125rem; height: 1.125rem; border-radius: 999px; border: 2.5px solid #fff; background: #0ea5e9; }
+    .nb-level.nb-urgent { background: var(--app-red); }
+    .nb-level.nb-warning { background: #f59e0b; }
+    .nb-text { min-width: 0; flex: 1; }
+    .nb-title { display: block; color: #1c1e21; font: 500 14.5px/1.3 var(--app-font); }
+    .nb-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: .125rem; color: var(--app-muted); font: 400 13px/1.35 var(--app-font); }
+    .nb-at { display: block; margin-top: .1875rem; color: var(--app-muted); font: 400 12px/1.2 var(--app-font); }
+    .nb-row.is-new .nb-title { font-weight: 700; }
+    .nb-row.is-new .nb-at { color: var(--app-accent); font-weight: 700; }
+    .nb-dot { position: absolute; right: .75rem; top: 50%; width: .75rem; height: .75rem; margin-top: -.375rem; border-radius: 999px; background: var(--app-accent); }
+    .nb-x { position: absolute; right: .375rem; top: .375rem; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 999px; background: #fff; color: var(--app-muted); font: 400 1.125rem/1 var(--app-font); box-shadow: 0 1px 3px rgb(0 0 0 / .2); opacity: 0; }
+    .nb-row:hover .nb-x, .nb-row:focus-within .nb-x { opacity: 1; }
+    .nb-x:hover { color: #1c1e21; background: var(--app-chip); }
+    .nb-row.is-new:hover .nb-dot { opacity: 0; }
+    .nb-acts { display: flex; flex-wrap: wrap; gap: .5rem; padding: 0 .5rem .625rem 4.5rem; }
+    .nb-act { padding: .4375rem .875rem; border-radius: .5rem; background: var(--app-chip); color: #1c1e21; font: 600 13px/1 var(--app-font); }
+    .nb-act:hover { background: var(--app-chip-hover); }
+    .nb-act.is-first { background: var(--app-accent); color: #fff; }
+    .nb-act.is-first:hover { filter: brightness(.95); }
+    .nb-act:disabled { opacity: .5; }
+    .nb-empty { display: grid; justify-items: center; gap: .5rem; padding: 2.5rem 1rem 3rem; color: var(--app-muted); font: 500 14px/1.3 var(--app-font); text-align: center; }
+    .nb-empty svg { width: 2.5rem; height: 2.5rem; opacity: .5; }
+    /* A finger has no hover: the × is always there, small, and the dot moves in beside it. */
+    @media (hover: none) {
+        .nb-x { opacity: 1; box-shadow: none; background: transparent; }
+        .nb-row.is-new .nb-dot { right: 2.5rem; top: 1.25rem; margin-top: 0; }
+        .nb-row.is-new:hover .nb-dot { opacity: 1; }
+        .nb-row.is-new .nb-main { padding-right: 3.75rem; }
+    }
     .app-link { color: var(--app-accent); }
     .app-sheet-title { font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }
 

@@ -29,7 +29,11 @@
    touch is always hers; the margin round her makes a small thing easy to catch. */
 .nc-stage .nc-actor.nc-actor-hang { pointer-events: auto !important; touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; }
 .nc-actor-hang::before { content: ''; position: absolute; inset: -7px -4px -7px -9px; }
-.nc-actor { position: absolute; left: 0; top: 0; width: var(--nc-size, 50px); will-change: transform, opacity; filter: drop-shadow(0 2px 2px rgb(13 24 41 / .2)); }
+.nc-actor { position: absolute; left: 0; top: 0; width: var(--nc-size, 50px); will-change: transform, opacity; }
+/* No shadow filter on her: with one the browser drew and blurred the whole of
+   her again on every frame anything about her moved, her swing included. On a
+   slow phone that alone held a scrolling page to a third of its frames
+   (measured 27 Dec 2026). */
 /* Turning round is a quick squash through her middle, not a mirror flip. */
 .nc-actor .nc-fig { transition: transform .26s cubic-bezier(.4,0,.2,1); }
 .nc-actor-flip .nc-fig { transform: scaleX(-1); }
@@ -51,8 +55,9 @@
 }
 .nc-line::after { content: ''; position: absolute; left: .55px; top: 0; bottom: 0; width: 1.5px; border-radius: 1px; background: repeating-linear-gradient(to bottom, #fbd77c 0 3.2px, transparent 3.2px 6.4px); }
 .nc-actor-hang .nc-line { opacity: 1; }
-/* Left alone she rests between breaths: the animations inside her drawing
-   run on the main thread, the swing of the whole of her does not. */
+/* Left alone she rests between breaths, and she holds still while the page is
+   being scrolled or a finger is on it: the animations inside her drawing run
+   on the main thread, the swing of the whole of her does not. */
 .nc-stage-sheet[data-still] .nc-actor .nc-fig *, .nc-stage-sheet[data-still] .nc-zzz i { animation-play-state: paused !important; }
 .nc-stage-sheet[data-still] .nc-actor .nc-fig .g-blink { animation: none !important; }
 .nc-stage-sheet[data-calm] .nc-actor > .nc-swing, .nc-stage-sheet[data-calm] .nc-gift, .nc-stage-sheet[data-calm] .nc-gift * { animation-play-state: paused !important; }
@@ -508,6 +513,14 @@
 .nc-pick-price s { margin-left: 5px; font-weight: 500; font-size: 11px; color: #6b7480; }
 .nc-pick button { position: absolute; top: -8px; left: -8px; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: #17283d; color: #fff; font: 700 15px/24px system-ui, sans-serif; }
 .nc-pick button::before { content: ''; position: absolute; inset: -10px; }
+/* A best seller, hauled up from below on her rope and left dangling from it under her. */
+.nc-pick-hauled { transform-origin: 50% 0; animation: none; will-change: translate; }
+.nc-pick-hauled.nc-pick-up { animation: ncf-dangle 2.3s ease-in-out infinite alternate; }
+.nc-pick-ring { position: absolute; left: 50%; top: -8px; width: 13px; height: 13px; margin-left: -6.5px; border: 2.4px solid #c98a1a; border-radius: 50%; background: #fff; }
+.nc-pick-ribbon { position: absolute; left: -5px; top: 14px; z-index: 1; padding: 2px 9px 2px 8px; border-radius: 0 9px 9px 0; background: #e8425a; color: #fff; font: 800 10px/1.55 var(--font-ui, system-ui, sans-serif); letter-spacing: .04em; text-transform: uppercase; box-shadow: 0 4px 9px -4px rgb(13 24 41 / .6); }
+.nc-pick-ribbon[lang="bn"] { letter-spacing: 0; text-transform: none; font-size: 11px; }
+.nc-pick-hauled button { left: auto; right: -8px; }
+@keyframes ncf-dangle { from { rotate: -2.2deg; } to { rotate: 2.2deg; } }
 @keyframes ncf-pick { from { opacity: 0; transform: scale(.5) translateX(20px); } to { opacity: 1; transform: none; } }
 @keyframes ncf-pick-out { to { opacity: 0; transform: scale(.7) translateX(16px); } }
 

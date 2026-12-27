@@ -2,8 +2,11 @@
 
 namespace App\Support;
 
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
 use App\Support\Storefront\ProductCardData;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Her picks (owner, 27 Dec 2026: "now and then she shows a highlighted piece
@@ -43,13 +46,61 @@ class MascotPicks
     }
 
     /**
+     * The shop's best sellers, for a shopper who taps her (owner, 27 Dec
+     * 2026: "tap her and she pulls the best seller up from below on a rope").
+     * Where to ask (`chrome.mascot.best`), or null with that switched off.
+     */
+    public static function bestForChrome(): ?array
+    {
+        return theme('mascot_girl', true) && (theme('mascot_best') ?? true) ? ['url' => route('mascot.best')] : null;
+    }
+
+    /**
+     * What has really sold most in the last two months (cancelled, returned
+     * and held orders left out), then the pieces flagged as bestsellers, then
+     * the newest: a new shop has something to pull up too. Worked out once
+     * an hour, as ids; prices are read fresh.
+     *
+     * @return array<int, int>
+     */
+    public static function bestIds(int $limit = 6): array
+    {
+        return (array) Cache::remember('mascot.best.v1.'.$limit, 3600, function () use ($limit) {
+            $sellable = fn () => Product::published()->where('in_stock', true)->whereHas('images');
+
+            $sold = OrderItem::query()
+                ->join('orders', 'orders.id', '=', 'order_items.order_id')
+                ->whereNull('orders.deleted_at')
+                ->whereNotIn('orders.status', Order::NOT_SALES)
+                ->where('orders.created_at', '>=', now()->subDays(60))
+                ->whereNotNull('order_items.product_id')
+                ->groupBy('order_items.product_id')
+                ->orderByRaw('SUM(order_items.quantity) DESC')
+                ->limit($limit * 4)
+                ->pluck('order_items.product_id')
+                ->map(fn ($id) => (int) $id);
+
+            $ids = $sold->isEmpty() ? collect() : $sold->intersect($sellable()->whereIn('id', $sold)->pluck('id'))->values();
+            if ($ids->count() < $limit) {
+                $ids = $ids->merge($sellable()->bestsellers()->latest()->take($limit)->pluck('id'))->unique()->values();
+            }
+            if ($ids->count() < $limit) {
+                $ids = $ids->merge($sellable()->latest()->take($limit)->pluck('id'))->unique()->values();
+            }
+
+            return $ids->take($limit)->map(fn ($id) => (int) $id)->all();
+        });
+    }
+
+    /**
      * What the pop-up shows of each. Sold-out and unpublished pieces drop out.
      *
+     * @param  array<int, int>|null  $ids  the owner's picks when not given
      * @return array<int, array<string, mixed>>
      */
-    public static function cards(): array
+    public static function cards(?array $ids = null): array
     {
-        $ids = self::ids();
+        $ids ??= self::ids();
         if (! $ids) {
             return [];
         }

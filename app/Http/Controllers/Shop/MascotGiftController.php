@@ -27,6 +27,15 @@ class MascotGiftController extends Controller
             ->header('X-Robots-Tag', 'noindex');
     }
 
+    /** The best sellers she hauls up on her rope when she is tapped (Support/MascotPicks::bestIds). */
+    public function best(): \Illuminate\Http\JsonResponse
+    {
+        return response()->json(['items' => \App\Support\MascotPicks::cards(\App\Support\MascotPicks::bestIds())])
+            ->header('Cache-Control', 'no-store, private')
+            ->header('X-LiteSpeed-Cache-Control', 'no-cache')
+            ->header('X-Robots-Tag', 'noindex');
+    }
+
     /** Her tip for a good swing (Support/MascotGift::tip). */
     public function tip(CartService $cart, MascotGift $gift): \Illuminate\Http\JsonResponse
     {

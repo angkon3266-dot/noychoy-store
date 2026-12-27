@@ -150,10 +150,18 @@ document.addEventListener('alpine:init', () => {
     // precisely when the admin is looking at something else. Until 6 Oct 2026
     // it only polled a visible tab, so the pop-up could only ever appear on a
     // screen the admin was already watching.
+    //
+    // It reads the way Facebook's bell does (owner, 27 Dec 2026: "if I open
+    // it, things should be marked, I don't need to mark separately"): the red
+    // number is what is new since the bell was last opened. Opening it reads
+    // everything at once; what was new keeps its blue dot under "New" until
+    // the bell is closed, and is under "Earlier" from then on.
     window.Alpine.data('adminAlerts', (config) => ({
         bell: false,
+        filter: 'all',
         unread: config.unread || 0,
         items: config.items || [],
+        _seen: {},
         latestOrderAt: config.latestOrderAt || 0,
         toast: '',
         toastOrder: false,
@@ -165,6 +173,7 @@ document.addEventListener('alpine:init', () => {
         _audio: null,
 
         start() {
+            this.title();
             this.poll();
             this._timer = setInterval(() => this.poll(), 25000);
             // Catch up immediately when the admin comes back to the tab.
@@ -209,29 +218,106 @@ document.addEventListener('alpine:init', () => {
                     this.announce(data.latestOrder);
                 }
 
-                if (data.unread !== this.unread) {
-                    this.unread = data.unread;
+                const items = data.items || [];
+                // What this page has already read: a poll that set off before
+                // that reached the server must not bring the number back.
+                let unread = data.unread;
+                items.forEach((a) => { if (!a.read && this._seen[a.key]) { a.read = true; unread -= 1; } });
+                const was = Object.fromEntries(this.items.filter((a) => a.fresh).map((a) => [a.key, true]));
+                if (this.bell) {
+                    // Open: whatever arrives is seen as it arrives.
+                    const news = items.filter((a) => !a.read);
+                    items.forEach((a) => { if (!a.read || was[a.key]) { a.read = true; a.fresh = true; this._seen[a.key] = true; } });
+                    unread = 0;
+                    if (news.length) { this.flash(); this.post(config.readAll).catch(() => {}); }
+                } else if (unread > this.unread) {
                     this.flash();
                 }
-                this.items = data.items || [];
+                this.unread = Math.max(0, unread);
+                this.items = items;
+                this.title();
             } catch (e) { /* offline, a blip, or a lapsed login — the next tick tries again */ }
         },
 
-        /** Mark read in the background, then go where the alert points. */
+        toggleBell() {
+            if (this.bell) this.closeBell(); else this.openBell();
+        },
+
+        /** Opened is read: the whole list, at once. */
+        openBell() {
+            this.bell = true;
+            this.filter = 'all';
+            const news = this.items.filter((a) => !a.read);
+            news.forEach((a) => { a.read = true; a.fresh = true; this._seen[a.key] = true; });
+            if (news.length || this.unread) this.post(config.readAll).catch(() => {});
+            this.unread = 0;
+            this.title();
+        },
+
+        /** Closed: nothing is new any more. */
+        closeBell() {
+            if (!this.bell) return;
+            this.bell = false;
+            this.items.forEach((a) => { a.fresh = false; });
+        },
+
+        /** The browser tab says how many are waiting, as "(3) Orders". */
+        title() {
+            const base = document.title.replace(/^\(\d+\+?\)\s*/, '');
+            const next = this.unread > 0 ? `(${this.unread > 99 ? '99+' : this.unread}) ${base}` : base;
+            if (next !== document.title) document.title = next;
+        },
+
+        /** The list under the chosen tab. */
+        get shown() {
+            return this.filter === 'all' ? this.items : this.items.filter((a) => a.kind === this.filter);
+        },
+
+        get groups() {
+            const fresh = this.shown.filter((a) => a.fresh);
+            const earlier = this.shown.filter((a) => !a.fresh);
+            return [
+                { id: 'new', label: 'New', items: fresh },
+                { id: 'earlier', label: 'Earlier', items: earlier },
+            ].filter((g) => g.items.length);
+        },
+
+        /** All, and one for each kind that has something in it. */
+        get tabs() {
+            const names = { orders: 'Orders', stock: 'Stock', customers: 'Customers', shop: 'Shop' };
+            const of = (kind) => this.items.filter((a) => a.kind === kind);
+            return [
+                { id: 'all', label: 'All', fresh: 0 },
+                ...Object.keys(names).filter((k) => of(k).length).map((k) => ({ id: k, label: names[k], fresh: of(k).filter((a) => a.fresh).length })),
+            ];
+        },
+
+        /** The drawing in a notification's round picture, by what it is about. */
+        glyph(kind) {
+            return {
+                orders: 'M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007z',
+                stock: 'M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9',
+                customers: 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z',
+                shop: 'M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72m-13.5 8.65h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .415.336.75.75.75z',
+            }[kind] || 'M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0';
+        },
+
+        /** Go where the notification points. It was read when the bell opened. */
         open(a) {
             if (!a.read) {
                 a.read = true;
+                this._seen[a.key] = true;
                 this.unread = Math.max(0, this.unread - 1);
                 this.post(config.read, { key: a.key }).catch(() => {});
             }
-            this.bell = false;
+            this.closeBell();
             if (a.url) window.location.href = a.url;
         },
 
-        async readAll() {
-            this.items.forEach((a) => { a.read = true; });
-            this.unread = 0;
-            try { await this.post(config.readAll); } catch (e) {}
+        /** "Remove this notification": off this admin's list. */
+        hide(a) {
+            this.items = this.items.filter((i) => i.key !== a.key);
+            this.post(config.hide, { key: a.key }).catch(() => {});
         },
 
         /** An answer given in the bell — e.g. draft a sold-out product. */

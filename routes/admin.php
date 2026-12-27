@@ -63,6 +63,7 @@ Route::middleware([\App\Http\Middleware\AdminSession::class, 'admin'])->group(fu
     Route::get('alerts/feed', [AlertController::class, 'feed'])->name('alerts.feed');
     Route::post('alerts/read', [AlertController::class, 'read'])->name('alerts.read');
     Route::post('alerts/read-all', [AlertController::class, 'readAll'])->name('alerts.read-all');
+    Route::post('alerts/hide', [AlertController::class, 'hide'])->name('alerts.hide');
 
     // Products
     Route::get('products', [ProductController::class, 'index'])->name('products.index');

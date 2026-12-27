@@ -725,11 +725,104 @@
                 <p class="text-xs text-ink-700/60 mt-2">She can be held on a phone. <strong>Shaken</strong>, she throws up her gift at once instead of after the wait. <strong>Swung</strong>, she tips this much, once. <strong>Pulled down</strong>, she fines this much, up to {{ \App\Support\MascotGift::MAX_FINES }} times: it only ever comes out of what she gave (or what she gives next), never onto a price. Under the "all count from" amount only the biggest of her gift, her tip and her free delivery is on the order; from it upward they are all on it together. 0 in a box switches that one off (0 in the last box lets them always count together).</p>
                 <p class="text-xs text-ink-700/60 mt-2">"Idle" means the screen has not been touched, with the cart empty. Given so far: <strong>{{ number_format($giftTally['given']) }}</strong> · spent on an order: <strong>{{ number_format($giftTally['used']) }}</strong></p>
             </div>
-            {{-- What she has been taught to say (Support/MascotLines). --}}
-            <div class="mt-3 rounded-lg border border-ink-100 px-3 py-3 text-sm">
-                <label class="label" for="mascot_lines">Teach her what to say</label>
-                <p class="text-xs text-ink-700/60 mb-2">She already talks about moissanite (GRA certificate, rhodium over silver), necklaces, earrings, rings, bracelets and bangles, and about paying only after seeing the piece. Add your own here, one a line: the words she should look for, a colon, then what she says. The words are looked for in the page address, the piece's name and its categories; <code>*</code> means any page. Yours are said before her own.</p>
-                <textarea id="mascot_lines" name="mascot_lines" rows="5" maxlength="6000" class="input font-mono text-xs" placeholder="moissanite: Egulo GRA certificate shoho ashe!&#10;choker, necklace: Ei necklace ta party te darun manabe.&#10;*: Ekbar niyei quality nijei jachai korun.">{{ $theme['mascot_lines'] ?? '' }}</textarea>
+            {{-- What she says, where, and how much (Support/MascotLines). --}}
+            @php
+                $talk = \App\Support\MascotLines::talk();
+                $scriptRows = \App\Support\MascotLines::rows();
+            @endphp
+            <div class="mt-3 rounded-lg border border-ink-100 px-3 py-3 text-sm" id="mascot-talk"
+                 x-data="{
+                    rows: @js($scriptRows),
+                    where: @js(\App\Support\MascotLines::WHERE),
+                    max: {{ \App\Support\MascotLines::MAX }},
+                    add(on = 'all') { if (this.rows.length < this.max) this.rows.push({ on, ref: '', say: '', times: 1 }); },
+                 }">
+                <input type="hidden" name="mascot_script_present" value="1">
+                <h3 class="font-medium">What she says, and how often</h3>
+                <p class="text-xs text-ink-700/60 mt-0.5">She speaks about the page the shopper is on: your lines first, then her own. Everything here is yours to set: what she says on which page or piece, how long she waits, and how many times a visit hears her.</p>
+
+                <div class="grid sm:grid-cols-2 gap-2 mt-3">
+                    @foreach([
+                        'mascot_talk' => ['She talks about the page', 'Off, she says none of the lines below: only her reactions stay (a catch, her gift, a pull).', $talk['on']],
+                        'mascot_talk_own' => ['Her own lines too', 'What she already knows: moissanite (GRA certificate, rhodium over silver), necklaces, earrings, rings, bracelets, and paying only after seeing the piece. Off, she says only your lines.', $talk['own']],
+                        'mascot_small_talk' => ['Small talk', 'A friendly word now and then ("Aj ki khujcho?"), at most five a visit.', $talk['chat']],
+                        'mascot_best' => ['Tap her for a best seller', 'A shopper who taps her sees her let a rope down and haul one of your best sellers up from the bottom of the screen. Best sellers are what sold most in the last two months.', (bool) ($theme['mascot_best'] ?? true)],
+                    ] as $key => [$label, $help, $on])
+                        <label class="flex items-start gap-2 rounded-lg border border-ink-100 px-3 py-2">
+                            <input type="checkbox" name="{{ $key }}" value="1" class="mt-0.5" @checked($on)>
+                            <span><span class="font-medium">{{ $label }}</span><span class="block text-xs text-ink-700/60 mt-0.5">{{ $help }}</span></span>
+                        </label>
+                    @endforeach
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 max-w-2xl">
+                    <div>
+                        <label class="label text-xs" for="mascot_talk_first">First line after (seconds)</label>
+                        <input id="mascot_talk_first" name="mascot_talk_first" type="number" min="1" max="300" step="1" value="{{ $talk['first'] }}" class="input">
+                    </div>
+                    <div>
+                        <label class="label text-xs" for="mascot_talk_gap">Gap between lines (seconds)</label>
+                        <input id="mascot_talk_gap" name="mascot_talk_gap" type="number" min="5" max="900" step="1" value="{{ $talk['gap'] }}" class="input">
+                    </div>
+                    <div>
+                        <label class="label text-xs" for="mascot_talk_page">Lines on one page</label>
+                        <input id="mascot_talk_page" name="mascot_talk_page" type="number" min="0" max="20" step="1" value="{{ $talk['page'] }}" class="input">
+                    </div>
+                    <div>
+                        <label class="label text-xs" for="mascot_talk_visit">Lines in one visit</label>
+                        <input id="mascot_talk_visit" name="mascot_talk_visit" type="number" min="0" max="200" step="1" value="{{ $talk['visit'] }}" class="input">
+                    </div>
+                </div>
+                <p class="text-xs text-ink-700/60 mt-1.5">A visit is one sitting in the shop, however many pages. 0 in either of the last two boxes keeps her quiet about pages.</p>
+
+                <p class="font-medium mt-4">Your lines</p>
+                <p class="text-xs text-ink-700/60 mt-0.5 mb-2">Choose where a line belongs, write it the way she talks, and say how many times one visit may hear it. A line for one product or one category is said before a line for every page.</p>
+                <div class="space-y-2">
+                    <template x-for="(row, i) in rows" :key="i">
+                        <div class="rounded-lg border border-ink-100 bg-ink-50/40 p-2">
+                            <div class="grid gap-2 sm:grid-cols-[13rem_1fr]">
+                                <select class="input py-1.5 text-sm" :name="'mascot_script[' + i + '][on]'" x-model="row.on" @change="row.ref = ''" aria-label="Where she says it">
+                                    <template x-for="(label, id) in where" :key="id"><option :value="id" x-text="label" :selected="row.on === id"></option></template>
+                                </select>
+                                <div>
+                                    <template x-if="row.on === 'cat'">
+                                        <select class="input py-1.5 text-sm" :name="'mascot_script[' + i + '][ref]'" x-model="row.ref" aria-label="Category">
+                                            <option value="">Choose a category…</option>
+                                            @foreach($allCategories as $c)<option value="{{ $c->id }}" :selected="String(row.ref) === '{{ $c->id }}'">{{ $c->name }}</option>@endforeach
+                                        </select>
+                                    </template>
+                                    <template x-if="row.on === 'prod'">
+                                        <select class="input py-1.5 text-sm" :name="'mascot_script[' + i + '][ref]'" x-model="row.ref" aria-label="Product">
+                                            <option value="">Choose a product…</option>
+                                            @foreach($homeProducts as $p)<option value="{{ $p['id'] }}" :selected="String(row.ref) === '{{ $p['id'] }}'">{{ $p['name'] }}</option>@endforeach
+                                        </select>
+                                    </template>
+                                    <template x-if="row.on === 'word'">
+                                        <input class="input py-1.5 text-sm" type="text" maxlength="200" :name="'mascot_script[' + i + '][ref]'" x-model="row.ref" placeholder="moissanite, ring, angti" aria-label="Words to look for">
+                                    </template>
+                                    <template x-if="!['cat', 'prod', 'word'].includes(row.on)">
+                                        <p class="px-1 py-2 text-xs text-ink-700/50" x-text="row.on === 'all' ? 'Said anywhere in the shop.' : 'Said on that kind of page.'"></p>
+                                    </template>
+                                </div>
+                            </div>
+                            <div class="mt-2 flex items-center gap-2">
+                                <input class="input py-1.5 text-sm flex-1" type="text" maxlength="160" :name="'mascot_script[' + i + '][say]'" x-model="row.say" placeholder="Egulo GRA certificate shoho ashe!" aria-label="What she says">
+                                <label class="flex items-center gap-1 text-xs text-ink-700/60 shrink-0" title="How many times one visit may hear this line">
+                                    <input class="input py-1.5 text-sm w-14 text-center" type="number" min="1" max="20" step="1" :name="'mascot_script[' + i + '][times]'" x-model.number="row.times" aria-label="Times in one visit">×
+                                </label>
+                                <button type="button" class="shrink-0 rounded-md px-2 py-1.5 text-ink-700/50 hover:bg-red-50 hover:text-red-600" @click="rows.splice(i, 1)" title="Remove this line" aria-label="Remove this line">✕</button>
+                            </div>
+                        </div>
+                    </template>
+                    <p x-show="!rows.length" class="text-xs text-ink-700/50">No lines of your own yet: she uses what she knows.</p>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    <button type="button" class="rounded-md border border-ink-200 px-3 py-1.5 text-xs font-medium hover:bg-ink-50" @click="add('all')">+ Line for every page</button>
+                    <button type="button" class="rounded-md border border-ink-200 px-3 py-1.5 text-xs font-medium hover:bg-ink-50" @click="add('cat')">+ Line for a category</button>
+                    <button type="button" class="rounded-md border border-ink-200 px-3 py-1.5 text-xs font-medium hover:bg-ink-50" @click="add('prod')">+ Line for a product</button>
+                    <span class="self-center text-xs text-ink-700/50" x-text="rows.length + ' of ' + max"></span>
+                </div>
+                <p class="text-xs text-ink-700/60 mt-2">"Pages with these words" looks in the page address, the piece's name and its details: <code>moissanite, ring</code> fits any page that has either word.</p>
             </div>
             {{-- Her picks (Support/MascotPicks). --}}
             <div class="mt-3 rounded-lg border border-ink-100 px-3 py-3 text-sm">

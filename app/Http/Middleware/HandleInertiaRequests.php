@@ -118,9 +118,13 @@ class HandleInertiaRequests extends Middleware
                 ...app(\App\Support\MascotDelivery::class)->forChrome(app(CartService::class)),
                 // Her size, as a percentage of what the screen's width gives her.
                 'size' => (int) max(50, min(200, (int) (theme('mascot_size') ?? 100))),
-                // What the owner has taught her to say, by the words of the
-                // page it belongs to (Support/MascotLines).
+                // What the owner has taught her to say, by the page or the
+                // piece it belongs to, and how much she talks at all
+                // (Support/MascotLines).
                 'lines' => \App\Support\MascotLines::taught(),
+                'talk' => \App\Support\MascotLines::talk(),
+                // Tapped, she hauls a best seller up on her rope: where to ask for them.
+                'best' => \App\Support\MascotPicks::bestForChrome(),
                 // Her picks: where to ask for them and how often she shows one.
                 'picks' => \App\Support\MascotPicks::forChrome(),
             ],

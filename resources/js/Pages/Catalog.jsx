@@ -181,7 +181,7 @@ export default function Catalog({ title, description = null, guides = [], produc
                     tabIndex={-1}
                     aria-label="Product filters"
                     {...(showFilters ? { role: 'dialog', 'aria-modal': 'true', onKeyDown: (e) => trapTab(e, sheet.current) } : {})}
-                    className={`${showFilters ? 'nc-sheet fixed flex' : 'hidden'} lg:block lg:static inset-x-0 bottom-0 z-[56] max-h-[88dvh] lg:max-h-none flex-col overflow-hidden lg:overflow-visible rounded-t-[26px] lg:rounded-none bg-white lg:bg-transparent shadow-[0_-30px_60px_-30px_rgb(0_0_0/0.4)] lg:shadow-none outline-none`}
+                    className={`${showFilters ? 'nc-sheet fixed flex' : 'hidden'} lg:block lg:static inset-x-0 bottom-0 z-[56] lg:z-auto max-h-[88dvh] lg:max-h-none flex-col overflow-hidden lg:overflow-visible rounded-t-[26px] lg:rounded-none bg-white lg:bg-transparent shadow-[0_-30px_60px_-30px_rgb(0_0_0/0.4)] lg:shadow-none outline-none`}
                 >
                     <div className="lg:hidden flex shrink-0 items-center justify-between border-b border-line/70 px-5 py-3">
                         <h2 className="text-[1.35rem] text-navy">Refine</h2>

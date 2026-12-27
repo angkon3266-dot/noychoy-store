@@ -120,6 +120,13 @@ class SendReviewRequest implements ShouldQueue
         if (! $smsOk && ! $mailOk) {
             $order->forceFill(['review_request_sent_at' => null])->saveQuietly();
 
+            // SMS switched off by the owner (21 Dec 2026) is her decision, not
+            // a fault: nothing to report (owner, 27 Dec 2026: "if SMS is
+            // turned off, don't show this notification").
+            if ($sms->switchedOff()) {
+                return;
+            }
+
             // An error, at most once an hour: a warning never reaches
             // production's log, and this is how an empty SMS balance shows.
             ThrottledLog::error('sms.review_request_reached_nobody', 'Review request reached nobody; un-stamped so it can be retried.', [

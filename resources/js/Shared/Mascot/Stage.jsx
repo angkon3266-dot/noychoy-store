@@ -76,6 +76,15 @@ import './mascot.css';
  * and every so often she holds up one of the owner's pieces in a small card
  * ("this one would suit you").
  *
+ * Later that evening: "the moment she is held and goes down a little she
+ * says why did you pull me down" (a pull now has to be a real one: well
+ * down, straight down, and kept there); "she can be pulled from one side of
+ * the screen to the other, and let go she swings by how hard" (she follows
+ * the finger across the whole screen, and the edge of the screen is a wall
+ * she bumps off); "tap her and she pulls the best seller up from below on a
+ * rope"; and what she says about a page, how long she waits between lines
+ * and how many a visit hears are the owner's to set (chrome.mascot.talk).
+ *
  * ?mascot=gallery shows every mood and pose on one page, for the owner;
  * ?mascot=<scene> plays one scene.
  */
@@ -119,6 +128,13 @@ const SAY = {
     dizzy: [['Uff… matha ghurche…', 'Thamo thamo… bomi ashche…'], ['উফ… মাথা ঘুরছে…', 'থামো থামো… বমি আসছে…']],
     vomit: [['Blaah! Nao, {amt} beriye gelo! Tao kichu kino!'], ['ব্লাহ! নাও, {amt} বেরিয়ে গেল! তাও কিছু কিনো!']],
     dizzyNo: [['Ar jhakio na! Ja chilo shob diye diyechi!'], ['আর ঝাঁকিও না! যা ছিল সব দিয়ে দিয়েছি!']],
+    // Carried off across the screen, and let fly.
+    carried: [['Ei ei! Kothay niye jaccho?', 'Arey arey, ami to ure jacchi!'], ['এই এই! কোথায় নিয়ে যাচ্ছ?', 'আরে আরে, আমি তো উড়ে যাচ্ছি!']],
+    wild: [['Aaaaa! Eto jore!', 'Uri baba! Ure gelam!'], ['আআআ! এত জোরে!', 'উরি বাবা! উড়ে গেলাম!']],
+    // Tapped: a best seller, hauled up on her rope.
+    bestWait: [['Darao, best seller ta tule ani!', 'Ektu darao, shobcheye beshi jeta jacche, anchi!'], ['দাঁড়াও, বেস্ট সেলারটা তুলে আনি!', 'একটু দাঁড়াও, সবচেয়ে বেশি যেটা যাচ্ছে, আনছি!']],
+    bestHere: [['Eta amader best seller! Shobai nicche!', 'Ei je! Etai shobcheye beshi jacche!'], ['এটা আমাদের বেস্ট সেলার! সবাই নিচ্ছে!', 'এই যে! এটাই সবচেয়ে বেশি যাচ্ছে!']],
+    bestTag: [['Best seller'], ['বেস্ট সেলার']],
     // The owner's own words, and in Bangla whatever the shop's language: "banglay likhbe".
     fine: [['কিরে, নিচে নামালে কেন? {amt} টাকা জরিমানা তোমার!'], ['কিরে, নিচে নামালে কেন? {amt} টাকা জরিমানা তোমার!']],
     pulled: [['কিরে, নিচে নামালে কেন?'], ['কিরে, নিচে নামালে কেন?']],
@@ -211,9 +227,23 @@ const HANG = {
     catch: 'hang-catch', throw: 'hang-throw', walk: 'hang-ride', slide: 'hang-ride', climb: 'hang-ride',
 };
 const WALK = 62;               // px a second
-const PULL = 62;               // px she is dragged down before it counts as pulling her down
+const PULL = 120;              // px a finger takes her straight down before it counts as pulling her down (it was 62, and a hand that only steadied her was fined)
+const WALL = 0.06;             // how far past straight down her rope can swing towards the screen's edge: there she bumps
+// A phone short of memory or cores (the browser says so on Android; an iPhone
+// says nothing and is not one): there her drawing comes alive for what she
+// does and says, not for breaths in between, and she fidgets half as often.
+// Alive, her drawing takes most of such a phone's main thread (measured 27 Dec
+// 2026 at a quarter of this machine's speed: a tap answered 40-60 ms later).
+const LITE = typeof navigator !== 'undefined' && ((navigator.deviceMemory || 8) <= 3 || (navigator.hardwareConcurrency || 8) <= 4);
 /** A hand can only take her so far: the further, the harder. */
 const soft = (v, max) => max * Math.tanh(v / max);
+/** With the finger, exactly, for most of the way there; then the rope begins to tell. */
+const reach = (v, max) => { const free = max * 0.7; return v <= free ? v : free + soft(v - free, max - free); };
+/** What this visit has heard her say, and how many times: a line is the owner's to ration. */
+const heard = {
+    all() { try { return JSON.parse(sessionStorage.getItem('nc_m_heard') || '{}') || {}; } catch (e) { return {}; } },
+    add(text) { try { const all = heard.all(); all[text] = (all[text] || 0) + 1; sessionStorage.setItem('nc_m_heard', JSON.stringify(all)); } catch (e) { /* private mode */ } },
+};
 
 class Stop extends Error {}
 
@@ -255,6 +285,7 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
     const rope = useRef(null);
     const cardEl = useRef(null);
     const photoEl = useRef(null);
+    const pickEl = useRef(null);
     const [look, setLook] = useState({ pose: 'hang', face: 'happy', outfit: 'gown', flip: false, point: 58 });
     const [card, setCard] = useState(null);       // { id, name, image, out }: the piece just added
     const [said, setSaid] = useState(null);       // { text, x, y }
@@ -287,7 +318,7 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
     const S = useRef({
         size, pos: { x: 0, y: 0 }, hidden: true, hang: true, flip: false, token: null, rank: -1, anims: new Set(), bits: new Set(), tweens: new Set(), touched: Date.now(), since: Date.now(), nextIdle: 0, last: '',
         // A hand on her, and the swing it leaves her with: the angle of her rope from straight down, and how far it is stretched.
-        grab: { on: false }, phys: { th: 0, om: 0, st: 0, sv: 0, dy: 0, live: false }, told: new Set(),
+        grab: { on: false }, phys: { th: 0, om: 0, st: 0, sv: 0, dy: 0, live: false },
     }).current;
 
     // ── The stage's own tools ───────────────────────────────────────────
@@ -610,11 +641,20 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
                 T.confetti(at.x, at.y - 8, 12);
             },
             /** The long rope she lets down for a piece that missed: from her free hand to `to`, or put away. */
-            lasso(to) {
+            lasso(to, loop = true) {
                 const svg = rope.current;
                 if (!svg) return;
                 const parts = [...svg.querySelectorAll('.nc-lasso'), svg.querySelector('.nc-lasso-loop')];
                 if (!to) { parts.forEach((el) => el.setAttribute('visibility', 'hidden')); return; }
+                // Tied to a card's own ring there is no noose to draw.
+                if (!loop) {
+                    const f = T.hand();
+                    const line = `M${f.x.toFixed(1)} ${f.y.toFixed(1)}Q${((f.x + to.x) / 2 + 9).toFixed(1)} ${((f.y + to.y) / 2).toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
+                    parts[0].setAttribute('d', line); parts[1].setAttribute('d', line);
+                    parts[0].setAttribute('visibility', 'visible'); parts[1].setAttribute('visibility', 'visible');
+                    parts[2].setAttribute('visibility', 'hidden');
+                    return;
+                }
                 const from = T.hand();
                 const d = `M${from.x.toFixed(1)} ${from.y.toFixed(1)}Q${((from.x + to.x) / 2 + 12).toFixed(1)} ${((from.y + to.y) / 2).toFixed(1)} ${to.x.toFixed(1)} ${(to.y - 12).toFixed(1)}`;
                 parts[0].setAttribute('d', d); parts[1].setAttribute('d', d);
@@ -754,7 +794,11 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
                     // A glance or a tapping foot is not an outing: only those count as "just did something".
                     if (name !== 'idle') S.since = Date.now();
                     // Not too often: every small act wakes her whole drawing (see the rope's loop).
-                    S.nextIdle = Date.now() + rand(4200, 7800);
+                    S.nextIdle = Date.now() + (LITE ? rand(14000, 24000) : rand(6500, 11000));
+                    // A scene can name the one to follow it (a tap in the hand, then the haul).
+                    const next = S.next;
+                    S.next = null;
+                    if (next && scenes[next]) scenes[next]();
                 }
             }
         })();
@@ -881,7 +925,7 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
         idle: () => play('idle', 0, async (go) => {
             const acts = ['glance', 'glance', 'tap', 'think', 'hum', 'smile', 'smile', 'wave'];
             // A word now and then, about where the shopper is. Not many: a friend, not a salesman.
-            if (seen.get('chat') < 5 && Date.now() - S.touched < 12000 && Date.now() - (S.chatAt || 0) > 40000) acts.push('chat', 'chat');
+            if (live.current.gift.talk?.chat !== false && seen.get('chat') < 5 && Date.now() - S.touched < 12000 && Date.now() - (S.chatAt || 0) > 40000) acts.push('chat', 'chat');
             const act = pick(acts.filter((a) => a !== S.lastIdle));
             S.lastIdle = act;
             if (act === 'chat') {
@@ -1403,6 +1447,14 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
             T.set({ pose: 'lean', face: 'happy', point: 58 });
         }, { stay: true }),
 
+        /** Tapped: one of the shop's best sellers, hauled up from below on her rope. ?mascot=best shows it. */
+        best: () => play('best', 2, async (go) => {
+            if (!T.atHome()) await goHome(go, 110);
+            await haul(go);
+            T.gaze(0, 0);
+            T.set({ pose: 'lean', face: 'happy' });
+        }, { stay: true }),
+
         /** One of the owner's pieces, held up in a small card beside her: "this one would suit you". */
         pick: (item) => play('pick', 1, async (go) => {
             if (!item) return;
@@ -1443,6 +1495,8 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
                 await go(T.wait(4200));
             };
             token.wake = () => { G.done?.('drop'); G.let?.(); };
+            // Taken a long way from her place: she says so, once a hold.
+            G.note = (key) => { if (!G.out && G.on) { T.set({ pose: 'hang-held', face: 'wow' }); T.say(key, 1500); } };
             T.set({ pose: 'hang-held', face: 'wow', flip: false });
             T.gaze(0, -1.6);
             const outcome = G.out || await go(new Promise((done) => { G.done = done; }));
@@ -1492,6 +1546,12 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
                 T.set({ pose: 'idle', face: 'sleepy' });
                 await go(T.wait(700));
             } else if (outcome === 'swing') {
+                // Let fly from far out, or with a hard flick: a scream first, then the fun of it.
+                if (G.power > 0.75) {
+                    T.set({ pose: 'hang-held', face: 'wow' });
+                    T.say('wild', 1300);
+                    await go(T.wait(1350));
+                }
                 T.set({ pose: 'cheer', face: 'joy' });
                 T.say('whee', 1700);
                 await go(T.wait(2000));
@@ -1517,9 +1577,14 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
                     await go(T.wait(1900));
                 }
             } else if (outcome === 'tap') {
-                T.set({ pose: 'lean-tap', face: 'shy' });
-                T.say('tickle', 1500);
-                await go(T.wait(1500));
+                // A tap: she fetches a best seller (the scene after this one). With that
+                // switched off it only tickles, as it always did.
+                if (L.gift.best && !['Cart', 'Checkout', 'Confirmation'].includes(L.component)) S.next = 'best';
+                else {
+                    T.set({ pose: 'lean-tap', face: 'shy' });
+                    T.say('tickle', 1500);
+                    await go(T.wait(1500));
+                }
             } else {
                 T.set({ pose: 'idle', face: 'wow' });
                 await go(T.wait(500));
@@ -1528,7 +1593,89 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
         }, { stay: true }),
     };
 
-    /** What she knows about the page in front of the shopper: `near` is about this page, `far` is good anywhere. */
+    /**
+     * Her rope let down past the bottom of the screen, and one of the shop's
+     * best sellers hauled up on it, hand over hand, to hang under her (owner,
+     * 27 Dec 2026: "tap her and she pulls the best seller up from below on a
+     * rope"). The card is a link; let go of, it drops back where it came from.
+     */
+    const haul = async (go) => {
+        const L = live.current;
+        const tickle = async () => { T.set({ pose: 'lean-tap', face: 'shy' }); T.say('tickle', 1500); await go(T.wait(1500)); };
+        const best = L.gift.best;
+        if (!best) { await tickle(); return; }
+        if (!S.best) S.best = fetchJson(best.url).then((res) => res?.items || []).catch(() => []);
+        T.set({ pose: 'lean-think', face: 'cheeky' });
+        T.gaze(-1, 2.2);
+        T.say('bestWait', 1800);
+        const [items] = await go(Promise.all([S.best, T.wait(1000)]));
+        const here = window.location.pathname;
+        const path = (u) => { try { return new URL(u, window.location.origin).pathname; } catch (e) { return ''; } };
+        const list = items.filter((i) => i.image && path(i.url) && path(i.url) !== here);
+        if (!list.length) { S.best = null; await tickle(); return; }
+        const item = list[seen.get('bestn') % list.length];
+        seen.bump('bestn');
+        // Its photo first, so the card never comes up empty; she does not wait long for it.
+        await go(Promise.race([new Promise((done) => { const img = new Image(); img.onload = done; img.onerror = done; img.src = item.image; }), T.wait(1600)]));
+
+        // It will hang just under her. It starts below the bottom edge.
+        const W = 128;
+        const at = { x: Math.round(Math.min(window.innerWidth - W - 8, Math.max(8, T.hand().x - W / 2 - 14))), y: Math.round(S.pos.y + T.h() + 12) };
+        const deep = window.innerHeight - at.y + 40;
+        const ring = (off) => ({ x: at.x + W / 2, y: at.y + off - 3 });
+        S.cardGone = false;
+        T.set({ pose: 'throw', face: 'curious' });
+        await go(T.wait(220));
+        // The rope paid out, down past the bar.
+        await go(T.tween(480, (k) => {
+            const e = 1 - (1 - k) ** 2;
+            const f = T.hand();
+            const to = ring(deep);
+            T.lasso({ x: f.x + (to.x - f.x) * e, y: f.y + (to.y - f.y) * e }, false);
+        }));
+        setShown({ ...item, hauled: true, x: at.x, y: at.y, off: deep, up: false, out: false });
+        // A tug: it has caught.
+        await go(T.wait(260));
+        T.jolt(3, 500);
+        // Hand over hand: three heaves, each sagging a little before the next.
+        let heave = -1;
+        await go(T.tween(1650, (k) => {
+            const n = 3;
+            const s = Math.min(n - 1, Math.floor(k * n));
+            const t = k * n - s;
+            const e = t < 0.68 ? 1 - (1 - t / 0.68) ** 2.2 : 1 - 0.06 * Math.sin(((t - 0.68) / 0.32) * Math.PI);
+            const off = deep * (1 - (s + e) / n);
+            if (s !== heave) { heave = s; T.set({ pose: s % 2 ? 'throw' : 'catch', face: s === n - 1 ? 'joy' : 'proud' }); T.jolt(s % 2 ? -3 : 3, 520); }
+            if (pickEl.current) pickEl.current.style.translate = `0px ${off.toFixed(1)}px`;
+            T.lasso(ring(off), false);
+        }));
+        if (S.cardGone) { T.lasso(null); return; }
+        setShown((was) => (was ? { ...was, off: 0, up: true } : was));
+        T.lasso(ring(0), false);
+        T.poof(at.x + W / 2, at.y + 4, 7);
+        T.gaze(-1.4, 2.4);
+        T.set({ pose: 'catch', face: 'love' });
+        T.say('bestHere', 3200);
+        await go(T.wait(3400));
+        if (!S.cardGone) { T.set({ face: 'wink' }); await go(T.wait(4400)); }
+        // Let go of: it drops back where it came from.
+        T.lasso(null);
+        T.set({ pose: 'lean', face: 'happy' });
+        if (!S.cardGone) {
+            setShown((was) => (was ? { ...was, up: false } : was));
+            await go(T.tween(420, (k) => { if (pickEl.current) pickEl.current.style.translate = `0px ${(deep * k * k).toFixed(1)}px`; }));
+        }
+        setShown(null);
+    };
+
+    /**
+     * What she can say about the page in front of the shopper: `near` is
+     * about this page, `far` is good anywhere. The owner's lines come first
+     * (Appearance → "What she says, and how often"), the one for this very
+     * piece before the one for its category before the rest; her own after
+     * them, unless the owner has switched those off. Each carries how many
+     * times a visit may hear it.
+     */
     const knows = () => {
         const L = live.current;
         const p = L.component === 'Product' ? L.page?.product : null;
@@ -1536,19 +1683,40 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
         try { path = decodeURIComponent(path); } catch (e) { /* as it is */ }
         // The homepage's own title names everything the shop sells: only its address counts there.
         const hay = `${path} ${L.component === 'Home' ? '' : document.title} ${p ? `${p.name} ${p.category?.name || ''} ${(p.specs || []).map((s) => s.value).join(' ')}` : ''}`.toLowerCase();
-        const taught = L.gift.lines || [];
-        const own = taught.filter((t) => t.keys.some((k) => k !== '*' && hay.includes(String(k).toLowerCase()))).map((t) => t.say);
-        const any = taught.filter((t) => t.keys.includes('*')).map((t) => t.say);
+        const pathOf = (u) => { try { return decodeURIComponent(new URL(u, window.location.origin).pathname).toLowerCase().replace(/\/+$/, ''); } catch (e) { return ''; } };
+        // A category's own page, or a piece whose category it is.
+        const inCat = (slug) => {
+            const end = `/category/${String(slug).toLowerCase()}`;
+            return (L.component === 'Catalog' && pathOf(window.location.href).endsWith(end)) || (!!p?.category?.url && pathOf(p.category.url).endsWith(end));
+        };
+        const kindOf = { home: 'Home', list: 'Catalog', product: 'Product', cart: 'Cart' };
+        const fits = (t) => (t.on === 'prod' ? !!p && Number(p.id) === Number(t.id)
+            : t.on === 'cat' ? inCat(t.slug)
+            : t.on === 'word' ? (t.keys || []).some((k) => hay.includes(String(k).toLowerCase()))
+            : kindOf[t.on] === L.component);
+        const rank = { prod: 0, cat: 1, word: 2 };
+        // A page from before the rows had a place (`on`) still reads: its words are the place.
+        const taught = (L.gift.lines || []).map((t) => (t.on ? t : { ...t, on: (t.keys || []).includes('*') ? 'all' : 'word' }));
+        const own = taught.filter((t) => t.on !== 'all' && fits(t)).sort((a, b) => (rank[a.on] ?? 3) - (rank[b.on] ?? 3));
+        const any = taught.filter((t) => t.on === 'all');
+        const said = (t) => ({ text: t.say, times: t.times || 1 });
+        const hers = (list) => (L.gift.talk?.own === false ? [] : list.map((text) => ({ text, times: 1 })));
         const kind = KNOWS.filter((k) => k.match.test(hay)).flatMap((k) => k.say[L.lang] || k.say[0]);
-        return { near: [...own, ...kind, ...(p ? about(p, L.lang) : [])], far: [...any, ...(TRUST[L.lang] || TRUST[0])] };
+        return { near: [...own.map(said), ...hers([...kind, ...(p ? about(p, L.lang) : [])])], far: [...any.map(said), ...hers(TRUST[L.lang] || TRUST[0])] };
     };
-    /** The next thing to say here that this visit has not heard: about the page first, then the other kind, turn about. */
+    /**
+     * The next thing to say here: of the lines this visit may still hear, the
+     * one it has heard least (the list's own order settles a tie); about the
+     * page first, then the other kind, turn about.
+     */
     const nextTell = (turn) => {
         const { near, far } = knows();
-        const fresh = (list) => list.find((text) => !S.told.has(text));
-        const text = turn % 2 === 0 ? fresh(near) || fresh(far) : fresh(far) || fresh(near);
-        if (text) S.told.add(text);
-        return text || null;
+        const told = heard.all();
+        const fresh = (list) => list.filter((l) => (told[l.text] || 0) < l.times).sort((a, b) => (told[a.text] || 0) - (told[b.text] || 0))[0];
+        const next = turn % 2 === 0 ? fresh(near) || fresh(far) : fresh(far) || fresh(near);
+        if (!next) return null;
+        heard.add(next.text);
+        return next.text;
     };
     /** The next of the owner's pieces, never the one already on the screen. Fetched once, when first wanted. */
     const showPick = (picks) => {
@@ -1714,11 +1882,15 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
             if (L.gift.offer && !L.held && !S.gifted && shopping && !typing && L.cart.count === 0 && quiet > L.gift.offer.after * 1000 && rested > 4000 && here > 3000) {
                 S.gifted = true; S.giftUnseen = true; scenes.gift(); return;
             }
-            // What she knows about this page: a line soon after it opens, another a while later.
-            if (shopping && !typing && page.told < 2 && seen.get('know') < 16 && quiet < 30000 && rested > 2500 && here > 4000 && now - (S.toldAt || 0) > 18000) {
+            // What she knows about this page. How soon, how far apart, how many a page
+            // and how many a visit are the owner's (Appearance; chrome.mascot.talk),
+            // and the visit's count and clock outlive a reload.
+            const talk = L.gift.talk || { first: 4, gap: 18, page: 2, visit: 16 };
+            if (talk.on !== false && (shopping || L.component === 'Cart') && !typing && page.told < talk.page && seen.get('know') < talk.visit
+                && quiet < 30000 && rested > 2500 && here > talk.first * 1000 && now - seen.get('t_told') > talk.gap * 1000) {
                 const text = nextTell(page.told);
                 page.told += 1;
-                if (text) { S.toldAt = now; seen.bump('know'); scenes.tell(text); return; }
+                if (text) { clock.set('told', now); seen.bump('know'); scenes.tell(text); return; }
             }
             // One of the owner's pieces, every so often, until a card has been closed.
             const picks = L.gift.picks;
@@ -1843,6 +2015,7 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
         let idle = 0;
         let quiet = performance.now();
         let last = performance.now();
+        let hands = 0;
         let drawn = '';
         let seenAt = 0;
         let place = null;
@@ -1862,20 +2035,40 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
             const rest = { x: hook.x, y: home.y + T.h() * GRIP_Y };
 
             if (G.on) {
-                const dx = soft(G.x - G.x0, 120);
-                const dy = G.y > G.y0 ? soft(G.y - G.y0, 170) : soft(G.y - G.y0, 36);
+                // She goes where the finger goes: across the screen to its
+                // left-hand edge, a good way down, a little up (owner, 27 Dec
+                // 2026: "she can be pulled from one side of the screen to the
+                // other"). It was 120px each way.
+                const rawX = G.x - G.x0;
+                const rawY = G.y - G.y0;
+                const dx = rawX < 0 ? -reach(-rawX, Math.max(60, rest.x - S.size * GRIP_X - 6)) : reach(rawX, 12);
+                const dy = rawY > 0 ? reach(rawY, window.innerHeight * 0.36) : -reach(-rawY, 70);
                 const gx = rest.x + dx - hook.x;
                 const gy = Math.max(30, rest.y + dy - hook.y);
                 const th = Math.atan2(gx, gy);
-                P.om = Math.max(-7, Math.min(7, (th - P.th) / dt));
+                // How fast the hand is taking her round, smoothed over a few
+                // frames: it is what she is let go with, so a flick sends her
+                // further than a gentle release.
+                P.om = Math.max(-9, Math.min(9, P.om * 0.55 + ((th - P.th) / dt) * 0.45));
                 P.th = th; P.st = Math.hypot(gx, gy) - (rest.y - hook.y); P.sv = 0; P.dy = dy; P.live = true;
-                // Kept down there for a moment: that is pulling her down.
-                if (dy > PULL && G.fast < 2) {
-                    if (!G.downAt) G.downAt = now; else if (now - G.downAt > 280 && !G.out) G.call('pull');
+                if (!G.carried && rawX < -window.innerWidth * 0.3) { G.carried = true; G.note?.('carried'); }
+                // Taken well down, straight down, and kept there: that is
+                // pulling her down. A hand that only steadies her, or takes
+                // her off across the screen, is not (owner: "the moment she is
+                // held and goes down a little she says why did you pull me
+                // down").
+                G.deep = rawY > PULL && rawY > Math.abs(rawX) * 1.3;
+                if (G.deep && G.fast < 2) {
+                    if (!G.downAt) G.downAt = now; else if (now - G.downAt > 450 && !G.out) G.call('pull');
                 } else G.downAt = 0;
             } else if (P.live) {
-                P.om += (-17.5 * Math.sin(P.th) - 0.9 * P.om) * dt;
+                P.om += (-17.5 * Math.sin(P.th) - 0.6 * P.om) * dt;
                 P.th += P.om * dt;
+                // The edge of the screen is a wall to her: she bumps off it.
+                if (P.th > WALL && P.om > 0) {
+                    if (P.om > 2.2) T.poof(window.innerWidth - 3, rest.y + T.h() * 0.2, 5, ['#fff', '#fbd77c', '#ffd1e0']);
+                    P.th = WALL; P.om = -P.om * 0.42;
+                }
                 P.sv += (-210 * P.st - 13 * P.sv) * dt;
                 P.st += P.sv * dt;
                 if (Math.abs(P.th) < 0.004 && Math.abs(P.om) < 0.03 && Math.abs(P.st) < 0.4 && Math.abs(P.sv) < 4) {
@@ -1935,7 +2128,14 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
             // Asleep counts as left alone: a phone put down must not keep working for her.
             if (moving || (S.token && !S.token.asleep)) quiet = now;
             const since = now - quiet;
-            const still = since > 1000 && (since - 1000) % 9000 < 6600;
+            // A page being scrolled, or a finger on it, has the phone's whole
+            // attention: her drawing holds still for it (she goes on swinging,
+            // which costs nothing) unless she is in the middle of something
+            // the shopper set off. Measured 27 Dec 2026 on a slow phone: a
+            // scrolling page kept a third of its frames with her drawing
+            // alive, and nearly all of them like this.
+            const held = now < hands && !G.on && S.rank < 2;
+            const still = held || (since > 1000 && (LITE || (since - 1000) % 9000 < 6600));
             sheet.toggleAttribute('data-still', still);
             // With nobody touching the screen even her swing rests between breaths.
             sheet.toggleAttribute('data-calm', still && Date.now() - S.touched > 8000);
@@ -1948,6 +2148,15 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
             if (nap) { clearTimeout(nap); nap = 0; last = performance.now(); raf = requestAnimationFrame(turn); }
         };
         const wake = () => { quiet = performance.now(); sheet.removeAttribute('data-still'); sheet.removeAttribute('data-calm'); stir(); };
+        // The shopper's hand is on the page (not on her): still at once, and
+        // for a little after the last of it.
+        const handsOn = (e) => {
+            if (G.on || el.contains(e.target)) return;
+            hands = performance.now() + 700;
+            if (S.rank < 2) sheet.setAttribute('data-still', '');
+        };
+        const HANDS = ['scroll', 'touchstart', 'touchmove', 'pointerdown', 'wheel'];
+        HANDS.forEach((name) => window.addEventListener(name, handsOn, { passive: true, capture: true }));
         // A page being scrolled only matters to the rope when the header moves with it.
         let headAt = null;
         const scrolled = () => {
@@ -1968,7 +2177,9 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
             if (!G.on) return;
             G.on = false;
             try { el.releasePointerCapture(G.id); } catch (e) { /* it had gone already */ }
-            G.call(P.dy > PULL ? 'pull' : Math.abs(P.th) > 0.16 || G.slow >= 2 || G.side > 40 ? 'swing' : G.far < 9 && performance.now() - G.at < 500 ? 'tap' : 'drop');
+            // How hard she was let go: how far out she was, or how fast she was going.
+            G.power = Math.max(Math.abs(P.th), Math.abs(P.om) / 6);
+            G.call(G.deep ? 'pull' : Math.abs(P.th) > 0.16 || G.slow >= 2 || G.side > 40 ? 'swing' : G.far < 9 && performance.now() - G.at < 500 ? 'tap' : 'drop');
             G.let?.();
         };
         const down = (e) => {
@@ -1978,7 +2189,7 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
             try { el.setPointerCapture(e.pointerId); } catch (err) { /* followed while the finger stays on her */ }
             const at = performance.now();
             Object.assign(G, {
-                on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, at, far: 0, side: 0, fast: 0, slow: 0, downAt: 0, out: null, done: null, let: null,
+                on: true, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, at, far: 0, side: 0, fast: 0, slow: 0, downAt: 0, deep: false, carried: false, power: 0, note: null, out: null, done: null, let: null,
                 ax: { dir: 0, ext: e.clientX, turn: e.clientX, at }, ay: { dir: 0, ext: e.clientY, turn: e.clientY, at },
             });
             if (!scenes.held()) G.on = false;
@@ -2011,6 +2222,7 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
             clearTimeout(nap);
             window.removeEventListener('scroll', scrolled);
             window.removeEventListener('resize', wake);
+            HANDS.forEach((name) => window.removeEventListener(name, handsOn, { capture: true }));
             S.wake = null;
             S.stir = null;
             el.removeEventListener('pointerdown', down);
@@ -2123,11 +2335,20 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
             {/* One of the owner's pieces, beside her: the one thing here that
                 is a link. Closing it stops them for the visit. */}
             {shown && (
-                <div className={`nc-pick ${shown.out ? 'nc-pick-out' : ''}`} style={{ right: `${Math.round(window.innerWidth - shown.x)}px`, top: `${Math.round(shown.y)}px` }}>
+                <div
+                    ref={pickEl}
+                    className={`nc-pick ${shown.hauled ? 'nc-pick-hauled' : ''} ${shown.up ? 'nc-pick-up' : ''} ${shown.out ? 'nc-pick-out' : ''}`}
+                    style={shown.hauled
+                        ? { left: `${shown.x}px`, top: `${shown.y}px`, translate: `0px ${shown.off}px` }
+                        : { right: `${Math.round(window.innerWidth - shown.x)}px`, top: `${Math.round(shown.y)}px` }}
+                >
+                    {shown.hauled && <i className="nc-pick-ring" aria-hidden="true" />}
+                    {shown.hauled && <b className="nc-pick-ribbon" lang={lang ? 'bn' : 'en'}>{line('bestTag')}</b>}
                     <a
                         href={shown.url}
                         onClick={(e) => {
                             e.preventDefault();
+                            if (shown.hauled) { S.cardGone = true; T.lasso(null); S.release?.(); }
                             setShown(null);
                             const to = new URL(shown.url, window.location.origin);
                             router.visit(to.pathname + to.search);
@@ -2137,7 +2358,15 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
                         <span className="nc-pick-name">{shown.name}</span>
                         <span className="nc-pick-price">{shown.price_text}{shown.compare_text && <s>{shown.compare_text}</s>}</span>
                     </a>
-                    <button type="button" aria-label="Close" onClick={() => { seen.bump('pickoff'); setShown(null); }}>×</button>
+                    {/* Closing a pick stops them for the visit; a best seller she was asked for only goes away. */}
+                    <button
+                        type="button"
+                        aria-label="Close"
+                        onClick={() => {
+                            if (shown.hauled) { S.cardGone = true; T.lasso(null); S.release?.(); } else seen.bump('pickoff');
+                            setShown(null);
+                        }}
+                    >×</button>
                 </div>
             )}
             {under && createPortal(

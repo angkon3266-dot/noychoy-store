@@ -135,9 +135,11 @@ class AdminUsabilityTest extends TestCase
     public function test_the_owner_is_told_when_sms_is_silently_dropping_messages(): void
     {
         Cache::flush();
+        // Switched on, its keys missing: a fault nobody chose.
+        config(['sms.enabled' => true, 'sms.base_url' => null, 'sms.api_key' => null, 'sms.secret_key' => null]);
 
-        // The gateway is off, but the shop kept "sending" — every one of these
-        // went nowhere and nothing said so.
+        // The gateway cannot send, but the shop kept "sending" — every one of
+        // these went nowhere and nothing said so.
         foreach (range(1, 3) as $i) {
             SmsLog::create([
                 'phone' => '0171111111'.$i, 'message' => 'x', 'direction' => 'out',
@@ -148,6 +150,29 @@ class AdminUsabilityTest extends TestCase
         $titles = app(AdminAlerts::class)->all()->pluck('title')->implode(' | ');
 
         $this->assertStringContainsString('SMS is not sending', $titles);
+    }
+
+    /**
+     * Owner, 27 Dec 2026: "if SMS is turned off, don't show this
+     * notification". She switched it off herself on the 21st; the bell rang
+     * about it every morning since.
+     */
+    public function test_sms_switched_off_on_purpose_is_not_an_alarm(): void
+    {
+        Cache::flush();
+        config(['sms.enabled' => false]);
+
+        foreach (range(1, 3) as $i) {
+            SmsLog::create([
+                'phone' => '0171111111'.$i, 'message' => 'x', 'direction' => 'out',
+                'status' => 'disabled',
+            ]);
+        }
+
+        $titles = app(AdminAlerts::class)->all()->pluck('title')->implode(' | ');
+
+        $this->assertStringNotContainsString('SMS', $titles);
+        $this->assertTrue(app(\App\Services\SmsService::class)->switchedOff());
     }
 
     /**

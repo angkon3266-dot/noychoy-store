@@ -49,10 +49,14 @@ class AdminAlerts
      */
     public function for(User $user): Collection
     {
-        $read = AdminAlertRead::where('user_id', $user->getKey())
-            ->pluck('alert_key')->flip();
+        // One query for both of this admin's decisions: seen it, and take it
+        // off my list (owner, 27 Dec 2026: "make it like Facebook").
+        $mine = AdminAlertRead::where('user_id', $user->getKey())->get(['alert_key', 'hidden_at']);
+        $read = $mine->pluck('alert_key')->flip();
+        $hidden = $mine->whereNotNull('hidden_at')->pluck('alert_key')->flip();
 
         return $this->all()
+            ->reject(fn ($a) => $hidden->has($a['key']))
             // An order held for approval is the administrator's alone to see.
             // So are the ads: only administrators have the Meta ads page.
             ->reject(fn ($a) => in_array($a['type'], ['held', 'ads'], true) && ! $user->isAdmin())
@@ -173,10 +177,12 @@ class AdminAlerts
     }
 
     /** Alerts as the bell's script reads them: plain values, `at` as "5 minutes ago". */
-    public static function present(Collection $alerts, int $limit = 12): array
+    public static function present(Collection $alerts, int $limit = 30): array
     {
         return $alerts->take($limit)->map(fn ($a) => [
             'key' => $a['key'],
+            // What it is about, for its picture and the tabs in the bell.
+            'kind' => self::KINDS[$a['type']] ?? 'shop',
             'title' => $a['title'],
             'body' => $a['body'],
             'level' => $a['level'],
@@ -185,8 +191,41 @@ class AdminAlerts
             'image' => $a['image'] ?? null,
             'actions' => $a['actions'] ?? [],
             'read' => (bool) $a['read'],
-            'at' => $a['at']?->diffForHumans(),
+            // "5m", "3h", "2d": the bell's own short clock.
+            'at' => $a['at'] ? self::ago($a['at']) : null,
         ])->values()->all();
+    }
+
+    /** The alert types as the four things the bell sorts them into. */
+    public const KINDS = [
+        'order' => 'orders', 'orders' => 'orders', 'held' => 'orders', 'delivery' => 'orders',
+        'stock' => 'stock',
+        'cart' => 'customers', 'review' => 'customers', 'message' => 'customers', 'growth' => 'customers',
+        'money' => 'shop', 'integration' => 'shop', 'ads' => 'shop',
+    ];
+
+    /** How long ago, as a phone's notifications say it. */
+    public static function ago(Carbon $at): string
+    {
+        $s = max(0, $at->diffInSeconds(now()));
+
+        return match (true) {
+            $s < 60 => 'Just now',
+            $s < 3600 => floor($s / 60).'m',
+            $s < 86400 => floor($s / 3600).'h',
+            $s < 86400 * 7 => floor($s / 86400).'d',
+            default => floor($s / (86400 * 7)).'w',
+        };
+    }
+
+    /**
+     * The clock for a condition that simply is (credit low, a token running
+     * out): the start of the shop's day. `now()` made such a line read "just
+     * now" for ever and sit on top of everything that really had just happened.
+     */
+    protected function today(): Carbon
+    {
+        return now(config('store.timezone') ?: config('app.timezone'))->startOfDay();
     }
 
     // ── Stock ────────────────────────────────────────────────────────────────
@@ -453,16 +492,23 @@ class AdminAlerts
             $out = [];
 
             // (a) SMS silently swallowing messages.
+            // Switched off on purpose is the owner's decision, and she does
+            // not want to be told about it every morning (27 Dec 2026: "if SMS
+            // is turned off, don't show this notification"). Switched ON with
+            // its keys missing is the fault this was written for.
             $sms = app(SmsService::class);
-            if (! $sms->isEnabled()) {
-                $recent = \App\Models\SmsLog::where('created_at', '>=', now()->subDays(2))->count();
+            if ($sms->switchedOff()) {
+                // Nothing to say.
+            } elseif (! $sms->isEnabled()) {
+                $dropped = \App\Models\SmsLog::where('created_at', '>=', now()->subDays(2));
+                $recent = (clone $dropped)->count();
 
                 if ($recent > 0) {
                     $out[] = $this->alert(
                         $this->dailyKey('integration.sms.off'), 'money', 'urgent',
                         'SMS is not sending — '.$recent.' message(s) were dropped',
-                        'Order confirmations, review requests and cart reminders are all going nowhere. Check the gateway credentials.',
-                        route('admin.system-config.integrations'), now(),
+                        'SMS is switched on but its gateway details are missing, so order confirmations, review requests and cart reminders are all going nowhere. Check the gateway credentials.',
+                        route('admin.system-config.integrations'), (clone $dropped)->max('created_at') ?? $this->today(),
                     );
                 }
             } else {
@@ -498,7 +544,7 @@ class AdminAlerts
                         'SMS balance is empty — '.number_format($unsent).' text'.($unsent === 1 ? '' : 's').' not sent'
                             .($from ? ' since '.Carbon::parse($from)->tz($tz)->format('j M') : ''),
                         'The SMS account has run out of credit, so no customer gets an order confirmation or a review request. Top it up at the SMS provider and the texts start again by themselves.',
-                        route('admin.sms.index'), now(),
+                        route('admin.sms.index'), \App\Models\SmsLog::max('created_at') ?? $this->today(),
                     );
                 } elseif ($total >= 5 && $failed / max(1, $total) > 0.5) {
                     // A few rejections are normal (dead numbers). Most of them
@@ -507,7 +553,7 @@ class AdminAlerts
                         $this->dailyKey('integration.sms.failing'), 'money', 'urgent',
                         $failed.' of '.$total.' SMS failed in the last day',
                         'That is a gateway problem, not bad numbers — customers are not hearing from you.',
-                        route('admin.sms.index'), now(),
+                        route('admin.sms.index'), \App\Models\SmsLog::max('created_at') ?? $this->today(),
                     );
                 }
             }
@@ -554,7 +600,7 @@ class AdminAlerts
                     'They have been waiting over a day. Either the booking failed or nobody pressed send.',
                     // Both statuses, because both are counted above — the link
                     // used to show only the processing half of its own number.
-                    route('admin.orders.index').'?status=processing,booked', now(),
+                    route('admin.orders.index').'?status=processing,booked', $this->today(),
                 );
             }
 
@@ -581,7 +627,7 @@ class AdminAlerts
                 $this->dailyKey('sms.low'), 'money', 'urgent',
                 'SMS credit is low ('.$amount.')',
                 'Order confirmations and login OTPs stop silently when this runs out.',
-                route('admin.sms.index'), now(),
+                route('admin.sms.index'), $this->today(),
             )];
         });
     }
@@ -619,7 +665,7 @@ class AdminAlerts
                 $this->dailyKey('meta.token_expiring'), 'integration', $health === 'expired' ? 'urgent' : 'warning',
                 $health === 'expired' ? 'Facebook connection has expired' : 'Facebook connection expires soon',
                 $body,
-                route('admin.meta.index'), now(),
+                route('admin.meta.index'), $this->today(),
             )];
         });
     }
@@ -638,7 +684,7 @@ class AdminAlerts
                 "growth.viewed.{$r['id']}", 'growth', 'info',
                 "{$r['name']}: {$r['views']} views, no sales",
                 'People are looking and not buying — usually the photos, the price, or the description.',
-                route('admin.products.edit', $products->get($r['id']) ?? $r['id']), now(),
+                route('admin.products.edit', $products->get($r['id']) ?? $r['id']), $this->today(),
                 ProductThumbs::url($products->get($r['id'])),
             ))->all();
         });
@@ -696,7 +742,12 @@ class AdminAlerts
         });
     }
 
-    /** Drop the cached list — used after marking things read so the badge is honest. */
+    /**
+     * Drop the cached list, after something an alert is about has changed (a
+     * sold-out product drafted). Not after reading one: who has read what is
+     * never in this cache, and dropping it there made the next page of every
+     * admin work the whole list out again.
+     */
     public static function flush(): void
     {
         Cache::forget('admin.alerts.v1');

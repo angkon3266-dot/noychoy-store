@@ -147,6 +147,19 @@ class AppearanceController extends Controller
             'mascot_fine_amount' => ['nullable', 'numeric', 'min:0', 'max:50'],
             'mascot_stack_min' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'mascot_lines' => ['nullable', 'string', 'max:6000'],
+            'mascot_script' => ['nullable', 'array', 'max:'.\App\Support\MascotLines::MAX],
+            'mascot_script.*.on' => ['nullable', 'string', 'in:'.implode(',', array_keys(\App\Support\MascotLines::WHERE))],
+            'mascot_script.*.ref' => ['nullable', 'string', 'max:200'],
+            'mascot_script.*.say' => ['nullable', 'string', 'max:160'],
+            'mascot_script.*.times' => ['nullable', 'integer', 'min:1', 'max:20'],
+            'mascot_talk' => ['nullable', 'boolean'],
+            'mascot_talk_own' => ['nullable', 'boolean'],
+            'mascot_small_talk' => ['nullable', 'boolean'],
+            'mascot_best' => ['nullable', 'boolean'],
+            'mascot_talk_first' => ['nullable', 'integer', 'min:1', 'max:300'],
+            'mascot_talk_gap' => ['nullable', 'integer', 'min:5', 'max:900'],
+            'mascot_talk_page' => ['nullable', 'integer', 'min:0', 'max:20'],
+            'mascot_talk_visit' => ['nullable', 'integer', 'min:0', 'max:200'],
             'mascot_picks' => ['nullable', 'array', 'max:'.\App\Support\MascotPicks::MAX],
             'mascot_picks.*' => ['integer'],
             'mascot_pick_seconds' => ['nullable', 'integer', 'min:15', 'max:600'],
@@ -398,13 +411,24 @@ class AppearanceController extends Controller
         }
 
         // Scalars
-        foreach (['primary', 'accent', 'background', 'text', 'button_from', 'button_to', 'button_ink', 'button_style', 'product_first_tab', 'card_photo_seconds', 'font_heading', 'font_heading_src', 'font_body', 'font_body_src', 'homepage_template', 'announcement_bg', 'announcement_color', 'announcement_link', 'announcement_speed', 'announcement_style', 'announcement_button', 'storefront_font', 'trust_quality', 'trust_returns', 'trust_cod', 'pinned_text', 'pinned_link', 'pinned_link_label', 'pinned_bg', 'pinned_color', 'pinned_until', 'whatsapp_number', 'messenger_url', 'low_stock_threshold', 'mascot_gift_amount', 'mascot_gift_minutes', 'mascot_gift_hours', 'mascot_size', 'mascot_tour_seconds', 'mascot_delivery_days', 'mascot_tip_amount', 'mascot_fine_amount', 'mascot_stack_min', 'mascot_lines', 'mascot_pick_seconds', 'mascot_tour_url', 'delivery_days_min', 'delivery_days_max', 'delivery_days_inside_min', 'delivery_days_inside_max', 'pdp_care_text', 'logo_align', 'logo_height_desktop', 'logo_height_mobile', 'header_center_height', 'header_center_link', 'menu_icon_rotation', 'menu_icon_height', 'products_per_page', 'default_sort', 'cbar_text', 'cbar_code', 'cbar_link', 'cbar_link_label', 'cbar_bg', 'cbar_color', 'footer_brand', 'footer_about', 'footer_copyright',
+        foreach (['primary', 'accent', 'background', 'text', 'button_from', 'button_to', 'button_ink', 'button_style', 'product_first_tab', 'card_photo_seconds', 'font_heading', 'font_heading_src', 'font_body', 'font_body_src', 'homepage_template', 'announcement_bg', 'announcement_color', 'announcement_link', 'announcement_speed', 'announcement_style', 'announcement_button', 'storefront_font', 'trust_quality', 'trust_returns', 'trust_cod', 'pinned_text', 'pinned_link', 'pinned_link_label', 'pinned_bg', 'pinned_color', 'pinned_until', 'whatsapp_number', 'messenger_url', 'low_stock_threshold', 'mascot_gift_amount', 'mascot_gift_minutes', 'mascot_gift_hours', 'mascot_size', 'mascot_tour_seconds', 'mascot_delivery_days', 'mascot_tip_amount', 'mascot_fine_amount', 'mascot_stack_min', 'mascot_lines', 'mascot_pick_seconds', 'mascot_tour_url', 'mascot_talk_first', 'mascot_talk_gap', 'mascot_talk_page', 'mascot_talk_visit', 'delivery_days_min', 'delivery_days_max', 'delivery_days_inside_min', 'delivery_days_inside_max', 'pdp_care_text', 'logo_align', 'logo_height_desktop', 'logo_height_mobile', 'header_center_height', 'header_center_link', 'menu_icon_rotation', 'menu_icon_height', 'products_per_page', 'default_sort', 'cbar_text', 'cbar_code', 'cbar_link', 'cbar_link_label', 'cbar_bg', 'cbar_color', 'footer_brand', 'footer_about', 'footer_copyright',
             'card_w', 'card_h', 'card_font', 'card_font_custom', 'card_font_scale', 'card_line_height',
             'card_letter_spacing', 'card_gap', 'card_padding', 'card_align', 'card_valign',
             'card_text_color', 'card_bg', 'card_border', 'card_border_color', 'card_border_width',
             'card_border_inset', 'card_logo_height'] as $key) {
             if (array_key_exists($key, $data)) {
                 $current[$key] = $data[$key];
+            }
+        }
+
+        // What she says and how much: the form says the editor was on it, so
+        // an emptied list and an un-ticked switch are both saved as such.
+        // The rows take over from the first version's text box.
+        if ($request->has('mascot_script_present')) {
+            $current['mascot_script'] = \App\Support\MascotLines::clean((array) $request->input('mascot_script', []));
+            $current['mascot_lines'] = '';
+            foreach (['mascot_talk', 'mascot_talk_own', 'mascot_small_talk', 'mascot_best'] as $switch) {
+                $current[$switch] = $request->boolean($switch);
             }
         }
 

@@ -147,6 +147,25 @@ class StorefrontChromeFeedsTest extends TestCase
         $this->assertArrayNotHasKey('1', $res->json('featured') ?? []);
     }
 
+    /** Owner's screenshot, 27 Dec 2026: the Pearl Edit tile in the Earrings menu was an empty box. */
+    public function test_a_menu_link_to_a_merged_collection_is_pictured_as_the_one_it_opens(): void
+    {
+        $pearl = $this->product('Pearl Drops');
+        Collection::create(['name' => 'Pearl Edit', 'slug' => 'pearl-edit', 'type' => 'manual', 'is_active' => false]);
+        $into = Collection::create(['name' => 'The Pearl Edit', 'slug' => 'the-pearl-edit', 'type' => 'manual', 'is_active' => true]);
+        $into->products()->attach($pearl->id, ['position' => 1]);
+
+        Setting::put('menu', [[
+            'label' => 'Earrings', 'type' => 'dropdown', 'url' => url('/category/earrings'),
+            'children' => [['label' => 'Pearl Edit', 'url' => url('/collection/pearl-edit')]],
+        ]]);
+
+        $tile = $this->getJson('/menu/visuals')->assertOk()->json('tiles')[url('/collection/pearl-edit')] ?? null;
+        $this->assertNotNull($tile);
+        $this->assertSame(1, $tile['count']);
+        $this->assertStringContainsString($pearl->slug, $tile['image']);
+    }
+
     // ── The Earring Edit ────────────────────────────────────────────────────
 
     public function test_the_homepage_shows_the_earring_collections_by_default(): void

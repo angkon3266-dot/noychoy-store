@@ -149,6 +149,23 @@ return [
         // What the owner has taught her to say: "words: line", one a line
         // (Support/MascotLines).
         'mascot_lines' => '',
+        // The same as rows, since the evening of 27 Dec 2026: where each line
+        // is said (a kind of page, one category, one product, or words) and
+        // how many times a visit may hear it.
+        'mascot_script' => [],
+        // How much she talks about the page in front of the shopper: at all,
+        // her own lines as well as the owner's, her small talk, seconds
+        // before the first line on a page, seconds between two, and how many
+        // a page and a visit may hear.
+        'mascot_talk' => true,
+        'mascot_talk_own' => true,
+        'mascot_small_talk' => true,
+        'mascot_talk_first' => 4,
+        'mascot_talk_gap' => 18,
+        'mascot_talk_page' => 2,
+        'mascot_talk_visit' => 16,
+        // Tapped, she hauls one of the shop's best sellers up from below on a rope.
+        'mascot_best' => true,
         // Her picks: pieces the owner chose, shown one at a time in a small
         // pop-up beside her every mascot_pick_seconds (Support/MascotPicks).
         'mascot_picks' => [],

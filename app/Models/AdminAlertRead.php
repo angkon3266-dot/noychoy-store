@@ -14,10 +14,11 @@ class AdminAlertRead extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['user_id', 'alert_key', 'created_at'];
+    protected $fillable = ['user_id', 'alert_key', 'created_at', 'hidden_at'];
 
     protected function casts(): array
     {
-        return ['created_at' => 'datetime'];
+        // hidden_at: this admin took it off their list ("Remove this notification").
+        return ['created_at' => 'datetime', 'hidden_at' => 'datetime'];
     }
 }

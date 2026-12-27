@@ -188,6 +188,78 @@ class AdminAlertsTest extends TestCase
         $this->assertSame(0, $this->alerts()->unreadCountFor($admin));
     }
 
+    /**
+     * The bell as Facebook's (owner, 27 Dec 2026: "if I open it, things
+     * should be marked, I don't need to mark separately"). Opening it posts
+     * read-all; nothing else has to be pressed.
+     */
+    public function test_opening_the_bell_reads_everything_and_the_feed_says_so(): void
+    {
+        $this->product(['manage_stock' => true, 'stock_quantity' => 0]);
+        $this->order('10005', 'pending');
+        $admin = $this->admin();
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $before = $this->actingAs($admin)->getJson(route('admin.alerts.feed'))->assertOk()->json();
+        $this->assertGreaterThan(0, $before['unread']);
+
+        $this->actingAs($admin)->postJson(route('admin.alerts.read-all'))->assertOk()->assertJson(['ok' => true]);
+
+        $after = $this->actingAs($admin)->getJson(route('admin.alerts.feed'))->assertOk()->json();
+        $this->assertSame(0, $after['unread']);
+        $this->assertSame(count($before['items']), count($after['items']), 'read ones stay on the list, under Earlier');
+        $this->assertSame([true], array_values(array_unique(array_column($after['items'], 'read'))));
+    }
+
+    public function test_reading_does_not_throw_away_the_shared_list(): void
+    {
+        $this->product(['manage_stock' => true, 'stock_quantity' => 0]);
+        $admin = $this->admin();
+        $this->alerts()->all();
+        $this->assertTrue(\Illuminate\Support\Facades\Cache::has('admin.alerts.v1'));
+
+        $this->actingAs($admin)->postJson(route('admin.alerts.read-all'))->assertOk();
+
+        $this->assertTrue(\Illuminate\Support\Facades\Cache::has('admin.alerts.v1'), 'every admin page would work the whole list out again');
+    }
+
+    public function test_a_notification_can_be_removed_from_one_admins_list_only(): void
+    {
+        $p = $this->product(['manage_stock' => true, 'stock_quantity' => 0]);
+        $key = "stock.out.{$p->id}";
+        $one = $this->admin('one@b.test');
+        $two = $this->admin('two@b.test');
+
+        $this->actingAs($one)->postJson(route('admin.alerts.hide'), ['key' => $key])->assertOk();
+
+        $this->assertNotContains($key, $this->keys($one));
+        $this->assertContains($key, $this->keys($two));
+        $this->assertNotNull(AdminAlertRead::where('user_id', $one->id)->where('alert_key', $key)->value('hidden_at'));
+
+        // Removing one that was already read keeps one row.
+        $this->actingAs($two)->postJson(route('admin.alerts.read'), ['key' => $key])->assertOk();
+        $this->actingAs($two)->postJson(route('admin.alerts.hide'), ['key' => $key])->assertOk();
+        $this->assertSame(1, AdminAlertRead::where('user_id', $two->id)->where('alert_key', $key)->count());
+        $this->assertNotContains($key, $this->keys($two));
+    }
+
+    public function test_the_bell_gets_each_alerts_kind_and_a_short_clock(): void
+    {
+        $p = $this->product(['manage_stock' => true, 'stock_quantity' => 0]);
+        $p->forceFill(['updated_at' => now()->subHours(3)])->saveQuietly();
+        $this->order('10006', 'pending');
+
+        $items = collect(AdminAlerts::present($this->alerts()->for($this->admin())))->keyBy('key');
+
+        $this->assertSame('stock', $items["stock.out.{$p->id}"]['kind']);
+        $this->assertSame('3h', $items["stock.out.{$p->id}"]['at']);
+        $this->assertSame('orders', $items['order.new.10006']['kind']);
+        $this->assertSame('Just now', AdminAlerts::ago(now()));
+        $this->assertSame('5m', AdminAlerts::ago(now()->subMinutes(5)));
+        $this->assertSame('2d', AdminAlerts::ago(now()->subDays(2)));
+        $this->assertSame('3w', AdminAlerts::ago(now()->subDays(22)));
+    }
+
     public function test_an_offsite_redirect_is_refused(): void
     {
         // `url` comes from the browser; following it blindly would turn the

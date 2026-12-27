@@ -57,6 +57,16 @@ class SmsService
     }
 
     /**
+     * Switched off on purpose (Settings → Integrations → SMS), as opposed to
+     * switched on with its keys missing. The first is the owner's decision
+     * and nothing to warn about; only the second is a fault.
+     */
+    public function switchedOff(): bool
+    {
+        return ! filter_var($this->cfg('sms_enabled', config('sms.enabled')), FILTER_VALIDATE_BOOL);
+    }
+
+    /**
      * Send an SMS to one number (or comma-separated numbers for bulk).
      * Always writes an SmsLog row. Returns true when accepted (Status "0").
      */

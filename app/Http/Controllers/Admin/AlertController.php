@@ -61,6 +61,11 @@ class AlertController extends Controller
             : back();
     }
 
+    /**
+     * Everything read at once. The bell calls this the moment it is opened
+     * (owner, 27 Dec 2026: "if I open it, things should be marked, I don't
+     * need to mark separately").
+     */
     public function readAll(Request $request, AdminAlerts $alerts)
     {
         $this->markRead($request, $alerts->all()->pluck('key')->all());
@@ -70,6 +75,25 @@ class AlertController extends Controller
         }
 
         return back()->with('success', 'All notifications marked as read.');
+    }
+
+    /**
+     * "Remove this notification": off this admin's list for as long as the
+     * alert keeps this key. A lasting problem has a dated key (AdminAlerts::
+     * dailyKey), so it is back tomorrow if it is still true.
+     */
+    public function hide(Request $request)
+    {
+        $data = $request->validate(['key' => ['required', 'string', 'max:120']]);
+
+        AdminAlertRead::upsert([[
+            'user_id' => $request->user()->getKey(),
+            'alert_key' => $data['key'],
+            'created_at' => now(),
+            'hidden_at' => now(),
+        ]], ['user_id', 'alert_key'], ['hidden_at']);
+
+        return $request->expectsJson() ? response()->json(['ok' => true]) : back();
     }
 
     /** @param  array<int,string>  $keys */
@@ -87,9 +111,8 @@ class AlertController extends Controller
         }
 
         // Re-reading an alert is a no-op rather than a duplicate-key error.
+        // The shared list is left alone: who has read what is not in it.
         AdminAlertRead::upsert($rows, ['user_id', 'alert_key'], ['created_at']);
-
-        AdminAlerts::flush();
     }
 
     protected function isOwnHost(string $url): bool
