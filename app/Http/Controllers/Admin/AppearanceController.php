@@ -72,8 +72,12 @@ class AppearanceController extends Controller
             'accent' => ['nullable', 'string', 'max:9'],
             'background' => ['nullable', 'string', 'max:9'],
             'text' => ['nullable', 'string', 'max:9'],
+            'card_photo_seconds' => ['nullable', 'in:0,1,1.5,2,3,4'],
             'button_from' => ['nullable', 'regex:/^#[0-9a-f]{6}$/i'],
             'button_to' => ['nullable', 'regex:/^#[0-9a-f]{6}$/i'],
+            'button_ink' => ['nullable', 'regex:/^#[0-9a-f]{6}$/i'],
+            'button_style' => ['nullable', 'in:gradient,solid'],
+            'product_first_tab' => ['nullable', 'in:description,reviews'],
             'font_heading' => ['nullable', 'string', 'max:60'],
             'font_heading_src' => ['nullable', 'in:google,custom'],
             'font_body' => ['nullable', 'string', 'max:60'],
@@ -373,7 +377,7 @@ class AppearanceController extends Controller
         }
 
         // Scalars
-        foreach (['primary', 'accent', 'background', 'text', 'button_from', 'button_to', 'font_heading', 'font_heading_src', 'font_body', 'font_body_src', 'homepage_template', 'announcement_bg', 'announcement_color', 'announcement_link', 'announcement_speed', 'announcement_style', 'announcement_button', 'storefront_font', 'trust_quality', 'trust_returns', 'trust_cod', 'pinned_text', 'pinned_link', 'pinned_link_label', 'pinned_bg', 'pinned_color', 'pinned_until', 'whatsapp_number', 'messenger_url', 'low_stock_threshold', 'delivery_days_min', 'delivery_days_max', 'delivery_days_inside_min', 'delivery_days_inside_max', 'pdp_care_text', 'logo_align', 'logo_height_desktop', 'logo_height_mobile', 'header_center_height', 'header_center_link', 'menu_icon_rotation', 'menu_icon_height', 'products_per_page', 'default_sort', 'cbar_text', 'cbar_code', 'cbar_link', 'cbar_link_label', 'cbar_bg', 'cbar_color', 'footer_brand', 'footer_about', 'footer_copyright',
+        foreach (['primary', 'accent', 'background', 'text', 'button_from', 'button_to', 'button_ink', 'button_style', 'product_first_tab', 'card_photo_seconds', 'font_heading', 'font_heading_src', 'font_body', 'font_body_src', 'homepage_template', 'announcement_bg', 'announcement_color', 'announcement_link', 'announcement_speed', 'announcement_style', 'announcement_button', 'storefront_font', 'trust_quality', 'trust_returns', 'trust_cod', 'pinned_text', 'pinned_link', 'pinned_link_label', 'pinned_bg', 'pinned_color', 'pinned_until', 'whatsapp_number', 'messenger_url', 'low_stock_threshold', 'delivery_days_min', 'delivery_days_max', 'delivery_days_inside_min', 'delivery_days_inside_max', 'pdp_care_text', 'logo_align', 'logo_height_desktop', 'logo_height_mobile', 'header_center_height', 'header_center_link', 'menu_icon_rotation', 'menu_icon_height', 'products_per_page', 'default_sort', 'cbar_text', 'cbar_code', 'cbar_link', 'cbar_link_label', 'cbar_bg', 'cbar_color', 'footer_brand', 'footer_about', 'footer_copyright',
             'card_w', 'card_h', 'card_font', 'card_font_custom', 'card_font_scale', 'card_line_height',
             'card_letter_spacing', 'card_gap', 'card_padding', 'card_align', 'card_valign',
             'card_text_color', 'card_bg', 'card_border', 'card_border_color', 'card_border_width',

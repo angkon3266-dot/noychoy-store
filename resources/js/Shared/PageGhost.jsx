@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import { router, usePage } from '@inertiajs/react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { router } from '@inertiajs/react';
 
-// The next page, at once (27 Dec 2026: "like an app"). A tap on a piece shows
-// its picture, name and price in the product page's own places while the
-// server answers; a tap on a listing shows the shape of its grid. It is only a
-// stand-in: nothing is asked of the server ahead of the tap (that would count
-// views nobody made), and it goes in the same paint the real page comes in.
+// The next page, at once (27 Dec 2026: "like an app"). A tap on a piece slides
+// its page in from the right, as an iPhone does, with the picture, name and
+// price already in the product page's own places; a tap on a listing slides in
+// the shape of its grid. That slide is the only movement: the real page takes
+// the stand-in's place underneath, at its top, and the stand-in melts away
+// (owner, the same day: "it shows a product then do some transition … simplify
+// this like iphone transition"). Nothing is asked of the server ahead of the
+// tap, which would count views nobody made.
+
+const SLIDE = 380;  // .nc-push in app.css
+const MELT = 140;   // .nc-push-out
 
 const LISTING = /^\/(shop|best-sellers|category\/|collection\/)/;
 
@@ -21,6 +27,7 @@ if (typeof document !== 'undefined') {
             at: Date.now(),
             href: a.href,
             image: img?.currentSrc || img?.src || null,
+            many: !!card.querySelector('[data-rec-block]'),   // more photos than one
             name: (card.querySelector('[data-card-name], h3')?.textContent || '').trim(),
             price: (card.querySelector('[data-card-price]')?.textContent || '').trim(),
         };
@@ -29,54 +36,96 @@ if (typeof document !== 'undefined') {
 
 const Bar = ({ className }) => <div className={`nc-skel ${className}`} />;
 
+// What a visit to this address slides in: { kind, card }, or null.
+function standIn(path) {
+    if (!path || path === window.location.pathname) return null;
+    const card = tapped && Date.now() - tapped.at < 1500 && new URL(tapped.href).pathname === path ? tapped : null;
+    if (LISTING.test(path)) return { kind: 'grid', card: null };
+    // A piece without its picture has nothing to show yet.
+    return path.startsWith('/product/') && card?.image ? { kind: 'product', card } : null;
+}
+
+/** Asked by inertia.jsx: such a visit needs no cross-fade of its own. */
+export const slidesIn = (href) => {
+    try { return !!standIn(new URL(href, window.location.href).pathname); } catch (e) { return false; }
+};
+
+/** The picture the shopper has just tapped to come to this page, if she did. */
+export const tappedImage = () => (tapped?.image && new URL(tapped.href).pathname === window.location.pathname ? tapped.image : null);
+
+// A picture of the bars above every page, as they stand at a page's top: the
+// message bar back and the search field out, though she has scrolled past both.
+// Without them the page she lands on sat a hundred pixels lower than the
+// stand-in, and jumped.
+function chromeAtTop() {
+    return [...document.querySelectorAll('[data-site-top] > *')]
+        .filter((el) => el.offsetHeight > 0 && getComputedStyle(el).position !== 'fixed')
+        .map((el) => {
+            const copy = el.cloneNode(true);
+            copy.querySelectorAll('[data-header-panel]').forEach((panel) => panel.remove());
+            copy.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
+            const search = copy.querySelector('[data-search-bar]');
+            search?.classList.remove('-translate-y-full', 'opacity-0');
+            return copy;
+        });
+}
+
 export default function PageGhost() {
-    const { url } = usePage();
     const [ghost, setGhost] = useState(null);
     const timer = useRef(null);
-    const here = useRef(url);
-    here.current = url;
+    const since = useRef(0);
 
     useEffect(() => {
         const start = router.on('start', (e) => {
             const v = e.detail.visit;
-            const path = v.url?.pathname;
+            if (v.prefetch || v.only?.length || v.except?.length) return;
             clearTimeout(timer.current);
-            setGhost(null);
-            if (!path || v.method !== 'get' || v.prefetch || v.preserveState || v.only?.length || v.except?.length) return;
-            if (path === window.location.pathname) return;
-            const card = tapped && Date.now() - tapped.at < 1500 && new URL(tapped.href).pathname === path ? tapped : null;
-            const kind = path.startsWith('/product/') ? 'product' : (LISTING.test(path) ? 'grid' : null);
-            // A piece without its picture has nothing to show yet.
-            if (!kind || (kind === 'product' && !card?.image)) return;
-            const from = here.current;
-            timer.current = setTimeout(() => {
-                const header = document.querySelector('header.nc-vt-header') || document.querySelector('header');
-                const search = header?.querySelector('[data-search-bar]');
-                const top = Math.max(0, ...[header, search].map((el) => el?.getBoundingClientRect().bottom || 0));
-                setGhost({ kind, card, from, top: Math.round(top) });
-            }, kind === 'product' ? 60 : 140);
+            const next = v.method === 'get' && !v.preserveState ? standIn(v.url?.pathname) : null;
+            if (!next) { setGhost(null); return; }
+            since.current = performance.now();
+            setGhost({ ...next, chrome: chromeAtTop(), out: false });
         });
-        const finish = router.on('finish', () => { clearTimeout(timer.current); setGhost(null); });
+        // The real page is in place. Let the slide end, then melt into it.
+        const finish = router.on('finish', () => {
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => {
+                setGhost((g) => (g ? { ...g, out: true } : null));
+                timer.current = setTimeout(() => setGhost(null), MELT);
+            }, Math.max(40, since.current + SLIDE - performance.now()));
+        });
         return () => { start(); finish(); clearTimeout(timer.current); };
     }, []);
 
-    // The real page is here (same render), so the stand-in is gone with it.
-    if (!ghost || ghost.from !== url) return null;
+    // The floating buttons step aside: the page coming in starts at its top.
+    const showing = !!ghost;
+    useEffect(() => {
+        document.documentElement.classList.toggle('nc-opening', showing);
+        return () => document.documentElement.classList.remove('nc-opening');
+    }, [showing]);
+
+    const bars = useCallback((el) => { if (el && ghost?.chrome) el.replaceChildren(...ghost.chrome); }, [ghost?.chrome]);
+
+    if (!ghost) return null;
     const { card } = ghost;
 
     return (
-        <div className="nc-fade fixed inset-x-0 bottom-0 z-[35] overflow-hidden bg-gold-50" style={{ top: ghost.top }} aria-hidden="true">
+        // Over the whole page, its header and its buy bar; under the bottom bar.
+        <div className={`fixed inset-0 z-40 overflow-hidden ${ghost.out ? 'nc-push-out' : ''}`} aria-hidden="true" inert>
+            <div className="nc-fade absolute inset-0 bg-navy/15 lg:hidden" />
+            <div className="nc-push absolute inset-0 overflow-hidden bg-gold-50">
+            <div ref={bars} />
             {ghost.kind === 'product' ? (
                 <div className="mx-auto max-w-[1440px] px-4 pt-3 sm:px-6 lg:px-10 lg:pt-6">
-                    <Bar className="mb-3.5 h-4 w-44 lg:mb-6" />
+                    <Bar className="mb-3.5 h-[18px] w-44 lg:mb-6" />
                     <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-12 xl:gap-16">
                         <div className="lg:col-span-7">
                             <div className="aspect-square overflow-hidden rounded-[24px] bg-sand/50 ring-1 ring-line/60 lg:rounded-[28px]">
                                 <img src={card.image} alt="" className="h-full w-full object-cover" />
                             </div>
+                            {card.many && <div className="mt-3 grid grid-cols-5 gap-2 sm:grid-cols-6 lg:mt-4 lg:gap-3">{[0, 1, 2, 3].map((i) => <Bar key={i} className="aspect-square !rounded-[14px]" />)}</div>}
                         </div>
                         <div className="lg:col-span-5">
-                            <Bar className="mb-4 h-3.5 w-24" />
+                            <Bar className="mb-3 mt-1.5 h-3.5 w-24" />
                             {card.name ? <p className="display text-[1.65rem] text-navy sm:text-[2.1rem] lg:text-[2.35rem]">{card.name}</p> : <Bar className="h-8 w-4/5" />}
                             <div className="mt-5 rounded-[20px] border border-line/80 bg-cream px-5 py-4">
                                 {card.price ? <p className="font-head text-[1.95rem] font-bold leading-none tracking-[-0.035em] text-navy">{card.price}</p> : <Bar className="h-8 w-32" />}
@@ -98,6 +147,7 @@ export default function PageGhost() {
                     </div>
                 </div>
             )}
+            </div>
         </div>
     );
 }

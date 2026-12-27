@@ -7,14 +7,21 @@ export function initReveal() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (!('IntersectionObserver' in window)) return;
 
+    const armed = performance.now();
     observer?.disconnect();
     observer = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
             if (!entry.isIntersecting) return;
-            entry.target.classList.add('reveal-in');
+            // On the screen this soon is where Back put her, not a scroll.
+            if (performance.now() - armed < 500) {
+                entry.target.classList.remove('reveal-init');
+                entry.target.dataset.seen = '1';
+            } else {
+                entry.target.classList.add('reveal-in');
+            }
             observer.unobserve(entry.target);
         });
-    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+    }, { threshold: 0, rootMargin: '0px 0px 60px 0px' });
 
     const activate = (el, delay) => {
         // Only what has already been shown is finished with. A card armed but
@@ -22,7 +29,13 @@ export function initReveal() {
         // dropped it, and a filter or sort keeps the same card elements on the
         // page (preserveState), so skipping it left it at opacity 0 for good —
         // blank gaps in the grid (2026-12-23).
-        if (el.classList.contains('reveal-in')) return;
+        if (el.classList.contains('reveal-in') || el.dataset.seen) return;
+        // Already on the screen: it is simply there. Hiding it to fade it in
+        // again was a blank flash on every page she opened (27 Dec 2026).
+        if (!el.classList.contains('reveal-init') && el.getBoundingClientRect().top < window.innerHeight) {
+            el.dataset.seen = '1';
+            return;
+        }
         if (delay) el.style.setProperty('--reveal-delay', delay);
         el.classList.add('reveal-init');
         if (el.getBoundingClientRect().top < window.innerHeight - 20) {

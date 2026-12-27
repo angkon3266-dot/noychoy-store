@@ -49,8 +49,9 @@ function Chrome({ children, focused }) {
     // checkout (2026-12-24): the form is there to be used, not faded in.
     useEffect(() => {
         if (focused) return undefined;
-        const raf = requestAnimationFrame(() => initReveal());
-        return () => cancelAnimationFrame(raf);
+        // Not before Back has put her where she was on the page.
+        const t = setTimeout(initReveal, 150);
+        return () => clearTimeout(t);
     }, [url, focused]);
 
     // The Blade head renders the title on first load; SPA visits must keep it
@@ -116,7 +117,8 @@ function Chrome({ children, focused }) {
 
             {focused ? <CheckoutHeader /> : (
                 // No box of its own: the header is sticky against the page.
-                <div className={`contents ${ui}`}>
+                // PageGhost copies what stands in it.
+                <div data-site-top className={`contents ${ui}`}>
                     <AnnouncementBar config={props.chrome?.announcement} />
                     <Header />
                     <MobileDrawer />
