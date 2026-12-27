@@ -88,7 +88,26 @@ document.addEventListener('click', (e) => {
     setTimeout(() => { document.documentElement.style.scrollBehavior = ''; }, 800);
 }, true);
 
-createInertiaApp({
+// The server draws the first frame of a landing page (the header, and on a
+// product page the photo: partials/first-paint.blade.php). React starts one
+// frame late there so the browser can put that frame on screen first. Left to
+// itself, a phone that already has the scripts (a second visit, a fast
+// connection) ran them the moment the page was parsed and painted nothing
+// for one to two seconds, with the photo already downloaded and waiting
+// (measured on the live site, 27 Dec 2026: first paint 1.9 s, blank until
+// then). A page with no such frame, or a tab nobody is looking at (where
+// frames are not drawn at all), starts at once as before.
+function afterFirstPaint(start) {
+    if (!document.getElementById('first-paint') || document.visibilityState !== 'visible') return start();
+    let started = false;
+    const go = () => { if (!started) { started = true; start(); } };
+    // rAF runs just before the frame is drawn; the timer inside it, just after.
+    requestAnimationFrame(() => setTimeout(go, 0));
+    // Never held up for long: a frame that does not come is not waited for.
+    setTimeout(go, 250);
+}
+
+afterFirstPaint(() => createInertiaApp({
     // Lazy, so Vite emits one chunk per page: a first-time visitor downloads
     // the shell plus the page they asked for, not all 23 pages. The shared
     // chrome (Layout, ProductCard…) stays in the entry chunk.
@@ -118,4 +137,4 @@ createInertiaApp({
         color: getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#b6863a',
         delay: 150,
     },
-});
+}));
