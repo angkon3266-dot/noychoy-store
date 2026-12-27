@@ -66,16 +66,26 @@ html.sb-collapsed .sb-logo { display: none; }
 .sb-search { border: 1px solid var(--app-line); background: rgb(255 255 255 / .6); color: var(--app-muted); }
 .sb-search:hover { background: #fff; }
 .sb-search kbd { border-color: var(--app-line); color: var(--app-muted); }
-.sb-group { margin-top: .125rem; }
+/* Section names stand on a band of their own, in bold, so they cannot be
+   mistaken for the pages under them; the section you are in is solid navy
+   (owner, 2026-12-27: "band the menu header with some color or bold them"). */
+.sb-group { margin-top: .3125rem; }
 .sb-group-head {
-    display: flex; width: 100%; align-items: center; gap: .625rem; padding: .375rem .625rem; border-radius: 8px;
-    color: #4b535e; font-size: .8125rem; font-weight: 500; text-align: left; transition: background-color 150ms ease, color 150ms ease;
+    display: flex; width: 100%; align-items: center; gap: .625rem; padding: .4375rem .625rem; border-radius: 8px;
+    background-color: #dde2e8; color: #17283d; font-size: .8125rem; font-weight: 700; text-align: left; transition: background-color 150ms ease, color 150ms ease;
 }
-.sb-group-head:hover { background-color: rgb(23 40 61 / .055); color: #17283d; }
-.sb-group-head > svg { width: 1.125rem; height: 1.125rem; color: #7b828c; flex-shrink: 0; }
+.sb-group-head:hover { background-color: #cfd6de; }
+.sb-group-head > svg { width: 1.125rem; height: 1.125rem; color: #17283d; flex-shrink: 0; }
 .sb-group-head > .sb-caret { width: .875rem; height: .875rem; opacity: .55; transition: rotate 180ms ease; }
 .sb-group-head[aria-expanded='true'] > .sb-caret { rotate: 180deg; }
-.sb-group.is-here > .sb-group-head { color: #17283d; font-weight: 600; }
+.sb-group.is-here > .sb-group-head { background-color: #17283d; color: #fff; }
+.sb-group.is-here > .sb-group-head:hover { background-color: #223852; }
+.sb-group.is-here > .sb-group-head > svg { color: var(--app-orange); }
+.sb-group.is-here > .sb-group-head > .sb-caret { color: #fff; opacity: .8; }
+.sb-group.is-here > .sb-group-head > .sb-count { background: rgb(255 255 255 / .18); color: #fff; }
+.sb-group-items { padding-top: .1875rem; padding-bottom: .1875rem; }
+/* Dashboard and Settings are of the same rank: bold too, but they are pages, so no band. */
+.sb-nav > div:not(.sb-group) > .sb-link { color: #17283d; font-weight: 700; }
 .sb-count { min-width: 1.25rem; height: 1.125rem; padding: 0 .3125rem; border-radius: 6px; background: rgb(23 40 61 / .08); color: #17283d; font-size: .6875rem; font-weight: 600; line-height: 1.125rem; text-align: center; font-variant-numeric: tabular-nums; }
 [data-admin] .sb-badge { min-width: 1.25rem; height: 1.125rem; border-radius: 6px; background: rgb(23 40 61 / .08); color: #17283d; font-size: .6875rem; font-variant-numeric: tabular-nums; }
 .sb-rule { border-color: var(--app-line); }
