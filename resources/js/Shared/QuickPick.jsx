@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePage } from '@inertiajs/react';
 import { useCart } from './CartContext';
-import { fetchJson } from './format';
+import { fetchJson, newEventId } from './format';
 import SmartLink from './SmartLink';
 import Icon from './Icons';
 import { trapTab } from './focusTrap';
 import BuyPromise from './BuyPromise';
+import { useOverlay } from './overlay';
+import { openBuyNow } from './QuickCheckout';
 
 // The "Choose" pop-up (owner, Nov 2026). A piece with options — a ring size,
 // a colour — used to send her to its page from a card, the homepage buy block
@@ -93,19 +95,9 @@ export function QuickPickHost() {
     // A page change closes it (a link inside it, or the browser's back button).
     useEffect(() => { if (card) close(); }, [pageUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Escape closes the sheet only — not the bag drawer it may sit over, which
-    // listens on window too; the capture phase reaches this first.
-    useEffect(() => {
-        if (!card) return undefined;
-        const esc = (e) => {
-            if (e.key !== 'Escape') return;
-            e.stopPropagation();
-            close();
-        };
-        window.addEventListener('keydown', esc, true);
-        panelRef.current?.focus();
-        return () => window.removeEventListener('keydown', esc, true);
-    }, [card, close]);
+    // Back and Escape close the sheet only, not the bag it may sit over.
+    useOverlay(!!card, close);
+    useEffect(() => { if (card) panelRef.current?.focus(); }, [card]);
 
     const options = data?.options || [];
     const variants = data?.variants || [];
@@ -141,6 +133,22 @@ export function QuickPickHost() {
         });
         setAdding(false);
         if (ok) close();
+    };
+
+    // Straight to the order form with this choice in it.
+    const buyNow = () => {
+        if (!canAdd) return;
+        const line = simple ? null : matched;
+        const piece = {
+            name: data.name,
+            image: line?.image || data.image,
+            attributes: line ? options.map((o) => `${o.name}: ${selected[o.name]}`).join(', ') : null,
+            qty: 1,
+            price: line ? line.price : data.from?.price,
+        };
+        const url = data.buynow_url;
+        close();
+        openBuyNow(url, { variant_id: line ? line.id : '', qty: 1, event_id: newEventId('AddToCart') }, piece);
     };
 
     let label = data?.preorder ? 'Add pre-order to bag' : 'Add to bag';
@@ -235,7 +243,7 @@ export function QuickPickHost() {
                                                     disabled={!inStock}
                                                     aria-pressed={isSel}
                                                     onClick={() => setSelected((prev) => ({ ...prev, [o.name]: val }))}
-                                                    className={`rounded-full border min-h-11 min-w-11 px-4 text-sm transition-colors duration-200 ${isSel ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-900/15 text-ink-900 hover:border-ink-900'} ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
+                                                    className={`rounded-[14px] border-[1.5px] bg-white min-h-12 min-w-12 px-4 text-[14px] font-medium text-navy transition duration-200 ${isSel ? 'border-bronze shadow-[0_0_0_3px_rgb(217_186_130/0.4)]' : 'border-line hover:border-navy'} ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
                                                 >
                                                     {val}
                                                 </button>
@@ -250,12 +258,17 @@ export function QuickPickHost() {
                                 type="button"
                                 onClick={addToBag}
                                 disabled={!canAdd || adding}
-                                className="btn-primary w-full !min-h-14 mt-1 disabled:opacity-50"
+                                className="nc-btn w-full mt-1"
                             >
                                 {adding
                                     ? <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" aria-label="Adding" />
                                     : label}
                             </button>
+                            {data.buynow_url && (
+                                <button type="button" onClick={buyNow} disabled={!canAdd} aria-haspopup="dialog" className="nc-btn nc-btn-buy mt-2.5 w-full">
+                                    {data.preorder ? 'Book Now' : 'Buy Now'} <span aria-hidden="true">→</span>
+                                </button>
+                            )}
                             <BuyPromise amount={priced?.price ?? card.price} className="mt-2.5 text-center text-xs text-ink-700/80" />
                             <SmartLink href={productUrl} onClick={close} className="mt-3 flex items-center justify-center gap-1 text-[13px] text-ink-700/80 hover:text-ink-900">
                                 See full details &amp; size guide

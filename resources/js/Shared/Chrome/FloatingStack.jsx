@@ -75,7 +75,7 @@ export default function FloatingStack() {
             <div className={`fixed left-5 z-40 flex-col items-center gap-3 ${leftPos} ${open ? 'hidden md:flex' : 'flex'}`}>
                 {/* Not on product pages (owner, Nov 2026): it sat on the size
                     buttons, and the page's own share went at the same time. */}
-                {floats.share && !onProduct && (
+                {floats.share && !onProduct && component !== 'Catalog' && (
                     <div className="hidden md:flex w-11 h-11 rounded-full bg-white shadow-lg border border-ink-100 items-center justify-center hover:border-gold-300 transition">
                         <ShareButton compact label="Share this page" placement="up-right" />
                     </div>

@@ -11,6 +11,8 @@ import { t } from '../i18n';
 import OfferCountdown from '../OfferCountdown';
 import { openQuickPick } from '../QuickPick';
 import BuyPromise from '../BuyPromise';
+import { useOverlay } from '../overlay';
+import { openBagCheckout } from '../QuickCheckout';
 
 // Mini-cart slide-over — same /cart/mini data contract as the Alpine drawer.
 export default function MiniCart() {
@@ -29,12 +31,14 @@ export default function MiniCart() {
         }
     }, [drawer, cartTrigger]);
 
-    useEffect(() => {
-        if (!drawer) return;
-        const esc = (e) => e.key === 'Escape' && setDrawer(false);
-        window.addEventListener('keydown', esc);
-        return () => window.removeEventListener('keydown', esc);
-    }, [drawer, setDrawer]);
+    // Back and Escape close the bag, not the page behind it.
+    useOverlay(drawer, () => setDrawer(false));
+
+    // The order form opens over the page (QuickCheckout); the bag gives way to it.
+    const checkout = () => {
+        openBagCheckout(items);
+        setDrawer(false);
+    };
 
     return (
         // aria-hidden alone was a violation while the subtree stayed
@@ -42,7 +46,7 @@ export default function MiniCart() {
         // reachable by Tab on every page. `inert` is what makes the pair legal.
         <div className={`fixed inset-0 z-[60] ${drawer ? '' : 'pointer-events-none'}`} inert={!drawer} aria-hidden={!drawer}>
             <div
-                className={`absolute inset-0 bg-ink-900/30 backdrop-blur-[3px] transition-opacity duration-500 ${drawer ? 'opacity-100' : 'opacity-0'}`}
+                className={`absolute inset-0 bg-navy/45 backdrop-blur-[4px] transition-opacity duration-300 ${drawer ? 'opacity-100' : 'opacity-0'}`}
                 onClick={() => setDrawer(false)}
             />
             <div
@@ -52,13 +56,13 @@ export default function MiniCart() {
                 aria-modal="true"
                 aria-label="Your cart"
                 onKeyDown={(e) => trapTab(e, panelRef.current)}
-                className={`absolute right-0 top-0 sm:top-2 sm:right-2 sm:bottom-2 h-full sm:h-auto w-[88%] max-w-[420px] bg-white sm:rounded-[28px] shadow-[0_40px_80px_-30px_rgb(0_0_0/0.45)] flex flex-col outline-none transition-transform duration-500 ease-[var(--ease-lux)] ${drawer ? 'translate-x-0' : 'translate-x-[110%]'}`}
+                className={`absolute right-0 top-0 h-[100dvh] w-[92%] max-w-[440px] bg-white shadow-[0_40px_80px_-30px_rgb(0_0_0/0.45)] flex flex-col outline-none transition-transform duration-[360ms] ease-[cubic-bezier(.22,1,.36,1)] ${drawer ? 'translate-x-0' : 'translate-x-[110%]'}`}
             >
-                <div className="flex items-center justify-between px-6 pt-6 pb-5 border-b border-ink-900/[0.07]">
-                    <h2 className="font-display text-2xl tracking-[-0.02em] text-ink-900">Your bag <span className="text-ink-900/35 tabular-nums">({count})</span></h2>
-                    <button type="button" onClick={() => setDrawer(false)} aria-label="Close cart" className="grid place-items-center w-10 h-10 rounded-full bg-mist-100 text-ink-900 hover:bg-ink-900 hover:text-white transition-colors"><Icon name="close" className="w-4 h-4" strokeWidth={1.8} /></button>
+                <div className="flex items-center justify-between px-5 pt-4 pb-3.5 border-b border-line/70">
+                    <h2 className="text-[1.4rem] text-navy">Your cart <span className="font-ui text-[15px] font-medium tracking-normal text-soft tabular-nums">({count})</span></h2>
+                    <button type="button" onClick={() => setDrawer(false)} aria-label="Close cart" className="grid place-items-center w-11 h-11 rounded-full border border-line text-navy transition hover:rotate-90 hover:bg-sand"><Icon name="close" className="w-4 h-4" strokeWidth={1.8} /></button>
                 </div>
-                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+                <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 divide-y divide-line/60 [&>*]:py-4 [&>*:first-child]:pt-0">
                     {/* The bag's count comes with every page; its lines only
                         once the drawer has asked for them. Until they come —
                         or if asking failed — a bag holding pieces must not say
@@ -67,14 +71,14 @@ export default function MiniCart() {
                     {!items.length && count > 0 && (
                         <div className="text-center py-16" aria-live="polite">
                             <span className="mx-auto grid place-items-center w-16 h-16 rounded-full bg-mist-100 text-ink-900 motion-safe:animate-pulse"><Icon name="bag" className="w-6 h-6" strokeWidth={1.4} /></span>
-                            <p className="mt-5 text-sm text-ink-700/70">Loading your bag…</p>
-                            <SmartLink href={urls.cart || '/cart'} onClick={() => setDrawer(false)} className="btn-outline mt-6">Open the bag page</SmartLink>
+                            <p className="mt-5 text-sm text-ink-700/70">Loading your cart…</p>
+                            <SmartLink href={urls.cart || '/cart'} onClick={() => setDrawer(false)} className="btn-outline mt-6">Open the cart page</SmartLink>
                         </div>
                     )}
                     {!items.length && count === 0 && (
                         <div className="text-center py-16">
                             <span className="mx-auto grid place-items-center w-16 h-16 rounded-full bg-mist-100 text-ink-900"><Icon name="bag" className="w-6 h-6" strokeWidth={1.4} /></span>
-                            <p className="mt-5 font-display text-xl text-ink-900">Your bag is empty</p>
+                            <p className="mt-5 font-display text-xl text-ink-900">Your cart is empty</p>
                             <p className="mt-1.5 text-sm text-ink-700/70">Pieces you add will wait for you here.</p>
                             <SmartLink href={urls.shop || '/shop'} onClick={() => setDrawer(false)} className="btn-primary mt-6">Start shopping</SmartLink>
                         </div>
@@ -85,11 +89,11 @@ export default function MiniCart() {
                         was the full cart page. */}
                     {items.map((item) => (
                         <div key={item.key} className="flex gap-3">
-                            <SmartLink href={item.url} onClick={() => setDrawer(false)} className="w-20 h-24 rounded-xl bg-mist-100 overflow-hidden shrink-0" aria-label={item.name}>
+                            <SmartLink href={item.url} onClick={() => setDrawer(false)} className="w-20 h-24 rounded-2xl bg-sand/60 overflow-hidden shrink-0" aria-label={item.name}>
                                 {item.image && <img src={item.image} className="w-full h-full object-cover" alt="" />}
                             </SmartLink>
                             <div className="flex-1 min-w-0">
-                                <SmartLink href={item.url} onClick={() => setDrawer(false)} className="block text-[14px] leading-snug text-ink-900 line-clamp-2 hover:underline">{item.name}</SmartLink>
+                                <SmartLink href={item.url} onClick={() => setDrawer(false)} className="block text-[14px] font-medium leading-snug text-navy line-clamp-2 hover:text-bronze">{item.name}</SmartLink>
                                 {item.options && <p className="text-xs text-ink-700/70 mt-0.5">{item.options}</p>}
                                 <p className={`text-[14px] font-semibold text-ink-900 mt-1 transition-opacity ${item.pending ? 'opacity-40' : ''}`}>{item.price_text}</p>
                                 {item.promo && (
@@ -99,21 +103,21 @@ export default function MiniCart() {
                                     </p>
                                 )}
                                 <div className="mt-2 flex items-center justify-between gap-2">
-                                    <div className="inline-flex items-center rounded-full border border-ink-900/15 bg-white" role="group" aria-label={`Quantity of ${item.name}`}>
+                                    <div className="inline-flex items-center gap-1" role="group" aria-label={`Quantity of ${item.name}`}>
                                         <button
                                             type="button"
                                             onClick={() => setQty(item.key, item.qty - 1)}
-                                            className="grid place-items-center w-9 h-9 rounded-full text-ink-900 hover:bg-mist-100 transition-colors"
+                                            className="grid place-items-center w-9 h-9 rounded-[10px] border border-line bg-white text-navy transition hover:border-navy active:scale-90"
                                             aria-label={item.qty > 1 ? `One fewer ${item.name}` : `Remove ${item.name}`}
                                         >
                                             <svg aria-hidden="true" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M5 12h14" /></svg>
                                         </button>
-                                        <span className="w-7 text-center text-sm font-medium tabular-nums text-ink-900" aria-live="polite">{item.qty}</span>
+                                        <span className="w-8 text-center text-sm font-semibold tabular-nums text-navy" aria-live="polite">{item.qty}</span>
                                         <button
                                             type="button"
                                             onClick={() => setQty(item.key, item.qty + 1)}
                                             disabled={item.qty >= (item.max_qty ?? 99)}
-                                            className="grid place-items-center w-9 h-9 rounded-full text-ink-900 hover:bg-mist-100 transition-colors disabled:opacity-30 disabled:hover:bg-transparent"
+                                            className="grid place-items-center w-9 h-9 rounded-[10px] border border-line bg-white text-navy transition hover:border-navy active:scale-90 disabled:opacity-30 disabled:hover:bg-transparent"
                                             aria-label={`One more ${item.name}`}
                                         >
                                             <svg aria-hidden="true" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>
@@ -122,10 +126,9 @@ export default function MiniCart() {
                                     <button
                                         type="button"
                                         onClick={() => remove(item.key)}
-                                        className="inline-flex items-center gap-1 h-9 px-2 -mr-2 text-xs text-ink-700/70 hover:text-danger-600 transition-colors"
+                                        className="h-9 px-2 -mr-2 text-[13px] text-soft underline decoration-line underline-offset-4 transition-colors hover:text-danger-600 hover:decoration-current"
                                         aria-label={`Remove ${item.name}`}
                                     >
-                                        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 001 1h8a1 1 0 001-1l1-12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2" /></svg>
                                         Remove
                                     </button>
                                 </div>
@@ -141,7 +144,7 @@ export default function MiniCart() {
                     {items.length > 0 && pairs?.length > 0 && <PairsRow pairs={pairs} onNavigate={() => setDrawer(false)} />}
                 </div>
                 {items.length > 0 && (
-                    <div className="border-t border-ink-900/[0.07] px-6 py-5 space-y-3 bg-mist-50 sm:rounded-b-[28px]">
+                    <div className="border-t border-line/70 px-5 pt-4 space-y-2.5 bg-cream pb-[max(1rem,env(safe-area-inset-bottom))]">
                         <GiftLadderBar gift={gift} compact />
                         <div className="flex justify-between text-sm"><span className="text-ink-700/70">Subtotal</span><span className="text-ink-900">{subtotalText}</span></div>
                         {discountLines.map((d) => (
@@ -157,7 +160,7 @@ export default function MiniCart() {
                         )}
                         {total && (
                             <div className="border-t border-ink-900/[0.07] pt-3">
-                                <div className="flex justify-between items-baseline"><span className="text-sm font-semibold text-ink-900">Total</span><span className="text-lg font-semibold text-ink-900" aria-live="polite">{total.text}</span></div>
+                                <div className="flex justify-between items-baseline"><span className="text-[15px] font-semibold text-navy">Total</span><span className="font-head text-[1.45rem] font-bold tracking-[-0.03em] text-navy" aria-live="polite">{total.text}</span></div>
                                 {total.outsideExtra && <p className="mt-0.5 text-right text-xs text-ink-700/70">{total.outsideExtra} more outside Dhaka</p>}
                             </div>
                         )}
@@ -185,10 +188,8 @@ export default function MiniCart() {
                             </a>
                         )}
                         <SpinMenuButton onClick={() => setDrawer(false)} className="flex w-full items-center gap-2 rounded-md bg-ink-900 px-3 py-2 text-xs font-medium text-white hover:bg-ink-800" />
-                        <div className="grid grid-cols-2 gap-2 pt-1">
-                            <Link href={urls.cart || '/cart'} onClick={() => setDrawer(false)} className="btn-outline w-full">View bag</Link>
-                            <SmartLink href={urls.checkout || '/checkout'} onClick={() => setDrawer(false)} className="btn-primary w-full">Checkout</SmartLink>
-                        </div>
+                        <button type="button" onClick={checkout} className="nc-btn nc-btn-buy w-full">Proceed to Checkout →</button>
+                        <Link href={urls.cart || '/cart'} onClick={() => setDrawer(false)} className="block py-1 text-center text-[13px] font-medium text-soft underline decoration-line underline-offset-4 hover:text-navy">View full cart</Link>
                         <BuyPromise delivery={false} className="text-center text-xs text-ink-700/80" />
                     </div>
                 )}
@@ -216,12 +217,12 @@ function PairsRow({ pairs, onNavigate }) {
     };
 
     return (
-        <section className="pt-5 mt-1 border-t border-ink-900/[0.07]" aria-labelledby="pairs-heading">
+        <section className="" aria-labelledby="pairs-heading">
             <div className="flex items-baseline justify-between">
                 <h3 id="pairs-heading" className="font-display text-lg tracking-[-0.01em] text-ink-900">Pairs beautifully with</h3>
                 <span className="text-[11px] text-ink-700/50">Swipe</span>
             </div>
-            <div className="mt-3 -mx-6 px-6 scroll-pl-6 flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1">
+            <div className="mt-3 -mx-5 px-5 scroll-pl-5 flex gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1">
                 {pairs.map((p) => (
                     <div key={p.id} className="snap-start shrink-0 w-[38%] min-w-[124px]">
                         <div className="relative">

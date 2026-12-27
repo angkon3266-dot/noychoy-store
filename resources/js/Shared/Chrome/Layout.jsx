@@ -15,6 +15,11 @@ import PurchasePop from './PurchasePop';
 import { SpinHost } from '../SpinWheel';
 import { QuickPickHost } from '../QuickPick';
 import { initReveal } from '../reveal';
+import { LovedProvider } from '../Loved';
+import LovedItems from '../LovedItems';
+import QuickCheckoutHost from '../QuickCheckout';
+import PageGhost from '../PageGhost';
+import SidePop from '../SidePop';
 
 // Persistent layout: assigned via `Page.layout = (page) => <Layout>{page}</Layout>`
 // so header/drawer/mini-cart state and scroll behaviour survive navigations.
@@ -25,16 +30,20 @@ import { initReveal } from '../reveal';
 export default function Layout({ children, focused = false }) {
     return (
         <CartProvider>
-            <MobileNavProvider>
-                <Chrome focused={focused}>{children}</Chrome>
-            </MobileNavProvider>
+            <LovedProvider>
+                <MobileNavProvider>
+                    <Chrome focused={focused}>{children}</Chrome>
+                </MobileNavProvider>
+            </LovedProvider>
         </CartProvider>
     );
 }
 
 function Chrome({ children, focused }) {
-    const { props, url } = usePage();
-    const { toast } = useCart();
+    const { props, url, component } = usePage();
+    const { toast: said, drawer } = useCart();
+    // The bag says it itself, and the note would lie on its checkout button.
+    const toast = drawer ? null : said;
 
     // Premium scroll-reveal, re-armed on every page navigation. Never on the
     // checkout (2026-12-24): the form is there to be used, not faded in.
@@ -86,6 +95,11 @@ function Chrome({ children, focused }) {
     // progress bar.
     useEffect(() => router.on('start', () => setAnnouncement('Loading…')), []);
 
+    // Inter and Plus Jakarta Sans for the menu, the pop-ups and every page but
+    // the homepage, which keeps its own Playfair design (27 Dec 2026).
+    // Appearance → "Menu and product page font" switches it off.
+    const ui = props.chrome?.modernFont === false ? '' : 'nc-ui';
+
     return (
         <div className="min-h-screen flex flex-col bg-gold-50 text-ink-800">
             {/* First tab stop on every page: keyboard users should not have to
@@ -101,27 +115,32 @@ function Chrome({ children, focused }) {
             <div aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</div>
 
             {focused ? <CheckoutHeader /> : (
-                <>
+                // No box of its own: the header is sticky against the page.
+                <div className={`contents ${ui}`}>
                     <AnnouncementBar config={props.chrome?.announcement} />
                     <Header />
                     <MobileDrawer />
                     <MemberBar config={props.chrome?.memberBar} />
                     <MiniCart />
-                </>
+                    <LovedItems />
+                </div>
             )}
             <FlashBanners flash={props.flash} />
             {!focused && <PushPrompt />}
 
-            <main id="main" ref={mainRef} tabIndex={-1} className="flex-1 outline-none">{children}</main>
+            <main id="main" ref={mainRef} tabIndex={-1} className={`flex-1 outline-none ${component === 'Home' ? '' : ui}`}>{children}</main>
 
             <Footer minimal={focused} />
             {!focused && (
-                <>
+                <div className={`contents ${ui}`}>
+                    <PageGhost />
                     <FloatingStack />
                     <PurchasePop />
+                    <SidePop config={props.chrome?.sidePop} />
                     <BottomNav />
                     <QuickPickHost />
-                </>
+                    <QuickCheckoutHost />
+                </div>
             )}
             {/* Everywhere: the checkout's own wheel card opens it. */}
             <SpinHost />
@@ -129,7 +148,7 @@ function Chrome({ children, focused }) {
             {/* Toast */}
             <div
                 aria-live="polite"
-                className={`fixed ${focused ? 'bottom-6' : 'bottom-20 md:bottom-6'} left-1/2 -translate-x-1/2 z-[70] rounded-full bg-ink-900 text-white px-5 py-2.5 text-sm shadow-lg transition-all duration-300 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}
+                className={`fixed ${focused ? 'bottom-6' : 'bottom-20 md:bottom-6'} left-1/2 -translate-x-1/2 z-[70] rounded-2xl bg-navy text-white px-5 py-3 text-[14px] font-medium text-center w-max max-w-[calc(100vw-2rem)] shadow-lg transition-all duration-300 ${toast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}
             >
                 {toast}
             </div>

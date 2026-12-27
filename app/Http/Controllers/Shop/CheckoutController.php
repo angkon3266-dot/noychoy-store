@@ -20,6 +20,7 @@ use App\Support\DeliveryEstimate;
 use App\Support\DuplicateOrders;
 use App\Support\Referral;
 use App\Support\SpinWheel;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -40,24 +41,51 @@ class CheckoutController extends Controller
             return redirect()->route('cart')->with('error', 'Your cart is empty.');
         }
 
+        // A partial reload is this page refreshing its own totals; the page
+        // Place order is sent back to when the form fails validation is a full
+        // render, but the same checkout. Neither is a second checkout start
+        // (payload() says what that would cost).
+        $refreshing = $request->hasHeader('X-Inertia-Partial-Data')
+            || $request->session()->has('errors');
+
+        return Inertia::render('Checkout', $this->payload($request, $tracking, $refreshing))
+            ->withViewData(['pageTitle' => 'Checkout']);
+    }
+
+    /**
+     * The checkout as JSON, for the pop-up that opens over the page on Buy now
+     * and from the bag (QuickCheckout.jsx, 27 Dec 2026). `?refresh=1` is the
+     * open pop-up re-reading its totals, so it is not a second checkout start.
+     * `props` is null for an empty cart.
+     */
+    public function quick(Request $request, MetaTrackingService $tracking)
+    {
+        return response()->json([
+            'props' => $this->cart->isEmpty()
+                ? null
+                : $this->payload($request, $tracking, $request->boolean('refresh')),
+            'count' => $this->cart->count(),
+        ]);
+    }
+
+    /**
+     * Everything the checkout form needs, on its own page or in the pop-up.
+     *
+     * @return array<string, mixed>
+     */
+    public function payload(Request $request, MetaTrackingService $tracking, bool $refreshing): array
+    {
         // First, before any total is read: a prize won in an earlier session
         // is put back on the cart here, and the summary must include it.
         $spin = app(SpinWheel::class)->forCheckout($this->cart);
 
-        // A partial reload is this page refreshing its own totals — after a
-        // piece is removed from the order summary (owner, 2026-09-17). She is
-        // still on the same checkout, so it is not a second checkout start:
-        // recording one would double the funnel step, and a fresh
+        // $refreshing: the totals are being re-read — after a piece is removed
+        // from the order summary (owner, 2026-09-17), or because the form
+        // failed validation. She is still on the same checkout: recording a
+        // start again would double the funnel step, and a fresh
         // InitiateCheckout with a new event id would reach Meta with no browser
-        // twin, because the mounted page does not fire its Pixel again.
-        //
-        // So is the page Place order is sent back to when the form fails
-        // validation: a full render, but the same checkout. Until 16 Dec 2026
-        // every failed attempt counted a fresh checkout start and sent Meta a
-        // fresh InitiateCheckout, Pixel copy included.
-        $refreshing = $request->hasHeader('X-Inertia-Partial-Data')
-            || $request->session()->has('errors');
-
+        // twin, because the mounted page does not fire its Pixel again. Until
+        // 16 Dec 2026 every failed attempt did exactly that.
         $customer = auth('customer')->user();
         $draft = array_filter((array) $request->session()->get('checkout_draft', []), fn ($v) => $v !== '' && $v !== null);
 
@@ -94,7 +122,7 @@ class CheckoutController extends Controller
 
         $compareAt = $this->cart->compareAtPrices();
 
-        return Inertia::render('Checkout', [
+        return [
             'pageTitle' => 'Checkout',
             'items' => $this->cart->items()->map(fn ($i) => [
                 // The cart line key, so the summary can remove this line.
@@ -195,10 +223,30 @@ class CheckoutController extends Controller
                 'spin' => route('checkout.spin'),
                 'exitOffer' => route('checkout.exit-offer'),
             ],
-        ])->withViewData(['pageTitle' => 'Checkout']);
+        ];
     }
 
     public function store(Request $request, PlaceOrder $placeOrder)
+    {
+        $response = $this->place($request, $placeOrder);
+
+        // The pop-up posts from whatever page it is open over, so "back" would
+        // mean re-rendering that page. It is told where to go instead, or which
+        // field to fix. (A plain validation failure is already a 422 for it.)
+        if ($request->wantsJson() && $response instanceof RedirectResponse) {
+            if ($errors = $request->session()->pull('errors')) {
+                $request->session()->forget('_old_input');
+
+                return response()->json(['errors' => $errors->getBag('default')->getMessages()], 422);
+            }
+
+            return response()->json(['redirect' => $response->getTargetUrl()]);
+        }
+
+        return $response;
+    }
+
+    protected function place(Request $request, PlaceOrder $placeOrder)
     {
         if ($this->cart->isEmpty()) {
             // Place order pressed twice. The route runs one request per session

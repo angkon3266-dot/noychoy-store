@@ -1,5 +1,7 @@
 // React storefront entry (Inertia). Blade pages keep using app.js (Alpine);
 // this bundle only loads on routes whose controllers return Inertia::render().
+// First: its Back-button listener has to be in place before Inertia's.
+import { overlayVisitReplaces } from './Shared/overlay';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
@@ -59,6 +61,22 @@ if (recSample > 0) {
     else window.addEventListener('load', idle, { once: true });
 }
 
+// The pages a shopper goes to next, and the checkout form the Buy now pop-up
+// opens with: fetched while the browser is idle, so the first tap waits for the
+// server's answer only, never for a script as well. Not on Save-Data or 2G.
+const warm = () => {
+    const c = navigator.connection;
+    if (c && (c.saveData || /2g$/.test(c.effectiveType || ''))) return;
+    [
+        () => import('./Shared/CheckoutForm.jsx'),
+        () => import('./Pages/Product.jsx'),
+        () => import('./Pages/Catalog.jsx'),
+    ].reduce((p, load) => p.then(load).catch(() => {}), Promise.resolve());
+};
+const whenIdle = () => (window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 4000 }) : setTimeout(warm, 2500));
+if (document.readyState === 'complete') whenIdle();
+else window.addEventListener('load', whenIdle, { once: true });
+
 createInertiaApp({
     // Lazy, so Vite emits one chunk per page: a first-time visitor downloads
     // the shell plus the page they asked for, not all 23 pages. The shared
@@ -66,6 +84,21 @@ createInertiaApp({
     resolve: (name) => resolvePageComponent(`./Pages/${name}.jsx`, import.meta.glob('./Pages/**/*.jsx')),
     setup({ el, App, props }) {
         createRoot(el).render(<App {...props} />);
+    },
+    defaults: {
+        visitOptions: (href, options) => {
+            const change = (options.method || 'get').toLowerCase() === 'get'
+                && !options.only?.length && !options.except?.length && !options.preserveState;
+            return {
+                ...options,
+                // A new page cross-fades in under a header that stays put
+                // (app.css, "App feel"). Not a filter, a sort or a refreshed
+                // total: those change the page she is on.
+                ...(change ? { viewTransition: true } : {}),
+                // Followed from inside the bag or the menu: see overlay.js.
+                ...(overlayVisitReplaces() ? { replace: true } : {}),
+            };
+        },
     },
     // The page-load bar takes the store's own brand colour (set in Admin →
     // Appearance and written to :root by inertia.blade.php).

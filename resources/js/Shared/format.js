@@ -51,7 +51,12 @@ export function fetchJson(url, options = {}) {
 
         xhr.onload = () => {
             if (xhr.status < 200 || xhr.status >= 300) {
-                reject(new Error(String(xhr.status)));
+                // The answer's own words, for callers that show them (a 422's
+                // field messages): error.body, null when it was not JSON.
+                const error = new Error(String(xhr.status));
+                error.status = xhr.status;
+                try { error.body = JSON.parse(xhr.responseText); } catch (e) { error.body = null; }
+                reject(error);
                 return;
             }
             try {

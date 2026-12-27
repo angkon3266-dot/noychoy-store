@@ -38,7 +38,9 @@ export function CartProvider({ children }) {
     useEffect(() => {
         if (props.cart?.count !== undefined) setCount(props.cart.count);
         if (props.cart?.saved_text !== undefined) setSavedText(props.cart.saved_text || '');
-    }, [props.cart?.count, props.cart?.saved_text]);
+        // Every page's own copy, not only a number that differs from the last
+    // page's: an order placed from the pop-up goes 0 → (1, here) → 0.
+    }, [props.cart]);
 
     // Same for the ladder: the strip in the header must never be blank on a
     // fresh page, and the server's snapshot is authoritative after a redirect.

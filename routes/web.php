@@ -222,6 +222,10 @@ Route::get('/cart/ladder-quote', LadderQuoteController::class)
 // carrier NAT full of them, gets near it, while a script flooding fake
 // cash-on-delivery orders still stops. The lock above stops a double order.
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
+// The same checkout as JSON, for the pop-up (QuickCheckout.jsx). It may put a
+// won prize back on the cart, so it takes its turn with the cart writes.
+Route::get('/checkout/quick', [CheckoutController::class, 'quick'])->name('checkout.quick')
+    ->middleware('throttle:120,1')->block(10, 10);
 // 40 s: placing an order now asks BDCourier first and waits up to twelve
 // seconds for it (OrderScreening). At 15 the lock could lapse mid-order and
 // let a second press through beside the first.
@@ -328,6 +332,13 @@ Route::get('/discover', [DiscoverController::class, 'index'])->name('discover');
 // The shareable wishlist (Nov 2026): for everyone, since guests love pieces
 // too, plus a share link for whoever is buying the gift.
 Route::get('/wishlist', [\App\Http\Controllers\Shop\WishlistController::class, 'show'])->name('wishlist');
+// The header heart's pop-up (LovedItems.jsx). Reads only, so it never holds up
+// or overwrites a cart change made beside it.
+Route::get('/wishlist/mini', [\App\Http\Controllers\Shop\WishlistController::class, 'mini'])
+    ->middleware(ReadOnlySession::class)->name('wishlist.mini');
+// The pieces in the pop-up on the edge of the page (SidePop.jsx).
+Route::get('/side-pop', \App\Http\Controllers\Shop\SidePopController::class)
+    ->middleware(ReadOnlySession::class)->name('side-pop');
 Route::post('/wishlist/share', [\App\Http\Controllers\Shop\WishlistController::class, 'share'])->name('wishlist.share')->middleware('throttle:10,1');
 Route::get('/wishlist/{code}', [\App\Http\Controllers\Shop\WishlistController::class, 'shared'])->where('code', '[a-z0-9]{6,16}')->name('wishlist.shared');
 

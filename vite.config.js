@@ -23,6 +23,11 @@ export default defineConfig({
                     weights: [500, 600, 700],
                     subsets: ['latin'],
                 }),
+                // The menu, product page, cart and checkout (27 Dec 2026, owner:
+                // "follow that font"): Inter for reading, Plus Jakarta Sans
+                // for titles. Playfair stays the homepage's.
+                bunny('Inter', { weights: [400, 500, 600, 700], subsets: ['latin'] }),
+                bunny('Plus Jakarta Sans', { weights: [600, 700, 800], subsets: ['latin'] }),
                 // The printed thank-you card's typefaces (App\Support\ThankYouCard).
                 // Never preloaded, and kept out of the storefront's inline
                 // font CSS by brand_font_css() — only the card sheet loads them.

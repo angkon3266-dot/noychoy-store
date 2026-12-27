@@ -72,6 +72,7 @@ class QuickPickData
             'preorder' => $p->isPreorder(),
             'content_id' => meta_content_id($p),
             'add_url' => route('cart.add', $p),
+            'buynow_url' => route('cart.buynow', $p),
             'from' => $priced($from),
             'member_pct' => $memberPct > 0 ? OfferPricing::percentText($memberPct) : null,
             'options' => $options->all(),

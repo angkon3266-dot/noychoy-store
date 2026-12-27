@@ -8,9 +8,14 @@ import NotificationsBell from './NotificationsBell';
 import PinnedMessage from './PinnedMessage';
 import { useCart } from '../CartContext';
 import { useMobileNav } from './MobileDrawer';
+import { HeartGlyph, useLoved } from '../Loved';
 import { t } from '../i18n';
 
-// The storefront header (redesigned 2026-10-24).
+// The storefront header (redesigned 2026-10-24; restyled 27 Dec 2026 after the
+// owner's reference: his gradient on a labelled Cart button with its count, the
+// loved-items number beside it, a round menu button that turns into a cross,
+// and on phones a search field that is simply there. It folds away as she
+// scrolls down and is back the moment she scrolls up).
 //
 // Glass bar that tightens once the page scrolls; the desktop menu opens full-
 // width panels instead of small dropdowns; search is a full-width overlay with
@@ -26,10 +31,20 @@ export default function Header() {
     const [searchOpen, setSearchOpen] = useState(false);
     const [imgOk, setImgOk] = useState(true);
     const [scrolled, setScrolled] = useState(false);
+    const [tucked, setTucked] = useState(false);
+    const loved = useLoved();
     const [openMenu, setOpenMenu] = useState(null);
 
     useEffect(() => {
-        const onScroll = () => setScrolled(window.scrollY > 12);
+        let last = window.scrollY;
+        const onScroll = () => {
+            const y = window.scrollY;
+            setScrolled(y > 12);
+            // A few pixels either way is a thumb settling, not a direction.
+            if (y < 80) setTucked(false);
+            else if (Math.abs(y - last) > 8) setTucked(y > last);
+            if (Math.abs(y - last) > 8) last = y;
+        };
         onScroll();
         window.addEventListener('scroll', onScroll, { passive: true });
         return () => window.removeEventListener('scroll', onScroll);
@@ -55,55 +70,29 @@ export default function Header() {
     const visuals = useMenuVisuals(chrome.menuVisualsUrl, openMenu !== null);
 
     return (
-        <header className="sticky top-0 z-40" onMouseLeave={() => menu.trigger === 'hover' && setOpenMenu(null)}>
+        <header className="nc-vt-header sticky top-0 z-40" onMouseLeave={() => menu.trigger === 'hover' && setOpenMenu(null)}>
             {/* Inside the sticky header, so it floats with it (owner, 2026-09-19). */}
             <PinnedMessage config={chrome.pinned} />
             {/* The Figma header (2026-12-14): a cream bar with a hairline
                 divider inside the page margins, navy type. */}
-            <div className={`relative bg-[#fcfaf6] transition-shadow duration-500 ${scrolled || active || searchOpen ? 'shadow-[0_12px_30px_-24px_rgb(23_40_61/0.35)]' : ''}`}>
-                <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-[72px]">
-                    <div className={`relative flex items-center gap-2 lg:gap-5 transition-[height] duration-500 ${scrolled ? 'h-14 lg:h-16' : 'h-[58px] lg:h-[78px]'}`}>
-                        {/* Mobile menu toggle — custom icon with guaranteed SVG fallback */}
-                        <button
-                            onClick={nav.toggle}
-                            className="lg:hidden -ml-2 grid place-items-center w-10 h-10 text-ink-900"
-                            aria-label="Menu"
-                            aria-expanded={nav.open}
-                        >
-                            {menuIcon.url && imgOk ? (
-                                <img
-                                    src={menuIcon.url}
-                                    alt="Menu"
-                                    width={menuIcon.height}
-                                    height={menuIcon.height}
-                                    decoding="async"
-                                    className="menu-ico object-contain transition-transform duration-300"
-                                    style={{ transform: `rotate(${nav.open ? menuIcon.rotation : 0}deg)` }}
-                                    onError={() => setImgOk(false)}
-                                />
-                            ) : (
-                                <svg aria-hidden="true" viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                                    <path d="M3.5 8h17" /><path d="M3.5 16h11" />
-                                </svg>
-                            )}
-                        </button>
-
-                        {/* Logo: the uploaded mark beside the name in the heading
-                            serif (Figma, 2026-12-14). On a computer it leads the
-                            bar; on a phone it sits in the centre, unless the admin
-                            has set a centre picture. */}
+            <div className={`relative border-b border-line/70 bg-cream/95 backdrop-blur-lg transition-shadow duration-500 ${scrolled || active || searchOpen ? 'shadow-[0_12px_30px_-24px_rgb(23_40_61/0.35)]' : ''}`}>
+                <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 min-[1440px]:px-[72px]">
+                    <div className={`relative flex items-center gap-2 lg:gap-4 transition-[height] duration-500 ${scrolled ? 'h-[60px] lg:h-16' : 'h-16 lg:h-[76px]'}`}>
+                        {/* Logo: the uploaded mark beside the name. It leads the
+                            bar at every width; on phones the admin's centre
+                            picture, when there is one, stands in for it. */}
                         <SmartLink href={urls.home || '/'} className="shrink-0 hidden lg:flex items-center gap-2" aria-label={`${storeName} — home`}>
                             {logo.desktop && <img src={logo.desktop} alt="" height={30} decoding="async" fetchPriority="high" className="h-[30px] w-auto" />}
-                            <span className="font-display text-[28px] leading-[38px] tracking-[-0.032em] text-[#17283d] whitespace-nowrap">{brand}</span>
+                            <span className="font-display text-[26px] leading-[38px] text-navy whitespace-nowrap">{brand}</span>
                         </SmartLink>
                         {logo.center ? (
-                            <a href={logo.centerLink} className="lg:hidden absolute left-1/2 -translate-x-1/2" aria-label={`${storeName} — home`}>
-                                <img src={logo.center} alt="" height={logo.centerH} decoding="async" className="logo-center w-auto" />
-                            </a>
+                            <SmartLink href={logo.centerLink} className="lg:hidden flex min-h-11 min-w-0 items-center" aria-label={`${storeName} — home`}>
+                                <img src={logo.center} alt="" height={logo.centerH} decoding="async" className="logo-center w-auto max-w-full object-contain object-left" />
+                            </SmartLink>
                         ) : (
-                            <SmartLink href={urls.home || '/'} className="lg:hidden absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5" aria-label={`${storeName} — home`}>
-                                {logo.mobile && <img src={logo.mobile} alt="" height={24} decoding="async" fetchPriority="high" className="h-6 w-auto" />}
-                                <span className="font-display text-[23px] leading-[30px] tracking-[-0.04em] text-[#17283d] whitespace-nowrap">{brand}</span>
+                            <SmartLink href={urls.home || '/'} className="lg:hidden flex min-h-11 min-w-0 items-center gap-1.5" aria-label={`${storeName} — home`}>
+                                {logo.mobile && <img src={logo.mobile} alt="" height={24} decoding="async" fetchPriority="high" className="h-6 w-auto shrink-0" />}
+                                <span className="truncate font-display text-[22px] leading-[30px] text-navy">{brand}</span>
                             </SmartLink>
                         )}
 
@@ -123,23 +112,24 @@ export default function Header() {
                             ))}
                         </nav>
 
-                        <div className="flex items-center gap-0.5 ml-auto lg:ml-0">
-                            <SpinMenuButton className="hidden lg:inline-flex items-center gap-2 mr-2 bg-[#17283d] px-4 h-9 text-[13px] font-semibold text-[#fcfaf6] hover:bg-[#223852] transition-colors" />
+                        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 ml-auto lg:ml-0">
+                            <SpinMenuButton className="hidden xl:inline-flex items-center gap-2 mr-2 rounded-full bg-navy px-4 h-9 text-[13px] font-semibold text-[#fcfaf6] hover:bg-[#223852] transition-colors" />
                             {menu.cta && (
-                                <a href={menu.cta.url} className="hidden xl:inline-flex items-center gap-2 mr-2 border border-[#17283d]/20 px-4 h-9 text-[13px] font-semibold text-[#17283d] hover:bg-[#17283d] hover:text-[#fcfaf6] hover:border-[#17283d] transition-colors duration-300">
+                                <a href={menu.cta.url} className="hidden xl:inline-flex items-center gap-2 mr-2 rounded-full border border-navy/20 px-4 h-9 text-[13px] font-semibold text-[#17283d] hover:bg-[#17283d] hover:text-[#fcfaf6] hover:border-[#17283d] transition-colors duration-300">
                                     <span className="w-1.5 h-1.5 rounded-full bg-[#d9ba82]" aria-hidden="true" />
                                     {menu.cta.label}
                                 </a>
                             )}
-                            <SmartLink href={urls.track} className="hidden lg:inline mr-2 px-1 text-[13px] leading-[18px] text-[#55554f] hover:text-[#17283d] whitespace-nowrap">Track order</SmartLink>
+                            <SmartLink href={urls.track} className="hidden min-[1440px]:inline mr-1 px-1 text-[13px] font-medium text-soft transition-colors hover:text-navy whitespace-nowrap">Track order</SmartLink>
                             {menu.showSearch && (
-                                <button type="button" onClick={() => { setSearchOpen(!searchOpen); setOpenMenu(null); }} className={`${iconBtn} grid`} aria-label="Search" aria-expanded={searchOpen}>
-                                    <Icon name={searchOpen ? 'close' : 'search'} className="w-[21px] h-[21px]" strokeWidth={1.5} />
+                                <button type="button" onClick={() => { setSearchOpen(!searchOpen); setOpenMenu(null); }} className={`${iconBtn} hidden lg:inline-flex 2xl:w-44 2xl:justify-start 2xl:gap-2 2xl:bg-sand/70 2xl:px-4`} aria-label="Search" aria-expanded={searchOpen}>
+                                    <Icon name={searchOpen ? 'close' : 'search'} className="w-5 h-5 2xl:w-4 2xl:h-4" strokeWidth={1.7} />
+                                    <span className="hidden 2xl:inline text-[13px] text-soft">Search jewelry</span>
                                 </button>
                             )}
                             {props.customer ? (
                                 <>
-                                    <NotificationsBell />
+                                    <span className="max-[389px]:hidden"><NotificationsBell /></span>
                                     <a href={urls.account} className={`${iconBtn} hidden sm:grid`} title="My account" aria-label="My account">
                                         <Icon name="user" className="w-[21px] h-[21px]" strokeWidth={1.5} />
                                     </a>
@@ -150,19 +140,53 @@ export default function Header() {
                                 <a href={props.chrome?.membership?.pct ? urls.register : urls.login} className={`${iconBtn} hidden sm:inline-flex sm:w-auto sm:px-2.5 gap-1.5`} title={props.chrome?.membership?.pct ? `Join free — members save ${props.chrome.membership.pct}%` : 'Login'} aria-label="Sign in or join">
                                     <Icon name="user" className="w-[21px] h-[21px]" strokeWidth={1.5} />
                                     {props.chrome?.membership?.pct && (
-                                        <span className="hidden lg:inline text-[13px] text-[#55554f] whitespace-nowrap" lang={chrome.lang}>{t(chrome.lang, 'header.join', { pct: props.chrome.membership.pct })}</span>
+                                        <span className="hidden min-[1440px]:inline text-[13px] text-soft whitespace-nowrap" lang={chrome.lang}>{t(chrome.lang, 'header.join', { pct: props.chrome.membership.pct })}</span>
                                     )}
                                 </a>
                             )}
-                            <button type="button" onClick={openDrawer} className={`${iconBtn} grid`} title="Cart" aria-label={count > 0 ? `Cart, ${count} item${count === 1 ? '' : 's'}` : 'Cart'}>
-                                <Icon name="bag" className="w-[21px] h-[21px]" strokeWidth={1.5} />
-                                {count > 0 && (
-                                    <span aria-hidden="true" className="absolute top-0.5 right-0 min-w-[18px] h-[18px] px-1 rounded-full bg-[#17283d] text-[#fcfaf6] text-[10px] font-semibold grid place-items-center ring-2 ring-[#fcfaf6]">{count}</span>
-                                )}
+                            <button type="button" onClick={() => loved.setOpen(true)} aria-haspopup="dialog" className="inline-flex h-11 items-center gap-1 rounded-full px-1.5 text-[13px] font-medium text-navy transition-colors hover:text-bronze sm:px-2.5" aria-label={`Loved items, ${loved.count}`}>
+                                <HeartGlyph on={loved.count > 0} className="h-[21px] w-[21px]" />
+                                <span className="tabular-nums" aria-hidden="true">({loved.count})</span>
+                            </button>
+                            {/* `key`: the number pops each time it changes. */}
+                            <button type="button" onClick={openDrawer} aria-haspopup="dialog" className="brand-grad inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_-12px_rgb(23_40_61/0.8)] transition duration-200 hover:-translate-y-px hover:shadow-[0_14px_26px_-12px_rgb(23_40_61/0.9)] active:scale-95 sm:px-[18px]" aria-label={count > 0 ? `Cart, ${count} item${count === 1 ? '' : 's'}` : 'Cart, empty'}>
+                                Cart <span key={count} className="pop-in tabular-nums" aria-hidden="true">{count}</span>
+                            </button>
+                            {/* The menu button; the admin's own icon when one is set. */}
+                            <button
+                                type="button"
+                                onClick={nav.toggle}
+                                className={`lg:hidden grid h-11 w-11 shrink-0 place-items-center rounded-full border transition-colors duration-200 ${nav.open ? 'border-navy bg-navy text-white' : 'border-line bg-white text-navy'}`}
+                                aria-label={nav.open ? 'Close menu' : 'Menu'}
+                                aria-expanded={nav.open}
+                            >
+                                {menuIcon.url && imgOk ? (
+                                    <img
+                                        src={menuIcon.url}
+                                        alt=""
+                                        width={menuIcon.height}
+                                        height={menuIcon.height}
+                                        decoding="async"
+                                        className={`menu-ico max-h-7 max-w-7 object-contain transition-transform duration-300 ${nav.open ? 'invert' : ''}`}
+                                        style={{ transform: `rotate(${nav.open ? menuIcon.rotation : 0}deg)` }}
+                                        onError={() => setImgOk(false)}
+                                    />
+                                ) : <MenuGlyph open={nav.open} />}
                             </button>
                         </div>
                     </div>
-                    <div className="h-px bg-[#ded5c5]" aria-hidden="true" />
+
+                    {/* Phones: the search field itself, not an icon for it. */}
+                    {menu.showSearch && (
+                        <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[var(--ease-lux)] lg:hidden ${tucked && !searchOpen ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]'}`} inert={tucked && !searchOpen}>
+                            <div className="overflow-hidden">
+                                <button type="button" onClick={() => { setSearchOpen(true); setOpenMenu(null); }} className="mb-3 flex h-11 w-full items-center justify-between rounded-full bg-sand/80 pl-5 pr-4 text-left text-[15px] text-soft">
+                                    <span className="truncate">Search earrings, rings, necklaces…</span>
+                                    <Icon name="search" className="h-[18px] w-[18px] shrink-0 text-navy" strokeWidth={1.8} />
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
 
                 {/* Desktop mega panel for the open menu item */}
@@ -191,6 +215,18 @@ export default function Header() {
                 <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => { setSearchOpen(false); setOpenMenu(null); }} onMouseEnter={() => menu.trigger === 'hover' && !searchOpen && setOpenMenu(null)} className="fixed inset-0 -z-10 bg-ink-900/20 backdrop-blur-[2px] cursor-default" />
             )}
         </header>
+    );
+}
+
+/** Three lines that fold into a cross. */
+function MenuGlyph({ open }) {
+    const bar = 'absolute left-0 h-[2px] w-[18px] rounded-full bg-current transition duration-[220ms] ease-[cubic-bezier(.22,1,.36,1)]';
+    return (
+        <span className="relative block h-[14px] w-[18px]" aria-hidden="true">
+            <span className={`${bar} top-0 ${open ? 'translate-y-[6px] rotate-45' : ''}`} />
+            <span className={`${bar} top-[6px] ${open ? 'scale-x-0 opacity-0' : ''}`} />
+            <span className={`${bar} top-[12px] ${open ? '-translate-y-[6px] -rotate-45' : ''}`} />
+        </span>
     );
 }
 
@@ -269,9 +305,8 @@ function DesktopItem({ item, open, current, onOpen, onCloseAll, onToggle, hover 
     const on = open || current;
     // The underline draws from the centre; it stays drawn on the open item
     // and on the page you are on.
-    // Figma, 2026-12-14: plain words in 15px semibold navy, a navy hairline.
-    const base = `relative inline-flex items-center h-11 px-[15px] xl:px-[17px] text-[15px] leading-5 font-semibold text-[#17283d] transition-colors duration-300
-        after:content-[''] after:absolute after:left-[15px] after:right-[15px] xl:after:left-[17px] xl:after:right-[17px] after:bottom-2 after:h-px after:bg-[#17283d] after:origin-center after:transition-transform after:duration-500 after:ease-[var(--ease-lux)]
+    const base = `relative inline-flex items-center whitespace-nowrap h-11 px-2 min-[1180px]:px-2.5 xl:px-3.5 text-[14px] leading-5 font-medium tracking-[-0.005em] text-navy hover:text-bronze transition-colors duration-200
+        after:content-[''] after:absolute after:left-2.5 after:right-2.5 xl:after:left-3.5 xl:after:right-3.5 after:bottom-1.5 after:h-0.5 after:rounded-full after:bg-bronze after:origin-center after:transition-transform after:duration-500 after:ease-[var(--ease-lux)]
         ${on ? 'after:scale-x-100' : 'after:scale-x-0 hover:after:scale-x-100'}`;
 
     if (type === 'link') {
@@ -316,12 +351,12 @@ function MegaPanel({ item, index, visuals, onClose }) {
 
     return (
         <div className="hidden lg:block absolute inset-x-0 top-full pop-in">
-            <div className="bg-[#fcfaf6] border-t border-[#ded5c5] shadow-[0_40px_80px_-40px_rgb(0_0_0/0.35)]">
+            <div className="bg-white border-t border-line shadow-[0_40px_80px_-40px_rgb(0_0_0/0.35)]">
                 <div className="mx-auto max-w-[1440px] px-10 py-9 grid grid-cols-12 gap-8 xl:gap-10">
                     {/* Name, its links, shop all */}
                     <div className="col-span-3 flex flex-col">
                         <p className="eyebrow">Explore</p>
-                        <p className="display text-[2.6rem] leading-[1.02] mt-3">{item.label}</p>
+                        <p className="display text-[2rem] mt-3">{item.label}</p>
                         {type === 'mega' ? (
                             <div className="mt-6 space-y-5">
                                 {(item.columns || []).map((col, i) => (
@@ -330,7 +365,7 @@ function MegaPanel({ item, index, visuals, onClose }) {
                                         <ul className="space-y-1.5">
                                             {col.links.map((l, j) => (
                                                 <li key={j}>
-                                                    <SmartLink href={l.url} onClick={onClose} {...linkProps(l)} className="text-[14px] text-ink-700 hover:text-ink-900 transition-colors">{l.label}</SmartLink>
+                                                    <SmartLink href={l.url} onClick={onClose} {...linkProps(l)} className="inline-block text-[14px] text-soft transition duration-200 hover:translate-x-[3px] hover:text-bronze">{l.label}</SmartLink>
                                                 </li>
                                             ))}
                                         </ul>
@@ -341,7 +376,7 @@ function MegaPanel({ item, index, visuals, onClose }) {
                             <ul className="mt-6 space-y-1.5">
                                 {links.map((l, i) => (
                                     <li key={i}>
-                                        <SmartLink href={l.url} onClick={onClose} {...linkProps(l)} className="group/l inline-flex items-baseline gap-2 text-[14px] text-ink-700 hover:text-ink-900 transition-colors">
+                                        <SmartLink href={l.url} onClick={onClose} {...linkProps(l)} className="group/l inline-flex items-baseline gap-2 text-[14px] text-soft transition duration-200 hover:translate-x-[3px] hover:text-bronze">
                                             <span>{l.label}</span>
                                             {tile(l.url)?.count > 0 && <span className="text-[11px] text-ink-400 tabular-nums">{tile(l.url).count}</span>}
                                         </SmartLink>

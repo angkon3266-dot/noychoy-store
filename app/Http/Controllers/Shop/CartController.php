@@ -425,6 +425,10 @@ class CartController extends Controller
                 ->where('id', $data['variant_id'])
                 ->where('is_active', true)->firstOrFail();
         } elseif ($product->has_variants) {
+            if ($request->wantsJson()) {
+                return response()->json(['message' => 'Please choose the available options first.'], 422);
+            }
+
             return back()->with('error', 'Please choose the available options first.');
         }
 
@@ -443,7 +447,7 @@ class CartController extends Controller
         // Nothing went in, so there is no add to count and nothing to tell Meta
         // — the shopper is simply sent back to the checkout she already had.
         if ($added === 0) {
-            return redirect()->route('checkout');
+            return $this->toCheckout($request, $tracking);
         }
 
         // Buy now puts a piece in the cart exactly like Add to cart does, so it
@@ -470,14 +474,35 @@ class CartController extends Controller
             // in: the page used to fire it on the tap, so pressing Buy now
             // again with the piece already in the bag (the return above) still
             // reached Meta as an add (2026-12-07).
-            session()->flash(self::PIXEL_FLASH, [[
+            $pixel = [[
                 'event' => 'AddToCart',
                 'id' => $atcEventId,
                 'params' => $tracking->addToCartData($product, $atcQty, $variant),
-            ]]);
+            ]];
+            if (! $request->wantsJson()) {
+                session()->flash(self::PIXEL_FLASH, $pixel);
+            }
         }
 
-        return redirect()->route('checkout');
+        return $this->toCheckout($request, $tracking, $pixel ?? []);
+    }
+
+    /**
+     * Where Buy now goes next: the checkout page, or — asked for as JSON by the
+     * pop-up that is already open over the page — the checkout itself in the
+     * same answer, so she waits for one round trip instead of two.
+     */
+    protected function toCheckout(Request $request, MetaTrackingService $tracking, array $pixel = [])
+    {
+        if (! $request->wantsJson()) {
+            return redirect()->route('checkout');
+        }
+
+        return response()->json([
+            'props' => app(CheckoutController::class)->payload($request, $tracking, false),
+            'count' => $this->cart->count(),
+            'metaEvents' => $pixel,
+        ]);
     }
 
     /** Session flash holding browser Pixel events for the next page (HandleInertiaRequests → metaEvents). */
@@ -644,9 +669,15 @@ class CartController extends Controller
         return back()->with('success', $coupon->free_shipping ? 'Coupon applied — free shipping unlocked!' : 'Coupon applied.');
     }
 
-    public function removeCoupon()
+    public function removeCoupon(Request $request)
     {
         $this->cart->removeCoupon();
+
+        // The checkout pop-up re-reads its own totals; sent "back" its DELETE
+        // would be repeated on whatever page it is open over.
+        if ($request->wantsJson()) {
+            return response()->json(['ok' => true]);
+        }
 
         return back();
     }

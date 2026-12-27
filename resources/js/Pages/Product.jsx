@@ -4,12 +4,15 @@ import Layout from '../Shared/Chrome/Layout';
 import ProductCard from '../Shared/ProductCard';
 import RichText from '../Shared/RichText';
 import Icon, { IconOrGlyph, Star, WhatsApp } from '../Shared/Icons';
-import BuyPromise from '../Shared/BuyPromise';
 import LadderRow from '../Shared/LadderRow';
 import OfferCountdown from '../Shared/OfferCountdown';
 import SizeFinder from '../Shared/SizeFinder';
 import PieceCard from '../Shared/PieceGuide';
+import SmartLink from '../Shared/SmartLink';
 import { useCart } from '../Shared/CartContext';
+import { useLoved } from '../Shared/Loved';
+import { useOverlay } from '../Shared/overlay';
+import { openBuyNow } from '../Shared/QuickCheckout';
 import { csrf, fetchJson, money, newEventId } from '../Shared/format';
 import { ordinal, rewardLabel, rewardPhrase, t } from '../Shared/i18n';
 import { SpeakerGlyph } from '../Shared/AutoVideo';
@@ -68,10 +71,10 @@ export default function Product(props) {
     }, []);
 
     return (
-        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 pt-4 lg:pt-8 pb-8">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 pt-3 lg:pt-6 pb-8">
             <Breadcrumb product={product} />
 
-            <div className="grid lg:grid-cols-12 gap-8 lg:gap-14 xl:gap-20 items-start">
+            <div className="grid lg:grid-cols-12 gap-6 lg:gap-12 xl:gap-16 items-start">
                 <div className="lg:col-span-7">
                     <Gallery
                         product={product} img={purchase.img} setImg={purchase.setImg} variantId={purchase.variantId}
@@ -326,7 +329,7 @@ function Breadcrumb({ product }) {
     const home = props.chrome?.urls?.home || '/';
 
     return (
-        <nav aria-label="Breadcrumb" className="text-[12px] tracking-[0.04em] text-ink-700/70 mb-5 lg:mb-8 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <nav aria-label="Breadcrumb" className="text-[12px] tracking-[0.04em] text-soft mb-3.5 lg:mb-6 flex flex-wrap items-center gap-x-2 gap-y-1">
             <a href={home} className="hover:text-ink-900 transition-colors">Home</a><span aria-hidden="true" className="text-ink-900/25">/</span>
             {product.category && (
                 <>
@@ -367,14 +370,9 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
     const mounted = useRef(false);
     const players = useRef({});                     // slide index -> GalleryVideo handle
 
-    useEffect(() => {
-        const esc = (e) => e.key === 'Escape' && setZoom(null);
-        window.addEventListener('keydown', esc);
-        return () => {
-            window.removeEventListener('keydown', esc);
-            if (raf.current) cancelAnimationFrame(raf.current);
-            clearTimeout(settle.current);
-        };
+    useEffect(() => () => {
+        if (raf.current) cancelAnimationFrame(raf.current);
+        clearTimeout(settle.current);
     }, []);
 
     const current = img || images[0]?.url || '';
@@ -441,7 +439,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
     return (
         <div onKeyDown={total > 1 ? onKey : undefined}>
             <div
-                className="aspect-square overflow-hidden rounded-[22px] lg:rounded-[28px] bg-mist-100 group relative focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900"
+                className="aspect-square overflow-hidden rounded-[24px] lg:rounded-[28px] bg-sand/50 ring-1 ring-line/60 shadow-[0_30px_60px_-46px_rgb(23_40_61/0.55)] group relative focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900"
                 tabIndex={total > 1 ? 0 : undefined}
             >
                 {total > 0 ? (
@@ -517,7 +515,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                     scrolled. On the photo they are seen with it. Phones only:
                     on a wide screen the buy box beside the photo says both. */}
                 {discountPct > 0 && (
-                    <span className="lg:hidden absolute top-3 left-3 z-10 rounded-full bg-gold-500 px-3 py-1 text-[12px] font-semibold text-ink-900 shadow-sm pointer-events-none">
+                    <span className="lg:hidden absolute top-3 left-3 z-10 rounded-full brand-grad px-3 py-1.5 text-[12px] font-semibold text-white shadow-sm pointer-events-none">
                         {discountPct}% OFF
                     </span>
                 )}
@@ -553,7 +551,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                             onClick={() => scrollTo(i)}
                             aria-label={`View photo ${s.n}`}
                             aria-current={active === i ? 'true' : undefined}
-                            className={`aspect-square overflow-hidden rounded-xl bg-mist-100 transition duration-300 ${active === i ? 'ring-2 ring-ink-900 ring-offset-2 ring-offset-gold-50' : 'opacity-60 hover:opacity-100'}`}
+                            className={`aspect-square overflow-hidden rounded-[14px] bg-sand/50 transition duration-300 ${active === i ? 'ring-2 ring-bronze ring-offset-2 ring-offset-gold-50' : 'opacity-60 hover:opacity-100'}`}
                         >
                             <img src={s.thumb || s.url} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                         </button>
@@ -566,7 +564,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                             onClick={() => { scrollTo(i); if (s.embed) setEmbedOn(i); else players.current[i]?.prime(); }}
                             aria-label={`Play video ${s.n}`}
                             aria-current={active === i ? 'true' : undefined}
-                            className={`relative aspect-square overflow-hidden rounded-xl bg-ink-900 transition duration-300 ${active === i ? 'ring-2 ring-ink-900 ring-offset-2 ring-offset-gold-50' : 'hover:opacity-90'}`}
+                            className={`relative aspect-square overflow-hidden rounded-[14px] bg-ink-900 transition duration-300 ${active === i ? 'ring-2 ring-bronze ring-offset-2 ring-offset-gold-50' : 'hover:opacity-90'}`}
                         >
                             {s.poster && <img src={s.poster} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover opacity-75" />}
                             <span className="absolute inset-0 grid place-items-center">
@@ -598,22 +596,20 @@ function ZoomViewer({ photos, start = 0, alt, onClose }) {
     const track = useRef(null);
     const [index, setIndex] = useState(start);
     const [zoomed, setZoomed] = useState(false);
+    // Back and Escape close the photos, not the page.
+    useOverlay(true, onClose);
 
     useEffect(() => {
         const el = track.current;
         if (el) el.scrollLeft = start * el.clientWidth;
-        const html = document.documentElement;
-        const before = html.style.overflow;
-        html.style.overflow = 'hidden';
         const onKey = (e) => {
-            if (e.key === 'Escape') onClose();
             if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
                 const t = track.current;
                 if (t) t.scrollBy({ left: (e.key === 'ArrowRight' ? 1 : -1) * t.clientWidth, behavior: 'smooth' });
             }
         };
         window.addEventListener('keydown', onKey);
-        return () => { html.style.overflow = before; window.removeEventListener('keydown', onKey); };
+        return () => window.removeEventListener('keydown', onKey);
     }, []);
 
     const onScroll = () => {
@@ -886,30 +882,21 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
     const [sizing, setSizing] = useState(false);
     const closeSizing = useCallback(() => setSizing(false), []);
 
+    // A size or colour still to choose: take her to it rather than leave the
+    // button dead (the sticky bar does the same).
+    const choosing = purchase.hasVariants && !purchase.matched;
+    const blocked = !purchase.canBuy && !choosing;
+
     const addToCart = async () => {
+        if (choosing) { showPickers(); return; }
         if (!purchase.canBuy) return;
-        await add(product.add_url, {
-            variant_id: purchase.variantId === 'none' ? '' : purchase.variantId,
-            qty: purchase.qty,
-        }, purchase.addTrack());
+        await add(product.add_url, buyFields(purchase), purchase.addTrack());
     };
 
-    // Buy now → Inertia POST; the server adds the line and redirects to
-    // /checkout, which then renders in place (no page reload).
-    const [buying, setBuying] = useState(false);
-    // The Pixel's AddToCart id goes with the post (Meta audit, 2026-09-17).
-    // It used to be made and thrown away, and CartController::buyNow only
-    // sends its Conversions API AddToCart when an id arrives to pair it with
-    // — so the page's strongest intent reached Meta from the browser alone.
+    // Buy now opens the order form over this page at once (QuickCheckout).
     const buyNow = () => {
-        if (!purchase.canBuy || buying) return;
-        const eventId = purchase.makeAddEvent();
-        setBuying(true);
-        router.post(product.buynow_url, {
-            variant_id: purchase.variantId === 'none' ? '' : purchase.variantId,
-            qty: purchase.qty,
-            event_id: eventId,
-        }, { onFinish: () => setBuying(false) });
+        if (choosing) { showPickers(); return; }
+        if (purchase.canBuy) buyPiece(product, purchase);
     };
 
     const hasBundle = offerTiers.some((t) => t.min_qty >= 2);
@@ -921,58 +908,68 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 2026). They were a row of three words under the stars — Love,
                 Share, Drop a hint — and the owner found it busy; Share went,
                 and the hint got words that say what it is for. */}
-            <div className="mb-4 flex items-center justify-between gap-3">
-                {product.category ? <p className="eyebrow min-w-0 truncate">{product.category.name}</p> : <span />}
+            <div className="mb-2 flex items-center justify-between gap-3">
+                {product.category ? <p className="min-w-0 truncate text-[12px] font-semibold uppercase tracking-[0.08em] text-bronze">{product.category.name}</p> : <span />}
                 <div className="-my-2 -mr-2 flex shrink-0 items-center gap-1">
                     <GiftAsk product={product} storeName={chrome?.storeName} lang={lang} />
-                    <LoveButton url={product.love_url} loved={loved} count={lovesCount} />
+                    <LoveButton id={product.id} url={product.love_url} loved={loved} count={lovesCount} />
                 </div>
             </div>
-            <h1 className="display text-[2.1rem] sm:text-[2.6rem] lg:text-5xl">{product.name}</h1>
+            <h1 className="display text-[1.65rem] text-navy sm:text-[2.1rem] lg:text-[2.35rem] xl:text-[2.6rem]">{product.name}</h1>
 
             {/* Five grey stars under a heading say "nobody bought this"; with no
                 reviews yet the line is just the invitation. */}
-            {reviews.count > 0 ? (
-                <a href="#reviews" onClick={() => onOpenReviews?.()} className="mt-2 flex items-center gap-2 text-sm group">
-                    <span className="flex text-gold-500">
-                        {[1, 2, 3, 4, 5].map((i) => <Star key={i} off={i > Math.round(reviews.avg)} />)}
-                    </span>
-                    <span className="text-ink-700/70 group-hover:text-ink-900 underline-offset-4 group-hover:underline">
-                        {reviews.avg} · {reviews.count} review{reviews.count > 1 ? 's' : ''}
-                    </span>
-                </a>
-            ) : (
-                <a href="#reviews" onClick={() => onOpenReviews?.(true)} className="mt-3 inline-block text-sm text-ink-700/70 hover:text-ink-900 lux-link">Be the first to review</a>
-            )}
-
-            <div className="mt-6 pt-6 border-t border-ink-900/[0.08] flex items-baseline gap-3 flex-wrap">
-                <span className="text-[1.9rem] leading-none font-semibold tracking-[-0.02em] text-ink-900">{purchase.priceText()}</span>
-                {purchase.compareText() && (
-                    <>
-                        <span className="text-ink-500 line-through">{purchase.compareText()}</span>
-                        <span className="rounded-full bg-gold-500 px-2.5 py-1 text-[11px] font-semibold text-ink-900">Save {purchase.discountPct}%</span>
-                    </>
-                )}
-                {purchase.offerPercent > 0 && (
-                    <span className="badge bg-success-100 text-success-700">Bundle price · save {money(purchase.savings)}</span>
-                )}
-                {/* Warranty (owner, 2026-11-27): at the price, where the buyer
-                    weighs cost against risk — the spot marketplaces use. */}
-                {product.warranty && (
-                    <span className="sm:ml-auto self-center inline-flex items-center gap-1.5 rounded-full border border-success-200 bg-success-50 py-1.5 pl-2 pr-3 text-[12px] font-semibold tracking-[0.01em] text-success-700">
-                        <Icon name="shieldCheck" className="w-4 h-4 shrink-0" strokeWidth={1.8} />
-                        {product.warranty}
-                    </span>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <StockChip product={product} purchase={purchase} />
+                {reviews.count > 0 ? (
+                    <a href="#reviews" onClick={() => onOpenReviews?.()} className="flex items-center gap-1.5 text-[13px] group">
+                        <span className="flex text-gold-500">
+                            {[1, 2, 3, 4, 5].map((i) => <Star key={i} className="w-3.5 h-3.5" off={i > Math.round(reviews.avg)} />)}
+                        </span>
+                        <span className="text-soft group-hover:text-navy underline-offset-4 group-hover:underline">
+                            {reviews.avg} · {reviews.count} review{reviews.count > 1 ? 's' : ''}
+                        </span>
+                    </a>
+                ) : (
+                    <a href="#reviews" onClick={() => onOpenReviews?.(true)} className="text-[13px] text-soft hover:text-navy lux-link">Be the first to review</a>
                 )}
             </div>
 
-            {/* The reward ladder on the price — one line, not a panel. */}
-            {ladderText && (
-                <p className="mt-3 flex items-start gap-1.5 text-[13px] font-medium leading-snug text-ink-800" lang={lang} aria-live="polite">
-                    <Icon name="gift" className="w-4 h-4 shrink-0 mt-px text-gold-600" strokeWidth={1.8} />
-                    <span>{ladderText}</span>
-                </p>
-            )}
+            {/* The details card, on every piece that has Details (PieceCard;
+                owner 2026-12-14). Rows with a material note open its
+                "what is it?" explainer. Above the price since 27 Dec 2026. */}
+            <PieceCard card={pieceCard} guide={product.guide} lang={guideLang} setLang={setGuideLang} />
+
+            <div className="mt-5 rounded-[20px] border border-line/80 bg-cream bg-[radial-gradient(circle_at_100%_0%,rgb(217_186_130/0.3),transparent_58%)] px-4 py-4 sm:px-5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <span className="font-head text-[1.95rem] font-bold leading-none tracking-[-0.035em] text-navy tabular-nums">{purchase.priceText()}</span>
+                    {purchase.compareText() && (
+                        <>
+                            <span className="text-[15px] text-soft line-through">{purchase.compareText()}</span>
+                            <span className="rounded-full brand-grad px-2.5 py-1 text-[11.5px] font-semibold text-white">Save {purchase.discountPct}%</span>
+                        </>
+                    )}
+                    {purchase.offerPercent > 0 && (
+                        <span className="badge bg-success-100 text-success-700">Bundle price · save {money(purchase.savings)}</span>
+                    )}
+                    {/* Warranty (owner, 2026-11-27): at the price, where the buyer
+                        weighs cost against risk — the spot marketplaces use. */}
+                    {product.warranty && (
+                        <span className="sm:ml-auto inline-flex items-center gap-1.5 rounded-full border border-success-200 bg-success-50 py-1 pl-2 pr-2.5 text-[12px] font-semibold text-success-700">
+                            <Icon name="shieldCheck" className="w-4 h-4 shrink-0" strokeWidth={1.8} />
+                            {product.warranty}
+                        </span>
+                    )}
+                </div>
+
+                {/* The reward ladder on the price — one line, not a panel. */}
+                {ladderText && (
+                    <p className="mt-3 flex items-start gap-1.5 border-t border-line/60 pt-3 text-[13px] font-medium leading-snug text-navy" lang={lang} aria-live="polite">
+                        <Icon name="gift" className="w-4 h-4 shrink-0 mt-px text-bronze" strokeWidth={1.8} />
+                        <span>{ladderText}</span>
+                    </p>
+                )}
+            </div>
 
             {product.short_description && <p className="mt-5 text-[15px] leading-relaxed text-ink-700/80">{product.short_description}</p>}
 
@@ -1068,16 +1065,10 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
             {purchase.hasVariants && (
                 <div className="mt-6 space-y-4 scroll-mt-28 rounded-xl transition-shadow" data-option-pickers>
                     <AttributePickers purchase={purchase} sizeAttr={sizeGuide?.attribute} onFindSize={() => setSizing(true)} />
-                    {!purchase.matched && <p className="text-xs text-ink-700/70">Select options to see price &amp; availability.</p>}
                     {purchase.matched && !purchase.variantInStock && <p className="text-xs text-danger-600 font-medium">This combination is sold out.</p>}
                 </div>
             )}
             {sizing && sizeGuide && <SizeFinder guide={sizeGuide} purchase={purchase} onClose={closeSizing} />}
-
-            {/* The details card, on every piece that has Details (PieceCard;
-                owner 2026-12-14). Rows with a material note open its
-                "what is it?" explainer. */}
-            <PieceCard card={pieceCard} guide={product.guide} lang={guideLang} setLang={setGuideLang} />
 
             {/* "Why buy from us" — only where a piece has no Details to show:
                 product, else category, else store-wide list. */}
@@ -1095,16 +1086,6 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 </div>
             )}
 
-            {/* Quantity */}
-            <div className="mt-7 flex items-center justify-between gap-4">
-                <span className="eyebrow">Quantity</span>
-                <div className="inline-flex items-center rounded-full border border-ink-900/15 h-12">
-                    <button type="button" onClick={() => purchase.setQty(Math.max(1, purchase.qty - 1))} aria-label="Decrease quantity" className="grid place-items-center w-12 h-full text-lg text-ink-900 rounded-full hover:bg-ink-900/[0.05]">−</button>
-                    <span className="w-8 text-center font-medium tabular-nums" aria-live="polite">{purchase.qty}</span>
-                    <button type="button" onClick={() => purchase.setQty(purchase.qty + 1)} aria-label="Increase quantity" className="grid place-items-center w-12 h-full text-lg text-ink-900 rounded-full hover:bg-ink-900/[0.05]">+</button>
-                </div>
-            </div>
-
             {preorder && (
                 <div className="mt-6 rounded-[20px] border border-promo-200 bg-promo-50 p-4 sm:p-5">
                     <p className="text-sm font-semibold text-promo-800 flex items-center gap-1.5"><Icon name="calendar" className="w-4 h-4 shrink-0" />Pre-order item</p>
@@ -1115,27 +1096,29 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 </div>
             )}
 
-            {/* Actions */}
+            {/* Actions: how many, Add to cart with what it comes to, and Buy now
+                across the full width (owner, 27 Dec 2026). */}
             {(product.available || preorder) ? (
                 <>
-                    <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <button type="button" onClick={addToCart} disabled={!purchase.canBuy} className="btn-outline w-full !min-h-14 text-[14px]">
-                            {preorder ? 'Add pre-order to cart' : 'Add to cart'}
-                        </button>
-                        <button type="button" data-buy-cta onClick={buyNow} disabled={!purchase.canBuy || buying} className={`w-full !min-h-14 text-[14px] ${preorder ? 'inline-flex items-center justify-center rounded-full bg-promo-600 px-4 font-medium text-white hover:bg-promo-700 transition disabled:opacity-50' : 'btn-primary'}`}>
-                            {buying ? 'Taking you to checkout…' : (preorder ? 'Book now (Pre-order)' : 'Buy now')}
+                    <div className="mt-6 flex gap-2.5">
+                        <QtyBox qty={purchase.qty} setQty={purchase.setQty} />
+                        <button type="button" onClick={addToCart} disabled={blocked} className="nc-btn min-w-0 flex-1 !px-3">
+                            <span>Add to Cart{!choosing && <span className="max-[359px]:hidden">: {money(purchase.price * purchase.qty)}</span>}</span>
                         </button>
                     </div>
-                    {!purchase.canBuy && <p className="mt-2 text-xs text-danger-600">Please choose an option above.</p>}
-                    <BuyPromise amount={purchase.price * purchase.qty} className="mt-3 text-center text-[13px] leading-5 text-ink-800" />
+                    <button type="button" data-buy-cta onClick={buyNow} disabled={blocked} aria-haspopup="dialog" className="nc-btn nc-btn-buy mt-2.5 w-full">
+                        {preorder ? 'Book Now' : 'Buy Now'} <span aria-hidden="true">→</span>
+                    </button>
                     <LadderRow gift={gift} lang={lang} />
                 </>
             ) : (
                 <>
-                    <button disabled className="btn-dark w-full mt-5 !min-h-14 opacity-60">Sold out</button>
+                    <button disabled className="nc-btn mt-6 w-full">Sold out</button>
                     {ui.webPushReady && <StockNotify productId={product.id} />}
                 </>
             )}
+
+            <TrustPanel product={product} amount={purchase.price * purchase.qty} metal={pieceCard?.items?.find((i) => /metal|material/i.test(`${i.key} ${i.label}`))?.value} />
 
             {ui.whatsapp && (
                 /* A text link, second to the two buttons (owner, 2026-12-24). */
@@ -1145,6 +1128,94 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 </a>
             )}
         </div>
+    );
+}
+
+const buyFields = (purchase) => ({
+    variant_id: purchase.variantId === 'none' ? '' : purchase.variantId,
+    qty: purchase.qty,
+});
+
+// The Pixel's AddToCart id goes with the post (Meta audit, 2026-09-17): the
+// server sends its own AddToCart under it and hands it back for the Pixel only
+// if the piece really went in.
+function buyPiece(product, purchase) {
+    openBuyNow(product.buynow_url, { ...buyFields(purchase), event_id: purchase.makeAddEvent() }, {
+        name: product.name,
+        image: purchase.matched?.image || purchase.img || product.images?.[0]?.url,
+        attributes: purchase.matched ? Object.entries(purchase.selected).map(([k, v]) => `${k}: ${v}`).join(', ') : null,
+        qty: purchase.qty,
+        price: purchase.price,
+    });
+}
+
+// Bring the options into view and ring them for a moment.
+function showPickers() {
+    const pickers = document.querySelector('[data-option-pickers]');
+    if (!pickers) return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    pickers.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+    pickers.classList.add('ring-2', 'ring-sun', 'ring-offset-8');
+    setTimeout(() => pickers.classList.remove('ring-2', 'ring-sun', 'ring-offset-8'), 1800);
+}
+
+function StockChip({ product, purchase }) {
+    const soldOut = !product.preorder && (!product.available || (purchase.matched && !purchase.variantInStock));
+    const [text, tone, dot] = product.preorder
+        ? ['Pre-order', 'bg-promo-50 text-promo-700', 'bg-promo-600']
+        : soldOut ? ['Sold out', 'bg-danger-50 text-danger-700', 'bg-danger-500'] : ['In stock', 'bg-success-50 text-success-700', 'bg-success-600'];
+    return (
+        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ${tone}`} aria-live="polite">
+            <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />{text}
+        </span>
+    );
+}
+
+function QtyBox({ qty, setQty }) {
+    const btn = 'grid h-full w-10 place-items-center text-navy transition-colors hover:bg-sand active:bg-line/60 disabled:opacity-30 disabled:hover:bg-transparent';
+    return (
+        <div className="flex h-14 w-[124px] shrink-0 items-center justify-between overflow-hidden rounded-2xl border-[1.5px] border-line bg-white" role="group" aria-label="Quantity">
+            <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} disabled={qty <= 1} aria-label="Decrease quantity" className={btn}>
+                <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M5 12h14" /></svg>
+            </button>
+            <span key={qty} className="nc-tick min-w-6 text-center text-[16px] font-semibold tabular-nums text-navy" aria-live="polite">{qty}</span>
+            <button type="button" onClick={() => setQty(Math.min(99, qty + 1))} disabled={qty >= 99} aria-label="Increase quantity" className={btn}>
+                <svg aria-hidden="true" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" d="M12 5v14M5 12h14" /></svg>
+            </button>
+        </div>
+    );
+}
+
+/**
+ * The three promises under the buy buttons (owner, 27 Dec 2026). The bold
+ * lines are his words, editable in Appearance; the small print under each only
+ * repeats what the store already states elsewhere: the piece's own metal, the
+ * written return policy, and the delivery charge the cart will bill.
+ */
+function TrustPanel({ product, amount, metal }) {
+    const { props } = usePage();
+    const { trust, promise, urls } = props.chrome || {};
+    if (!trust) return null;
+    const delivery = promise?.freeFrom && amount >= promise.freeFrom ? promise.free : promise?.delivery;
+    const rows = [
+        { icon: 'shieldCheck', title: trust.quality, note: metal || product.warranty },
+        { icon: 'trackBox', title: trust.returns, note: urls?.refund ? <SmartLink href={urls.refund} className="underline decoration-line underline-offset-[3px] hover:text-navy">Read how it works</SmartLink> : null },
+        { icon: 'cash', title: trust.cod, note: ['Pay when it arrives', delivery].filter(Boolean).join(' · ') },
+    ].filter((r) => r.title);
+    if (!rows.length) return null;
+
+    return (
+        <ul className="mt-4 grid gap-3.5 rounded-[18px] border border-line/60 bg-cream p-4 sm:p-[18px]" aria-label="Shop with confidence">
+            {rows.map((r) => (
+                <li key={r.icon} className="flex items-center gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-bronze shadow-[0_6px_16px_-10px_rgb(23_40_61/0.5)] ring-1 ring-line/50"><Icon name={r.icon} className="h-5 w-5" strokeWidth={1.7} /></span>
+                    <span className="min-w-0">
+                        <span className="block text-[14px] font-semibold leading-snug text-navy">{r.title}</span>
+                        {r.note && <span className="block text-[12.5px] leading-snug text-soft">{r.note}</span>}
+                    </span>
+                </li>
+            ))}
+        </ul>
     );
 }
 
@@ -1256,7 +1327,8 @@ function AttributePickers({ purchase, sizeAttr = null, onFindSize }) {
                                     type="button"
                                     disabled={!inStock}
                                     onClick={() => purchase.selectAttr(attr.name, val)}
-                                    className={`rounded-full border min-h-11 px-5 text-sm transition-colors duration-300 ${isSel ? 'border-ink-900 bg-ink-900 text-white' : 'border-ink-900/15 text-ink-900 hover:border-ink-900'} ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
+                                    aria-pressed={isSel}
+                                    className={`rounded-[14px] border-[1.5px] bg-white min-h-12 min-w-12 px-4 text-[14px] font-medium transition duration-200 ${isSel ? 'border-bronze text-navy shadow-[0_0_0_3px_rgb(217_186_130/0.4)]' : 'border-line text-navy hover:border-navy'} ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
                                 >
                                     {val}
                                 </button>
@@ -1327,28 +1399,12 @@ ${product.url}`;
 
 const LOVES_SHOWN_FROM = 10;
 
-function LoveButton({ url, loved: initialLoved, count: initialCount }) {
-    const [loved, setLoved] = useState(initialLoved);
-    const [count, setCount] = useState(initialCount);
-    const [busy, setBusy] = useState(false);
-
-    const toggle = async () => {
-        if (busy) return;
-        setBusy(true);
-        // Optimistic flip; reconciled with the server response.
-        setLoved(!loved);
-        setCount(count + (loved ? -1 : 1));
-        try {
-            const data = await fetchJson(url, { method: 'POST' });
-            setLoved(data.loved);
-            setCount(data.count);
-        } catch (e) {
-            setLoved(loved);
-            setCount(count);
-        } finally {
-            setBusy(false);
-        }
-    };
+function LoveButton({ id, url, loved: initialLoved, count: initialCount }) {
+    const { has, toggle: love } = useLoved();
+    const loved = has(id);
+    // The page's number counts everyone; hers moves it by one either way.
+    const count = Math.max(0, initialCount + (loved ? 1 : 0) - (initialLoved ? 1 : 0));
+    const toggle = () => love(id, url, !loved);
 
     const label = loved ? 'Remove from your wishlist' : 'Save to your wishlist';
     const many = count >= LOVES_SHOWN_FROM;
@@ -1589,8 +1645,8 @@ function InfoTabs(props) {
                         aria-controls={`panel-${t.key}`}
                         tabIndex={active === t.key ? 0 : -1}
                         onClick={() => setTab(t.key)}
-                        className={`relative shrink-0 flex items-baseline gap-2 pb-3 display text-[1.2rem] sm:text-3xl whitespace-nowrap transition-colors duration-300
-                            after:content-[''] after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-ink-900 after:origin-left after:transition-transform after:duration-300
+                        className={`relative shrink-0 flex items-baseline gap-2 pb-3 font-head font-bold tracking-[-0.02em] text-[1.05rem] sm:text-[1.35rem] whitespace-nowrap transition-colors duration-300
+                            after:content-[''] after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-bronze after:origin-left after:transition-transform after:duration-300
                             ${active === t.key ? 'text-ink-900 after:scale-x-100' : 'text-ink-700/55 hover:text-ink-900 after:scale-x-0'}`}
                     >
                         {t.short ? <><span className="sm:hidden">{t.short}</span><span className="hidden sm:inline">{t.label}</span></> : t.label}
@@ -1780,8 +1836,8 @@ function Reviews({ product, reviews, storeReviews = [], ui, flash, onSubmitted, 
 function CardStrip({ title, products, cols }) {
     if (!products?.length) return null;
     return (
-        <section className="mt-20 lg:mt-28">
-            <h2 className="display text-3xl sm:text-4xl lg:text-5xl mb-8 lg:mb-10">{title}</h2>
+        <section className="mt-14 lg:mt-24">
+            <h2 className="display text-navy text-[1.6rem] sm:text-3xl lg:text-4xl mb-5 lg:mb-8">{title}</h2>
             <div className={`grid ${cols} gap-x-4 gap-y-8`}>
                 {products.map((p) => <ProductCard key={p.id} product={p} />)}
             </div>
@@ -1797,9 +1853,6 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
     const ls = (!purchase.hasVariants || purchase.matched) ? ladderSaving(ladderQuote, purchase, product) : null;
     const pay = ls && ls.saving > 0 ? Math.max(0, full - ls.saving) : full;
     const [scrolled, setScrolled] = useState(false);
-    // The buy box's guard, which this bar never had: a double tap sent two
-    // posts (the server keeps a repeat to one piece either way).
-    const [buying, setBuying] = useState(false);
     const preorder = product.preorder;
 
     useEffect(() => {
@@ -1826,24 +1879,11 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
 
     const visible = !ctaOnScreen && (scrolled || (typeof window !== 'undefined' && window.innerWidth < 768));
 
-    // A size or colour still to choose: take her to it. A disabled button here
-    // did nothing at all, and the "choose an option" hint is off screen by the
-    // time this bar shows (16 Dec 2026 review).
-    const showPickers = () => {
-        const pickers = document.querySelector('[data-option-pickers]');
-        if (!pickers) return;
-        pickers.scrollIntoView({ block: 'center' });
-        pickers.classList.add('ring-2', 'ring-gold-400', 'ring-offset-4');
-        setTimeout(() => pickers.classList.remove('ring-2', 'ring-gold-400', 'ring-offset-4'), 1800);
-    };
     const blocked = !purchase.canBuy && !purchase.hasVariants;
 
     const addToCart = async () => {
         if (!purchase.canBuy) { showPickers(); return; }
-        await add(product.add_url, {
-            variant_id: purchase.variantId === 'none' ? '' : purchase.variantId,
-            qty: purchase.qty,
-        }, purchase.addTrack());
+        await add(product.add_url, buyFields(purchase), purchase.addTrack());
     };
 
     return (
@@ -1857,7 +1897,7 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
                     <div className="min-w-0 md:flex-1">
                         <div className="flex items-baseline justify-between gap-3 md:justify-start">
                             <span className="hidden md:block font-medium text-sm truncate max-w-[18rem]">{product.name}</span>
-                            <span className="font-semibold text-ink-900">
+                            <span className="font-semibold tabular-nums text-navy">
                                 <span className="sr-only">{pay < full ? 'You pay ' : 'Price '}</span>
                                 {money(pay)}
                                 {pay < full && <span className="ml-1.5 text-xs font-normal text-ink-500 line-through">{money(full)}</span>}
@@ -1865,25 +1905,16 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
                         </div>
                     </div>
                     <div className="flex gap-2 md:w-[420px]">
-                    <button type="button" onClick={addToCart} disabled={blocked} className="btn-outline flex-1 whitespace-nowrap !px-3">Add to cart</button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            if (buying) return;
-                            if (!purchase.canBuy) { showPickers(); return; }
-                            setBuying(true);
-                            // Same pairing as the buy box's Buy now: the id
-                            // the Pixel used rides along for the server event.
-                            const eventId = purchase.makeAddEvent();
-                            router.post(product.buynow_url, { variant_id: purchase.variantId === 'none' ? '' : purchase.variantId, qty: purchase.qty, event_id: eventId }, {
-                                onFinish: () => setBuying(false),
-                            });
-                        }}
-                        disabled={buying || blocked}
-                        className={`flex-1 ${preorder ? 'inline-flex items-center justify-center rounded-full bg-promo-600 px-4 min-h-11 font-medium text-white hover:bg-promo-700 transition disabled:opacity-50' : 'btn-primary'}`}
-                    >
-                        {preorder ? 'Book now' : 'Buy now'}
-                    </button>
+                        <button type="button" onClick={addToCart} disabled={blocked} className="nc-btn nc-btn-light flex-1 !min-h-12 !rounded-[14px] !px-3 !text-[14px]">Add to Cart</button>
+                        <button
+                            type="button"
+                            onClick={() => (purchase.canBuy ? buyPiece(product, purchase) : showPickers())}
+                            disabled={blocked}
+                            aria-haspopup="dialog"
+                            className="nc-btn nc-btn-buy flex-1 !min-h-12 !rounded-[14px] !px-3 !text-[14px]"
+                        >
+                            {preorder ? 'Book Now' : 'Buy Now'} <span aria-hidden="true">→</span>
+                        </button>
                     </div>
                 </div>
             </div>

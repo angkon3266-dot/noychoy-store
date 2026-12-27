@@ -60,6 +60,10 @@ class HandleInertiaRequests extends Middleware
                 return ['count' => $cart->count(), 'saved_text' => $saved > 0 ? money($saved) : null];
             },
 
+            // Ids of the pieces she has loved: the number beside the header's
+            // heart, and which cards wear a filled one.
+            'lovedIds' => fn () => \App\Http\Controllers\Shop\WishlistController::lovedForChrome($request),
+
             // The reward ladder's progress (null when the ladder is off) — the
             // always-visible strip under the header reads this on every page.
             'ladder' => fn () => app(CartService::class)->giftProgress(),
@@ -99,12 +103,20 @@ class HandleInertiaRequests extends Middleware
             // SmartLink uses this to decide whether "/" is SPA-navigable —
             // must agree with HomeController's template → Inertia condition.
             'inertiaHome' => \App\Support\HomePage::isReact(),
+            // Appearance → "Menu and product page font": the modern pair, or
+            // the shop's own two fonts everywhere.
+            'modernFont' => theme('storefront_font', 'modern') === 'modern',
             'announcement' => theme('announcement_enabled') && $announceMsgs ? [
                 'messages' => $announceMsgs,
                 'speed' => max(10, count($announceMsgs) * (int) (theme('announcement_speed') ?? 6)),
                 'bg' => theme('announcement_bg'),
                 'color' => theme('announcement_color'),
                 'link' => theme('announcement_link'),
+                'seconds' => max(2, (int) (theme('announcement_speed') ?? 6)),
+                // 'gradient' (the shop's navy to bronze) or 'colour' (the two
+                // colours above). The button needs words; it goes to the link.
+                'style' => theme('announcement_style'),
+                'button' => theme('announcement_button'),
             ] : null,
             // Appearance → Pinned message: one line that floats with the sticky header.
             'pinned' => \App\Support\PinnedMessage::current(),
@@ -161,6 +173,14 @@ class HandleInertiaRequests extends Middleware
             // "Cash on delivery · ৳80 delivery · 3-day returns", beside every
             // buy button.
             'promise' => \App\Support\BuyPromise::toArray(),
+            // The three lines under the product page's buy buttons.
+            'trust' => [
+                'quality' => theme('trust_quality') ?: null,
+                'returns' => theme('trust_returns') ?: null,
+                'cod' => theme('trust_cod') ?: null,
+            ],
+            // The pop-up on the edge of the page (Admin → Side pop-up).
+            'sidePop' => \App\Support\Storefront\SidePop::chrome(),
             'menuVisualsUrl' => route('menu.visuals'),
             'floats' => [
                 'share' => (bool) theme('show_share_button', true),
@@ -202,6 +222,7 @@ class HandleInertiaRequests extends Middleware
                 'cart' => route('cart'),
                 'cartMini' => route('cart.mini'),
                 'checkout' => route('checkout'),
+                'checkoutQuick' => route('checkout.quick'),
                 'track' => route('track'),
                 'contact' => route('page.contact'),
                 'about' => route('page.about'),
@@ -214,6 +235,7 @@ class HandleInertiaRequests extends Middleware
                 'account' => route('account'),
                 'accountLoved' => route('account.loved'),
                 'wishlist' => route('wishlist'),
+                'wishlistMini' => route('wishlist.mini'),
                 'cartAddMany' => route('cart.add-many'),
                 'accountOrders' => route('account.orders'),
                 'accountNotifications' => auth('customer')->check() ? route('account.notifications') : null,
