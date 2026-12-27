@@ -189,7 +189,7 @@
         </form>
     </div>
 
-    <div class="lg:col-span-2 card overflow-hidden">
+    <div class="lg:col-span-2 card overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-700/60">
                 <tr><th class="px-4 py-3">Code</th><th class="px-4 py-3">Discount</th><th class="px-4 py-3">Scope</th><th class="px-4 py-3">Used</th><th class="px-4 py-3">Active</th><th></th></tr>

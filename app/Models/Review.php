@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -22,6 +23,16 @@ class Review extends Model
         'rating' => 'integer',
         'is_verified_buyer' => 'boolean',
     ];
+
+    /**
+     * Kept as 01XXXXXXXXX like every other number in the shop. The review page
+     * and the review requests ask "has this buyer reviewed it?" by an exact
+     * match with the order's number, and a review saved as "+880 17…" never did.
+     */
+    protected function phone(): Attribute
+    {
+        return Attribute::set(fn ($value) => bd_phone((string) $value) ?: null);
+    }
 
     public function product(): BelongsTo
     {

@@ -12,6 +12,7 @@ use App\Services\PurchaseOrderPdf;
 use App\Support\ProductThumbs;
 use App\Support\PurchaseOrderLines;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 class PurchaseOrderController extends Controller
@@ -58,9 +59,13 @@ class PurchaseOrderController extends Controller
     public function store(Request $request)
     {
         $data = $this->validateData($request);
-        $po = PurchaseOrder::create($data);
-        $this->syncItems($po, $request);
-        $po->recalculateTotal();
+        $po = DB::transaction(function () use ($data, $request) {
+            $po = PurchaseOrder::create($data);
+            $this->syncItems($po, $request);
+            $po->recalculateTotal();
+
+            return $po;
+        });
 
         if ($request->expectsJson()) {
             return $this->autosaved($po);
@@ -259,9 +264,18 @@ class PurchaseOrderController extends Controller
 
     public function update(Request $request, PurchaseOrder $purchaseOrder)
     {
-        $purchaseOrder->update($this->validateData($request));
-        $this->syncItems($purchaseOrder, $request);
-        $purchaseOrder->recalculateTotal();
+        $data = $this->validateData($request);
+
+        // Saving replaces every line, and the form saves itself while it is
+        // being typed in: all or nothing, one save at a time, so a failure
+        // midway cannot leave the order without its lines and two saves that
+        // overlap cannot leave them twice.
+        DB::transaction(function () use ($purchaseOrder, $data, $request) {
+            PurchaseOrder::whereKey($purchaseOrder->getKey())->lockForUpdate()->first(['id']);
+            $purchaseOrder->update($data);
+            $this->syncItems($purchaseOrder, $request);
+            $purchaseOrder->recalculateTotal();
+        });
 
         if ($request->expectsJson()) {
             return $this->autosaved($purchaseOrder);

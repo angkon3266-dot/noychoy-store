@@ -93,6 +93,7 @@
                 <button class="btn-primary">Create token</button>
             </form>
         </div>
+        <div class="overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-700/60">
                 <tr>
@@ -136,6 +137,7 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
     </div>
 
     {{-- 4. Audit log --}}
@@ -152,6 +154,7 @@
                 <a href="{{ route('admin.api-tokens') }}#activity" class="text-sm hover:underline">Show all connections</a>
             @endif
         </div>
+        <div class="overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-700/60">
                 <tr><th class="px-4 py-3">When</th><th class="px-4 py-3">Tool</th><th class="px-4 py-3">Details</th><th class="px-4 py-3">By</th></tr>
@@ -175,6 +178,7 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
         @if($calls->hasPages())<div class="p-4">{{ $calls->links() }}</div>@endif
     </div>
 </div>

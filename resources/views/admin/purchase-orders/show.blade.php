@@ -34,7 +34,7 @@
 </div>
 
 <div class="grid lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2 card overflow-hidden">
+    <div class="lg:col-span-2 card overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-700/60">
                 <tr><th class="px-4 py-3">Product</th><th class="px-4 py-3">Qty</th><th class="px-4 py-3">Received</th><th class="px-4 py-3">Unit</th><th class="px-4 py-3 text-right">Line</th></tr>

@@ -6,6 +6,7 @@ use App\Models\Concerns\HasShowFirst;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Category extends Model
@@ -98,13 +99,23 @@ class Category extends Model
         return $this->hasMany(Product::class);
     }
 
-    /** Every product in this category — via its primary category OR the pivot. */
-    public function totalProductCount(): int
+    /**
+     * How many products each category holds, by its primary category OR the
+     * pivot, each product once. All categories in one query, for a list.
+     *
+     * @return \Illuminate\Support\Collection<int, int> category id => products
+     */
+    public static function productCounts(): \Illuminate\Support\Collection
     {
-        return Product::where(fn ($w) => $w
-            ->where('category_id', $this->id)
-            ->orWhereHas('categories', fn ($c) => $c->where('categories.id', $this->id)))
-            ->count();
+        $primary = Product::query()->toBase()->whereNotNull('category_id')
+            ->select('category_id', 'products.id as product_id');
+        $extra = Product::query()->toBase()->join('category_product', 'category_product.product_id', '=', 'products.id')
+            ->select('category_product.category_id', 'products.id as product_id');
+
+        // UNION (not ALL) drops a product listed both ways.
+        return DB::query()->fromSub($primary->union($extra), 'listed')
+            ->select('category_id', DB::raw('COUNT(*) as n'))
+            ->groupBy('category_id')->pluck('n', 'category_id')->map(fn ($n) => (int) $n);
     }
 
     public function scopeActive($query)

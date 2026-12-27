@@ -37,6 +37,7 @@
 
 <div class="card overflow-hidden mt-6">
     <div class="px-5 py-4 border-b border-ink-100"><h2 class="font-semibold">Recent SMS log</h2></div>
+    <div class="overflow-x-auto">
     <table class="w-full text-sm">
         <thead class="bg-ink-50 text-left text-xs uppercase tracking-wide text-ink-700/60">
             <tr><th class="px-4 py-3">Sent to</th><th class="px-4 py-3">Message</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">When</th></tr>
@@ -59,6 +60,7 @@
             @endforelse
         </tbody>
     </table>
+    </div>
 </div>
 <div class="mt-6">{{ $logs->links() }}</div>
 @endsection

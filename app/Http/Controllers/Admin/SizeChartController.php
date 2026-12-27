@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Services\ImageOptimizer;
+use App\Support\MediaUsage;
 use App\Support\Storefront\SizeChart;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Admin → Products → Size chart (Nov 2026): the owner's own ring and bangle
@@ -62,6 +62,7 @@ class SizeChartController extends Controller
 
         // The pictures: a new upload replaces the old file, "remove" clears it.
         $images = (array) (Setting::get(SizeChart::IMAGES_KEY) ?? []);
+        $letGo = [];
         foreach (['ring', 'bangle'] as $kind) {
             foreach (SizeChart::IMAGE_SLOTS as $slot) {
                 $field = "{$kind}_{$slot}_image";
@@ -73,12 +74,13 @@ class SizeChartController extends Controller
                 } else {
                     continue;
                 }
-                if ($old && ! str_starts_with($old, 'http')) {
-                    Storage::disk('public')->delete($old);
-                }
+                $letGo[] = $old;
             }
         }
         Setting::put(SizeChart::IMAGES_KEY, $images);
+        foreach ($letGo as $old) {
+            MediaUsage::deleteIfUnused($old);
+        }
 
         $message = 'Size chart saved — "Find my size" now answers from it.';
         if ($dropped > 0) {
