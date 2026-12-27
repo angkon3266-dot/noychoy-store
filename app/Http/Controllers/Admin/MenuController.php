@@ -16,9 +16,10 @@ class MenuController extends Controller
             // site_menu() already returns the full render shape (stored or default).
             'items' => site_menu(),
             'categories' => Category::orderBy('name')->get(['id', 'name', 'slug', 'parent_id']),
-            // Collections the admin has offered to the menu (Collections →
-            // "Offer in the menu builder"), with their URLs pre-resolved.
-            'collections' => Collection::inMenu()->orderBy('position')->orderBy('name')->get(['id', 'name', 'slug'])
+            // Every collection shoppers can open, with its URL pre-resolved.
+            // Until 27 Dec 2026 only the ones ticked "Offer in the menu
+            // builder", which hid the rest without saying why.
+            'collections' => Collection::active()->orderBy('name')->get(['id', 'name', 'slug'])
                 ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'url' => route('collection.show', $c->slug)])
                 ->values(),
             'theme' => theme(),

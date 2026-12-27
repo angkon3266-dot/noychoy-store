@@ -77,11 +77,6 @@ class Collection extends Model
         return $query->where('is_active', true);
     }
 
-    public function scopeInMenu($query)
-    {
-        return $query->where('is_active', true)->where('show_in_menu', true);
-    }
-
     /** @return array<int, int> Products taken out of this collection by hand. */
     public function excludedIds(): array
     {

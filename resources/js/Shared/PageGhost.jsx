@@ -51,7 +51,9 @@ export default function PageGhost() {
             const from = here.current;
             timer.current = setTimeout(() => {
                 const header = document.querySelector('header.nc-vt-header') || document.querySelector('header');
-                setGhost({ kind, card, from, top: Math.max(0, Math.round(header?.getBoundingClientRect().bottom || 0)) });
+                const search = header?.querySelector('[data-search-bar]');
+                const top = Math.max(0, ...[header, search].map((el) => el?.getBoundingClientRect().bottom || 0));
+                setGhost({ kind, card, from, top: Math.round(top) });
             }, kind === 'product' ? 60 : 140);
         });
         const finish = router.on('finish', () => { clearTimeout(timer.current); setGhost(null); });

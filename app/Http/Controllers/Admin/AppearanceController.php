@@ -39,7 +39,7 @@ class AppearanceController extends Controller
             'allCategories' => Category::orderBy('name')->get(['id', 'name']),
             // Collections offered to the menu, so an occasion tile can point at
             // a real curated page instead of dead-ending on the whole shop.
-            'menuCollections' => \App\Models\Collection::inMenu()->orderBy('position')->orderBy('name')->get(['id', 'name', 'slug'])
+            'menuCollections' => \App\Models\Collection::active()->orderBy('name')->get(['id', 'name', 'slug'])
                 ->map(fn ($c) => ['name' => $c->name, 'url' => route('collection.show', $c->slug)]),
             // For the section builder's "Customer reviews" block picker.
             'recentReviews' => Review::approved()->with('product:id,name')

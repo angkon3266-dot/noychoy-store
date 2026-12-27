@@ -70,14 +70,15 @@ export default function Header() {
     const visuals = useMenuVisuals(chrome.menuVisualsUrl, openMenu !== null);
 
     return (
+        <>
         <header className="nc-vt-header sticky top-0 z-40" onMouseLeave={() => menu.trigger === 'hover' && setOpenMenu(null)}>
             {/* Inside the sticky header, so it floats with it (owner, 2026-09-19). */}
             <PinnedMessage config={chrome.pinned} />
             {/* The Figma header (2026-12-14): a cream bar with a hairline
                 divider inside the page margins, navy type. */}
-            <div className={`relative border-b border-line/70 bg-cream/95 backdrop-blur-lg transition-shadow duration-500 ${scrolled || active || searchOpen ? 'shadow-[0_12px_30px_-24px_rgb(23_40_61/0.35)]' : ''}`}>
+            <div className={`relative z-[1] border-b bg-cream/95 backdrop-blur-lg transition-[box-shadow,border-color] duration-300 ${menu.showSearch && !tucked ? 'border-line/70 max-lg:border-transparent' : 'border-line/70'} ${scrolled || active || searchOpen ? 'shadow-[0_12px_30px_-24px_rgb(23_40_61/0.35)]' : ''}`}>
                 <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-10 min-[1440px]:px-[72px]">
-                    <div className={`relative flex items-center gap-2 lg:gap-4 transition-[height] duration-500 ${scrolled ? 'h-[60px] lg:h-16' : 'h-16 lg:h-[76px]'}`}>
+                    <div className="relative flex h-16 items-center gap-2 lg:h-[72px] lg:gap-4">
                         {/* Logo: the uploaded mark beside the name. It leads the
                             bar at every width; on phones the admin's centre
                             picture, when there is one, stands in for it. */}
@@ -175,18 +176,6 @@ export default function Header() {
                             </button>
                         </div>
                     </div>
-
-                    {/* Phones: the search field itself, not an icon for it. */}
-                    {menu.showSearch && (
-                        <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[var(--ease-lux)] lg:hidden ${tucked && !searchOpen ? 'grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]'}`} inert={tucked && !searchOpen}>
-                            <div className="overflow-hidden">
-                                <button type="button" onClick={() => { setSearchOpen(true); setOpenMenu(null); }} className="mb-3 flex h-11 w-full items-center justify-between rounded-full bg-sand/80 pl-5 pr-4 text-left text-[15px] text-soft">
-                                    <span className="truncate">Search earrings, rings, necklaces…</span>
-                                    <Icon name="search" className="h-[18px] w-[18px] shrink-0 text-navy" strokeWidth={1.8} />
-                                </button>
-                            </div>
-                        </div>
-                    )}
                 </div>
 
                 {/* Desktop mega panel for the open menu item */}
@@ -211,10 +200,31 @@ export default function Header() {
                     </div>
                 )}
             </div>
+            {/* Phones: the search field itself, not an icon for it. It hangs
+                under the bar and slides behind it on the way down the page. */}
+            {menu.showSearch && (
+                <div
+                    data-search-bar
+                    inert={tucked}
+                    className={`absolute inset-x-0 top-full border-b border-line/70 bg-cream/95 px-4 pb-3 backdrop-blur-lg transition duration-300 ease-[var(--ease-lux)] sm:px-8 lg:hidden ${tucked ? '-translate-y-full opacity-0' : ''}`}
+                >
+                    <button type="button" onClick={() => { setSearchOpen(true); setOpenMenu(null); }} className="flex h-11 w-full items-center justify-between rounded-full bg-sand/80 pl-5 pr-4 text-left text-[15px] text-soft">
+                        <span className="truncate">Search earrings, rings, necklaces…</span>
+                        <Icon name="search" className="h-[18px] w-[18px] shrink-0 text-navy" strokeWidth={1.8} />
+                    </button>
+                </div>
+            )}
             {(searchOpen || active) && (
                 <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => { setSearchOpen(false); setOpenMenu(null); }} onMouseEnter={() => menu.trigger === 'hover' && !searchOpen && setOpenMenu(null)} className="fixed inset-0 -z-10 bg-ink-900/20 backdrop-blur-[2px] cursor-default" />
             )}
         </header>
+        {/* The search field's place at the top of the page. The header itself
+            must keep one height: when it folded the field away, the page got
+            shorter, the browser moved the scroll to make up for it, and that
+            read as a scroll the other way, so it opened and shut on its own
+            (owner, 27 Dec 2026: "the screen flickers near the search area"). */}
+        {menu.showSearch && <div aria-hidden="true" className="h-14 bg-cream lg:hidden" />}
+        </>
     );
 }
 
