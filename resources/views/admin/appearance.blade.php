@@ -802,6 +802,7 @@
     <div class="card p-6" x-show="tab==='branding'">
         <h2 class="font-semibold mb-1">Promises under the buy buttons</h2>
         <p class="text-xs text-ink-700/60 mb-4">Three lines on every product page, below Buy Now. Empty a line to leave it out.</p>
+        <label class="flex items-center gap-2 text-sm mb-4"><input type="checkbox" name="trust_on_product" value="1" @checked($theme['trust_on_product'] ?? false)> Show them on product pages</label>
         <div class="grid sm:grid-cols-3 gap-4">
             @foreach(['trust_quality' => 'Quality', 'trust_returns' => 'Returns', 'trust_cod' => 'Payment'] as $trustKey => $trustLabel)
                 <div><label class="label" for="{{ $trustKey }}">{{ $trustLabel }}</label><input id="{{ $trustKey }}" name="{{ $trustKey }}" maxlength="60" value="{{ $theme[$trustKey] ?? '' }}" class="input" placeholder="{{ config('theme.defaults.'.$trustKey) }}"></div>

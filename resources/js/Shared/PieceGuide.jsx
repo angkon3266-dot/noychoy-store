@@ -55,8 +55,15 @@ const digits = (n, lang) => (lang === 'bn' ? String(n).replace(/\d/g, (d) => BN_
 /** Bangla where there is some, English where there is not. */
 export const pick = (lang, bn, en) => (lang === 'bn' && bn ? bn : en);
 
-// The tiles shown before "All details" is tapped.
-const FIRST = 4;
+// The tiles shown before "All details" is tapped: two rows of two (owner, 27
+// Dec 2026: "product detail will only show two row"). A certificate is a row
+// of its own.
+const CELLS = 4;
+const cells = (row) => (row.key === 'certificate' ? 2 : 1);
+const firstTwoRows = (items) => {
+    let used = 0;
+    return items.filter((row) => { used += cells(row); return used <= CELLS; });
+};
 
 // A picture for each kind of detail, from its label.
 const TILE_ICONS = [
@@ -84,9 +91,9 @@ export default function PieceCard({ card, guide, lang = 'en', setLang }) {
     if (!card?.items?.length) return null;
     const notes = guide?.notes || {};
     const explains = (row) => (row?.notes || []).some((k) => notes[k]);
-    const more = card.items.length - FIRST;
-    // One left over is shown rather than hidden behind a button of its own.
-    const shown = all || more <= 1 ? card.items : card.items.slice(0, FIRST);
+    const first = firstTwoRows(card.items);
+    const more = card.items.length - first.length;
+    const shown = all ? card.items : first;
 
     return (
         <div className="mt-5">
@@ -123,7 +130,7 @@ export default function PieceCard({ card, guide, lang = 'en', setLang }) {
                     </div>
                 ))}
             </dl>
-            {more > 1 && (
+            {more > 0 && (
                 <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="mt-1 inline-flex min-h-10 items-center gap-1 text-[13px] font-medium text-ember">
                     {all ? 'Show fewer details' : `All ${card.items.length} details`}
                     <Icon name="chevronDown" className={`h-3.5 w-3.5 transition-transform duration-300 ${all ? 'rotate-180' : ''}`} strokeWidth={2.2} />

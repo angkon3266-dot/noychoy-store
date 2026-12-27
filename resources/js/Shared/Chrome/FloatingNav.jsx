@@ -9,7 +9,9 @@ import { useMobileNav } from './MobileDrawer';
 // her thumb rests in (owner, 27 Dec 2026: "make it floating sticky", then
 // "menu and loved item hides auto when moved down in phone, keep them fix and
 // floating"). They come in once the page scrolls and stay; the header keeps
-// its own all along. Each has its switch in Admin → Menu → Floating buttons.
+// its own all along. Not on phones: the bottom bar holds all three there, and
+// a second set covered the Buy now buttons (BottomNav, later the same day).
+// Each has its switch in Admin → Menu → Floating buttons.
 const OUT = 160;    // in from here down …
 const BACK = 100;   // … and away from here up, where the header's are at hand
 
@@ -40,10 +42,10 @@ export function Count({ count, className = '' }) {
 }
 
 export default function FloatingNav({ menu, loved, bag, className = '' }) {
-    const { count, openDrawer } = useCart();
+    const { count, openDrawer, landed } = useCart();
     const nav = useMobileNav();
     const love = useLoved();
-    const round = `pop-in relative grid h-11 w-11 place-items-center rounded-full shadow-lg transition duration-200 hover:scale-105 active:scale-95 md:h-14 md:w-14 ${className}`;
+    const round = `pop-in relative hidden h-14 w-14 place-items-center rounded-full shadow-lg transition duration-200 hover:scale-105 active:scale-95 md:grid ${className}`;
     const plain = 'border border-line bg-white text-navy';
     const badge = '-right-1 -top-1 bg-navy text-white ring-white';
 
@@ -51,7 +53,7 @@ export default function FloatingNav({ menu, loved, bag, className = '' }) {
         <>
             {menu && (
                 <button type="button" onClick={nav.toggle} aria-label="Menu" aria-expanded={nav.open} className={`${round} ${plain} lg:hidden`}>
-                    <MenuGlyph open={nav.open} />
+                    <MenuGlyph />
                 </button>
             )}
             {loved && (
@@ -61,7 +63,8 @@ export default function FloatingNav({ menu, loved, bag, className = '' }) {
                 </button>
             )}
             {bag && (
-                <button type="button" onClick={openDrawer} aria-haspopup="dialog" aria-label={bagLabel(count)} title="Cart" className={`${round} sun-grad`}>
+                <button type="button" onClick={openDrawer} aria-haspopup="dialog" aria-label={bagLabel(count)} title="Cart" data-cart-icon className={`${round} sun-grad`}>
+                    <CartRing landed={landed} />
                     <Icon name="bag" className="h-[21px] w-[21px]" strokeWidth={1.7} />
                     <Count count={count} className={badge} />
                 </button>
@@ -70,13 +73,12 @@ export default function FloatingNav({ menu, loved, bag, className = '' }) {
     );
 }
 
-export function MenuGlyph({ open }) {
-    const bar = 'absolute left-0 h-[2px] w-[18px] rounded-full bg-current transition duration-[220ms] ease-[cubic-bezier(.22,1,.36,1)]';
-    return (
-        <span className="relative block h-[14px] w-[18px]" aria-hidden="true">
-            <span className={`${bar} top-0 ${open ? 'translate-y-[6px] rotate-45' : ''}`} />
-            <span className={`${bar} top-[6px] ${open ? 'scale-x-0 opacity-0' : ''}`} />
-            <span className={`${bar} top-[12px] ${open ? '-translate-y-[6px] -rotate-45' : ''}`} />
-        </span>
-    );
-}
+/** The ring that spreads from a cart button as a piece lands in it. */
+export const CartRing = ({ landed }) => (landed > 0 ? <span key={landed} aria-hidden="true" className="nc-cart-ring" /> : null);
+
+/** The menu's own mark, a long line over a short one (the owner asked for it back, 27 Dec 2026). */
+export const MenuGlyph = ({ className = 'h-6 w-6', strokeWidth = 1.7 }) => (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round">
+        <path d="M3.5 8h17" /><path d="M3.5 16h11" />
+    </svg>
+);

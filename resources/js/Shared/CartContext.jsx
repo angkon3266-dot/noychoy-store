@@ -27,6 +27,13 @@ export function CartProvider({ children }) {
     const [pairs, setPairs] = useState([]);
     const [drawer, setDrawer] = useState(false);
     const [toast, setToast] = useState(null);
+    // The piece on its way into the cart (BagThrow), and how many have landed
+    // there: the cart buttons ring each time that number grows.
+    const [thrown, setThrown] = useState(null);
+    const [landed, setLanded] = useState(0);
+    const land = useCallback(() => setLanded((n) => n + 1), []);
+    const drawerRef = useRef(false);
+    drawerRef.current = drawer;
     const busyRef = useRef(false);
     const toastTimer = useRef(null);
     // What opened the mini-cart. It lives here, not in MiniCart, because the
@@ -109,7 +116,9 @@ export function CartProvider({ children }) {
                     currency: 'BDT',
                 }, { eventID: sent.event_id });
             }
-            showToast((data.added || 'Item') + ' added to cart ✓');
+            // In the open cart she sees the piece arrive in the list itself.
+            if (drawerRef.current) showToast((data.added || 'Item') + ' added to cart ✓');
+            else setThrown({ id: sent.event_id, name: data.added || 'Your piece', image: data.added_image || null });
             return true;
         } catch (e) {
             showToast('Could not add to cart — please try again.');
@@ -225,7 +234,7 @@ export function CartProvider({ children }) {
     return (
         <CartContext.Provider value={{
             count, savedText, items, subtotalText, total, discountLines, hints, gift, couponNotice, freeShipping, deliverySavedText, pairs,
-            drawer, setDrawer, openDrawer, cartTrigger, toast, showToast, add, addSet, remove, setQty, refresh,
+            drawer, setDrawer, openDrawer, cartTrigger, toast, showToast, thrown, setThrown, landed, land, add, addSet, remove, setQty, refresh,
         }}>
             {children}
         </CartContext.Provider>

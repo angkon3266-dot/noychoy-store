@@ -5,7 +5,6 @@ import { fetchJson, newEventId } from './format';
 import SmartLink from './SmartLink';
 import Icon from './Icons';
 import { trapTab } from './focusTrap';
-import BuyPromise from './BuyPromise';
 import { useOverlay } from './overlay';
 import { openBuyNow } from './QuickCheckout';
 
@@ -269,7 +268,6 @@ export function QuickPickHost() {
                                     {data.preorder ? 'Book Now' : 'Buy Now'} <span aria-hidden="true">→</span>
                                 </button>
                             )}
-                            <BuyPromise amount={priced?.price ?? card.price} className="mt-2.5 text-center text-xs text-ink-700/80" />
                             <SmartLink href={productUrl} onClick={close} className="mt-3 flex items-center justify-center gap-1 text-[13px] text-ink-700/80 hover:text-ink-900">
                                 See full details &amp; size guide
                                 <Icon name="chevronRight" className="w-3.5 h-3.5" strokeWidth={2} />

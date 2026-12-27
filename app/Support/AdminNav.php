@@ -198,6 +198,7 @@ class AdminNav
         ['appearance', 'Footer', 'Appearance', 'footer social links about copyright', 'find=Footer', 'branding'],
         ['appearance', 'Product page points', 'Appearance', 'product page bullet points pdp', 'find=Product page points', 'branding'],
         ['appearance', 'Product page care instructions', 'Appearance', 'care instructions product page', 'find=Product page care instructions', 'branding'],
+        ['appearance', 'Promises under the buy buttons', 'Appearance', 'cash on delivery 3 days return exchange quality promises product page', 'find=Promises under the buy buttons', 'branding'],
         ['appearance', 'Trust badges', 'Appearance', 'trust badges icons guarantee', 'find=Trust badges', 'branding'],
         ['appearance', 'Homepage sections', 'Appearance', 'homepage builder hero sections order slides', null, 'homepage'],
         ['appearance', 'Conversion features', 'Appearance', 'sticky buy bar low stock urgency recently viewed exit intent', 'find=Conversion features', 'homepage'],

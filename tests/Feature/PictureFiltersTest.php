@@ -140,4 +140,20 @@ class PictureFiltersTest extends TestCase
         $this->assertSame(['Mens rings' => 1], array_column($this->pictures('/category/rings')['tiles'], 'count', 'label'));
         $this->assertNull($this->pictures('/category/mens-rings'));
     }
+
+    /** Owner, 27 Dec 2026: "how to change the filter images". */
+    public function test_a_picture_set_on_the_category_or_collection_is_the_one_shown(): void
+    {
+        $this->shopWithMenu();
+        $before = collect($this->pictures('/shop')['tiles'])->pluck('image', 'label');
+        $this->assertStringContainsString('products/', $before['Earrings']);
+
+        Category::where('slug', 'earrings')->update(['image' => 'categories/my-earrings.webp']);
+        Collection::where('name', 'Party Drops')->update(['image' => 'collections/my-party.webp']);
+
+        $shop = collect($this->pictures('/shop')['tiles'])->pluck('image', 'label');
+        $this->assertStringEndsWith('categories/my-earrings.webp', $shop['Earrings']);
+        $this->assertSame($before['Rings'], $shop['Rings']);
+        $this->assertStringEndsWith('collections/my-party.webp', collect($this->pictures('/category/earrings')['tiles'])->pluck('image', 'label')['Party Drops']);
+    }
 }

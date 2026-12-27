@@ -41,4 +41,24 @@ class ProductPageOpeningTest extends TestCase
         $leads(true);
         $this->post(route('admin.appearance.update'), ['homepage_template' => 'storefront', 'product_first_tab' => 'price'])->assertSessionHasErrors('product_first_tab');
     }
+
+    public function test_the_promises_stay_off_the_page_until_the_owner_shows_them(): void
+    {
+        $product = $this->product();
+        $shown = fn (bool $on) => $this->get(route('product.show', $product))->assertInertia(fn (AssertableInertia $page) => $page->where('ui.trust', $on));
+        $shown(false);
+
+        $this->actingAs(User::create(['name' => 'Admin', 'email' => 'admin@noychoy.test', 'password' => bcrypt('password'), 'role' => 'admin']));
+        $this->post(route('admin.appearance.update'), ['homepage_template' => 'storefront', 'trust_on_product' => '1'])->assertSessionHasNoErrors();
+        $shown(true);
+    }
+
+    public function test_adding_to_the_cart_names_the_piece_and_its_photo(): void
+    {
+        $product = $this->product();
+        $product->images()->create(['path' => 'products/main.jpg', 'position' => 0, 'is_primary' => true]);
+
+        $this->postJson(route('cart.add', $product))->assertOk()->assertJsonPath('added', 'Opening Ring')
+            ->assertJsonPath('added_image', fn ($url) => str_contains((string) $url, 'products/main'));
+    }
 }

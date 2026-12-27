@@ -366,6 +366,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
     const [embedOn, setEmbedOn] = useState(null);   // slide index whose YouTube/Vimeo player is open
     const [active, setActive] = useState(0);        // follows the scroll, frame by frame
     const [settled, setSettled] = useState(0);      // the slide the track came to rest on
+    const [warm, setWarm] = useState(null);         // how much of a clip to fetch ahead: null | 'metadata' | 'auto'
     const track = useRef(null);
     const raf = useRef(0);
     const settle = useRef(0);
@@ -376,6 +377,12 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
         if (raf.current) cancelAnimationFrame(raf.current);
         clearTimeout(settle.current);
     }, []);
+
+    useEffect(() => {
+        if (!videos.length) return undefined;
+        const t = setTimeout(() => setWarm((w) => w || 'metadata'), 2000);
+        return () => clearTimeout(t);
+    }, [videos.length]);
 
     const current = img || images[0]?.url || '';
 
@@ -439,7 +446,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
     };
 
     return (
-        <div onKeyDown={total > 1 ? onKey : undefined}>
+        <div onKeyDown={total > 1 ? onKey : undefined} onPointerDown={videos.length ? () => setWarm('auto') : undefined}>
             <div
                 className="aspect-square overflow-hidden rounded-[24px] lg:rounded-[28px] bg-sand/50 ring-1 ring-line/60 shadow-[0_30px_60px_-46px_rgb(23_40_61/0.55)] group relative focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900"
                 tabIndex={total > 1 ? 0 : undefined}
@@ -466,11 +473,6 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                                     className="h-full w-full object-cover cursor-zoom-in"
                                     onClick={() => setZoom(s.url)}
                                 />
-                                {/* Always there on a phone (no hover to reveal it):
-                                    shoppers tapped the photos expecting a zoom. */}
-                                <span className="absolute bottom-4 right-4 grid place-items-center w-10 h-10 rounded-full glass text-ink-900 opacity-90 lg:opacity-0 lg:group-hover:opacity-100 transition pointer-events-none">
-                                    <Icon name="zoomIn" className="w-4 h-4" />
-                                </span>
                             </div>
                         ) : (
                             <div key={`vid-${s.n}`} role="group" aria-roledescription="slide" aria-label={`Video ${s.n} of ${videos.length}`} className="relative h-full w-full shrink-0 snap-center bg-ink-900">
@@ -478,7 +480,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                                     // Poster + play button until tapped: a live iframe swallows
                                     // touch events and would kill swiping through the track.
                                     embedOn === i ? (
-                                        <iframe src={`${s.embed}?autoplay=1`} title={`Video ${s.n}`} className="absolute inset-0 h-full w-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen />
+                                        <><VideoLoading /><iframe src={`${s.embed}?autoplay=1`} title={`Video ${s.n}`} className="absolute inset-0 h-full w-full" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen /></>
                                     ) : (
                                         <button type="button" onClick={() => setEmbedOn(i)} aria-label={`Play video ${s.n}`} className="absolute inset-0 grid place-items-center">
                                             {s.poster && <img src={s.poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-80" />}
@@ -488,7 +490,7 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                                         </button>
                                     )
                                 ) : (
-                                    <GalleryVideo ref={(h) => { players.current[i] = h; }} src={s.src} poster={s.poster} on={settled === i} label={`${product.name} video`} />
+                                    <GalleryVideo ref={(h) => { players.current[i] = h; }} src={s.src} poster={s.poster} on={settled === i} warm={warm} label={`${product.name} video`} />
                                 )}
                             </div>
                         ))}
@@ -504,12 +506,6 @@ function Gallery({ product, img, setImg, variantId, discountPct = 0, reviews = n
                 {total > 1 && active < total - 1 && (
                     <button type="button" onClick={() => scrollTo(active + 1)} aria-label="Next"
                         className="hidden md:grid place-items-center absolute right-4 top-1/2 -translate-y-1/2 z-10 w-12 h-12 rounded-full glass shadow-[0_10px_30px_-12px_rgb(0_0_0/0.35)] text-ink-900 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition hover:scale-105"><Icon name="chevronRight" className="w-4 h-4" strokeWidth={2} /></button>
-                )}
-
-                {total > 1 && (
-                    <span className="absolute bottom-4 left-4 z-10 rounded-full glass px-3 py-1 text-[11px] font-medium tracking-[0.1em] tabular-nums text-ink-900 pointer-events-none">
-                        {active + 1} / {total}
-                    </span>
                 )}
 
                 {/* The first phone screen (owner, 17 Dec 2026): Facebook
@@ -795,6 +791,27 @@ function ZoomPhoto({ src, alt, active, onZoomChange }) {
 }
 
 /**
+ * "Loading video", over the clip's own picture (owner, 27 Dec 2026: a still
+ * picture with nothing happening looked broken). It waits a moment, so a clip
+ * that starts at once never shows it, and says so when the network is slow.
+ */
+function VideoLoading() {
+    const [slow, setSlow] = useState(false);
+    useEffect(() => {
+        const t = setTimeout(() => setSlow(true), 7000);
+        return () => clearTimeout(t);
+    }, []);
+    return (
+        <span role="status" className="nc-video-wait pointer-events-none absolute inset-0 grid place-items-center">
+            <span className="flex items-center gap-2.5 rounded-full bg-ink-900/75 py-2.5 pl-3 pr-4 text-[13px] font-medium text-white backdrop-blur-sm">
+                <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-orange" />
+                {slow ? 'Still loading, slow connection…' : 'Loading video…'}
+            </span>
+        </span>
+    );
+}
+
+/**
  * The product's clip as a gallery slide: plays by itself, with sound, the
  * moment its slide is the one on screen, and pauses when the shopper swipes
  * on or scrolls away (owner, 2026-12-01).
@@ -804,31 +821,44 @@ function ZoomPhoto({ src, alt, active, onZoomChange }) {
  * inside that tap — the one moment phones accept sound — and after that the
  * site's rules keep it in step. Arriving by swipe before any tap on the page
  * plays it silently, and the "Tap for sound" chip says what the next tap
- * anywhere will do. The file is not fetched until the slide is first chosen,
- * so a shopper who never looks pays nothing.
+ * anywhere will do. The file itself is not fetched until she touches the
+ * gallery, so a shopper who never looks pays next to nothing.
  *
  * `src` is set on the element by hand, never as a prop: React re-setting the
  * attribute would restart the load and cancel a play() already under way.
  */
-const GalleryVideo = forwardRef(function GalleryVideo({ src, poster, on, label }, handle) {
+const GalleryVideo = forwardRef(function GalleryVideo({ src, poster, on, warm, label }, handle) {
     const el = useRef(null);
     const [shown, setShown] = useState(false);     // first frame decoded — fade the clip over the poster
     const [playing, setPlaying] = useState(false);
     const { ref: register, setUserPaused } = useAutoVideo({ enabled: on, autoplay: true, sound: true });
     const { wanted, unlocked } = useSoundPref();
     const audible = wanted && unlocked;
+    const [waiting, setWaiting] = useState(false); // playing, but the network has not kept up
+    const [failed, setFailed] = useState(false);
 
     const setEl = useCallback((node) => { el.current = node; register(node); }, [register]);
 
-    const attach = () => {
+    const attach = (preload = 'auto') => {
         const v = el.current;
-        if (v && !v.getAttribute('src')) v.src = src;
+        if (!v) return v;
+        if (v.preload !== 'auto') v.preload = preload;
+        if (!v.getAttribute('src')) v.src = src;
         return v;
     };
+
+    // A head start (27 Dec 2026: "the video takes time to load"): how the file
+    // is laid out once the page is quiet, the clip itself as soon as she
+    // touches the gallery. Neither on Save-Data or 2G.
+    useEffect(() => {
+        if (!warm || !storyAutoplay()) return;
+        attach(warm);
+    }, [warm]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const prime = () => {
         const v = attach();
         if (!v) return;
+        if (failed) { setFailed(false); v.load(); }
         setUserPaused(false);
         v.muted = !wanted;
         const p = v.play();
@@ -842,15 +872,26 @@ const GalleryVideo = forwardRef(function GalleryVideo({ src, poster, on, label }
         setUserPaused(false);   // choosing the slide again plays it again
     }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const loading = on && !failed && (!shown || (playing && waiting));
+
     return (
         <>
             {poster && <img src={poster} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />}
-            <video ref={setEl} muted loop playsInline preload="auto" aria-label={label} tabIndex={-1}
+            <video ref={setEl} muted loop playsInline preload="none" aria-label={label} tabIndex={-1}
                 onLoadedData={() => setShown(true)}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
+                onWaiting={() => setWaiting(true)}
+                onPlaying={() => { setWaiting(false); setFailed(false); }}
+                onError={() => setFailed(true)}
                 className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-500 ${shown ? 'opacity-100' : 'opacity-0'}`} />
-            {!playing && (
+            {loading && <VideoLoading />}
+            {failed && (
+                <button type="button" onClick={prime} className="absolute inset-0 grid place-items-center">
+                    <span className="rounded-full bg-ink-900/80 px-4 py-2.5 text-[13px] font-medium text-white backdrop-blur-sm">The video did not load. Tap to try again</span>
+                </button>
+            )}
+            {!playing && !loading && !failed && (
                 <button type="button" onClick={prime} aria-label="Play video" className="absolute inset-0 grid place-items-center">
                     <span className="grid h-14 w-14 place-items-center rounded-full bg-white/90 text-ink-900 shadow"><PlayGlyph className="w-6 h-6" /></span>
                 </button>
@@ -907,72 +948,64 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
 
     return (
         <div>
-            {/* The heart and "Ask for it as a gift" on the eyebrow line (Nov
-                2026). They were a row of three words under the stars — Love,
-                Share, Drop a hint — and the owner found it busy; Share went,
-                and the hint got words that say what it is for. */}
-            <div className="mb-2 flex items-center justify-between gap-3">
-                {product.category ? <p className="min-w-0 truncate text-[12px] font-semibold uppercase tracking-[0.08em] text-ember">{product.category.name}</p> : <span />}
-                <div className="-my-2 -mr-2 flex shrink-0 items-center gap-1">
-                    <GiftAsk product={product} storeName={chrome?.storeName} lang={lang} />
-                    <LoveButton id={product.id} url={product.love_url} loved={loved} count={lovesCount} />
-                </div>
+            {/* The name, the price, the details: nothing else before the buttons
+                (owner, 27 Dec 2026: "as clean and minimal as possible"). The
+                category line, "Ask for it as a gift" and the promises under
+                the buttons went the same day. */}
+            <div className="flex items-start justify-between gap-3">
+                <h1 className="display min-w-0 text-[1.65rem] text-navy sm:text-[2.1rem] lg:text-[2.35rem] xl:text-[2.6rem]">{product.name}</h1>
+                <LoveButton id={product.id} url={product.love_url} loved={loved} count={lovesCount} />
             </div>
-            <h1 className="display text-[1.65rem] text-navy sm:text-[2.1rem] lg:text-[2.35rem] xl:text-[2.6rem]">{product.name}</h1>
 
-            {/* Five grey stars under a heading say "nobody bought this"; with no
-                reviews yet the line is just the invitation. */}
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                <StockChip product={product} purchase={purchase} />
-                {reviews.count > 0 ? (
-                    <a href="#reviews" onClick={() => onOpenReviews?.()} className="flex items-center gap-1.5 text-[13px] group">
-                        <span className="flex text-gold-500">
-                            {[1, 2, 3, 4, 5].map((i) => <Star key={i} className="w-3.5 h-3.5" off={i > Math.round(reviews.avg)} />)}
-                        </span>
-                        <span className="text-soft group-hover:text-navy underline-offset-4 group-hover:underline">
-                            {reviews.avg} · {reviews.count} review{reviews.count > 1 ? 's' : ''}
-                        </span>
-                    </a>
-                ) : (
-                    <a href="#reviews" onClick={() => onOpenReviews?.(true)} className="text-[13px] text-soft hover:text-navy lux-link">Be the first to review</a>
+                <span className="font-head text-[1.7rem] font-bold leading-none tracking-[-0.035em] text-navy tabular-nums">{purchase.priceText()}</span>
+                {purchase.compareText() && (
+                    <>
+                        <span className="text-[15px] text-soft line-through">{purchase.compareText()}</span>
+                        <span className="rounded-full sun-grad px-2.5 py-1 text-[11.5px] font-bold">Save {purchase.discountPct}%</span>
+                    </>
                 )}
+                {purchase.offerPercent > 0 && (
+                    <span className="badge bg-success-100 text-success-700">Bundle price · save {money(purchase.savings)}</span>
+                )}
+                <span className="ml-auto"><StockChip product={product} purchase={purchase} /></span>
             </div>
 
-            {/* The details card, on every piece that has Details (PieceCard;
-                owner 2026-12-14). Rows with a material note open its
-                "what is it?" explainer. Above the price since 27 Dec 2026. */}
-            <PieceCard card={pieceCard} guide={product.guide} lang={guideLang} setLang={setGuideLang} />
-
-            <div className="mt-5 rounded-[20px] border border-line/80 bg-cream bg-[radial-gradient(circle_at_100%_0%,rgb(243_139_24/0.2),transparent_58%)] px-4 py-4 sm:px-5">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <span className="font-head text-[1.95rem] font-bold leading-none tracking-[-0.035em] text-navy tabular-nums">{purchase.priceText()}</span>
-                    {purchase.compareText() && (
-                        <>
-                            <span className="text-[15px] text-soft line-through">{purchase.compareText()}</span>
-                            <span className="rounded-full sun-grad px-2.5 py-1 text-[11.5px] font-bold">Save {purchase.discountPct}%</span>
-                        </>
+            {/* Warranty (owner, 2026-11-27): at the price, where the buyer
+                weighs cost against risk. */}
+            {(reviews.count > 0 || product.warranty) && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px]">
+                    {reviews.count > 0 && (
+                        <a href="#reviews" onClick={() => onOpenReviews?.()} className="flex items-center gap-1.5 group">
+                            <span className="flex text-gold-500">
+                                {[1, 2, 3, 4, 5].map((i) => <Star key={i} className="w-3.5 h-3.5" off={i > Math.round(reviews.avg)} />)}
+                            </span>
+                            <span className="text-soft group-hover:text-navy underline-offset-4 group-hover:underline">
+                                {reviews.avg} · {reviews.count} review{reviews.count > 1 ? 's' : ''}
+                            </span>
+                        </a>
                     )}
-                    {purchase.offerPercent > 0 && (
-                        <span className="badge bg-success-100 text-success-700">Bundle price · save {money(purchase.savings)}</span>
-                    )}
-                    {/* Warranty (owner, 2026-11-27): at the price, where the buyer
-                        weighs cost against risk — the spot marketplaces use. */}
                     {product.warranty && (
-                        <span className="sm:ml-auto inline-flex items-center gap-1.5 rounded-full border border-success-200 bg-success-50 py-1 pl-2 pr-2.5 text-[12px] font-semibold text-success-700">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-success-700">
                             <Icon name="shieldCheck" className="w-4 h-4 shrink-0" strokeWidth={1.8} />
                             {product.warranty}
                         </span>
                     )}
                 </div>
+            )}
 
-                {/* The reward ladder on the price — one line, not a panel. */}
-                {ladderText && (
-                    <p className="mt-3 flex items-start gap-1.5 border-t border-line/60 pt-3 text-[13px] font-medium leading-snug text-navy" lang={lang} aria-live="polite">
-                        <Icon name="gift" className="w-4 h-4 shrink-0 mt-px text-ember" strokeWidth={1.8} />
-                        <span>{ladderText}</span>
-                    </p>
-                )}
-            </div>
+            {/* The reward ladder on the price — one line, not a panel. */}
+            {ladderText && (
+                <p className="mt-3 flex items-start gap-1.5 text-[13px] font-medium leading-snug text-navy" lang={lang} aria-live="polite">
+                    <Icon name="gift" className="w-4 h-4 shrink-0 mt-px text-ember" strokeWidth={1.8} />
+                    <span>{ladderText}</span>
+                </p>
+            )}
+
+            {/* The details card, on every piece that has Details (PieceCard;
+                owner 2026-12-14). Rows with a material note open its
+                "what is it?" explainer. */}
+            <PieceCard card={pieceCard} guide={product.guide} lang={guideLang} setLang={setGuideLang} />
 
             {product.short_description && <p className="mt-5 text-[15px] leading-relaxed text-ink-700/80">{product.short_description}</p>}
 
@@ -1121,11 +1154,12 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 </>
             )}
 
-            <TrustPanel />
+            {ui.trust && <TrustPanel />}
 
             {ui.whatsapp && (
-                /* A text link, second to the two buttons (owner, 2026-12-24). */
-                <a href={ui.whatsapp.url} target="_blank" rel="noopener" className="mt-1.5 mx-auto flex w-fit items-center justify-center gap-1.5 min-h-11 px-3 text-[13px] font-medium text-[#0f766a] underline-offset-4 hover:underline">
+                /* A text link, second to the two buttons (owner, 2026-12-24). On a
+                   phone the bottom bar's WhatsApp opens the same message. */
+                <a href={ui.whatsapp.url} target="_blank" rel="noopener" className="mt-1.5 mx-auto hidden md:flex w-fit items-center justify-center gap-1.5 min-h-11 px-3 text-[13px] font-medium text-[#0f766a] underline-offset-4 hover:underline">
                     <WhatsApp className="w-4 h-4" />
                     Order or ask on WhatsApp
                 </a>
@@ -1191,7 +1225,8 @@ function QtyBox({ qty, setQty }) {
 
 /**
  * The three promises under the buy buttons (owner, 27 Dec 2026), in his words,
- * editable in Appearance. Nothing under them: "Don't have to mention anything
+ * editable in Appearance and off until switched on there: the same day he
+ * wanted the page without them. Nothing under them: "Don't have to mention anything
  * under the trust banner like brass or something" (same day).
  */
 function TrustPanel() {
@@ -1348,14 +1383,6 @@ const RulerGlyph = ({ className }) => (
 );
 
 /**
- * "Ask for it as a gift" (Nov 2026; first called "Drop a hint" / "ইঙ্গিত
- * দিন", which the owner found unclear). Jewellery is mostly bought as a gift,
- * and the person who wants it is rarely the one who pays. It opens WhatsApp —
- * how this store's customers talk — with the piece and its link written out,
- * and they choose who gets it (a husband, a parent, a friend). No number of
- * ours is involved and nothing is sent until they press send.
- */
-/**
  * The piece's own design line, large, under the gallery — always English
  * (owner, 2026-12-01: "keep this part english everywhere"). Nothing when the
  * piece has none.
@@ -1368,29 +1395,6 @@ function DesignLine({ story }) {
             <h2 lang="en" className="display text-[2rem] sm:text-[2.6rem] leading-[1.15] mt-2">{story.heading || 'The design'}</h2>
             {story.body && <p lang="en" className="mt-3 text-base leading-[1.75] text-ink-900/75 whitespace-pre-line">{story.body}</p>}
         </section>
-    );
-}
-
-function GiftAsk({ product, storeName, lang }) {
-    const store = storeName || 'NoyChoy';
-    const bn = lang === 'bn';
-    const text = bn
-        ? `এটা আমার খুব পছন্দ হয়েছে 💛 উপহার হিসেবে পেলে খুশি হব: ${product.name} (${store})
-${product.url}`
-        : `I'd love this as a gift 💛 ${product.name} from ${store}
-${product.url}`;
-
-    return (
-        <a
-            href={`https://wa.me/?text=${encodeURIComponent(text)}`}
-            target="_blank"
-            rel="noopener"
-            title={bn ? 'WhatsApp-এ কাউকে পাঠান, যাতে তিনি এটা আপনাকে উপহার দিতে পারেন' : 'Send it on WhatsApp to someone who might gift it to you'}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-ink-900/10 px-3 text-xs font-medium text-ink-800 hover:border-ink-900/30 hover:text-ink-900 transition"
-        >
-            <Icon name="gift" className="w-4 h-4" strokeWidth={1.6} />
-            <span>{bn ? 'উপহার হিসেবে চাই' : 'Ask for it as a gift'}</span>
-        </a>
     );
 }
 
@@ -1410,7 +1414,7 @@ function LoveButton({ id, url, loved: initialLoved, count: initialCount }) {
         <button
             type="button"
             onClick={toggle}
-            className="inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-full px-2 text-ink-700/80 hover:bg-ink-900/[0.05] hover:text-danger-500 transition"
+            className="-mr-2 inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-full px-2 text-ink-700/80 hover:bg-ink-900/[0.05] hover:text-danger-500 transition"
             aria-pressed={loved}
             aria-label={many ? `${label} — loved by ${count} people` : label}
             title={many ? `Loved by ${count} people` : label}
@@ -1664,7 +1668,7 @@ function InfoTabs(props) {
             {product.description && (
                 <div {...panel('description')}>
                     <h2 className="sr-only">Description</h2>
-                    <RichText text={product.description} className="max-w-3xl text-[15px] text-ink-700/85" />
+                    <Folded key={product.id}><RichText text={product.description} className="max-w-3xl text-[15px] text-ink-700/85" /></Folded>
                 </div>
             )}
             {care && (
@@ -1678,6 +1682,47 @@ function InfoTabs(props) {
                 <Reviews {...props} onSubmitted={() => setTab('reviews')} />
             </div>
         </section>
+    );
+}
+
+/**
+ * The first lines of a long text, fading out over "Read more" (owner, 27 Dec
+ * 2026: "show description by default but minimized"). All of it is on the page
+ * from the start, so search engines read it whole. A short one is just shown.
+ */
+const FOLDED = 132;
+function Folded({ children }) {
+    const box = useRef(null);
+    const [open, setOpen] = useState(false);
+    const [long, setLong] = useState(true);
+
+    useEffect(() => {
+        const measure = () => { if (box.current?.scrollHeight) setLong(box.current.scrollHeight > FOLDED + 48); };
+        measure();
+        // Hidden behind another tab it has no height to measure yet.
+        if (!('ResizeObserver' in window)) return undefined;
+        const ro = new ResizeObserver(measure);
+        ro.observe(box.current.firstElementChild || box.current);
+        return () => ro.disconnect();
+    }, []);
+
+    const folded = long && !open;
+    return (
+        <>
+            <div
+                ref={box}
+                className="overflow-hidden"
+                style={folded ? { maxHeight: FOLDED, WebkitMaskImage: 'linear-gradient(#000 45%, transparent)', maskImage: 'linear-gradient(#000 45%, transparent)' } : undefined}
+            >
+                {children}
+            </div>
+            {long && (
+                <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mt-1 inline-flex min-h-11 items-center gap-1 text-[14px] font-semibold text-ember">
+                    {open ? 'Show less' : 'Read more'}
+                    <Icon name="chevronDown" className={`h-4 w-4 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} strokeWidth={2} />
+                </button>
+            )}
+        </>
     );
 }
 
@@ -1894,7 +1939,7 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
                     full buttons (owner, 2026-12-24: the phone bar only offered
                     Buy now). One row from md up. No terms line and no WhatsApp
                     link here (owner, 2026-12-25); the buy box keeps both. */}
-                <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 py-2.5 md:py-3 flex flex-col gap-2 md:flex-row md:items-center md:gap-5">
+                <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-10 pt-2.5 pb-5 md:py-3 flex flex-col gap-2 md:flex-row md:items-center md:gap-5">
                     <div className="min-w-0 md:flex-1">
                         <div className="flex items-baseline justify-between gap-3 md:justify-start">
                             <span className="hidden md:block font-medium text-sm truncate max-w-[18rem]">{product.name}</span>

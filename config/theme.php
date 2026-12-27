@@ -80,6 +80,7 @@ return [
 
         // The three promises under the product page's buy buttons (owner,
         // 27 Dec 2026, in his words). Empty = that line is not shown.
+        'trust_on_product' => false,         // the three promises below, under Buy now on product pages
         'trust_quality' => 'Imported Authentic quality',
         'trust_returns' => '3 days return and exchange',
         'trust_cod' => 'Cash on delivery',
