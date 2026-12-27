@@ -126,6 +126,41 @@
         </div>
     </div>
 
+    {{-- Button gradient (owner, 27 Dec 2026). The words' colour is worked out by
+         ButtonGradient::ink(); the sample below does the same sum. --}}
+    @php $sun = ['from' => \App\Support\Storefront\ButtonGradient::FROM, 'to' => \App\Support\Storefront\ButtonGradient::TO]; @endphp
+    <div class="card p-6" id="button-gradient" x-show="tab==='branding'"
+         x-data="{
+            from: @js($theme['button_from'] ?? $sun['from']), to: @js($theme['button_to'] ?? $sun['to']),
+            lum(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((t, c, i) => t + c * [.2126, .7152, .0722][i], 0) },
+            contrast(a, b) { const [x, y] = [this.lum(a), this.lum(b)]; return (Math.max(x, y) + .05) / (Math.min(x, y) + .05) },
+            worst(ink) { return Math.min(this.contrast(ink, this.from), this.contrast(ink, this.to)) },
+            get ink() { return this.worst('#17283d') >= this.worst('#ffffff') ? '#17283d' : '#ffffff' },
+            get look() { return `background:linear-gradient(110deg, ${this.from} 12%, ${this.to} 100%);color:${this.ink};box-shadow:inset 0 0 0 1px ${this.from}` },
+         }">
+        <h2 class="font-semibold mb-1">Button gradient</h2>
+        <p class="text-xs text-ink-700/60 mb-4">The colours of Buy now, Cart, the search button and the discount badges. The first colour fades into the second. Pick the same colour twice for one flat colour.</p>
+        <div class="grid sm:grid-cols-2 gap-6">
+            @foreach(['from' => 'First colour', 'to' => 'Fades into'] as $end => $label)
+                <div>
+                    <label class="label" for="button-{{ $end }}">{{ $label }}</label>
+                    <div class="flex items-center gap-2">
+                        <input id="button-{{ $end }}" type="color" name="button_{{ $end }}" x-model="{{ $end }}" class="h-10 w-14 rounded border border-ink-100">
+                        <input type="text" :value="{{ $end }}" @change="/^#[0-9a-f]{6}$/i.test($event.target.value.trim()) ? {{ $end }} = $event.target.value.trim() : $event.target.value = {{ $end }}" aria-label="{{ $label }}, as a code" class="input py-1.5 w-28 font-mono text-xs uppercase">
+                    </div>
+                </div>
+            @endforeach
+        </div>
+        <div class="mt-5 flex flex-wrap items-center gap-3">
+            <span class="grid h-11 w-40 place-items-center rounded-xl text-sm font-semibold" :style="look">Buy now</span>
+            <span class="grid h-10 place-items-center rounded-full px-4 text-sm font-semibold" :style="look">Cart 2</span>
+            <span class="rounded-full px-2.5 py-1 text-xs font-bold" :style="look">−7%</span>
+            <button type="button" class="text-xs text-gold-700 underline" @click="from = @js($sun['from']); to = @js($sun['to'])">Back to orange and off-white</button>
+        </div>
+        <p class="text-xs text-ink-700/60 mt-3" x-show="worst(ink) < 4.5" x-cloak>The words will be hard to read on these two colours. Try colours that are closer in brightness.</p>
+        <p class="text-xs text-ink-700/50 mt-3">The words turn navy or white by themselves, whichever reads better.</p>
+    </div>
+
     {{-- Fonts --}}
     <div class="card p-6" x-show="tab==='branding'">
         <h2 class="font-semibold mb-1">Fonts</h2>

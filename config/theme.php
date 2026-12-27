@@ -42,6 +42,8 @@ return [
         'menu_icon_rotation' => 45,    // degrees the icon rotates when the menu is open
         'menu_icon_height' => 28,      // px — menu toggle icon size on mobile
         'primary' => '#9a6c2e',     // buttons/links
+        'button_from' => '#f38b18', // Buy now, Cart and badges fade from this…
+        'button_to' => '#fcfaf6',   // …to this (ButtonGradient)
         'accent' => '#b6863a',      // secondary highlights
         'background' => '#fbf8f1',  // page background
         'text' => '#161618',        // ink / headings
@@ -123,6 +125,8 @@ return [
         // Navigation menu behaviour
         'menu_desktop_trigger' => 'hover',   // hover | click
         'menu_show_search' => true,          // show the search box in the header
+        'float_bag' => true,                 // the bag floats once the page scrolls
+        'float_menu' => true,                // so does the menu button (phones, tablets)
         // The header's one filled button. Defaulted to something the store sells:
         // an empty label used to leave the header with no call to action at all,
         // and the admin placeholder used to suggest order tracking.

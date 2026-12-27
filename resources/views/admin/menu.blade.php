@@ -175,6 +175,12 @@
                 <div><label class="label">CTA button link</label><input name="menu_cta_link" value="{{ $theme['menu_cta_link'] ?? '' }}" class="input" placeholder="/shop"></div>
                 <p class="text-xs text-ink-700/50">This is the only filled button in your header — the most prominent thing on the site. Spend it on something you sell. Order tracking is already in the mobile menu and the footer, which is where people look for it. Leave blank to fall back to “Shop gifts”.</p>
             </div>
+            <div class="card p-6 space-y-3">
+                <h2 class="font-semibold">Floating buttons</h2>
+                <p class="text-xs text-ink-700/60">A floating button follows shoppers down the page, in the bottom right corner. Switched off, it stays in the header.</p>
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="float_bag" value="1" @checked($theme['float_bag'] ?? true)> Bag</label>
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="float_menu" value="1" @checked($theme['float_menu'] ?? true)> Menu button (phones and tablets)</label>
+            </div>
             <div class="card p-6">
                 <button class="btn-primary w-full">Save menu</button>
                 <p class="text-xs text-ink-700/50 mt-2">Tip: use <strong>Mega menu</strong> for big categories (Womens) with columns of links; <strong>Dropdown</strong> for a simple list; <strong>Link</strong> for a single page. On mobile, dropdown/mega items expand as an accordion.</p>

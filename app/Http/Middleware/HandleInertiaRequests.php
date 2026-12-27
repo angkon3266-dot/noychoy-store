@@ -144,6 +144,12 @@ class HandleInertiaRequests extends Middleware
                     'url' => theme('menu_cta_link') ?: route('shop'),
                 ] : null,
             ],
+            // Admin → Menu → Floating buttons: the bag and the menu button follow
+            // the shopper down the page (FloatingNav.jsx).
+            'floatNav' => [
+                'bag' => (bool) theme('float_bag', true),
+                'menu' => (bool) theme('float_menu', true),
+            ],
             'notifications' => $customer ? $this->notifications($customer) : null,
             'memberBar' => $customer && theme('cbar_enabled') && filled(theme('cbar_text')) ? [
                 // A Bangla speaker is greeted in Bangla: the admin's own Bangla
