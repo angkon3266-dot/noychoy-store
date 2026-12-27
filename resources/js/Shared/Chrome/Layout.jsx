@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { CartProvider, useCart } from '../CartContext';
 import AnnouncementBar from './AnnouncementBar';
@@ -21,6 +21,13 @@ import LovedItems from '../LovedItems';
 import QuickCheckoutHost from '../QuickCheckout';
 import PageGhost from '../PageGhost';
 import SidePop from '../SidePop';
+
+// The girl on the edge of the shop and the boy who runs a piece to the cart
+// (Shared/Mascot): one chunk, fetched once the page is idle, so neither costs
+// the first paint anything.
+const loadMascot = () => import('../Mascot');
+const MascotStage = lazy(() => loadMascot().then((m) => ({ default: m.Stage })));
+const CartRunner = lazy(() => loadMascot().then((m) => ({ default: m.Runner })));
 
 // TextSizes::COMPONENT_PAGES, for <main data-fs-page>.
 const PAGE_GROUPS = {
@@ -48,7 +55,19 @@ export default function Layout({ children, focused = false }) {
 
 function Chrome({ children, focused }) {
     const { props, url, component } = usePage();
-    const { toast: said, drawer } = useCart();
+    const { toast: said, drawer, thrown, setThrown, land } = useCart();
+
+    // Appearance → "Animated characters". Never for a shopper whose phone
+    // asks for less motion, and not until the page has had a moment to settle.
+    const mascot = props.chrome?.mascot || {};
+    const [lively, setLively] = useState(false);
+    useEffect(() => {
+        if (!mascot.girl && !mascot.runner) return undefined;
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+        const start = () => loadMascot().then(() => setLively(true), () => {});
+        const idle = window.requestIdleCallback ? window.requestIdleCallback(start, { timeout: 2500 }) : setTimeout(start, 1500);
+        return () => (window.requestIdleCallback ? window.cancelIdleCallback(idle) : clearTimeout(idle));
+    }, [mascot.girl, mascot.runner]);
     // The bag says it itself, and the note would lie on its checkout button.
     const toast = drawer ? null : said;
 
@@ -153,7 +172,16 @@ function Chrome({ children, focused }) {
                     <PurchasePop />
                     <SidePop config={props.chrome?.sidePop} />
                     <BottomNav />
-                    <BagThrow />
+                    {/* The boy runs the piece to the cart; the plain bag does
+                        it when he is switched off or not loaded yet. */}
+                    {lively && mascot.runner
+                        ? thrown && (
+                            <Suspense fallback={null}>
+                                <CartRunner key={thrown.id} piece={thrown} onLand={land} onDone={() => setThrown((t) => (t?.id === thrown.id ? null : t))} />
+                            </Suspense>
+                        )
+                        : <BagThrow />}
+                    {lively && mascot.girl && <Suspense fallback={null}><MascotStage /></Suspense>}
                     <QuickPickHost />
                     <QuickCheckoutHost />
                 </div>

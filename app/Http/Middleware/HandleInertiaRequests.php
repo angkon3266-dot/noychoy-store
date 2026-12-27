@@ -106,6 +106,12 @@ class HandleInertiaRequests extends Middleware
             // Appearance → "Menu and product page font": the modern pair, or
             // the shop's own two fonts everywhere.
             'modernFont' => theme('storefront_font', 'modern') === 'modern',
+            // Appearance → "Animated characters" (resources/js/Shared/Mascot).
+            'mascot' => [
+                'girl' => (bool) theme('mascot_girl', true),
+                'runner' => (bool) theme('mascot_runner', true),
+                'party' => (bool) theme('mascot_party', true),
+            ],
             // Online store → Text size: which page groups are set in the modern
             // pair. Layout.jsx turns the page's component into its group.
             'pageFonts' => \App\Support\Storefront\TextSizes::modernFonts(),

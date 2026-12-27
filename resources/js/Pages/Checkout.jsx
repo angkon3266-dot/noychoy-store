@@ -1,6 +1,10 @@
+import { lazy, Suspense } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import Layout from '../Shared/Chrome/Layout';
 import CheckoutForm from '../Shared/CheckoutForm';
+
+// The bag that tips its pieces out at the top (Shared/Mascot/Celebrate).
+const Pour = lazy(() => import('../Shared/Mascot').then((m) => ({ default: m.Pour })));
 
 const RELOAD_ONLY = ['items', 'summary', 'coupon', 'freeShipping', 'gift', 'loyalty', 'cart', 'ladder', 'flash', 'errors', 'spin', 'wallet', 'exitOffer'];
 
@@ -28,7 +32,13 @@ export default function Checkout(props) {
 
     return (
         <div className="nc-ui mx-auto max-w-xl px-4 pt-5 pb-6 sm:py-10">
-            <h1 className="display text-3xl sm:text-4xl mb-5">Checkout</h1>
+            <h1 className="display text-3xl sm:text-4xl mb-3">Checkout</h1>
+            {/* Its room is kept from the start, so the form does not jump when it arrives. */}
+            {page.chrome?.mascot?.party && props.items?.length > 0 && (
+                <div className="mb-4 min-h-[64px]">
+                    <Suspense fallback={null}><Pour items={props.items} girl={!!page.chrome?.mascot?.girl} /></Suspense>
+                </div>
+            )}
             <CheckoutForm {...props} host={host} />
         </div>
     );

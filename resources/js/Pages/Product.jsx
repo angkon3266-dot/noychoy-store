@@ -1934,7 +1934,7 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
 
     return (
         <>
-            <div className={`fixed bottom-14 md:bottom-0 inset-x-0 z-40 glass border-t border-ink-900/[0.06] shadow-[0_-12px_30px_-20px_rgb(0_0_0/0.25)] transition-[transform,opacity] duration-500 ease-[var(--ease-lux)] ${visible ? 'translate-y-0' : 'translate-y-[120%] opacity-0 pointer-events-none'}`} aria-hidden={visible ? undefined : 'true'}>
+            <div data-mascot-floor={visible ? '' : undefined} className={`fixed bottom-14 md:bottom-0 inset-x-0 z-40 glass border-t border-ink-900/[0.06] shadow-[0_-12px_30px_-20px_rgb(0_0_0/0.25)] transition-[transform,opacity] duration-500 ease-[var(--ease-lux)] ${visible ? 'translate-y-0' : 'translate-y-[120%] opacity-0 pointer-events-none'}`} aria-hidden={visible ? undefined : 'true'}>
                 {/* On a phone: the price, then Add to cart beside Buy now, both
                     full buttons (owner, 2026-12-24: the phone bar only offered
                     Buy now). One row from md up. No terms line and no WhatsApp

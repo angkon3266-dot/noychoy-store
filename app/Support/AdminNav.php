@@ -205,6 +205,7 @@ class AdminNav
         ['appearance', 'Trust badges', 'Appearance', 'trust badges icons guarantee', 'find=Trust badges', 'branding'],
         ['appearance', 'Homepage sections', 'Appearance', 'homepage builder hero sections order slides', null, 'homepage'],
         ['appearance', 'Conversion features', 'Appearance', 'sticky buy bar low stock urgency recently viewed exit intent', 'find=Conversion features', 'homepage'],
+        ['appearance', 'Animated characters', 'Appearance', 'mascot girl character animation delivery boy cart runner checkout bag thank you party dancing confetti', 'find=Animated characters', 'homepage'],
         ['appearance', 'Gift orders', 'Appearance', 'gift message wrap', 'find=Gift orders', 'homepage'],
         ['appearance', 'Discover page', 'Appearance', 'discover tiles', 'find=Discover page', 'homepage'],
         ['appearance', 'Storefront filters', 'Appearance', 'filters price colour material', 'find=Storefront filters', 'filters'],

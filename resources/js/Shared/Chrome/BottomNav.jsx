@@ -29,10 +29,13 @@ export default function BottomNav() {
             <div className="md:hidden" style={{ height: 'calc(3.5rem + env(safe-area-inset-bottom))' }} />
             <nav
                 aria-label="Quick links"
+                data-mascot-floor
                 className="nc-vt-bottom md:hidden fixed bottom-0 inset-x-0 z-40 glass border-t border-line/70"
                 style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
             >
-                <div className="grid h-14 grid-cols-5">
+                {/* Behind the icons: where the mascot girl crosses lying down (Mascot/Stage). */}
+                <div data-mascot-under aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden" />
+                <div className="relative grid h-14 grid-cols-5">
                     <SmartLink href={urls.home || '/'} className={item}>
                         <Icon name="home" className="w-[22px] h-[22px]" strokeWidth={1.5} />
                         Home

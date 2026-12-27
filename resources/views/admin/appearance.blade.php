@@ -671,6 +671,22 @@
                 </label>
             @endforeach
         </div>
+        <div class="mt-6 border-t border-ink-100 pt-4">
+            <h3 class="font-medium text-sm">Animated characters</h3>
+            <p class="text-xs text-ink-700/60 mt-0.5 mb-3">Small moving figures that make the shop feel alive. They cannot be pressed, never cover a button, load after the page, and stay away for shoppers whose phone is set to reduce motion. <a class="underline" href="{{ url('/') }}?mascot=gallery" target="_blank" rel="noopener">See all her moods</a>.</p>
+            <div class="grid sm:grid-cols-2 gap-3 text-sm">
+                @foreach([
+                    'mascot_girl' => ['The girl on the edge of the shop', 'Waves hello, slides down her saree, does a trick now and then, points at Buy now, dozes off when nobody is scrolling.'],
+                    'mascot_runner' => ['The delivery boy on Add to cart', 'Catches the piece in his backpack, runs down the edge of the screen and throws it into the cart.'],
+                    'mascot_party' => ['Checkout bag and thank-you party', 'The bag pours the pieces out at the top of checkout, and the two of them celebrate on the thank-you page.'],
+                ] as $key => [$label, $help])
+                    <label class="flex items-start gap-2 rounded-lg border border-ink-100 px-3 py-2.5">
+                        <input type="checkbox" name="{{ $key }}" value="1" class="mt-0.5" @checked($theme[$key] ?? true)>
+                        <span><span class="font-medium">{{ $label }}</span><span class="block text-xs text-ink-700/60 mt-0.5">{{ $help }}</span></span>
+                    </label>
+                @endforeach
+            </div>
+        </div>
         <div class="mt-4 max-w-xs">
             <label class="label">Low-stock threshold</label>
             <input name="low_stock_threshold" type="number" value="{{ $theme['low_stock_threshold'] }}" class="input">
