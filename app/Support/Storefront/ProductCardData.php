@@ -36,7 +36,8 @@ class ProductCardData
             'thumb' => $p->thumbnail,
             'thumb450' => image_variant($p->thumbnail),
             'srcset' => image_srcset($p->thumbnail),
-            // The second photo, cross-faded in on hover. Only read when the
+            // The second photo: cards on the screen change to it and back
+            // (SecondPhoto.jsx), and a mouse brings it up. Only read when the
             // images are already loaded (every storefront listing eager-loads
             // them), so a card never costs an extra query for it. At the
             // card's own size: it used to ask for a 900 px variant no product

@@ -6,6 +6,7 @@ import { rewardLabel, t } from './i18n';
 import OfferCountdown from './OfferCountdown';
 import { openQuickPick } from './QuickPick';
 import { openBuyNow } from './QuickCheckout';
+import SecondPhoto from './SecondPhoto';
 import { HeartGlyph, loveUrl, useLoved } from './Loved';
 
 // Storefront product card — data shape comes from ProductCardData::make().
@@ -89,18 +90,14 @@ export default function ProductCard({ product: p, priority = false }) {
                                     {...(p.srcset
                                         ? { srcSet: p.srcset, sizes: '(min-width: 1024px) 24vw, (min-width: 768px) 30vw, 50vw' }
                                         : (p.thumb450 ? { srcSet: `${p.thumb450} 450w, ${p.thumb} 1200w`, sizes: '(min-width: 768px) 25vw, 50vw' } : {}))}
-                                    className={`absolute inset-0 h-full w-full object-cover transition duration-[900ms] ease-[var(--ease-lux)] group-hover:scale-[1.04] ${p.hover ? 'md:group-hover:opacity-0' : ''}`}
+                                    className="absolute inset-0 h-full w-full object-cover transition duration-[900ms] ease-[var(--ease-lux)] group-hover:scale-[1.04]"
                                 />
                                 {p.hover && (
-                                    <img
+                                    <SecondPhoto
                                         src={p.hover}
-                                        alt=""
-                                        loading="lazy"
-                                        decoding="async"
-                                        width="450"
-                                        height="563"
-                                        {...(p.hover_srcset ? { srcSet: p.hover_srcset, sizes: '(min-width: 1024px) 24vw, (min-width: 768px) 30vw, 50vw' } : {})}
-                                        className="absolute inset-0 hidden md:block h-full w-full object-cover opacity-0 scale-[1.04] transition duration-[900ms] ease-[var(--ease-lux)] group-hover:opacity-100 group-hover:scale-100"
+                                        srcSet={p.hover_srcset}
+                                        sizes="(min-width: 1024px) 24vw, (min-width: 768px) 30vw, 50vw"
+                                        className="transition duration-[900ms] ease-[var(--ease-lux)] group-hover:scale-[1.04] md:group-hover:opacity-100"
                                     />
                                 )}
                             </>

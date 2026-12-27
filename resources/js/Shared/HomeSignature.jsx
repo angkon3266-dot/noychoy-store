@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import SmartLink from './SmartLink';
+import SecondPhoto from './SecondPhoto';
 import { HomeBlock } from './HomeBlocks';
 import AutoVideo from './AutoVideo';
 import BuyPromise from './BuyPromise';
@@ -244,11 +245,12 @@ function SgCard({ p }) {
                     />
                 )}
                 {p.hover && (
-                    <img
+                    <SecondPhoto
                         src={p.hover}
-                        {...(p.hover_srcset ? { srcSet: p.hover_srcset, sizes: '(min-width: 1024px) 22vw, 46vw' } : {})}
-                        alt="" aria-hidden="true" loading="lazy" decoding="async"
-                        className="absolute inset-0 hidden h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100 lg:block"
+                        srcSet={p.hover_srcset}
+                        sizes="(min-width: 1024px) 22vw, 46vw"
+                        className="transition duration-700 ease-out group-hover:scale-[1.04] group-hover:opacity-100"
+                        stillClass="hidden lg:block"
                     />
                 )}
                 {flag && (
