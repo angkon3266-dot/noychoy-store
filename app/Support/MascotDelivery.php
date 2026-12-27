@@ -19,14 +19,21 @@ use Illuminate\Support\Facades\Cookie;
  * her ৳50 gift already sits in the cart's one coupon slot, and this has to
  * work alongside it. CartService reads held() wherever it decides delivery
  * (shipping(), hasFreeShipping()), so the bag, the checkout and the order all
- * agree. It lasts as long as her gift does, is used up by the order (the cart
- * being cleared forgets it), and is given once per browser in 30 days.
+ * agree. It lasts as long as her gift does and is used up by the order.
+ *
+ * She gives it as often as she is asked until an order has used it. The
+ * first version locked the browser out for 30 days the moment it was GIVEN,
+ * so a shopper who got it from the still-screen tour had nothing left to be
+ * given on coming back from the checkout, and saw no fire at all (owner,
+ * 28 Dec 2026: "this doesn't work"). The wait now starts only once an order
+ * has had its delivery free (spent()), and is the owner's to set.
  */
 class MascotDelivery
 {
     protected const SESSION_KEY = 'mascot_delivery';
 
-    protected const COOKIE = 'nc_fd';
+    /** Set when an order used it. A new name: the first version's nc_fd was set on giving. */
+    protected const COOKIE = 'nc_fdo';
 
     public function enabled(): bool
     {
@@ -41,10 +48,25 @@ class MascotDelivery
         return is_numeric($until) && (int) $until > now()->getTimestamp();
     }
 
-    /** The order is placed (or the bag emptied): the promise is spent. */
+    /** The bag is emptied: the promise went with it. */
     public function forget(): void
     {
         session()->forget(self::SESSION_KEY);
+    }
+
+    /** Days after an order used it before she gives it to that browser again. 0 = every order. */
+    public function againAfterDays(): int
+    {
+        return (int) max(0, min(365, (int) (theme('mascot_delivery_days') ?? 30)));
+    }
+
+    /** An order is placed. If its delivery was free because of her, the wait starts now. */
+    public function spent(): void
+    {
+        if ($this->held() && ($days = $this->againAfterDays()) > 0) {
+            Cookie::queue(self::COOKIE, '1', 60 * 24 * $days);
+        }
+        $this->forget();
     }
 
     /** Seconds of a still screen before she speaks up and leads the way. */
@@ -119,12 +141,11 @@ class MascotDelivery
             return ['ok' => true];
         }
         if (filled(request()->cookie(self::COOKIE))) {
-            return ['ok' => false, 'message' => 'You have already had free delivery from us.'];
+            return ['ok' => false, 'message' => 'Your last order already had free delivery from us.'];
         }
 
         $hours = app(MascotGift::class)->validHours();
         session([self::SESSION_KEY => now()->addHours($hours)->getTimestamp()]);
-        Cookie::queue(self::COOKIE, '1', 60 * 24 * 30);
 
         return ['ok' => true];
     }

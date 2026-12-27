@@ -8,43 +8,53 @@ import { Boy, Girl, MOODS } from './Figures';
 import './mascot.css';
 
 /**
- * The girl who lives beside the cart (owner, 27 Dec 2026: "an animated girl
+ * The girl on the edge of the shop (owner, 27 Dec 2026: "an animated girl
  * figure who will start at right top … do a full character build"; later the
  * same day: "start from the Shop all area … she travels through the edge
  * only, not within the main window, she can travel to the bottom menu items
- * too … don't make her disappear, keep her leaning beside the cart").
+ * too … don't make her disappear"; 28 Dec: "don't keep her at the cart: she
+ * stays at the middle of the right-hand edge, hanging from above and
+ * swinging, and when something is added to the cart she catches it and
+ * throws it down at the cart").
  *
- * Phones only. She has a home, leaning on the cart button in the bottom bar,
- * and she is always there unless she is on her way somewhere:
+ * Phones only. She has a home, half-way down the right-hand edge, hanging by
+ * one hand from a fine gold chain that comes down from above, and she is
+ * always there unless she is on her way somewhere:
  *
  *   first page of a visit   pops up at the Shop all button in her hat and
  *                           saree, waves, hangs the cloth from the top edge,
- *                           slides down the right-hand edge into a gown, and
- *                           walks along the bottom bar to the cart
- *   at rest                 glances about, taps a foot, hums, thinks, watches
- *                           the page go by as it is scrolled
- *   every so often          one outing: sits on a bottom icon pulling faces,
- *                           crawls under the icons, strolls the bar, climbs
- *                           her saree back up to Shop all, or a bit of magic
+ *                           slides down it to the middle into a gown, and the
+ *                           cloth falls away to leave her on her chain
+ *   every other page        comes down on the chain from above
+ *   at rest                 swings, kicks her legs, glances about, hums,
+ *                           thinks, watches the page go by as it is scrolled
+ *   every so often          one outing: rides the chain down to the bottom
+ *                           bar to sit on an icon pulling faces, crawl under
+ *                           the icons or stroll the bar; rides up to Shop
+ *                           all; or a bit of magic. Then back up the chain
  *   a product page          looks up and points at it; later holds up a mirror
- *   a piece lands in cart   watches the delivery boy come, then claps; a
- *                           reward unlocked gets a jump and confetti
- *   nobody touches a thing  yawns and dozes off on her feet; any touch wakes her
+ *   a piece is added        it flies to her, she catches it in her free hand
+ *                           and hurls it down into the cart button, then
+ *                           cheers; a reward unlocked gets confetti
+ *   nobody touches a thing  yawns and dozes off on her chain; any touch wakes her
  *   a cart left alone       pleading eyes, and a finger at the cart
  *   a long look, empty bag  her gift: a coin worth ৳50 (Support/MascotGift),
  *                           tossed to the cart, where it circles until the
  *                           first piece goes in and it comes off by itself
- *   an order placed         jumps into the cart button and dances there
+ *   an order placed         rides down, jumps into the cart button and dances there
  *   a screen left still     (20 s) asks why, leads the way to the premium
  *                           necklaces, and makes delivery free there
- *   back from the checkout  sets the cart button alight, fireworks fill the
- *                           screen, and delivery is free (Support/MascotDelivery)
+ *   back from the checkout  every time: sets the cart button alight, fireworks
+ *                           fill the screen, and delivery is free
+ *                           (Support/MascotDelivery). If it was free already
+ *                           she shows it all the same
  *
  * She talks like a friend who works in the shop: Banglish, short, teasing,
  * and about what the shopper is actually doing.
  *
- * Where she may be: the header, the right-hand edge of the screen, and the
- * bottom bar (in it, on it, under its icons). Never over the page itself.
+ * Where she may be: the header, the right-hand edge of the screen (on her
+ * chain), and the bottom bar (in it, on it, under its icons). Never out over
+ * the page itself.
  *
  * She cannot be pressed and does not follow the page: the stage is fixed and
  * pointer-events: none throughout. Drawers and pop-ups open over her. She is
@@ -77,6 +87,8 @@ const SAY = {
     back: [['Arey, fire ele je?', 'Ki holo, order korle na?'], ['আরে, ফিরে এলে যে?', 'কী হলো, অর্ডার করলে না?']],
     trick: [['Darao, ekta jadu dekhai…', 'Accha thamo, ekta kichu kori…'], ['দাঁড়াও, একটা জাদু দেখাই…']],
     freeDone: [['Delivery free kore dilam! Ebar order ta kore felo!', 'Nao, delivery charge maaf! Ebar niye nao!'], ['ডেলিভারি ফ্রি করে দিলাম! এবার অর্ডারটা করে ফেলো!']],
+    freeKept: [['Delivery kintu free kore rekhechi! Order ta kore felo!', 'Bhule gele? Delivery ekhono free!'], ['ডেলিভারি কিন্তু ফ্রি করে রেখেছি! অর্ডারটা করে ফেলো!']],
+    caught: [['Dhorechi!', 'Catch!', 'Eita amar haate!'], ['ধরেছি!', 'ক্যাচ!']],
     bannerTitle: [['Free delivery'], ['ফ্রি ডেলিভারি']],
     bannerSub: [['Delivery free kore dilam!'], ['ডেলিভারি ফ্রি করে দিলাম!']],
     tagFree: [['Free delivery'], ['ফ্রি ডেলিভারি']],
@@ -94,6 +106,16 @@ const BASE = 51;               // her width in px on a 390px phone; she is 1.25 
 /** She grows and shrinks with the screen, then by the owner's percentage (Appearance). */
 const sizeFor = (percent = 100) => Math.round(BASE * Math.max(0.9, Math.min(1.45, window.innerWidth / 390)) * (Math.max(50, Math.min(200, Number(percent) || 100)) / 100));
 const FEET = 0.955;            // how far down her box her feet are
+const GRIP_X = 0.757;          // where in her box the hand that holds the chain is
+const GRIP_Y = 0.415;
+const EDGE = 16;               // px from the right-hand edge to the chain
+// On the chain she has one free hand: what each standing pose becomes there.
+const HANG = {
+    idle: 'hang', lean: 'hang', sit: 'hang', 'lean-tap': 'hang-kick', 'lean-think': 'hang-think', 'lean-hum': 'hang-hum', 'lean-sleep': 'hang-sleep',
+    wave: 'hang-wave', thanks: 'hang-wave', cheer: 'hang-cheer', clap: 'hang-cheer', dance: 'hang-cheer', twirl: 'hang-kick',
+    'point-l': 'hang-point', 'point-r': 'hang-point', give: 'hang-give', toss: 'hang-toss', mirror: 'hang-mirror', yawn: 'hang-yawn',
+    catch: 'hang-catch', throw: 'hang-throw', walk: 'hang-ride', slide: 'hang-ride', climb: 'hang-ride',
+};
 const WALK = 62;               // px a second
 
 class Stop extends Error {}
@@ -127,7 +149,11 @@ export default function Stage() {
 function Director({ component, url, cart, menuOpen, lang, gift }) {
     const stage = useRef(null);
     const actor = useRef(null);
-    const [look, setLook] = useState({ pose: 'lean', face: 'happy', outfit: 'gown', flip: false, point: 58 });
+    const swing = useRef(null);
+    const cardEl = useRef(null);
+    const photoEl = useRef(null);
+    const [look, setLook] = useState({ pose: 'hang', face: 'happy', outfit: 'gown', flip: false, point: 58 });
+    const [card, setCard] = useState(null);       // { id, name, image, out }: the piece just added
     const [said, setSaid] = useState(null);       // { text, x, y }
     const [zzz, setZzz] = useState(null);         // { x, y }
     const [under, setUnder] = useState(null);     // crossing the bottom bar behind its icons
@@ -149,7 +175,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
     // restarting them.
     const live = useRef({});
     live.current = { component, cart, menuOpen, lang, gift, held, delivered };
-    const S = useRef({ size, pos: { x: 0, y: 0 }, hidden: true, flip: false, token: null, rank: -1, anims: new Set(), bits: new Set(), touched: Date.now(), since: Date.now(), nextIdle: 0, last: '' }).current;
+    const S = useRef({ size, pos: { x: 0, y: 0 }, hidden: true, hang: true, flip: false, token: null, rank: -1, anims: new Set(), bits: new Set(), touched: Date.now(), since: Date.now(), nextIdle: 0, last: '' }).current;
 
     // ── The stage's own tools ───────────────────────────────────────────
     const tr = (p, extra = '') => `translate3d(${Math.round(p.x)}px,${Math.round(p.y)}px,0)${extra}`;
@@ -165,13 +191,32 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             baseY() { const b = T.bar(); return b ? b.top + Math.min(56, b.height) - h() * FEET - 1 : null; },
             /** Sitting on the bottom bar's top edge. */
             ledgeY() { const b = T.bar(); return b ? b.top - h() * 0.9 : null; },
-            /** Home: beside the cart button, close enough to lean on it. */
+            /** Where she is when the chain is in her hand: just in from the right-hand edge. */
+            hangX: () => Math.round(window.innerWidth - EDGE - S.size * GRIP_X),
+            /** Home: on her chain, half-way down the right-hand edge. Only on a page with the bottom bar. */
             home() {
+                if (!T.orb()) return null;
+                return { x: T.hangX(), y: Math.round(window.innerHeight * 0.44 - h() / 2) };
+            },
+            atHome() { const p = T.home(); return !!p && S.hang && Math.abs(S.pos.x - p.x) < 2 && Math.abs(S.pos.y - p.y) < 2; },
+            /** Standing in the bar beside the cart button. */
+            byCart() {
                 const o = T.orb();
                 const y = T.baseY();
                 return o && y !== null ? { x: Math.round(o.left - S.size * 0.78), y: Math.round(y) } : null;
             },
-            atHome() { const p = T.home(); return !!p && Math.abs(S.pos.x - p.x) < 2 && Math.abs(S.pos.y - p.y) < 2; },
+            /** Her free hand, raised: where a piece is caught, and where what she throws starts. */
+            hand: () => ({ x: S.pos.x + S.size * 0.24, y: S.pos.y + h() * 0.41 }),
+            /** Where a piece she has caught is held: out beside her head, not over her face. */
+            held: () => ({ x: S.pos.x - S.size * 0.08, y: S.pos.y + h() * 0.26 }),
+            /** How far round her free arm goes to point at the cart button from where she is. */
+            cartPoint() {
+                const o = T.orb();
+                if (!o) return 30;
+                const dx = o.left + o.width / 2 - (S.pos.x + S.size * 0.4);
+                const dy = o.top + o.height / 2 - (S.pos.y + h() * 0.5);
+                return Math.round(Math.max(8, Math.min(170, (Math.atan2(-dx, dy) * 180) / Math.PI)));
+            },
             /** In the header: on the Shop all button, or (`beside`) next to it. */
             top(beside = false) {
                 const head = visible(document.querySelector('header'));
@@ -180,7 +225,6 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                 const x = pill ? (beside ? pill.left - S.size * 0.8 : pill.right - S.size * 0.66) : window.innerWidth;
                 return { x: Math.round(Math.max(2, Math.min(window.innerWidth - S.size + 3, x))), y: Math.round(head.bottom - h() * FEET - 1) };
             },
-            edgeX: () => window.innerWidth - S.size + 5,
             /** The middle of a bottom-bar icon that is not the cart. */
             seatX() {
                 const spots = [...document.querySelectorAll('nav[aria-label="Quick links"] > div > *')].map(visible).filter(Boolean);
@@ -197,9 +241,27 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                     return r.width > 0 && cs.visibility !== 'hidden' && cs.opacity !== '0' && cs.pointerEvents !== 'none';
                 });
             },
-            set(next) {
+            /** On the chain every pose is its one-handed version, and she faces the page. */
+            set(given) {
+                const next = { ...given };
+                if (S.hang) {
+                    if (next.pose !== undefined) {
+                        if (next.pose === 'point-r') next.point = T.cartPoint();
+                        next.pose = HANG[next.pose] || (next.pose.startsWith('hang') ? next.pose : 'hang');
+                    }
+                    if (next.flip !== undefined) next.flip = false;
+                }
                 if (next.flip !== undefined) S.flip = next.flip;
                 setLook((was) => ({ ...was, ...next }));
+            },
+            /** A tug on the chain: something landed in her hand, or left it. */
+            jolt(deg = 3, ms = 900) {
+                const el = swing.current;
+                if (!el || !S.hang) return;
+                T.run(el.animate(
+                    [{ translate: '0 0', rotate: '0deg' }, { translate: '0 4px', rotate: `${deg}deg`, offset: 0.2 }, { translate: '0 0', rotate: `${-deg * 0.5}deg`, offset: 0.6 }, { translate: '0 0', rotate: '0deg' }],
+                    { duration: ms, easing: 'ease-out' },
+                ));
             },
             /** Where her eyes go: right and down are positive, whichever way she faces. */
             gaze(x = 0, y = 0) {
@@ -388,36 +450,69 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         await go(T.glide(x, S.pos.y, Math.max(240, (Math.abs(dx) / speed) * 1000), { easing: 'cubic-bezier(.3,.1,.7,.9)' }));
     };
 
-    /** Back to the cart, and lean. From a ledge or the edge she hops down first. */
+    /** Up or down her chain. */
+    const ride = async (go, y, speed = 300) => {
+        const dy = Math.abs(y - S.pos.y);
+        if (dy < 2) return;
+        T.set({ pose: 'hang-ride' });
+        T.gaze(0, y > S.pos.y ? 1.8 : -1.8);
+        await go(T.glide(S.pos.x, y, Math.max(320, (dy / speed) * 1000), { easing: 'cubic-bezier(.45,0,.4,1)' }));
+        T.gaze(0, 0);
+    };
+
+    /** Along the chain to a floor (the bottom bar's, or the header's), and off it onto her feet. */
+    const alight = async (go, y, speed = 300) => {
+        if (!S.hang || y === null || y === undefined) return;
+        await ride(go, y, speed);
+        S.hang = false;
+        T.set({ pose: 'idle', outfit: 'gown' });
+        await go(T.land());
+    };
+
+    /**
+     * Home: to the right-hand end on foot, the chain into her hand, and up
+     * (or down) it to the middle of the edge. From a ledge she hops down first.
+     */
     const goHome = async (go, speed = WALK) => {
         const home = T.home();
         if (!home) return;
-        if (Math.abs(S.pos.y - home.y) > 3) {
-            T.set({ pose: 'idle', outfit: 'gown' });
-            await go(T.glide(S.pos.x, home.y, Math.max(260, Math.min(700, Math.abs(S.pos.y - home.y) * 3)), { lift: S.pos.y < home.y ? 10 : 0 }));
-            await go(T.land());
+        if (!S.hang) {
+            const base = T.baseY();
+            if (base !== null && S.pos.y > window.innerHeight * 0.6 && Math.abs(S.pos.y - base) > 3) {
+                T.set({ pose: 'idle', outfit: 'gown' });
+                await go(T.glide(S.pos.x, base, Math.max(260, Math.min(700, Math.abs(S.pos.y - base) * 3)), { lift: S.pos.y < base ? 10 : 0 }));
+                await go(T.land());
+            }
+            await walkTo(go, home.x, speed);
+            S.hang = true;
+            T.set({ pose: 'hang-ride', outfit: 'gown', flip: false });
+            await go(T.wait(160));
+        } else if (Math.abs(S.pos.x - home.x) > 2) {
+            T.place(home.x, S.pos.y);
         }
-        await walkTo(go, home.x, speed);
+        await ride(go, home.y, speed > WALK ? 420 : 300);
         T.gaze(0, 0);
-        T.set({ pose: 'lean', face: 'happy', flip: false, outfit: 'gown', point: 58 });
+        T.set({ pose: 'hang', face: 'happy', flip: false, outfit: 'gown', point: 58 });
     };
 
-    /** Up from behind the bottom of the screen, into her place. */
+    /** Down from above on her chain, into her place. */
     const appear = async (go) => {
         const home = T.home();
         if (!home) return;
-        T.set({ pose: 'lean', face: 'joy', flip: false, outfit: 'gown' });
+        S.hang = true;
+        T.set({ pose: 'hang-ride', face: 'joy', flip: false, outfit: 'gown' });
+        T.gaze(0, 1.6);
+        T.place(home.x, -T.h() - 14);
+        await go(Promise.all([T.show(140), T.glide(home.x, home.y, 780, { easing: 'cubic-bezier(.3,1.22,.5,1)' })]));
         T.gaze(0, 0);
-        T.place(home.x, home.y + 30);
-        await go(Promise.all([T.show(240), T.glide(home.x, home.y, 440, { easing: 'cubic-bezier(.3,1.5,.5,1)' })]));
-        T.set({ face: 'happy' });
+        T.set({ pose: 'hang', face: 'happy' });
     };
 
     /**
      * Play one scene. A scene of the same or higher rank takes over from the
      * one running; a lesser one is dropped. Every `await` in a scene goes
      * through `go`, which stops it the moment it is cancelled. A scene ends
-     * with her walking home, unless it is `stay`.
+     * with her going home, unless it is `stay`.
      */
     const play = (name, rank, scene, { stay = false, raw = false } = {}) => {
         if (!actor.current || !T.home() || (S.token && rank < S.rank)) return false;
@@ -460,27 +555,36 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
     /**
      * Delivery made free, and shown: the cart button catches fire, the screen
      * dims, fireworks go up from the flames and the words stand across the
-     * middle. False when there was nothing to give (given already, or
-     * delivery is free for another reason).
+     * middle. False when there was nothing to give and nothing to show.
+     *
+     * `again` (back from the checkout) shows it even when delivery is free
+     * already, from her or from the shop: the shopper left the checkout and
+     * should be told. Without it, a shopper she had already given it to on
+     * the still-screen tour came back from the checkout to nothing at all.
      */
-    const freeDelivery = async (go) => {
-        const offer = live.current.gift.delivery?.offer;
-        if (!offer || live.current.delivered || S.freed) return false;
-        const res = await go(fetchJson(offer.url, { method: 'POST' }).catch(() => null));
-        if (!res?.ok) return false;
-        S.freed = true;
+    const freeDelivery = async (go, again = false) => {
+        const L = live.current;
+        const offer = L.gift.delivery?.offer;
+        const has = L.delivered || S.freed || (again && L.cart.freeShipping && L.cart.count > 0);
+        if (has && !again) return false;
+        if (!has) {
+            if (!offer) return false;
+            const res = await go(fetchJson(offer.url, { method: 'POST' }).catch(() => null));
+            if (!res?.ok) return false;
+            S.freed = true;
+        }
 
-        // A spark flicked across to the cart.
+        // A spark thrown down to the cart.
         const o = T.orb();
-        T.gaze(2, -1);
+        T.gaze(-2, 2);
         T.set({ pose: 'toss', face: 'cheeky', flip: false });
         if (o) {
-            const a = { x: S.pos.x + S.size * 0.72, y: S.pos.y + 2 };
+            const a = T.hand();
             const b = { x: o.left + o.width / 2 - 3, y: o.top + o.height * 0.3 };
             const spark = T.bit('nc-spark', { color: '#ffb02e' });
             await go(T.run(spark.animate(
-                [{ transform: `translate(${a.x}px,${a.y}px) scale(1)` }, { transform: `translate(${(a.x + b.x) / 2}px,${Math.min(a.y, b.y) - 26}px) scale(1.6)` }, { transform: `translate(${b.x}px,${b.y}px) scale(1)` }],
-                { duration: 420, easing: 'cubic-bezier(.3,0,.6,1)', fill: 'forwards' },
+                [{ transform: `translate(${a.x}px,${a.y}px) scale(1)` }, { transform: `translate(${(a.x + b.x) / 2 - 20}px,${Math.min(a.y, b.y) + (b.y - a.y) * 0.3}px) scale(1.7)`, easing: 'cubic-bezier(.5,0,.9,.6)' }, { transform: `translate(${b.x}px,${b.y}px) scale(1)` }],
+                { duration: Math.max(420, Math.min(760, Math.hypot(b.x - a.x, b.y - a.y) * 1.5)), easing: 'cubic-bezier(.3,0,.6,1)', fill: 'forwards' },
             )));
             T.drop(spark);
         }
@@ -504,7 +608,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         try { live.current.cart.refresh?.(); } catch (e) { /* the next page shows it */ }
         T.gaze(0, 0);
         T.set({ pose: 'clap', face: 'joy' });
-        T.say('freeDone', 3000);
+        T.say(has ? 'freeKept' : 'freeDone', 3000);
         await go(T.wait(2800));
         return true;
     };
@@ -514,10 +618,11 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         appear: () => play('appear', 0, async () => {}, { stay: true }),
         home: () => play('home', 0, async (go) => { await goHome(go, 90); }, { stay: true }),
 
-        /** Hello from the Shop all button, down the saree, along the bar to the cart. */
+        /** Hello from the Shop all button, down the saree to the middle of the edge, and onto her chain. */
         intro: () => play('intro', 2, async (go) => {
             const top = T.top();
             if (!top) { await appear(go); return; }
+            S.hang = false;
             T.set({ outfit: 'saree', pose: 'idle', face: 'joy', flip: false });
             T.gaze(0, 1);
             T.place(top.x, top.y + 18);
@@ -529,7 +634,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             T.set({ pose: 'idle', face: 'wink' });
             await go(T.wait(600));
             T.set({ face: 'happy' });
-            await walkTo(go, T.edgeX());
+            await walkTo(go, T.hangX());
 
             // The loose end of her saree goes up to the top edge and holds.
             T.set({ pose: 'slide', face: 'wow', flip: false });
@@ -538,20 +643,22 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             await go(T.run(cloth.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 300, easing: 'cubic-bezier(.3,1.4,.5,1)' })));
             await go(T.wait(240));
             T.set({ face: 'joy' });
-            const to = T.baseY();
-            const ms = Math.max(1000, Math.min(1900, (to - S.pos.y) * 2.3));
-            T.run(cloth.animate([{ height: `${grip.y}px` }, { height: `${to + T.h() * 0.415}px` }], { duration: ms, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }));
+            const to = T.home().y;
+            const ms = Math.max(900, Math.min(1700, (to - S.pos.y) * 2.6));
+            T.run(cloth.animate([{ height: `${grip.y}px` }, { height: `${to + T.h() * GRIP_Y}px` }], { duration: ms, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }));
             await go(T.glide(S.pos.x, to, ms, { easing: 'cubic-bezier(.45,0,.55,1)' }));
 
-            // She lets go, the cloth falls away, and she is in her gown.
+            // The cloth falls away: she is in her gown, and it is a gold chain in her hand.
             T.poof();
-            T.set({ outfit: 'gown', pose: 'idle', face: 'joy' });
+            S.hang = true;
+            T.set({ outfit: 'gown', pose: 'cheer', face: 'joy' });
             T.gaze(0, 0);
+            T.jolt(4);
             T.run(cloth.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(50px) scaleX(.4)' }], { duration: 520, easing: 'ease-in', fill: 'forwards' })).then(() => T.drop(cloth));
-            await go(T.land());
-            T.set({ pose: 'twirl', face: 'proud' });
             T.say('tada', 1500);
-            await go(T.wait(1700));
+            await go(T.wait(1300));
+            T.set({ pose: 'wave', face: 'proud' });
+            await go(T.wait(900));
         }, { raw: true }),
 
         /** The small things she does while she waits. */
@@ -601,16 +708,18 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             T.set({ pose: 'lean', face: 'happy' });
         }, { stay: true }),
 
-        /** Gone from her place, up at Shop all, back again: "Magic!!" */
+        /** Gone from her chain, up at Shop all, back again: "Magic!!" */
         magic: () => play('magic', 1, async (go) => {
             const top = T.top();
             const home = T.home();
             if (!top) return;
+            if (!T.atHome()) await goHome(go, 110);
             T.set({ pose: 'cheer', face: 'cheeky' });
             await go(T.wait(600));
             T.poof();
             await go(T.hide(120));
             await go(T.wait(380));
+            S.hang = false;
             T.set({ pose: 'wave', face: 'wink', flip: false });
             T.place(top.x, top.y);
             T.poof();
@@ -619,6 +728,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             T.poof();
             await go(T.hide(120));
             await go(T.wait(380));
+            S.hang = true;
             T.set({ pose: 'cheer', face: 'joy' });
             T.place(home.x, home.y);
             T.poof();
@@ -631,6 +741,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
 
         /** Up onto one of the bottom icons, pulling faces. */
         faces: () => play('faces', 1, async (go) => {
+            await alight(go, T.baseY());
             await walkTo(go, T.seatX());
             T.set({ pose: 'idle', face: 'cheeky', flip: false });
             await go(T.crouch());
@@ -651,6 +762,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         crawl: () => play('crawl', 1, async (go) => {
             const slot = document.querySelector('[data-mascot-under]');
             if (!visible(slot)) return;
+            await alight(go, T.baseY());
             const from = S.pos.x;
             const right = from < window.innerWidth / 2;
             const to = right ? window.innerWidth - S.size - 6 : 6;
@@ -671,9 +783,10 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             await go(T.wait(1100));
         }),
 
-        /** A walk to the end of the bar and back. */
+        /** Down the chain, a walk to the far end of the bar, and back. */
         stroll: () => play('stroll', 1, async (go) => {
-            const far = S.pos.x < window.innerWidth / 2 ? 4 : window.innerWidth - S.size - 4;
+            await alight(go, T.baseY());
+            const far = S.pos.x < window.innerWidth / 2 ? window.innerWidth - S.size - 4 : 4;
             await walkTo(go, far);
             T.set({ pose: 'idle', face: 'curious', flip: false });
             T.gaze(far < 50 ? 2 : -2, -2);
@@ -685,40 +798,20 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             await go(T.wait(1300));
         }),
 
-        /** Up her saree to the Shop all button, to say what is in it, and down again. */
+        /** Up her chain to the Shop all button, to say what is in it, and back down. */
         climb: () => play('climb', 1, async (go) => {
             const top = T.top(true);
             if (!top) return;
-            await walkTo(go, T.edgeX());
-            T.set({ pose: 'climb', face: 'proud', flip: false });
-            await go(T.wait(160));
-            let { el: cloth, grip } = T.cloth();
-            await go(T.run(cloth.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 360, easing: 'cubic-bezier(.3,1.3,.5,1)' })));
-            const up = Math.max(1700, Math.min(3000, (S.pos.y - top.y) * 3.4));
-            T.run(cloth.animate([{ height: `${grip.y}px` }, { height: `${top.y + T.h() * 0.415}px` }], { duration: up, easing: 'linear', fill: 'forwards' }));
-            await go(T.glide(S.pos.x, top.y, up, { easing: 'linear' }));
-            T.run(cloth.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' })).then(() => T.drop(cloth));
-            T.set({ pose: 'idle', face: 'joy' });
+            if (!S.hang) await goHome(go, 110);
+            T.set({ face: 'proud' });
+            await alight(go, top.y);
+            T.set({ face: 'joy' });
             await walkTo(go, top.x);
             T.set({ pose: 'point-r', face: 'wink', flip: false, point: 96 });
             T.say('shopAll', 2400);
             await go(T.wait(2300));
             T.set({ pose: 'wave', face: 'joy', point: 58 });
             await go(T.wait(1000));
-            // And back down the way she came.
-            await walkTo(go, T.edgeX());
-            T.set({ pose: 'slide', face: 'wow', flip: false });
-            await go(T.wait(180));
-            ({ el: cloth, grip } = T.cloth());
-            await go(T.run(cloth.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 280, easing: 'cubic-bezier(.3,1.4,.5,1)' })));
-            T.set({ face: 'joy' });
-            const to = T.baseY();
-            const ms = Math.max(1000, Math.min(1900, (to - S.pos.y) * 2.3));
-            T.run(cloth.animate([{ height: `${grip.y}px` }, { height: `${to + T.h() * 0.415}px` }], { duration: ms, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' }));
-            await go(T.glide(S.pos.x, to, ms, { easing: 'cubic-bezier(.45,0,.55,1)' }));
-            T.run(cloth.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(50px) scaleX(.4)' }], { duration: 480, easing: 'ease-in', fill: 'forwards' })).then(() => T.drop(cloth));
-            T.set({ pose: 'idle', face: 'proud' });
-            await go(T.land());
         }),
 
         /** On a product page: she looks up at it and points. */
@@ -741,10 +834,10 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         mirror: () => play('mirror', 1, async (go) => {
             if (!T.atHome()) await goHome(go, 110);
             T.set({ pose: 'mirror', face: 'love', flip: false });
-            T.gaze(1.8, 0.6);
+            T.gaze(-1.8, -0.4);
             T.say('pretty', 2200);
             for (let i = 0; i < 3; i += 1) {
-                T.poof(S.pos.x + S.size * rand(0.3, 0.9), S.pos.y + T.h() * rand(0.1, 0.4), 4, ['#fbd77c', '#fff']);
+                T.poof(S.pos.x + S.size * rand(0.05, 0.6), S.pos.y + T.h() * rand(0.1, 0.4), 4, ['#fbd77c', '#fff']);
                 await go(T.wait(900));
             }
             T.gaze(0, 0);
@@ -752,17 +845,72 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             await go(T.wait(900));
         }),
 
-        /** The delivery boy is on his way with a piece: she watches him come. */
-        watch: () => play('watch', 2, async (go) => {
-            if (!T.atHome()) await goHome(go, 150);
-            T.set({ pose: 'lean', face: 'wow', flip: false });
-            T.gaze(2.2, -2.2);
-            await go(T.wait(1500));
-            T.gaze(2.4, -0.6);
-            await go(T.wait(1300));
-            T.gaze(2, 0.8);
-            await go(T.wait(3500));
+        /**
+         * A piece was added to the cart (owner, 28 Dec 2026: "she catches it
+         * and throws it down at the cart"). A card at the top right says what
+         * it was; its photo flies to her free hand, the chain takes the
+         * weight, and she hurls it down into the cart button. Landing there
+         * rings the button (`finish`) and starts her cheer. She does it from
+         * wherever she is: nobody waits for her to walk home first.
+         */
+        catch: (piece, finish) => play('catch', 3, async (go) => {
+            setCard({ ...piece, out: false });
+            T.set({ pose: 'catch', face: 'wow', flip: false });
+            T.gaze(-2, -2);
+            // The card and the photo are drawn by now.
+            await go(T.wait(300));
+            const photo = photoEl.current;
+            const box = cardEl.current?.getBoundingClientRect();
+            if (!photo || !box) { finish(); return; }
+            const at = (p, extra = '') => `translate3d(${Math.round(p.x - 17)}px,${Math.round(p.y - 17)}px,0)${extra}`;
+            const from = { x: box.left + 44, y: box.top + box.height / 2 };
+            let hand = T.held();
+            await go(T.run(photo.animate(
+                [
+                    { opacity: 1, transform: at(from, ' scale(1.5)') },
+                    { opacity: 1, transform: at({ x: (from.x + hand.x) / 2, y: Math.min(from.y, hand.y) - 34 }, ' rotate(-140deg) scale(1.25)'), easing: 'cubic-bezier(.4,0,.9,.6)' },
+                    { opacity: 1, transform: at(hand, ' rotate(-360deg) scale(.82)') },
+                ],
+                { duration: 520, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' },
+            )));
+
+            // Caught.
+            T.jolt(3.5);
+            T.gaze(-1, 1);
+            T.set({ face: 'joy' });
+            T.poof(hand.x, hand.y, 5, ['#fbd77c', '#fff', '#ffd1e0']);
+            T.say('caught', 900);
+            await go(T.wait(420));
+
+            // And down it goes.
+            const o = T.orb();
+            if (!o) { finish(); return; }
+            T.gaze(-2, 2.4);
+            T.set({ pose: 'throw', face: 'cheeky' });
+            await go(T.wait(120));
+            T.jolt(-4, 1100);
+            hand = T.held();
+            const to = { x: o.left + o.width / 2, y: o.top + o.height / 2 };
+            const far = Math.hypot(to.x - hand.x, to.y - hand.y);
+            const down = to.y - hand.y > 120;
+            const mid = down
+                ? { x: hand.x + (to.x - hand.x) * 0.38 - 22, y: hand.y + (to.y - hand.y) * 0.34 }
+                : { x: (hand.x + to.x) / 2, y: Math.min(hand.y, to.y) - 46 };
+            await go(T.run(photo.animate(
+                [
+                    { opacity: 1, transform: at(hand, ' rotate(0) scale(.82)') },
+                    { opacity: 1, transform: at(mid, ' rotate(200deg) scale(.8)'), offset: 0.42 },
+                    { opacity: 1, transform: at(to, ' rotate(560deg) scale(.5)'), offset: 0.96 },
+                    { opacity: 0, transform: at(to, ' rotate(580deg) scale(.3)') },
+                ],
+                { duration: Math.max(380, Math.min(620, far * 1.25)), easing: down ? 'cubic-bezier(.5,0,.85,.7)' : 'cubic-bezier(.4,.1,.6,1)', fill: 'forwards' },
+            )));
+            T.poof(to.x, to.y, 8);
+            // The cart button rings, and her cheer takes over from here.
+            finish();
+            await go(T.wait(500));
             T.gaze(0, 0);
+            T.set({ pose: 'idle', face: 'happy' });
         }, { stay: true }),
 
         /** A piece has landed in the cart. `reward` when that unlocked something. */
@@ -782,13 +930,13 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             await go(T.wait(350));
         }),
 
-        /** Nobody has touched anything: a yawn, then asleep on her feet. */
+        /** Nobody has touched anything: a yawn, then asleep on her chain. */
         doze: () => play('doze', 0, async (go, token) => {
             if (!T.atHome()) await goHome(go);
             T.set({ pose: 'yawn', face: 'sleepy', flip: false });
             await go(T.wait(2100));
             T.set({ pose: 'lean-sleep', face: 'asleep' });
-            setZzz({ x: S.pos.x + S.size * 0.78, y: S.pos.y + T.h() * 0.1 });
+            setZzz({ x: S.pos.x + S.size * 0.2, y: S.pos.y + T.h() * 0.08 });
             token.asleep = true;
             // Until somebody moves: the touch handler below carries on from here.
             await go(new Promise((done) => { token.wake = done; }));
@@ -828,32 +976,34 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                 await go(T.wait(600));
                 return;
             }
-            T.poof(S.pos.x + S.size * 0.8, S.pos.y + 4, 6, ['#fbd77c', '#fff2b6', '#f2b632']);
+            T.poof(T.hand().x, T.hand().y - 6, 6, ['#fbd77c', '#fff2b6', '#f2b632']);
             T.set({ pose: 'give', face: 'giving' });
             T.say('gift', 4200, res.held.text);
             await go(T.wait(2700));
             T.set({ face: 'cheeky' });
             await go(T.wait(1300));
 
-            // Tossed across to the cart, where it stays.
+            // Tossed down to the cart, where it stays.
             const o = T.orb();
+            T.gaze(-2, 2);
             T.set({ pose: 'toss', face: 'joy' });
             if (o) {
-                const a = { x: S.pos.x + S.size * 0.72, y: S.pos.y + 2 };
+                const a = { x: T.hand().x - 9, y: T.hand().y - 9 };
                 const b = { x: o.left + o.width / 2 - 9, y: o.top + o.height / 2 - 9 };
                 const coin = T.bit('nc-coin-fly');
                 await go(T.run(coin.animate(
                     [
                         { transform: `translate(${a.x}px,${a.y}px) scale(1)` },
-                        { transform: `translate(${(a.x + b.x) / 2}px,${Math.min(a.y, b.y) - 34}px) scale(1.15) rotate(260deg)`, easing: 'cubic-bezier(.3,0,.7,1)' },
+                        { transform: `translate(${(a.x + b.x) / 2 - 16}px,${Math.min(a.y, b.y) - 30}px) scale(1.15) rotate(260deg)`, easing: 'cubic-bezier(.4,0,.9,.6)' },
                         { transform: `translate(${b.x}px,${b.y}px) scale(.9) rotate(540deg)` },
                     ],
-                    { duration: 620, easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' },
+                    { duration: Math.max(620, Math.min(900, Math.hypot(b.x - a.x, b.y - a.y) * 1.8)), easing: 'cubic-bezier(.2,.6,.4,1)', fill: 'forwards' },
                 )));
                 T.drop(coin);
                 T.poof(b.x + 9, b.y + 9, 7, ['#fbd77c', '#fff2b6', '#f2b632']);
             }
             setGiven(res.held);
+            T.gaze(0, 0);
             T.set({ pose: 'clap', face: 'joy' });
             await go(T.wait(1300));
         }),
@@ -910,18 +1060,21 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             await freeDelivery(go);
         }),
 
-        /** Back from the checkout without ordering: the cart alight, and free delivery. */
+        /**
+         * Back from the checkout without ordering: the cart alight, and free
+         * delivery. Every time, and also when delivery was free already.
+         */
         fire: () => play('fire', 3, async (go) => {
             if (!T.atHome()) await goHome(go, 150);
-            T.gaze(0, -1.5);
-            T.set({ pose: 'idle', face: 'wow', flip: false });
-            T.say('back', 2000);
-            await go(T.wait(2000));
+            T.gaze(-1.5, 1.5);
+            T.set({ pose: 'wave', face: 'wow', flip: false });
+            T.say('back', 1900);
+            await go(T.wait(1900));
             T.gaze(0, 0);
             T.set({ pose: 'lean-think', face: 'cheeky' });
-            T.say('trick', 1700);
-            await go(T.wait(1700));
-            if (await freeDelivery(go)) return;
+            T.say('trick', 1600);
+            await go(T.wait(1600));
+            if (await freeDelivery(go, true)) return;
             // Nothing left to give: she can only ask.
             T.set({ pose: 'point-r', face: 'plead', point: 84 });
             T.say('forgot', 2800);
@@ -934,9 +1087,15 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
         intoCart: () => play('intoCart', 3, async (go) => {
             const o = T.orb();
             if (!o) return;
-            if (!T.atHome()) await goHome(go, 150);
+            // Off the header first, if that is where the order found her.
+            if (!S.hang && S.pos.y < window.innerHeight * 0.6) await goHome(go, 150);
             T.set({ pose: 'cheer', face: 'joy', flip: false });
-            await go(T.wait(900));
+            await go(T.wait(800));
+            await alight(go, T.baseY(), 460);
+            const by = T.byCart();
+            if (by) await walkTo(go, by.x, 170);
+            T.set({ pose: 'cheer', face: 'joy', flip: false });
+            await go(T.wait(500));
             await go(T.crouch());
             await go(Promise.all([
                 T.glide(o.left + o.width / 2 - S.size / 2, o.top - T.h() * 0.2, 420, { lift: 30 }),
@@ -997,7 +1156,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             const next = sizeFor(live.current.gift.size);
             if (next !== S.size) { S.size = next; setSize(next); }
             const home = T.home();
-            if (home && !S.token && !S.hidden) T.place(home.x, home.y);
+            if (home && S.hang && !S.token && !S.hidden) T.place(home.x, home.y);
         };
         fit();
         window.addEventListener('resize', fit);
@@ -1032,8 +1191,8 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                 const next = { x: Math.round(o.left + o.width / 2), y: Math.round(o.top + o.height / 2), r: Math.round(o.width / 2 + 6) };
                 return was && was.x === next.x && was.y === next.y && was.r === next.r ? was : next;
             });
-            // The delivery boy has the screen: she watches him come.
-            if (L.cart.thrown) { if (!S.hidden && (!S.token || S.rank < 2)) scenes.watch(); S.since = now; return; }
+            // A piece is in the air: that scene has her.
+            if (L.cart.thrown) { S.since = now; return; }
             if (S.token) return;
             const here = now - page.at;
             const quiet = now - S.touched;
@@ -1043,7 +1202,8 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             // ?mascot=crawl (or any scene's name) plays that one, to look it over.
             const asked = /[?&]mascot=([a-zA-Z]+)/.exec(window.location.search)?.[1];
             if (asked && scenes[asked] && !['appear', 'home'].includes(asked)) {
-                if (!page.asked && here > 1200) { page.asked = true; scenes[asked](asked === 'cheer' && /reward/.test(window.location.search) ? 'reward' : undefined); }
+                if (!page.asked && here > 1200 && asked === 'catch') { page.asked = true; L.cart.setThrown({ id: `look-${now}`, name: 'Rose heart earrings', image: document.querySelector('main img')?.currentSrc || null }); }
+                else if (!page.asked && here > 1200) { page.asked = true; scenes[asked](asked === 'cheer' && /reward/.test(window.location.search) ? 'reward' : undefined); }
                 else if (S.hidden && page.asked && here > 3000) scenes.appear();
                 return;
             }
@@ -1059,7 +1219,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             }
             if (!T.atHome()) {
                 // The bar moved a little under her (the address bar): stay put on it.
-                if (Math.abs(S.pos.x - home.x) < 3 && Math.abs(S.pos.y - home.y) < 140) T.place(home.x, home.y); else scenes.home();
+                if (S.hang && Math.abs(S.pos.x - home.x) < 40 && Math.abs(S.pos.y - home.y) < 140) T.place(home.x, home.y); else scenes.home();
                 return;
             }
             if (busy) { S.since = now; return; }
@@ -1067,11 +1227,9 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             const shopping = !['Cart', 'Checkout'].includes(L.component);
             // She led the shopper here: carry on where she left off.
             if (seen.get('tourgo')) { if (here > 900) { seen.reset('tourgo'); scenes.arrived(); } return; }
-            // Back from the checkout, and no order: the cart alight.
-            if (seen.get('co') && here > 1200) {
-                seen.reset('co');
-                if (!seen.get('fire')) { seen.bump('fire'); scenes.fire(); return; }
-            }
+            // Back from the checkout, and no order: the cart alight. Every
+            // time: it used to be once a visit, and a second look found nothing.
+            if (seen.get('co') && here > 1200) { seen.reset('co'); scenes.fire(); return; }
             const field = document.activeElement;
             const typing = !!field && ['INPUT', 'TEXTAREA', 'SELECT'].includes(field.tagName);
             const watching = [...document.querySelectorAll('video')].some((v) => !v.paused && !v.muted && !v.ended);
@@ -1113,7 +1271,34 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
     if (S.nextTrick === undefined) S.nextTrick = rand(34000, 54000);
     useEffect(() => () => stop(), []);
 
-    // A piece landed in the cart (the runner threw it in): she claps. If that
+    // A piece was added: it is hers to catch and throw. On a page she is not
+    // on (no bottom bar) the cart button simply rings and a note says so.
+    // `finish` is safe to call twice, and is called by itself if the scene
+    // was cut short, so a piece is never left in the air.
+    const thrownId = cart.thrown?.id;
+    useEffect(() => {
+        const piece = live.current.cart.thrown;
+        if (!piece) return undefined;
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            const c = live.current.cart;
+            c.land();
+            c.setThrown((t) => (t?.id === piece.id ? null : t));
+            setCard((was) => (was?.id === piece.id ? { ...was, out: true } : was));
+            setTimeout(() => setCard((was) => (was?.id === piece.id ? null : was)), 1500);
+        };
+        if (!scenes.catch(piece, finish)) {
+            live.current.cart.showToast?.(`${piece.name} added to cart ✓`);
+            finish();
+            return undefined;
+        }
+        const late = setTimeout(finish, 6000);
+        return () => { clearTimeout(late); finish(); };
+    }, [thrownId]);
+
+    // A piece landed in the cart (she threw it in): she cheers. If that
     // unlocked free delivery or a reward on the ladder she celebrates it, and
     // the first piece after her gift takes the gift off.
     const unlocked = (cart.gift?.tiers || []).filter((t) => t.unlocked).length;
@@ -1169,8 +1354,13 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
             <div className="nc-stage" aria-hidden="true">
             <div ref={stage} className="nc-stage-sheet">
                 {flash && <div className="nc-flash" />}
-                <div ref={actor} className={`nc-actor ${look.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-size': `${size}px`, opacity: 0 }}>
-                    <Girl pose={look.pose} face={look.face} outfit={look.outfit} style={{ '--nc-point': `${look.point}deg` }} />
+                <div ref={actor} className={`nc-actor ${look.flip ? 'nc-actor-flip' : ''} ${look.pose.startsWith('hang') ? 'nc-actor-hang' : ''}`} style={{ '--nc-size': `${size}px`, opacity: 0 }}>
+                    {/* Her chain comes down from above to the ring in her
+                        hand, and the three of them swing as one. */}
+                    <div ref={swing} className="nc-swing">
+                        <i className="nc-chain" /><i className="nc-grip" />
+                        <Girl pose={look.pose} face={look.face} outfit={look.outfit} style={{ '--nc-point': `${look.point}deg` }} />
+                    </div>
                 </div>
                 {/* Her gift, at the cart: circling while the bag is empty, a
                     tag once it has come off what is in it. */}
@@ -1199,6 +1389,24 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
                 )}
             </div>
             </div>
+            {/* The piece just added: what it was, and the photo she catches.
+                Above the drawers, as the delivery boy's card was. */}
+            {card && (
+                <div key={card.id} className="nc-runcard inset-0" aria-hidden="false">
+                    <div className="absolute right-3 top-[calc(env(safe-area-inset-top)+4.75rem)] w-[min(18.5rem,calc(100vw-1.5rem))]">
+                        <div ref={cardEl} role="status" className={`nc-card ${card.out ? 'nc-card-out' : ''} relative flex min-h-[76px] items-center rounded-[22px] border border-line/70 bg-white/95 py-3 pl-[84px] pr-4 shadow-[0_24px_60px_-24px_rgb(23_40_61/0.5)] backdrop-blur`}>
+                            <span className="nc-card-thumb" aria-hidden="true">{card.image && <img src={card.image} alt="" />}</span>
+                            <div className="min-w-0">
+                                <p className="text-[14px] font-semibold text-navy">Added to your cart</p>
+                                <p className="mt-0.5 truncate text-[12.5px] text-soft">{card.name}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <span ref={photoEl} aria-hidden="true" className="nc-photo" style={{ width: 34, height: 34, opacity: 0 }}>
+                        {card.image && <img src={card.image} alt="" />}
+                    </span>
+                </div>
+            )}
             {under && createPortal(
                 <div className={`nc-crosser ${under.flip ? 'nc-actor-flip' : ''}`} style={{ '--nc-w': `${Math.round(size * 0.8)}px`, '--nc-from': `${under.from}px`, '--nc-to': `${under.to}px`, '--nc-cross': `${under.ms}ms` }}>
                     <Girl pose="crawl" face="cheeky" outfit="gown" />
@@ -1211,7 +1419,7 @@ function Director({ component, url, cart, menuOpen, lang, gift }) {
 
 /** ?mascot=gallery: every mood and every pose, to look her over. */
 function Gallery() {
-    const poses = ['idle', 'lean', 'lean-tap', 'lean-think', 'lean-hum', 'lean-sleep', 'wave', 'walk', 'sit', 'sleep', 'yawn', 'slide', 'climb', 'crawl', 'point-l', 'point-r', 'dance', 'twirl', 'cheer', 'clap', 'thanks', 'mirror', 'give', 'toss'];
+    const poses = ['hang', 'hang-wave', 'hang-kick', 'hang-think', 'hang-hum', 'hang-sleep', 'hang-cheer', 'hang-point', 'hang-give', 'hang-mirror', 'hang-catch', 'hang-throw', 'hang-ride', 'idle', 'lean', 'lean-tap', 'lean-think', 'lean-hum', 'lean-sleep', 'wave', 'walk', 'sit', 'sleep', 'yawn', 'slide', 'climb', 'crawl', 'point-l', 'point-r', 'dance', 'twirl', 'cheer', 'clap', 'thanks', 'mirror', 'give', 'toss'];
     const cell = { display: 'grid', justifyItems: 'center', gap: 4, padding: '10px 4px', font: '600 11px system-ui', color: '#17283d' };
     return (
         <div style={{ position: 'fixed', inset: 0, zIndex: 300, overflow: 'auto', background: '#fcfaf6', padding: 16 }}>

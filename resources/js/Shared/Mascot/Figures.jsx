@@ -187,7 +187,7 @@ const Spark = ({ x, y, s = 1, className = '', fill = '#fbd77c' }) => (
     <path className={`g-spark ${className}`} transform={`translate(${x} ${y}) scale(${s})`} d="M0 -4Q0.7 -0.7 4 0Q0.7 0.7 0 4Q-0.7 0.7 -4 0Q-0.7 -0.7 0 -4Z" fill={fill} />
 );
 
-function Arm({ side, sleeve, gown }) {
+function Arm({ side, sleeve, gown, girl = true }) {
     const x = side === 'l' ? 47.5 : 72.5;
     return (
         <g className={`g-arm g-arm-${side}`}>
@@ -199,9 +199,10 @@ function Arm({ side, sleeve, gown }) {
                 {gown
                     ? <ellipse cx={x} cy="76" rx="5.8" ry="5.2" fill={sleeve} />
                     : <path d={`M${x - 4.7} 72.4a4.7 4.7 0 0 1 9.4 0v7.6h-9.4Z`} fill={sleeve} />}
-                {/* What she holds in her right hand: the mirror she admires
-                    herself in, or the coin she gives away ([data-pose]). */}
-                {side === 'r' && (
+                {/* What she can hold: the mirror she admires herself in, or
+                    the coin she gives away. In her right hand when she is
+                    standing, her left when the right has the chain ([data-pose]). */}
+                {!!girl && (
                     <>
                         <g className="g-mirror">
                             <rect x={x - 1.1} y="99" width="2.2" height="9" rx="1" fill={GOLD} />

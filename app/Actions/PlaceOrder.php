@@ -425,6 +425,8 @@ class PlaceOrder
         // it on, and never for a returning customer — the job decides.
         CheckOrderCourier::queueFor($order);
 
+        // Delivery the girl made free has now been used (Support/MascotDelivery).
+        app(\App\Support\MascotDelivery::class)->spent();
         $this->cart->clear();
 
         return $order;
@@ -460,6 +462,7 @@ class PlaceOrder
             \App\Jobs\RecheckHeldOrder::dispatch($order);
         }
 
+        app(\App\Support\MascotDelivery::class)->spent();
         $this->cart->clear();
 
         return $order;

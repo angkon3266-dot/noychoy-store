@@ -145,6 +145,8 @@ return [
         // still for mascot_tour_seconds, whom she first takes to
         // mascot_tour_url (blank = the premium necklace category).
         'mascot_delivery' => true,
+        // Days after an order used it before that browser is given it again (0 = every order).
+        'mascot_delivery_days' => 30,
         'mascot_tour' => true,
         'mascot_tour_seconds' => 20,
         'mascot_tour_url' => '',

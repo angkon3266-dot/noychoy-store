@@ -676,8 +676,8 @@
             <p class="text-xs text-ink-700/60 mt-0.5 mb-3">Small moving figures that make the shop feel alive, on phones only. They cannot be pressed, keep to the edges of the screen, load after the page, and stay away for shoppers whose phone is set to reduce motion. <a class="underline" href="{{ url('/') }}?mascot=gallery" target="_blank" rel="noopener">See all her moods</a>.</p>
             <div class="grid sm:grid-cols-2 gap-3 text-sm">
                 @foreach([
-                    'mascot_girl' => ['The girl beside the cart', 'Says hello from the Shop all button, slides down her saree, then rests leaning on the cart. Now and then she walks the bottom bar, pulls faces, climbs back up, or dozes off.'],
-                    'mascot_runner' => ['The delivery boy on Add to cart', 'Catches the piece in his backpack, runs down the edge of the screen and throws it into the cart.'],
+                    'mascot_girl' => ['The girl on the right-hand edge', 'Says hello from the Shop all button, slides down her saree, then hangs from a gold chain half-way down the right-hand edge, swinging. She catches each piece that is added and throws it down into the cart. Now and then she rides down to walk the bottom bar, pulls faces, goes up to Shop all, or dozes off.'],
+                    'mascot_runner' => ['The delivery boy on Add to cart', 'Only when the girl is switched off (she catches the piece herself): he catches it in his backpack, runs down the edge of the screen and throws it into the cart.'],
                     'mascot_party' => ['Checkout bag and thank-you party', 'The bag pours the pieces out at the top of checkout, and the two of them celebrate on the thank-you page.'],
                 ] as $key => [$label, $help])
                     <label class="flex items-start gap-2 rounded-lg border border-ink-100 px-3 py-2.5">
@@ -714,12 +714,17 @@
             <div class="mt-3 rounded-lg border border-ink-100 px-3 py-3 text-sm">
                 <label class="flex items-start gap-2">
                     <input type="checkbox" name="mascot_delivery" value="1" class="mt-0.5" @checked($theme['mascot_delivery'] ?? true)>
-                    <span><span class="font-medium">Free delivery from her</span><span class="block text-xs text-ink-700/60 mt-0.5">A shopper who opens the checkout and comes back without ordering sees her set the cart alight, fireworks fill the screen, and delivery becomes free for that order. Once per phone browser in 30 days, good for as many hours as her gift.</span></span>
+                    <span><span class="font-medium">Free delivery from her</span><span class="block text-xs text-ink-700/60 mt-0.5">A shopper who opens the checkout and comes back without ordering sees her set the cart alight, fireworks fill the screen, and delivery becomes free for that order. She shows it every time they come back, for as long as delivery is free; it is good for as many hours as her gift.</span></span>
                 </label>
                 <label class="flex items-start gap-2 mt-3">
                     <input type="checkbox" name="mascot_tour" value="1" class="mt-0.5" @checked($theme['mascot_tour'] ?? true)>
                     <span><span class="font-medium">She leads a shopper who has stopped</span><span class="block text-xs text-ink-700/60 mt-0.5">When the screen has stood still she asks why ("Ki holo, theme gele keno?"), opens the page below and makes delivery free there. Once a visit. On a product page she stays put and gives the free delivery where the shopper is, so nobody is pulled away from a piece they are looking at.</span></span>
                 </label>
+                <div class="mt-3 max-w-xs">
+                    <label class="label text-xs">After an order used it, not again for (days)</label>
+                    <input name="mascot_delivery_days" type="number" min="0" max="365" step="1" value="{{ $theme['mascot_delivery_days'] ?? 30 }}" class="input">
+                    <p class="text-xs text-ink-700/60 mt-1">Counted from the order that had its delivery free, on that phone's browser. 0 gives it on every order. A shopper who has not ordered can always be given it.</p>
+                </div>
                 <div class="grid grid-cols-3 gap-3 mt-3 max-w-xl">
                     <div>
                         <label class="label text-xs">Still for (seconds)</label>

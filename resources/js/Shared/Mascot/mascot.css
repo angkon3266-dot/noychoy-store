@@ -26,8 +26,27 @@
 .nc-stage * { pointer-events: none !important; }
 .nc-actor { position: absolute; left: 0; top: 0; width: var(--nc-size, 50px); will-change: transform, opacity; filter: drop-shadow(0 2px 2px rgb(13 24 41 / .2)); }
 /* Turning round is a quick squash through her middle, not a mirror flip. */
-.nc-actor > .nc-fig { transition: transform .26s cubic-bezier(.4,0,.2,1); }
-.nc-actor-flip > .nc-fig { transform: scaleX(-1); }
+.nc-actor .nc-fig { transition: transform .26s cubic-bezier(.4,0,.2,1); }
+.nc-actor-flip .nc-fig { transform: scaleX(-1); }
+
+/* Her chain (owner, 28 Dec 2026: "at the middle of the right-hand edge,
+   hanging from above, swinging"). The chain, the ring in her hand and she
+   herself swing as one about a point well above her. The chain is drawn only
+   a little way up and fades out, so it never crosses the header. */
+.nc-swing { position: relative; transform-origin: 75.7% -274px; }
+.nc-actor-hang > .nc-swing { animation: ncf-pendulum 3.8s ease-in-out infinite; }
+@keyframes ncf-pendulum { 0%, 100% { transform: rotate(-2.2deg); } 50% { transform: rotate(2.2deg); } }
+.nc-chain, .nc-grip { position: absolute; opacity: 0; transition: opacity .22s ease-out; }
+.nc-actor-hang .nc-chain, .nc-actor-hang .nc-grip { opacity: 1; }
+.nc-chain {
+    left: calc(75.7% - 1px); bottom: 60.5%; width: 2px; height: 100vh; border-radius: 2px;
+    background: repeating-linear-gradient(180deg, #f2b632 0 3px, #fff2b6 3px 4px, #b3730a 4px 5px);
+    -webkit-mask-image: linear-gradient(to top, #000 0, #000 110px, transparent 250px); mask-image: linear-gradient(to top, #000 0, #000 110px, transparent 250px);
+}
+.nc-grip {
+    left: 75.7%; top: 41.5%; width: calc(var(--nc-size, 50px) * .17); height: calc(var(--nc-size, 50px) * .17); translate: -50% -52%;
+    border: calc(var(--nc-size, 50px) * .034) solid #f2b632; border-radius: 50%; box-shadow: 0 0 0 .6px #b3730a, inset 0 0 0 .6px #b3730a;
+}
 
 .nc-fig { display: block; width: 100%; height: auto; overflow: visible; pointer-events: none; user-select: none; }
 .nc-fig .g-root, .nc-fig .g-head, .nc-fig .g-arm, .nc-fig .g-leg { transition: transform .38s cubic-bezier(.3,1.3,.5,1); }
@@ -58,6 +77,7 @@
 .nc-fig .g-spark-b { animation-delay: -.6s; }
 .nc-fig .g-spark-c { animation-delay: -1.1s; }
 .nc-fig .g-mirror, .nc-fig .g-coin { display: none; }
+.nc-fig .g-coin { transform-box: fill-box; transform-origin: center; }
 .nc-fig .g-skirt { transform-origin: 60px 88px; }
 .nc-fig .g-pack { transform-origin: 78px 102px; }
 
@@ -248,7 +268,7 @@
 @keyframes ncf-bow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px) rotate(3deg); } }
 
 /* ── Admiring herself in a hand mirror ────────────────────────────────── */
-.nc-fig[data-pose="mirror"] .g-mirror { display: block; }
+.nc-fig[data-pose="mirror"] .g-arm-r .g-mirror { display: block; }
 .nc-fig[data-pose="mirror"] .g-arm-r { transform: rotate(-125deg); }
 .nc-fig[data-pose="mirror"] .g-arm-r > .w { animation: ncf-wig-s 1.8s ease-in-out infinite alternate; }
 .nc-fig[data-pose="mirror"] .g-arm-l { transform: rotate(150deg) translateY(2px); }
@@ -256,7 +276,7 @@
 @keyframes ncf-admire { from { transform: rotate(-7deg); } to { transform: rotate(4deg); } }
 
 /* ── Her gift: a coin held up for you, then tossed to the cart ────────── */
-.nc-fig[data-pose="give"] .g-coin { display: block; transform-box: fill-box; transform-origin: center; animation: ncf-coinspin 1.3s linear infinite; }
+.nc-fig[data-pose="give"] .g-arm-r .g-coin { display: block; animation: ncf-coinspin 1.3s linear infinite; }
 .nc-fig[data-pose="give"] .g-arm-r { transform: rotate(-138deg); }
 .nc-fig[data-pose="give"] .g-arm-r > .w { animation: ncf-wig-s .5s ease-in-out infinite alternate; }
 .nc-fig[data-pose="give"] .g-arm-l { transform: rotate(30deg); }
@@ -277,6 +297,87 @@
 .nc-fig[data-pose="throw"] .g-root > .w { animation: ncf-lunge .36s ease-out both; }
 @keyframes ncf-throw { from { transform: rotate(-33deg); } to { transform: rotate(115deg); } }
 @keyframes ncf-lunge { 0% { transform: rotate(6deg); } 100% { transform: rotate(-10deg) translateY(-2px); } }
+
+/* ── On her chain: one hand holds it, the other does everything else ─────
+   Every hang-… pose shares the posture; each adds what the free arm, her
+   legs and her head are doing. Her body swings a little behind the chain,
+   about the hand that holds it. */
+.nc-fig[data-pose^="hang"] .g-shadow { display: none; }
+.nc-fig[data-pose^="hang"] .g-arm-r { transform: rotate(-125deg); }
+.nc-fig[data-pose^="hang"] .g-arm-l { transform: rotate(18deg); }
+.nc-fig[data-pose^="hang"] .g-head { transform: rotate(7deg); }
+.nc-fig[data-pose^="hang"] .g-root > .w { transform-origin: 91px 62px; animation: ncf-hang 3.8s ease-in-out -1s infinite; }
+.nc-fig[data-pose^="hang"] .g-leg-l > .w { animation: ncf-legs 1.9s ease-in-out infinite alternate; }
+.nc-fig[data-pose^="hang"] .g-leg-r > .w { animation: ncf-legs 1.9s ease-in-out -.95s infinite alternate; }
+.nc-fig[data-pose^="hang"] .g-skirt { animation: ncf-swish 1.9s ease-in-out infinite alternate; }
+@keyframes ncf-hang { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(-3deg); } }
+@keyframes ncf-legs { from { transform: translateY(5px) rotate(-9deg); } to { transform: translateY(5px) rotate(9deg); } }
+@keyframes ncf-legs-kick { from { transform: translateY(5px) rotate(-26deg); } to { transform: translateY(5px) rotate(26deg); } }
+/* Hello. */
+.nc-fig[data-pose="hang-wave"] .g-arm-l { transform: rotate(136deg); }
+.nc-fig[data-pose="hang-wave"] .g-arm-l > .w { animation: ncf-wig .42s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-wave"] .g-head { transform: rotate(1deg); }
+/* A hand to her chin. */
+.nc-fig[data-pose="hang-think"] .g-arm-l { transform: rotate(152deg) translate(-2px, 3px); }
+.nc-fig[data-pose="hang-think"] .g-head { transform: rotate(2deg); }
+/* Kicking her legs to swing higher. */
+.nc-fig[data-pose="hang-kick"] .g-root > .w { animation: ncf-hang-kick 1.1s ease-in-out infinite; }
+.nc-fig[data-pose="hang-kick"] .g-leg-l > .w { animation: ncf-legs-kick .55s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-kick"] .g-leg-r > .w { animation: ncf-legs-kick .55s ease-in-out -.2s infinite alternate; }
+.nc-fig[data-pose="hang-kick"] .g-arm-l { transform: rotate(48deg); }
+@keyframes ncf-hang-kick { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(2deg); } }
+/* Humming. */
+.nc-fig[data-pose="hang-hum"] .g-head > .w { animation: ncf-bop .7s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-hum"] .g-leg-l > .w, .nc-fig[data-pose="hang-hum"] .g-leg-r > .w { animation-duration: .7s; }
+/* Asleep: head down, everything slow. */
+.nc-fig[data-pose="hang-sleep"] .g-head { transform: rotate(21deg) translate(1.5px, 2.5px); }
+.nc-fig[data-pose="hang-sleep"] .g-head > .w { animation: ncf-nod 3.4s ease-in-out infinite; }
+.nc-fig[data-pose="hang-sleep"] .g-arm-l { transform: rotate(5deg); }
+.nc-fig[data-pose="hang-sleep"] .g-leg-l > .w, .nc-fig[data-pose="hang-sleep"] .g-leg-r > .w { animation-duration: 3.4s; }
+.nc-fig[data-pose="hang-yawn"] .g-arm-l { transform: rotate(112deg); }
+.nc-fig[data-pose="hang-yawn"] .g-arm-l > .w { animation: ncf-reach 1.6s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-yawn"] .g-head { transform: rotate(-2deg); }
+/* Delight: bouncing on the chain, legs going. */
+.nc-fig[data-pose="hang-cheer"] .g-root > .w { animation: ncf-hang-joy .56s cubic-bezier(.3,0,.5,1) infinite; }
+.nc-fig[data-pose="hang-cheer"] .g-arm-l { transform: rotate(128deg); }
+.nc-fig[data-pose="hang-cheer"] .g-arm-l > .w { animation: ncf-wig-s .28s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-cheer"] .g-leg-l > .w { animation: ncf-legs-kick .36s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-cheer"] .g-leg-r > .w { animation: ncf-legs-kick .36s ease-in-out -.18s infinite alternate; }
+.nc-fig[data-pose="hang-cheer"] .g-head { transform: rotate(1deg); }
+@keyframes ncf-hang-joy { 0%, 100% { transform: rotate(-9deg) translateY(1.5px); } 45% { transform: rotate(-2deg) translateY(-3.5px); } }
+/* "That one": at the page above her, or down at the cart. */
+.nc-fig[data-pose="hang-point"] .g-arm-l { transform: rotate(var(--nc-point, 58deg)); }
+.nc-fig[data-pose="hang-point"] .g-arm-l > .w { animation: ncf-jab .5s ease-in-out infinite alternate; }
+/* Her coin, her mirror. */
+.nc-fig[data-pose="hang-give"] .g-arm-l .g-coin { display: block; animation: ncf-coinspin 1.3s linear infinite; }
+.nc-fig[data-pose="hang-give"] .g-arm-l { transform: rotate(138deg); }
+.nc-fig[data-pose="hang-give"] .g-arm-l > .w { animation: ncf-wig-s .5s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-give"] .g-head { transform: rotate(1deg); }
+.nc-fig[data-pose="hang-toss"] .g-arm-l { transform: rotate(34deg); }
+.nc-fig[data-pose="hang-toss"] .g-arm-l > .w { animation: ncf-toss-l .42s cubic-bezier(.3,0,.2,1) both; }
+@keyframes ncf-toss-l { from { transform: rotate(100deg); } to { transform: rotate(0); } }
+.nc-fig[data-pose="hang-mirror"] .g-arm-l .g-mirror { display: block; }
+.nc-fig[data-pose="hang-mirror"] .g-arm-l { transform: rotate(122deg); }
+.nc-fig[data-pose="hang-mirror"] .g-arm-l > .w { animation: ncf-wig-s 1.8s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-mirror"] .g-head { transform: rotate(0deg); }
+.nc-fig[data-pose="hang-mirror"] .g-head > .w { animation: ncf-admire 1.8s ease-in-out infinite alternate-reverse; }
+/* Going up or down the chain. */
+.nc-fig[data-pose="hang-ride"] .g-arm-l { transform: rotate(66deg); }
+.nc-fig[data-pose="hang-ride"] .g-arm-l > .w { animation: ncf-reach .55s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-ride"] .g-leg-l > .w { animation: ncf-dangle .5s ease-in-out infinite alternate; }
+.nc-fig[data-pose="hang-ride"] .g-leg-r > .w { animation: ncf-dangle .5s ease-in-out -.25s infinite alternate; }
+.nc-fig[data-pose="hang-ride"] .g-skirt { animation: ncf-swish .5s ease-in-out infinite alternate; }
+/* A piece on its way to her: her free hand up for it. Then the throw, down
+   at the cart: the arm winds back and comes right through. */
+.nc-fig[data-pose="hang-catch"] .g-arm-l { transform: rotate(118deg); }
+.nc-fig[data-pose="hang-catch"] .g-head { transform: rotate(-3deg); }
+.nc-fig[data-pose="hang-catch"] .g-leg-l > .w, .nc-fig[data-pose="hang-catch"] .g-leg-r > .w { animation-duration: .9s; }
+.nc-fig[data-pose="hang-throw"] .g-arm-l { transform: rotate(22deg); transition-duration: .3s; }
+.nc-fig[data-pose="hang-throw"] .g-arm-l > .w { animation: ncf-hurl .36s cubic-bezier(.4,0,.3,1) both; }
+.nc-fig[data-pose="hang-throw"] .g-root > .w { animation: ncf-hurl-body .6s ease-out both; }
+.nc-fig[data-pose="hang-throw"] .g-head { transform: rotate(12deg); }
+@keyframes ncf-hurl { 0% { transform: rotate(0); } 24% { transform: rotate(44deg); } 100% { transform: rotate(0); } }
+@keyframes ncf-hurl-body { 0% { transform: rotate(-9deg); } 30% { transform: rotate(-15deg); } 60% { transform: rotate(3deg); } 100% { transform: rotate(-6deg); } }
 
 /* ── Her gift at the cart: a coin that circles it until it is spent ───── */
 .nc-gift { position: absolute; left: 0; top: 0; width: 0; height: 0; }
@@ -360,6 +461,14 @@
 .nc-runcard { position: fixed; z-index: 85; pointer-events: none; }
 .nc-photo { position: absolute; left: 0; top: 0; display: block; overflow: hidden; border-radius: 30%; background: #f3ede2; box-shadow: 0 6px 14px -6px rgb(23 40 61 / .6), 0 0 0 2px #fff; will-change: transform, opacity; }
 .nc-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The same card when she is the one who catches the piece: its photo on the
+   left, a copy of which flies to her hand. */
+.nc-card { animation: ncf-card-in .28s cubic-bezier(.22,1,.36,1) both; }
+.nc-card-out { animation: ncf-card-out .45s ease-in .7s both; }
+@keyframes ncf-card-in { from { opacity: 0; transform: translate3d(28px, 0, 0) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes ncf-card-out { from { opacity: 1; } to { opacity: 0; transform: translate3d(0, -8px, 0); } }
+.nc-card-thumb { position: absolute; left: 14px; top: 50%; width: 56px; height: 56px; translate: 0 -50%; overflow: hidden; border-radius: 16px; background: #f3ede2; box-shadow: 0 0 0 1px rgb(23 40 61 / .08); }
+.nc-card-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 .nc-party { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 104px; }
 .nc-party .nc-fig { width: 72px; }

@@ -177,9 +177,11 @@ function Chrome({ children, focused }) {
                     <PurchasePop />
                     <SidePop config={props.chrome?.sidePop} />
                     <BottomNav />
-                    {/* The boy runs the piece to the cart; the plain bag does
-                        it when he is switched off or not loaded yet. */}
-                    {lively && mascot.runner
+                    {/* The girl catches the piece and throws it into the cart
+                        herself (Mascot/Stage). With her switched off the boy
+                        runs it there; the plain bag does it when neither is
+                        on, or loaded yet. */}
+                    {lively && mascot.girl ? null : lively && mascot.runner
                         ? thrown && (
                             <Suspense fallback={null}>
                                 <CartRunner key={thrown.id} piece={thrown} onLand={land} onDone={() => setThrown((t) => (t?.id === thrown.id ? null : t))} />

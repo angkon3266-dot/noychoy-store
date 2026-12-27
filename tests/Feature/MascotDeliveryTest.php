@@ -16,8 +16,9 @@ use Tests\TestCase;
  * Free delivery from the girl (owner, 27 Dec 2026): to a shopper who comes
  * back from the checkout, and to one whose screen has stood still, whom she
  * first leads to the premium necklaces. A promise on the session that the
- * cart honours wherever it decides delivery; once per browser; spent by the
- * order. Her size is the owner's to set.
+ * cart honours wherever it decides delivery; given as often as she is asked
+ * until an order has used it, then not again for the owner's number of days.
+ * Her size is the owner's to set.
  */
 class MascotDeliveryTest extends TestCase
 {
@@ -108,15 +109,64 @@ class MascotDeliveryTest extends TestCase
         $this->assertFalse((new CartService)->hasMascotFreeDelivery());
     }
 
-    public function test_once_per_browser(): void
+    public function test_being_given_it_locks_nothing(): void
     {
-        // The cookie from an earlier visit, on a session that has never had it.
-        $this->withCredentials()->withCookie('nc_fd', '1')->postJson('/gift/delivery')->assertOk()->assertJson(['ok' => false]);
-        $this->assertFalse((new CartService)->hasMascotFreeDelivery());
+        // The first version set a 30-day cookie the moment she gave it, so a
+        // shopper given it by the still-screen tour had nothing left to be
+        // given on coming back from the checkout (owner: "this doesn't work").
+        $given = $this->postJson('/gift/delivery')->assertJson(['ok' => true]);
+        $this->assertNull(collect($given->headers->getCookies())->first(fn ($c) => str_starts_with($c->getName(), 'nc_fd')));
 
-        $this->withCookie('nc_fd', '1')->get('/shop')->assertInertia(fn (Assert $page) => $page
+        // Asked again while it is held: still yes, and the page says it is held.
+        $this->postJson('/gift/delivery')->assertJson(['ok' => true]);
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page
+            ->where('chrome.mascot.delivery.held', true)
+            ->where('chrome.mascot.delivery.offer', null));
+
+        // The bag emptied without an order: she can give it again.
+        (new CartService)->clear();
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page
+            ->where('chrome.mascot.delivery.held', false)
+            ->where('chrome.mascot.delivery.offer.url', route('mascot.delivery')));
+        $this->postJson('/gift/delivery')->assertJson(['ok' => true]);
+
+        // The first version's cookie, still on a phone that was given it then, counts for nothing.
+        $this->flushSession();
+        $this->withCredentials()->withCookie('nc_fd', '1')->postJson('/gift/delivery')->assertJson(['ok' => true]);
+    }
+
+    public function test_an_order_that_used_it_starts_the_wait(): void
+    {
+        $delivery = app(\App\Support\MascotDelivery::class);
+
+        // An order placed without her promise starts nothing.
+        $delivery->spent();
+        $this->assertFalse(\Illuminate\Support\Facades\Cookie::hasQueued('nc_fdo'));
+
+        $this->postJson('/gift/delivery')->assertJson(['ok' => true]);
+        $delivery->spent();
+        $this->assertTrue(\Illuminate\Support\Facades\Cookie::hasQueued('nc_fdo'));
+        $this->assertSame(30 * 24 * 60 * 60, \Illuminate\Support\Facades\Cookie::queued('nc_fdo')->getMaxAge());
+        $this->assertFalse($delivery->held());
+
+        // That browser, inside the wait: nothing to give.
+        $this->flushSession();
+        $this->withCredentials()->withCookie('nc_fdo', '1')->postJson('/gift/delivery')->assertOk()->assertJson(['ok' => false]);
+        $this->assertFalse((new CartService)->hasMascotFreeDelivery());
+        $this->withCookie('nc_fdo', '1')->get('/shop')->assertInertia(fn (Assert $page) => $page
             ->where('chrome.mascot.delivery.offer', null)
             ->where('chrome.mascot.delivery.held', false));
+    }
+
+    public function test_the_owner_can_give_it_on_every_order(): void
+    {
+        $this->theme(['mascot_delivery_days' => 0]);
+        $delivery = app(\App\Support\MascotDelivery::class);
+
+        $this->postJson('/gift/delivery')->assertJson(['ok' => true]);
+        $delivery->spent();
+
+        $this->assertFalse(\Illuminate\Support\Facades\Cookie::hasQueued('nc_fdo'));
     }
 
     public function test_the_owner_can_switch_it_off(): void
@@ -136,6 +186,7 @@ class MascotDeliveryTest extends TestCase
             ->assertOk()
             ->assertSee('name="mascot_size"', false)
             ->assertSee('name="mascot_delivery"', false)
+            ->assertSee('name="mascot_delivery_days"', false)
             ->assertSee('name="mascot_tour"', false)
             ->assertSee('name="mascot_tour_seconds"', false)
             ->assertSee('name="mascot_tour_url"', false);
@@ -143,10 +194,11 @@ class MascotDeliveryTest extends TestCase
         $this->actingAs($this->admin())
             ->post(route('admin.appearance.update'), [
                 'homepage_template' => 'storefront', 'mascot_girl' => '1', 'mascot_delivery' => '1', 'mascot_tour' => '1',
-                'mascot_size' => '130', 'mascot_tour_seconds' => '35', 'mascot_tour_url' => '/shop?sort=new',
+                'mascot_size' => '130', 'mascot_tour_seconds' => '35', 'mascot_tour_url' => '/shop?sort=new', 'mascot_delivery_days' => '7',
             ])
             ->assertSessionHasNoErrors();
         Setting::flushMemo();
+        $this->assertSame(7, app(\App\Support\MascotDelivery::class)->againAfterDays());
 
         auth()->logout();
         $this->get('/shop')->assertInertia(fn (Assert $page) => $page
