@@ -121,6 +121,7 @@ class CheckoutController extends Controller
         $discount = $this->cart->discount();
 
         $compareAt = $this->cart->compareAtPrices();
+        $ceilings = $this->cart->stockCeilings();
 
         return [
             'pageTitle' => 'Checkout',
@@ -134,6 +135,8 @@ class CheckoutController extends Controller
                 'attributes' => ! empty($i['attributes'])
                     ? collect($i['attributes'])->map(fn ($v) => "$v")->implode(' · ') : null,
                 'qty' => $i['qty'],
+                // Where "+" stops (null = nothing limits it).
+                'maxQty' => $ceilings[$i['key']] ?? null,
                 'lineText' => money($i['price'] * $i['qty']),
                 // The line at its compare-at price, struck through beside it.
                 'compareText' => isset($compareAt[$i['key']]) ? money($compareAt[$i['key']] * $i['qty']) : null,

@@ -169,6 +169,7 @@ export default function QuickCheckoutHost() {
                 if (!res?.props) {
                     close();
                     showToast('Your bag is empty.');
+                    cb.onSuccess?.();
                     return;
                 }
                 setCount(res.count);

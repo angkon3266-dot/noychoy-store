@@ -527,6 +527,11 @@ html.nc-app { scroll-behavior: auto; }
 /* A number that has just changed. */
 @keyframes nc-tick { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: none; } }
 .nc-tick { animation: nc-tick .2s cubic-bezier(.22,1,.36,1); }
+/* A quantity rolling to the next one (QtyStepper). --d: 1 going up, -1 down. */
+@keyframes nc-roll-in { from { opacity: 0; transform: translateY(calc(var(--d, 1) * 100%)); } to { opacity: 1; transform: none; } }
+@keyframes nc-roll-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(calc(var(--d, 1) * -100%)); } }
+.nc-roll-in { animation: nc-roll-in .28s cubic-bezier(.22,1,.36,1) both; }
+.nc-roll-out { animation: nc-roll-out .28s cubic-bezier(.22,1,.36,1) both; }
 
 /* The pop-up on the edge of the page (SidePop.jsx): a slim handle that rests
    mostly off the screen, and a panel that opens out of it. */
@@ -595,7 +600,7 @@ html.nc-app { scroll-behavior: auto; }
 @media (prefers-reduced-motion: reduce) {
     .nc-orb-on::before, .nc-orb-on::after, .nc-orb-bump, .nc-cart-ring { animation: none; }
     .nc-cart-ring { display: none; }
-    .nc-push, .nc-push-out, .nc-fade, .nc-sheet, .nc-skel, .nc-in, .nc-tick, .nc-side-panel, .nc-closing .nc-fade, .nc-closing .nc-sheet, .nc-closing .nc-side-panel { animation-duration: .01ms; animation-delay: 0s; }
+    .nc-push, .nc-push-out, .nc-fade, .nc-sheet, .nc-skel, .nc-in, .nc-tick, .nc-roll-in, .nc-roll-out, .nc-side-panel, .nc-closing .nc-fade, .nc-closing .nc-sheet, .nc-closing .nc-side-panel { animation-duration: .01ms; animation-delay: 0s; }
     .nc-side-handle, .nc-side-words { transition: none; }
     .nc-btn:hover, .nc-btn:active { transform: none; }
     .nc-btn-buy::after { display: none; }

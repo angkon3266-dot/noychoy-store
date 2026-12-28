@@ -49,6 +49,31 @@ class QuickCheckoutTest extends TestCase
             ->assertJsonPath('count', 2);
     }
 
+    /** Owner, 28 Dec 2026: − and + on the checkout itself. */
+    public function test_a_quantity_changed_on_the_checkout_comes_back_in_its_totals(): void
+    {
+        $key = $this->postJson(route('cart.buynow', $this->piece()), ['qty' => 1])->json('props.items.0.key');
+
+        $this->patchJson(route('cart.update'), ['key' => $key, 'qty' => 3])->assertOk();
+
+        $this->getJson(route('checkout.quick', ['refresh' => 1]))->assertOk()
+            ->assertJsonPath('props.items.0.qty', 3)
+            ->assertJsonPath('props.summary.sub', 4350)
+            ->assertJsonPath('props.ic.eventId', null)
+            ->assertJsonPath('count', 3);
+
+        $this->postJson(route('checkout.store'), $this->details())->assertOk();
+        $this->assertSame(3, (int) Order::sole()->items()->sole()->quantity);
+    }
+
+    public function test_the_checkout_says_how_many_of_a_piece_can_be_bought(): void
+    {
+        $counted = $this->piece('Last Three', ['manage_stock' => true, 'stock_quantity' => 3]);
+
+        $this->postJson(route('cart.buynow', $counted), ['qty' => 1])->assertJsonPath('props.items.0.maxQty', 3);
+        $this->postJson(route('cart.buynow', $this->piece()), ['qty' => 1])->assertJsonPath('props.items.1.maxQty', null);
+    }
+
     public function test_buy_now_without_the_popup_still_goes_to_the_checkout_page(): void
     {
         $this->post(route('cart.buynow', $this->piece()), ['qty' => 1])

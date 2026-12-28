@@ -231,6 +231,46 @@ class CartService
         $this->persist();
     }
 
+    /**
+     * The most of each cart line that can be bought, keyed by line, for the
+     * quantity buttons in the drawer (owner, 2026-12-14) and on the checkout
+     * (owner, 2026-12-28). The rules are checkout's own (PlaceOrder::validateLines):
+     * a variant is limited by its stock, a product by its stock when stock is
+     * tracked, and a pre-order by nothing. A line with no limit is left out;
+     * 0 is a line that has sold out since it went in the bag.
+     *
+     * @return array<string, int>
+     */
+    public function stockCeilings(): array
+    {
+        $items = $this->items();
+        if ($items->isEmpty()) {
+            return [];
+        }
+
+        $products = Product::whereIn('id', $items->pluck('product_id')->filter()->unique())
+            ->with('category:id,is_preorder')->get(['id', 'category_id', 'manage_stock', 'stock_quantity', 'is_preorder'])->keyBy('id');
+        $variants = ProductVariant::whereIn('id', $items->pluck('variant_id')->filter()->unique())
+            ->get(['id', 'stock_quantity'])->keyBy('id');
+
+        $ceilings = [];
+        foreach ($items as $item) {
+            $product = $products->get($item['product_id']);
+            if (! $product || $product->isPreorder()) {
+                continue;
+            }
+            $variant = $item['variant_id'] ? $variants->get($item['variant_id']) : null;
+
+            if ($variant) {
+                $ceilings[$item['key']] = max(0, min(99, (int) $variant->stock_quantity));
+            } elseif ($product->manage_stock) {
+                $ceilings[$item['key']] = max(0, min(99, (int) $product->stock_quantity));
+            }
+        }
+
+        return $ceilings;
+    }
+
     public function remove(string $key): void
     {
         $items = $this->lines();

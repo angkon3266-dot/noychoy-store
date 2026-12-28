@@ -233,7 +233,7 @@ class CartController extends Controller
 
     protected function miniPayload(array $extra = []): array
     {
-        $ceilings = $this->stockCeilings();
+        $ceilings = $this->cart->stockCeilings();
 
         return array_merge([
             'count' => $this->cart->count(),
@@ -283,46 +283,6 @@ class CartController extends Controller
             // in the cart drawer since 2026-10-24 instead of on the product page.
             'pairs' => $this->pairs(),
         ], $extra);
-    }
-
-    /**
-     * The most of each cart line that can be bought, keyed by line, for the
-     * drawer's quantity buttons (owner, 2026-12-14: quantities are changed in
-     * the drawer now). The rules are checkout's own (PlaceOrder::validateLines):
-     * a variant is limited by its stock, a product by its stock when stock is
-     * tracked, and a pre-order by nothing. A line with no limit is left out;
-     * 0 is a line that has sold out since it went in the bag.
-     *
-     * @return array<string, int>
-     */
-    protected function stockCeilings(): array
-    {
-        $items = $this->cart->items();
-        if ($items->isEmpty()) {
-            return [];
-        }
-
-        $products = Product::whereIn('id', $items->pluck('product_id')->filter()->unique())
-            ->with('category:id,is_preorder')->get(['id', 'category_id', 'manage_stock', 'stock_quantity', 'is_preorder'])->keyBy('id');
-        $variants = \App\Models\ProductVariant::whereIn('id', $items->pluck('variant_id')->filter()->unique())
-            ->get(['id', 'stock_quantity'])->keyBy('id');
-
-        $ceilings = [];
-        foreach ($items as $item) {
-            $product = $products->get($item['product_id']);
-            if (! $product || $product->isPreorder()) {
-                continue;
-            }
-            $variant = $item['variant_id'] ? $variants->get($item['variant_id']) : null;
-
-            if ($variant) {
-                $ceilings[$item['key']] = max(0, min(99, (int) $variant->stock_quantity));
-            } elseif ($product->manage_stock) {
-                $ceilings[$item['key']] = max(0, min(99, (int) $product->stock_quantity));
-            }
-        }
-
-        return $ceilings;
     }
 
     /**

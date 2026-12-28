@@ -5,6 +5,7 @@ import { useCart } from './CartContext';
 import { SpinCard, DONE_EVENT } from './SpinWheel';
 import ExitOffer from './ExitOffer';
 import AutoTextarea from './AutoTextarea';
+import QtyStepper from './QtyStepper';
 
 // Mirrors app/helpers.php bd_phone() so the client and the server agree on
 // what "the same number" is — and so "017 1234 5678" is not silently dropped.
@@ -87,15 +88,26 @@ export default function CheckoutForm({ host, popup = false, loading = false, lea
     // is left with a different one. Null when that number holds nothing.
     const [walletCard, setWalletCard] = useState(wallet || null);
     useEffect(() => { setWalletCard(wallet || null); }, [wallet]);
-    // Taking a piece out without leaving the checkout (owner, 2026-09-17).
-    // The line goes through the same remove the mini-cart uses, so the header
-    // count follows; then only the props that depend on the basket are
-    // re-read. A partial reload tells the server this is the same checkout, so
-    // it records no second checkout start and sends Meta no second
-    // InitiateCheckout. Removing the last piece sends her back to the cart,
-    // because the checkout redirects an empty basket there.
-    const { remove: removeFromCart, count: bagCount } = useCart();
-    const [removing, setRemoving] = useState(null);
+    // Changing a line without leaving the checkout: Remove (owner, 2026-09-17)
+    // and − / + (owner, 2026-12-28). Both go through the same call the bag
+    // drawer uses, so the header count follows; then only the props that depend
+    // on the basket are re-read. A partial reload tells the server this is the
+    // same checkout, so it records no second checkout start and sends Meta no
+    // second InitiateCheckout. Removing the last piece sends her back to the
+    // cart, because the checkout redirects an empty basket there.
+    const { setQty: setBagQty, count: bagCount } = useCart();
+    // Quantities as tapped, ahead of the server (0 = being removed). The number
+    // moves at once and taps add up in `queue`; every figure in taka is the
+    // server's, so Place order waits until the new total is on the button.
+    const [wanted, setWanted] = useState({});
+    const [updating, setUpdating] = useState(false);
+    // The change went out but the new total never came back.
+    const [stale, setStale] = useState(false);
+    const queue = useRef({});
+    const sending = useRef(false);
+    const sendTimer = useRef(null);
+    const gone = useRef(false);
+    const cartRev = useRef(0);
     // Every change to the totals the server makes behind this page's back.
     // Each one has to drop the lead capture's copy (`live`) as well: the
     // spread below lets `live` win, so a stale copy kept the old discount on
@@ -112,15 +124,63 @@ export default function CheckoutForm({ host, popup = false, loading = false, lea
     // catches up with these same props a moment after mount.
     const renderedCount = host.itemCount;
     useEffect(() => {
-        if (loading || renderedCount === undefined || bagCount === renderedCount || removing) return;
+        if (loading || renderedCount === undefined || bagCount === renderedCount || sending.current) return;
         refreshTotals();
     }, [bagCount]);
-    const removeItem = async (key) => {
-        if (!key || removing) return;
-        setRemoving(key);
-        await removeFromCart(key);
-        refreshTotals({ onFinish: () => setRemoving(null) });
+    const queued = () => Object.keys(queue.current).length > 0;
+    const readTotals = () => new Promise((resolve) => {
+        let ok = false;
+        refreshTotals({ onSuccess: () => { ok = true; }, onFinish: () => resolve(ok) });
+    });
+    // One runner at a time: send what was tapped, then re-read the totals, and
+    // go round again if she tapped meanwhile.
+    const sendQueue = async () => {
+        clearTimeout(sendTimer.current);
+        if (sending.current || !queued()) return;
+        sending.current = true;
+        let ok = false;
+        do {
+            while (queued()) {
+                const [key, qty] = Object.entries(queue.current)[0];
+                delete queue.current[key];
+                await setBagQty(key, qty);
+            }
+            cartRev.current += 1;
+            if (gone.current) break;
+            ok = await readTotals();
+            if (!ok && !queued() && !gone.current) {
+                await new Promise((r) => { setTimeout(r, 1500); });
+                ok = await readTotals();
+            }
+        } while (queued());
+        sending.current = false;
+        if (gone.current) return;
+        if (ok) setWanted({});
+        setStale(!ok);
+        setUpdating(false);
+        // A lead already left for this number keeps the bag as it now is.
+        if (ok && leadSent.current) {
+            leadSent.current = '';
+            captureRef.current?.();
+        }
     };
+    const changeQty = (key, qty, wait = 350) => {
+        if (!key || processing || leaving) return;
+        queue.current[key] = qty;
+        setWanted((w) => ({ ...w, [key]: qty }));
+        setUpdating(true);
+        setStale(false);
+        clearTimeout(sendTimer.current);
+        sendTimer.current = setTimeout(sendQueue, wait);
+    };
+    // After a lost connection: the same quantities again, which is safe to
+    // repeat because each one says how many, not how many more.
+    const retryTotals = () => Object.entries(wanted).forEach(([key, qty]) => changeQty(key, qty, 0));
+    // Closed straight after a tap: the change still reaches the bag.
+    useEffect(() => {
+        gone.current = false;
+        return () => { gone.current = true; sendQueue(); };
+    }, []);
     // The wheel has stopped and its prize is on the cart; the spin dialog has
     // re-read this page's totals, so drop the lead-capture copy of them.
     useEffect(() => {
@@ -246,6 +306,7 @@ export default function CheckoutForm({ host, popup = false, loading = false, lea
         const key = `${phone}|${name}|${address}|${area}|${inDhaka}`;
         if (key === leadSent.current || leadBusy.current) return;
         leadBusy.current = true;
+        const rev = cartRev.current;
         // fetchJson throws on any non-2xx, so a 429 from the endpoint's own
         // throttle leaves leadSent untouched and the next blur retries. The old
         // bare fetch() set the latch before the request and never cleared it on
@@ -269,7 +330,8 @@ export default function CheckoutForm({ host, popup = false, loading = false, lea
             .then((res) => {
                 leadSent.current = key;
                 leadRetries.current = 0;
-                if (res?.summary) setLive(res.summary);
+                // Not totals worked out before a quantity changed under them.
+                if (res?.summary && rev === cartRev.current && !sending.current) setLive(res.summary);
                 if (res && 'wallet' in res) setWalletCard(res.wallet || null);
             })
             .catch(() => {
@@ -309,7 +371,8 @@ export default function CheckoutForm({ host, popup = false, loading = false, lea
 
     const submit = (e) => {
         e.preventDefault();
-        if (loading || processing) return;
+        if (loading || processing || updating) return;
+        if (stale) { retryTotals(); return; }
         // App\Rules\BdPhone's pattern, after the same canonicalisation.
         if (!/^01[3-9]\d{8}$/.test(bdPhone(form.data.phone))) {
             setClientErrors({ phone: ['Please enter a valid Bangladeshi mobile number (01XXXXXXXXX).'] });
@@ -513,15 +576,20 @@ export default function CheckoutForm({ host, popup = false, loading = false, lea
                     items={items} view={view} walletUse={walletUse} ship={ship} deliverySaved={deliverySaved}
                     payable={payable} saved={saving ? saved : 0} original={original}
                     coupon={coupon} couponBusy={couponBusy} onRemoveCoupon={removeCoupon}
-                    removing={removing} onRemove={removeItem}
+                    wanted={wanted} updating={updating} onQty={changeQty}
+                    locked={loading || processing || leaving}
                 />
 
                 {/* The button carries the total too — nobody should have to
                     scroll to know what they are agreeing to pay. In the pop-up
                     it stays in reach at the foot of the sheet. */}
                 <div className={popup ? 'sticky bottom-0 -mx-5 bg-white/95 px-5 pt-3 backdrop-blur sm:-mx-7 sm:px-7 pb-[max(1rem,env(safe-area-inset-bottom))]' : ''}>
-                    <button type="submit" className="nc-btn nc-btn-buy w-full !text-base" disabled={form.processing || loading || leaving} aria-busy={loading || form.processing}>
-                        {leaving ? 'Order placed ✓' : form.processing ? 'Placing order…' : loading ? 'Place order' : <>Place order: {money(payable)}</>}
+                    {stale && <p role="alert" className="mb-2 text-center text-xs text-danger-600">The new total didn't load. Please check your connection.</p>}
+                    {/* Not a submit while it only re-reads the total: the browser would
+                        stop it at the first empty field. The key keeps the two apart, so
+                        a press on one can never land as the other. */}
+                    <button key={stale ? 'total' : 'order'} type={stale ? 'button' : 'submit'} onClick={stale ? retryTotals : undefined} className="nc-btn nc-btn-buy w-full !text-base" disabled={form.processing || loading || leaving || updating} aria-busy={loading || form.processing || updating}>
+                        {updating ? 'Updating total…' : stale ? 'Update the total' : leaving ? 'Order placed ✓' : form.processing ? 'Placing order…' : loading ? 'Place order' : <>Place order: {money(payable)}</>}
                     </button>
                 </div>
             </form>
@@ -536,41 +604,59 @@ function Step({ children }) {
 }
 
 // The one order summary (owner, 2026-12-25), right above Place order: every
-// piece with its own Remove, what came off, delivery and the total. The
+// piece with its own quantity and Remove, what came off, delivery and the total. The
 // "Order details" card that said the same again under the button is gone.
-function OrderSummary({ loading, items, view, walletUse, ship, deliverySaved, payable, saved, original, coupon, couponBusy, onRemoveCoupon, removing, onRemove }) {
+function OrderSummary({ loading, items, view, walletUse, ship, deliverySaved, payable, saved, original, coupon, couponBusy, onRemoveCoupon, wanted, updating, locked, onQty }) {
     const lines = view.discountLines.length
         ? view.discountLines
         : (view.discountText ? [{ label: 'Discount', amount_text: view.discountText }] : []);
     const textBtn = 'underline decoration-ink-900/25 underline-offset-4 hover:text-danger-600 disabled:opacity-50';
     const wait = <span className="nc-skel inline-block h-4 w-16 align-middle" />;
+    // Figures about to change stand back until the new ones are here.
+    const fade = `transition-opacity duration-200 ${updating ? 'opacity-40' : ''}`;
     return (
         <section aria-label="Order summary" aria-busy={loading || undefined} className="rounded-2xl border border-line/70 bg-cream px-4 py-4 text-sm">
             <ul className="space-y-3">
-                {items.map((item, i) => (
-                    <li key={item.key || i} className={`flex items-start gap-3 ${removing === item.key ? 'opacity-50' : ''}`}>
-                        <span className="h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-mist-200">
-                            {item.image && <img src={item.image} alt="" width="48" height="56" decoding="async" className="h-full w-full object-cover" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                            <span className="line-clamp-2 leading-snug text-ink-900">{item.name}</span>
-                            <span className="flex flex-wrap items-center gap-x-3 text-xs text-ink-700/80">
-                                <span>{item.attributes ? `${item.attributes} · ` : ''}Qty {item.qty}</span>
-                                {item.key && (
-                                    <button type="button" onClick={() => onRemove(item.key)} disabled={!!removing} aria-label={`Remove ${item.name}`} className={`-my-1 min-h-9 px-1 ${textBtn}`}>
-                                        {removing === item.key ? 'Removing…' : 'Remove'}
-                                    </button>
-                                )}
+                {items.map((item, i) => {
+                    const qty = wanted[item.key] ?? item.qty;
+                    const max = item.maxQty ?? null;
+                    const leavingBag = qty === 0;
+                    return (
+                        <li key={item.key || i} className={`flex items-start gap-3 transition-opacity ${leavingBag ? 'opacity-50' : ''}`}>
+                            <span className="h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-mist-200">
+                                {item.image && <img src={item.image} alt="" width="48" height="56" decoding="async" className="h-full w-full object-cover" />}
                             </span>
-                        </span>
-                        <span className="shrink-0 text-right text-ink-900">
-                            {item.compareText && <s className="block text-xs text-ink-700/70"><span className="sr-only">was </span>{item.compareText}</s>}
-                            {item.lineText}
-                        </span>
-                    </li>
-                ))}
+                            <div className="min-w-0 flex-1">
+                                <div className="flex items-start gap-3">
+                                    <span className="min-w-0 flex-1">
+                                        <span className="line-clamp-2 leading-snug text-ink-900">{item.name}</span>
+                                        {item.attributes && <span className="block text-xs text-ink-700/80">{item.attributes}</span>}
+                                    </span>
+                                    <span key={item.lineText} className={`shrink-0 text-right text-ink-900 ${loading ? '' : 'nc-tick'} transition-opacity duration-200 ${qty !== item.qty ? 'opacity-40' : ''}`}>
+                                        {item.compareText && <s className="block text-xs text-ink-700/70"><span className="sr-only">was </span>{item.compareText}</s>}
+                                        {item.lineText}
+                                    </span>
+                                </div>
+                                <div className="mt-2 flex items-center justify-between gap-2">
+                                    {/* The number stays as it was while the line is on its way out. */}
+                                    <QtyStepper qty={qty || item.qty} max={max} name={item.name} disabled={locked || !item.key || leavingBag} onChange={(n) => onQty(item.key, n)} />
+                                    {item.key && (
+                                        <button type="button" onClick={() => onQty(item.key, 0, 0)} disabled={locked || leavingBag} aria-label={`Remove ${item.name}`} className={`-mr-1 min-h-10 px-1 text-xs text-ink-700/80 ${textBtn}`}>
+                                            {leavingBag ? 'Removing…' : 'Remove'}
+                                        </button>
+                                    )}
+                                </div>
+                                {max !== null && qty >= max && !leavingBag && (
+                                    <p className={`mt-1 text-xs ${max === 0 ? 'font-medium text-danger-600' : 'text-ink-700/80'}`}>
+                                        {max === 0 ? 'Sold out. Please remove it.' : `Only ${max} in stock`}
+                                    </p>
+                                )}
+                            </div>
+                        </li>
+                    );
+                })}
             </ul>
-            <dl className="mt-3 space-y-1.5 border-t border-ink-900/10 pt-3">
+            <dl className={`mt-3 space-y-1.5 border-t border-ink-900/10 pt-3 ${fade}`}>
                 <div className="flex justify-between gap-3"><dt className="text-ink-700/80">Subtotal</dt><dd className="text-ink-900">{loading ? wait : view.subtotalText}</dd></div>
                 {lines.map((line, i) => (
                     <div key={i} className="flex justify-between gap-3 text-success-700">
@@ -596,7 +682,7 @@ function OrderSummary({ loading, items, view, walletUse, ship, deliverySaved, pa
             </dl>
             <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-ink-900/10 pt-3" aria-live="polite">
                 <p className="text-ink-900"><strong className="text-base font-semibold">Total</strong> <span className="whitespace-nowrap text-xs text-ink-700/80">Cash on delivery</span></p>
-                <p className="text-right text-lg font-semibold leading-tight text-ink-900">
+                <p key={payable} className={`${loading ? '' : 'nc-tick'} text-right text-lg font-semibold leading-tight text-ink-900 ${fade}`}>
                     {saved > 0 && <s className="mr-1.5 text-sm font-normal text-ink-700/70"><span className="sr-only">was </span>{money(original)}</s>}
                     {loading ? wait : money(payable)}
                 </p>
