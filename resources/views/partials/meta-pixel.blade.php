@@ -17,7 +17,7 @@
     $am = [];
     if ($pixelOn && $tracking->advancedMatching()) {
         $am = array_filter([
-            ...$tracking->customerMatchData(auth('customer')->user()),
+            ...$tracking->pixelMatchData(auth('customer')->user()),
             'external_id' => \App\Support\MetaIdentity::externalIds() ?: null,
         ]);
     }
@@ -44,6 +44,13 @@
         !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
         n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
         n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];
+        // React page changes send their own PageView (inertia.jsx), under the
+        // id the server's copy carries. Left alone, fbevents.js sends one of
+        // its own on every pushState, under an id nothing else knows, and then
+        // drops ours as a repeat: Meta could pair only 57% of the browser's
+        // PageViews with the server's (2026-12-29). Both switches or neither:
+        // without the second, page changes would send no PageView at all.
+        n.disablePushState=!0;n.allowDuplicatePageViews=!0;
         var loaded=false,load=function(){if(loaded)return;loaded=true;t=b.createElement(e);t.async=!0;
         t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)};
         // 2.5 s after load, or on a real tap/key. Not on scroll/touchstart

@@ -492,6 +492,24 @@ class MetaTrackingService
         ]);
     }
 
+    /**
+     * customerMatchData() for the browser Pixel's Advanced Matching.
+     *
+     * The Pixel hashes what the page hands it but cannot know a number is
+     * Bangladeshi: given 01712345678 it never adds the 880, so its hash matched
+     * neither Meta's record nor our own server copy of the same event. Same
+     * normalisation as hashUser(), left unhashed for the Pixel to hash.
+     *
+     * @return array<string,string>
+     */
+    public function pixelMatchData(?object $customer): array
+    {
+        return collect($this->customerMatchData($customer))
+            ->map(fn (mixed $value, string $key) => MetaIdentity::normalize($key, $value))
+            ->filter()
+            ->all();
+    }
+
     // ── Transport ────────────────────────────────────────────────────────────
 
     /**

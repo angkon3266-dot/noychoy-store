@@ -118,6 +118,41 @@ class MetaMatchQualityTest extends TestCase
         $this->assertNull($make('127.0.0.1'));
     }
 
+    // ── The browser Pixel ────────────────────────────────────────────────────
+
+    public function test_the_pixel_gets_a_signed_in_customers_phone_with_the_country_code(): void
+    {
+        $customer = \App\Models\Customer::create([
+            'name' => 'Fatima Rahman', 'phone' => '01712345678', 'password' => 'secret-pass',
+        ]);
+
+        $html = $this->actingAs($customer, 'customer')->viewProduct()->getContent();
+
+        $this->assertSame(1, preg_match("/fbq\\('init',.*\\);/", $html, $m), 'no fbq init on the page');
+        $this->assertStringContainsString('8801712345678', $m[0]);
+        $this->assertStringNotContainsString('"01712345678', stripslashes(str_replace('\\u0022', '"', $m[0])));
+
+        // The Pixel hashes what it is given; the server's copy must hash alike.
+        $given = app(\App\Services\Meta\MetaTrackingService::class)->pixelMatchData($customer);
+        $this->assertSame(['ph' => '8801712345678', 'fn' => 'fatima', 'ln' => 'rahman'], $given);
+        $server = $this->userData('ViewContent');
+        foreach ($given as $key => $value) {
+            $this->assertSame([hash('sha256', $value)], $server[$key], $key);
+        }
+    }
+
+    public function test_the_pixel_leaves_page_change_pageviews_to_us(): void
+    {
+        $html = $this->viewProduct()->getContent();
+
+        // Both, before init: the first alone would leave page changes with no
+        // PageView, because fbevents.js drops ours as a repeat.
+        foreach (['n.disablePushState=!0', 'n.allowDuplicatePageViews=!0'] as $switch) {
+            $this->assertNotFalse($at = strpos($html, $switch), $switch);
+            $this->assertLessThan(strpos($html, "fbq('init'"), $at);
+        }
+    }
+
     // ── Returning guest buyers ───────────────────────────────────────────────
 
     private function pastBuyer(bool $recovered = true): void
