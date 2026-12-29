@@ -152,6 +152,29 @@ class MetaCapiPayloadTest extends TestCase
         $this->assertSame([hash('sha256', 'rahman')], $user['ln']);
     }
 
+    public function test_a_purchase_reads_city_and_district_from_the_address(): void
+    {
+        $order = $this->order();
+        $order->update(['city' => null, 'district' => null, 'shipping_address' => 'House 4, GEC Circle, Chittagong']);
+        app(MetaTrackingService::class)->purchase($order, 'P.1');
+
+        $both = [hash('sha256', 'chattogram'), hash('sha256', 'chittagong')];
+        $this->assertSame($both, $this->lastUserData()['ct']);
+        $this->assertSame($both, $this->lastUserData()['st']);
+    }
+
+    public function test_a_purchase_with_no_readable_place_sends_neither(): void
+    {
+        $order = $this->order();
+        // Inside Dhaka by the switch, which is on for every order.
+        $order->update(['city' => null, 'district' => null, 'is_inside_dhaka' => true, 'shipping_address' => 'House 4, Road 2, Block C']);
+        app(MetaTrackingService::class)->purchase($order, 'P.2');
+
+        $this->assertArrayNotHasKey('ct', $this->lastUserData());
+        $this->assertArrayNotHasKey('st', $this->lastUserData());
+        $this->assertArrayHasKey('ph', $this->lastUserData());
+    }
+
     public function test_a_full_name_is_never_sent_as_the_first_name(): void
     {
         // "fatima rahman" hashed into fn matches nobody in Meta's graph.

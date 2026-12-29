@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\Visit;
 use App\Services\Meta\Credentials\MetaCredentialResolver;
+use App\Support\BdPlaces;
 use App\Support\MetaIdentity;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
@@ -433,13 +434,20 @@ class MetaTrackingService
         // and a full name in `fn` matches neither.
         [$first, $last] = $this->splitName($order->customer_name);
 
+        // Checkout asks for one free-text address, so the city and district
+        // columns are empty; read them from the address when it names them
+        // plainly, and send neither when it does not (owner, 2026-12-29).
+        $place = filled($order->city) || filled($order->district)
+            ? ['city' => $order->city, 'district' => $order->district]
+            : BdPlaces::cityAndDistrict($order->shipping_address);
+
         return $this->send('Purchase', $this->hashUser([
             'em' => $order->customer_email,
             'ph' => $order->customer_phone,
             'fn' => $first,
             'ln' => $last,
-            'ct' => $order->city,
-            'st' => $order->district,
+            'ct' => $place['city'] ?? null,
+            'st' => $place['district'] ?? null,
             'country' => $this->country(),
         ]), [
             'content_type' => 'product',

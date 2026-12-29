@@ -171,6 +171,72 @@ class BdPlaces
         return ['place' => self::UNKNOWN, 'region' => 'unknown'];
     }
 
+    /** Dhaka division: the districts people write "…, Dhaka" after. */
+    private const DHAKA_DIVISION = [
+        'Gazipur', 'Narayanganj', 'Narsingdi', 'Munshiganj', 'Manikganj', 'Tangail', 'Kishoreganj',
+        'Faridpur', 'Madaripur', 'Shariatpur', 'Gopalganj', 'Rajbari',
+    ];
+
+    /** Towns of Dhaka district that are not Dhaka city. */
+    private const DHAKA_TOWNS = ['Savar', 'Ashulia', 'Keraniganj'];
+
+    /** Districts renamed in 2018: the older spelling is still the commoner one. */
+    private const OLDER_NAMES = [
+        'Chattogram' => 'Chittagong', 'Cumilla' => 'Comilla', 'Barishal' => 'Barisal',
+        'Bogura' => 'Bogra', 'Jashore' => 'Jessore',
+    ];
+
+    /**
+     * The city and district an address names, for Meta's Purchase event
+     * (owner, 2026-12-29), or null when it does not plainly name one.
+     *
+     * Stricter than locate(), which is for a report and may guess: this never
+     * reads the inside-Dhaka switch (with the zone picker off it says "inside"
+     * for everyone), and gives nothing when the address points two ways. A
+     * wrong city counts against a match; a missing one does not.
+     *
+     * A renamed district comes back under both spellings.
+     *
+     * @return array{city:list<string>, district:list<string>}|null
+     */
+    public static function cityAndDistrict(?string $address): ?array
+    {
+        $text = ' '.Str::lower(preg_replace('/[\s,.\-\/]+/u', ' ', (string) $address)).' ';
+
+        // "Chittagong Road" is a street in Dhaka, not Chattogram.
+        $names = implode('|', array_map(fn ($s) => preg_quote($s, '/'), array_merge(...array_values(self::DISTRICTS))));
+        $text = (string) preg_replace('/(?<![a-z])(?:'.$names.') (?:road|rd|highway|রোড|সড়ক|সড়ক)(?![a-z])/u', ' ', $text);
+
+        $named = fn (array $places) => array_keys(array_filter($places, fn ($spellings) => self::has($text, $spellings)));
+
+        $districts = array_values(array_diff($named(self::DISTRICTS), ['Dhaka']));
+        $areas = $named(self::DHAKA_AREAS);
+        $saysDhaka = self::has($text, self::DISTRICTS['Dhaka']);
+
+        if (count($districts) > 1) {
+            return null;
+        }
+
+        if ($districts) {
+            // "Tongi, Gazipur, Dhaka" is Gazipur; "Uttara, Dhaka … Sylhet" is anyone's guess.
+            if ($saysDhaka && ($areas || ! in_array($districts[0], self::DHAKA_DIVISION, true))) {
+                return null;
+            }
+
+            $spellings = array_values(array_filter([$districts[0], self::OLDER_NAMES[$districts[0]] ?? null]));
+
+            return ['city' => $spellings, 'district' => $spellings];
+        }
+
+        if (! $areas && ! $saysDhaka) {
+            return null;
+        }
+
+        $town = array_values(array_intersect($areas, self::DHAKA_TOWNS));
+
+        return ['city' => [count($areas) === 1 && $town ? $town[0] : 'Dhaka'], 'district' => ['Dhaka']];
+    }
+
     /** True when one spelling appears as a whole word (Latin) or anywhere (Bangla). */
     protected static function has(string $text, array $spellings): bool
     {
