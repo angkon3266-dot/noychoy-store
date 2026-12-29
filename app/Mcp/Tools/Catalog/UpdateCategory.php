@@ -29,6 +29,7 @@ class UpdateCategory extends StoreTool
             'parent' => $schema->string()->description('Parent category id, slug or name; empty string = top level.'),
             'description' => $schema->string(),
             'is_active' => $schema->boolean(),
+            'hide_from_shop' => $schema->boolean()->description('true keeps its products off the Shop All page; its own page and search still show them.'),
             'position' => $schema->integer(),
             'meta_title' => $schema->string(),
             'meta_description' => $schema->string(),
@@ -50,6 +51,7 @@ class UpdateCategory extends StoreTool
             'position' => $category->position,
             'is_active' => $category->is_active ? 1 : 0,
             'is_preorder' => $category->is_preorder ? 1 : 0,
+            'hide_from_shop' => $category->hide_from_shop ? 1 : 0,
             'google_category' => $category->google_category,
             'meta_title' => $category->meta_title,
             'meta_description' => $category->meta_description,
@@ -58,6 +60,6 @@ class UpdateCategory extends StoreTool
         $message = AdminAction::run(CategoryController::class, 'update', CreateCategory::input($request->all(), $current), ['category' => $category]);
         $category->refresh();
 
-        return $this->json(['message' => $message, 'category' => $category->only(['id', 'name', 'slug', 'parent_id', 'is_active', 'position', 'description', 'meta_title', 'meta_description'])]);
+        return $this->json(['message' => $message, 'category' => $category->only(['id', 'name', 'slug', 'parent_id', 'is_active', 'hide_from_shop', 'position', 'description', 'meta_title', 'meta_description'])]);
     }
 }

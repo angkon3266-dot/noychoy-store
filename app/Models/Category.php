@@ -16,7 +16,7 @@ class Category extends Model
 
     protected $fillable = [
         'name', 'slug', 'parent_id', 'description', 'image', 'product_template', 'google_category',
-        'position', 'is_active', 'is_preorder', 'meta_title', 'meta_description', 'pdp_points',
+        'position', 'is_active', 'is_preorder', 'hide_from_shop', 'meta_title', 'meta_description', 'pdp_points',
         // Its own shopper filter sidebar (App\Services\CollectionFilters); null = the store-wide one.
         'filters',
     ];
@@ -45,6 +45,7 @@ class Category extends Model
     protected $casts = [
         'is_active' => 'boolean',
         'is_preorder' => 'boolean',
+        'hide_from_shop' => 'boolean',
         'position' => 'integer',
         'pdp_points' => 'array',
         'filters' => 'array',
@@ -61,6 +62,22 @@ class Category extends Model
         return Product::published()
             ->where(fn ($q) => $q->whereIn('category_id', $ids)
                 ->orWhereHas('categories', fn ($c) => $c->whereIn('categories.id', $ids)));
+    }
+
+    /**
+     * The categories Shop All leaves out ("Hide from Shop All" on the category's
+     * edit page), with their direct sub-categories, whose pieces the hidden
+     * category's own page lists too.
+     *
+     * @return array<int, int>
+     */
+    public static function hiddenFromShopIds(): array
+    {
+        $hidden = static::where('hide_from_shop', true)->pluck('id');
+
+        return $hidden->isEmpty() ? [] : $hidden
+            ->merge(static::whereIn('parent_id', $hidden)->pluck('id'))
+            ->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
     }
 
     protected static function booted(): void

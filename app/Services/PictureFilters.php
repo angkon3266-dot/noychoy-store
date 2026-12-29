@@ -48,7 +48,7 @@ class PictureFilters
         $menu = site_menu();
 
         if ($request->routeIs('shop') && $here === $this->address(route('shop'))) {
-            return $this->row($menu, $here, Product::published()->count(), route('shop'));
+            return $this->row($menu, $here, Product::inShopAll()->count(), route('shop'));
         }
 
         foreach ($menu as $item) {

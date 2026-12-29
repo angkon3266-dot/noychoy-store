@@ -153,6 +153,7 @@ class CategoryController extends Controller
             'position' => ['nullable', 'integer', 'min:0'],
             'is_active' => ['nullable', 'boolean'],
             'is_preorder' => ['nullable', 'boolean'],
+            'hide_from_shop' => ['nullable', 'boolean'],
             'image' => ['nullable', 'image', 'max:4096'],
             'google_category' => ['nullable', 'string', 'max:120'],
             'meta_title' => ['nullable', 'string', 'max:200'],
@@ -175,6 +176,7 @@ class CategoryController extends Controller
         }
         $data['is_active'] = $request->boolean('is_active');
         $data['is_preorder'] = $request->boolean('is_preorder');
+        $data['hide_from_shop'] = $request->boolean('hide_from_shop');
         $data['position'] = $data['position'] ?? 0;
         // The quick-add form on the list page has no google_category field, and
         // validated() leaves absent keys out — so never index these directly.

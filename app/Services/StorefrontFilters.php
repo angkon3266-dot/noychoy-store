@@ -258,6 +258,8 @@ class StorefrontFilters
         $categories = ($catIds
             ? Category::whereIn('id', $catIds)->where('is_active', true)
             : Category::where('is_active', true))
+            // Picking it on Shop All would find nothing: its pieces are left out there.
+            ->when($pageKey === 'shop', fn ($q) => $q->whereNotIn('id', Category::hiddenFromShopIds()))
             ->orderBy('name')->get(['slug', 'name']);
         if (($cfg['category'] ?? true) && $categories->isNotEmpty()) {
             $sel = array_filter((array) $request->query('category', []));

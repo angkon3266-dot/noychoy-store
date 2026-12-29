@@ -54,7 +54,7 @@ class CreateCategory extends StoreTool
         }
         unset($args['parent'], $args['category'], $args['image']);
 
-        foreach (['is_active', 'is_preorder'] as $flag) {
+        foreach (['is_active', 'is_preorder', 'hide_from_shop'] as $flag) {
             if (array_key_exists($flag, $args)) {
                 $args[$flag] = filter_var($args[$flag], FILTER_VALIDATE_BOOLEAN) ? 1 : 0;
             }

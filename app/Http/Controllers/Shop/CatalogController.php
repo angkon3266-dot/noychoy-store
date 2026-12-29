@@ -32,7 +32,11 @@ class CatalogController extends Controller
             $request->query->set('tags', [$tag]);
         }
 
-        $base = Product::published()->search($request->query('q'));
+        // Shop All leaves out the categories marked "Hide from Shop All". A
+        // search still finds their pieces: it asks for one by name.
+        $base = $request->filled('q')
+            ? Product::published()->search($request->query('q'))
+            : Product::inShopAll();
 
         return $this->renderCatalog(
             $request, $base, 'shop',

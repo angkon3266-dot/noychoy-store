@@ -213,7 +213,7 @@ class MenuVisuals
         }
 
         if ($path === '/shop') {
-            return ['query' => Product::published(), 'image' => null];
+            return ['query' => Product::inShopAll(), 'image' => null];
         }
 
         return null;
