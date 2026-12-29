@@ -18,7 +18,7 @@
     if ($pixelOn && $tracking->advancedMatching()) {
         $am = array_filter([
             ...$tracking->pixelMatchData(auth('customer')->user()),
-            'external_id' => \App\Support\MetaIdentity::externalIds() ?: null,
+            'external_id' => \App\Support\MetaIdentity::pixelExternalId(),
         ]);
     }
 

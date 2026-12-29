@@ -112,9 +112,50 @@ class MetaIdentity
             return $resolved;
         }
 
-        $cookie = $request->cookie(self::FBC_COOKIE);
+        return self::storedFbc($request);
+    }
 
-        return self::looksLikeMetaId($cookie) ? $cookie : null;
+    /**
+     * Every _fbc the browser sent, newest click first.
+     *
+     * There can be two. Until 2026-12-30 this app kept its copy on the exact
+     * host while the Pixel keeps its own on the whole domain, and a browser
+     * treats those as separate cookies and sends both, oldest first. PHP keeps
+     * only the first, so after a second ad click the server went on reporting
+     * the first one's id until the Pixel had caught up, while the Pixel
+     * reported the new one. Hence the raw header.
+     *
+     * @return list<string>
+     */
+    public static function storedFbcs(?Request $request = null): array
+    {
+        $request ??= request();
+        $found = [];
+
+        foreach (explode(';', (string) $request->headers->get('cookie')) as $pair) {
+            [$name, $value] = array_pad(explode('=', $pair, 2), 2, '');
+            if (trim($name) === self::FBC_COOKIE) {
+                $found[] = urldecode(trim($value));
+            }
+        }
+
+        if ($found === []) {
+            $found = [$request->cookie(self::FBC_COOKIE)];
+        }
+
+        $found = array_values(array_filter($found, fn ($value) => self::looksLikeMetaId($value)));
+
+        // Sorted by when the click was recorded. The sort is stable, so on a
+        // tie the browser's own order stands.
+        usort($found, fn (string $a, string $b) => (int) explode('.', $b)[2] <=> (int) explode('.', $a)[2]);
+
+        return $found;
+    }
+
+    /** The newest click this browser has stored, if any. */
+    protected static function storedFbc(Request $request): ?string
+    {
+        return self::storedFbcs($request)[0] ?? null;
     }
 
     /**
@@ -124,21 +165,25 @@ class MetaIdentity
      * *different* fbclid — replacing it on every page view would reset the
      * creation timestamp and lose when the click actually happened.
      *
+     * A browser still holding two (see storedFbcs()) is stored again too, so
+     * that it ends up with the one.
+     *
      * @return array{0:?string,1:bool} [value, should be persisted]
      */
     public static function resolveFbc(Request $request): array
     {
-        $cookie = $request->cookie(self::FBC_COOKIE);
-        $cookie = self::looksLikeMetaId($cookie) ? $cookie : null;
+        $stored = self::storedFbcs($request);
+        $cookie = $stored[0] ?? null;
+        $twice = count($stored) > 1;
 
         $fbclid = trim((string) $request->query('fbclid'));
 
         if ($fbclid === '') {
-            return [$cookie, false];      // no click to record; never fabricate one
+            return [$cookie, $twice];     // no click to record; never fabricate one
         }
 
         if ($cookie !== null && self::fbclidOf($cookie) === $fbclid) {
-            return [$cookie, false];      // same click, keep the original timestamp
+            return [$cookie, $twice];     // same click, keep the original timestamp
         }
 
         return [self::buildFbc($fbclid), true];
@@ -153,6 +198,26 @@ class MetaIdentity
             $milliseconds ?? (int) round(microtime(true) * 1000),
             $fbclid,
         ]);
+    }
+
+    /**
+     * What a click id looks like, for the log: its length, and whether it has
+     * the marks of one that was altered on the way (all lower case, or
+     * characters Meta never uses). Never the id itself. Meta reports "modified
+     * fbclid" on 2% of views without saying which (2026-12-30).
+     *
+     * @return array{len:int,ok:bool}|null
+     */
+    public static function fbcShape(?string $fbc): ?array
+    {
+        if ($fbc === null || ($id = self::fbclidOf($fbc)) === null) {
+            return null;
+        }
+
+        return [
+            'len' => strlen($id),
+            'ok' => preg_match('/^[A-Za-z0-9_-]+$/', $id) === 1 && $id !== strtolower($id),
+        ];
     }
 
     /** The fbclid segment of an existing fbc value. */
@@ -207,6 +272,22 @@ class MetaIdentity
         }
 
         return array_values(array_unique($ids));
+    }
+
+    /**
+     * The one external_id the browser Pixel is given: the visitor's, which
+     * every page has whether or not anyone is signed in, or the customer's
+     * when there is no visitor cookie.
+     *
+     * One value, never the list: the Conversions API takes several, but the
+     * Pixel turns a list into the text '["…"]' and hashes that, a value no
+     * server event ever carried. A single 64-character id it passes on as is.
+     */
+    public static function pixelExternalId(?Request $request = null): ?string
+    {
+        $ids = self::externalIds($request);
+
+        return $ids === [] ? null : end($ids);
     }
 
     // ── Client IP address ────────────────────────────────────────────────────

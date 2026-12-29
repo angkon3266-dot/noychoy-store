@@ -73,6 +73,58 @@ class MetaIdentityTest extends TestCase
         $this->assertStringEndsWith('.NEWCLICK', $res->json('fbc'));
     }
 
+    /** @return array<string,\Symfony\Component\HttpFoundation\Cookie> the _fbc cookies a response sets, by domain */
+    private function fbcCookies(\Illuminate\Testing\TestResponse $res): array
+    {
+        return collect($res->headers->getCookies())
+            ->filter(fn ($c) => $c->getName() === MetaIdentity::FBC_COOKIE)
+            ->keyBy(fn ($c) => (string) $c->getDomain())
+            ->all();
+    }
+
+    public function test_the_click_is_kept_in_the_pixels_own_cookie_and_not_beside_it(): void
+    {
+        $cookies = $this->fbcCookies($this->get('https://noychoy.com/_test/meta?fbclid=IwAR0testclick'));
+
+        $this->assertStringEndsWith('.IwAR0testclick', $cookies['.noychoy.com']->getValue());
+        $this->assertGreaterThan(now()->addDays(89)->timestamp, $cookies['.noychoy.com']->getExpiresTime());
+        $this->assertFalse($cookies['.noychoy.com']->isHttpOnly());
+        // The copy earlier versions left on the exact host goes.
+        $this->assertTrue($cookies['']->isCleared());
+    }
+
+    public function test_the_newest_click_wins_when_a_browser_holds_two(): void
+    {
+        $old = 'fb.1.1700000000000.OLDclick_aem_1';
+        $new = 'fb.1.1700000099999.NEWclick_aem_2';
+
+        foreach ([[$old, $new], [$new, $old]] as [$first, $second]) {
+            $res = $this->get('https://noychoy.com/_test/meta', ['Cookie' => "a=b; _fbc={$first}; _fbp=fb.1.1.2; _fbc={$second}"]);
+
+            $this->assertSame($new, $res->json('fbc'));
+            // …and the browser is left with that one alone.
+            $cookies = $this->fbcCookies($res);
+            $this->assertSame($new, $cookies['.noychoy.com']->getValue());
+            $this->assertTrue($cookies['']->isCleared());
+        }
+    }
+
+    public function test_a_browser_with_one_click_stored_is_left_alone(): void
+    {
+        $res = $this->get('https://noychoy.com/_test/meta', ['Cookie' => '_fbc=fb.1.1700000000000.ONEclick']);
+
+        $this->assertSame('fb.1.1700000000000.ONEclick', $res->json('fbc'));
+        $this->assertSame([], $this->fbcCookies($res));
+    }
+
+    public function test_the_log_describes_a_click_id_without_carrying_it(): void
+    {
+        $this->assertSame(['len' => 15, 'ok' => true], MetaIdentity::fbcShape('fb.1.1700000000000.IwAR0_testCLICK'));
+        $this->assertSame(['len' => 15, 'ok' => false], MetaIdentity::fbcShape('fb.1.1700000000000.iwar0_testclick'));
+        $this->assertFalse(MetaIdentity::fbcShape('fb.1.1700000000000.IwAR0 test')['ok']);
+        $this->assertNull(MetaIdentity::fbcShape(null));
+    }
+
     public function test_no_fbc_is_invented_for_a_visitor_who_never_clicked_an_ad(): void
     {
         $this->assertNull($this->get('/_test/meta')->json('fbc'));

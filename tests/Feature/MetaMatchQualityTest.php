@@ -141,6 +141,24 @@ class MetaMatchQualityTest extends TestCase
         }
     }
 
+    public function test_the_pixel_gets_one_visitor_id_the_same_as_the_servers(): void
+    {
+        $this->configureMeta(['country' => 'BD']);
+
+        foreach ([null, \App\Models\Customer::create(['name' => 'Fatima', 'phone' => '01712345678', 'password' => 'secret-pass'])] as $customer) {
+            Product::query()->forceDelete();
+            $html = ($customer ? $this->actingAs($customer, 'customer') : $this)->viewProduct()->getContent();
+
+            preg_match("/fbq\\('init', '1234567890', JSON\\.parse\\('(.*)'\\)\\);/", $html, $m);
+            $given = json_decode(json_decode('"'.($m[1] ?? '').'"'), true);
+
+            // A string: the Pixel hashes a list as the text of a list.
+            $this->assertIsString($given['external_id']);
+            $this->assertContains($given['external_id'], $this->userData('ViewContent')['external_id']);
+            $this->assertSame('bd', $given['country']);
+        }
+    }
+
     public function test_the_pixel_leaves_page_change_pageviews_to_us(): void
     {
         $html = $this->viewProduct()->getContent();

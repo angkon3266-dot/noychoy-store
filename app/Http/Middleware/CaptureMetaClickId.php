@@ -7,6 +7,7 @@ use App\Support\MetaIdentity;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
+use Symfony\Component\HttpFoundation\Cookie as HttpCookie;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -33,23 +34,47 @@ class CaptureMetaClickId
             $request->attributes->set(MetaIdentity::FBC_ATTRIBUTE, $fbc);
         }
 
+        $this->mintBrowserId($request);
+
+        $response = $next($request);
+
         if ($isNew && $fbc !== null) {
-            Cookie::queue(Cookie::make(
-                name: MetaIdentity::FBC_COOKIE,
-                value: $fbc,
-                minutes: MetaIdentity::FBC_DAYS * 24 * 60,
-                path: '/',
-                domain: null,
-                secure: $request->isSecure(),
-                httpOnly: false,   // the Pixel has to be able to read it
-                raw: false,
-                sameSite: 'lax',   // must survive the cross-site arrival from Facebook
+            $this->storeClickId($request, $response, $fbc);
+        }
+
+        return $response;
+    }
+
+    /**
+     * Keep the click id in the Pixel's own cookie: on the whole domain, where
+     * the Pixel writes it. This used to leave the domain out, which made a
+     * second _fbc beside the Pixel's (MetaIdentity::storedFbcs() has the
+     * consequences), so the old one on the exact host is dropped as well.
+     *
+     * On the response rather than the queue: Laravel's queue holds one cookie
+     * per name and path, and these two differ only in their domain.
+     */
+    private function storeClickId(Request $request, Response $response, string $fbc): void
+    {
+        $domain = MetaIdentity::cookieDomain($request);
+
+        if ($domain !== null) {
+            $response->headers->setCookie(new HttpCookie(
+                MetaIdentity::FBC_COOKIE, null, 1, '/', null, $request->isSecure(), false, false, 'lax',
             ));
         }
 
-        $this->mintBrowserId($request);
-
-        return $next($request);
+        $response->headers->setCookie(new HttpCookie(
+            MetaIdentity::FBC_COOKIE,
+            $fbc,
+            now()->addDays(MetaIdentity::FBC_DAYS)->getTimestamp(),
+            '/',
+            $domain,
+            $request->isSecure(),
+            false,   // the Pixel has to be able to read it
+            false,
+            'lax',   // must survive the cross-site arrival from Facebook
+        ));
     }
 
     /**

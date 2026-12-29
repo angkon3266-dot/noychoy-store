@@ -508,11 +508,13 @@ class MetaTrackingService
      * neither Meta's record nor our own server copy of the same event. Same
      * normalisation as hashUser(), left unhashed for the Pixel to hash.
      *
+     * A guest contributes the store's country, as the server's copy does.
+     *
      * @return array<string,string>
      */
     public function pixelMatchData(?object $customer): array
     {
-        return collect($this->customerMatchData($customer))
+        return collect($this->customerMatchData($customer) + ['country' => $this->country()])
             ->map(fn (mixed $value, string $key) => MetaIdentity::normalize($key, $value))
             ->filter()
             ->all();
@@ -752,6 +754,7 @@ class MetaTrackingService
             'ms' => $ms,
             'fbp' => isset($userData['fbp']),
             'fbc' => isset($userData['fbc']),
+            'fbc_shape' => MetaIdentity::fbcShape($userData['fbc'] ?? null),
             'ip' => isset($userData['client_ip_address']),
             // 6 or 4, never the address. Meta compares this field with the
             // address the Pixel arrived from; how often it is IPv6 is the
