@@ -11,7 +11,7 @@
 // gloss on the hair and a soft shadow on the ground. Still one small <svg>, so
 // she costs the page nothing a picture would.
 //
-// The delivery boy carries what was just added to the cart in his backpack.
+// The delivery boy, who now only dances on the thank-you page (Celebrate).
 //
 // Both are a 120 × 150 box, feet on the bottom edge. Every moving part is two
 // groups: the outer one holds the posture and eases from one to the next, the

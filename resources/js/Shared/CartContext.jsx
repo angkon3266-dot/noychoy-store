@@ -32,11 +32,19 @@ export function CartProvider({ children }) {
     const [pairs, setPairs] = useState([]);
     const [drawer, setDrawer] = useState(false);
     const [toast, setToast] = useState(null);
-    // The piece on its way into the cart (BagThrow), and how many have landed
+    // The piece on its way into the cart (CartDrop), and how many have landed
     // there: the cart buttons ring each time that number grows.
     const [thrown, setThrown] = useState(null);
     const [landed, setLanded] = useState(0);
-    const land = useCallback(() => setLanded((n) => n + 1), []);
+    const land = useCallback(() => {
+        setLanded((n) => n + 1);
+        setThrown((t) => (t ? { ...t, down: true } : t));
+    }, []);
+    // The number the cart buttons wear: it goes up as the piece lands, not
+    // while it is still in the air.
+    const shown = thrown && !thrown.down ? thrown.before ?? count : count;
+    const countRef = useRef(count);
+    countRef.current = count;
     const drawerRef = useRef(false);
     drawerRef.current = drawer;
     const busyRef = useRef(false);
@@ -112,6 +120,7 @@ export function CartProvider({ children }) {
             const body = new FormData();
             Object.entries(sent).forEach(([k, v]) => body.append(k, v ?? ''));
             const data = await fetchJson(action, { method: 'POST', body });
+            const before = countRef.current;
             apply(data);
 
             if (window.track && track) {
@@ -125,7 +134,7 @@ export function CartProvider({ children }) {
             }
             // In the open cart she sees the piece arrive in the list itself.
             if (drawerRef.current) showToast((data.added || 'Item') + ' added to cart ✓');
-            else setThrown({ id: sent.event_id, name: data.added || 'Your piece', image: data.added_image || null });
+            else setThrown({ id: sent.event_id, name: data.added || 'Your piece', image: data.added_image || null, before });
             return true;
         } catch (e) {
             showToast('Could not add to cart — please try again.');
@@ -240,7 +249,7 @@ export function CartProvider({ children }) {
 
     return (
         <CartContext.Provider value={{
-            count, savedText, items, subtotalText, total, discountLines, hints, gift, couponNotice, freeShipping, bigBag, herGift, deliverySavedText, pairs,
+            count, shown, savedText, items, subtotalText, total, discountLines, hints, gift, couponNotice, freeShipping, bigBag, herGift, deliverySavedText, pairs,
             drawer, setDrawer, openDrawer, cartTrigger, toast, showToast, thrown, setThrown, landed, land, add, addSet, remove, setQty, refresh,
         }}>
             {children}

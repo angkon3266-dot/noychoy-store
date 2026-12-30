@@ -677,7 +677,6 @@
             <div class="grid sm:grid-cols-2 gap-3 text-sm">
                 @foreach([
                     'mascot_girl' => ['The girl on the right-hand edge', 'Says hello from the Shop all button, ties her rope to it, then hangs from that rope half-way down the right-hand edge, swinging. She catches each piece that is added and throws it down into the cart (now and then she misses, and ropes it back in). A shopper can hold her: shake, swing or pull her down. Now and then she rides down to walk the bottom bar, pulls faces, goes up to Shop all, or dozes off.'],
-                    'mascot_runner' => ['The delivery boy on Add to cart', 'Only when the girl is switched off (she catches the piece herself): he catches it in his backpack, runs down the edge of the screen and throws it into the cart.'],
                     'mascot_party' => ['Checkout bag and thank-you party', 'The bag pours the pieces out at the top of checkout, and the two of them celebrate on the thank-you page.'],
                 ] as $key => [$label, $help])
                     <label class="flex items-start gap-2 rounded-lg border border-ink-100 px-3 py-2.5">

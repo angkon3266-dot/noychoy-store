@@ -8,9 +8,9 @@ const still = () => typeof window !== 'undefined' && window.matchMedia?.('(prefe
  * The thank-you page (owner, 27 Dec 2026: "the thank you page will have an
  * animated figure thanking and dancing and celebrating … the idea is to give
  * the customer a premium feel"). The girl puts her hands together, then
- * dances, then jumps; the delivery boy who carried the piece dances beside
- * her, and confetti goes up once as the page opens. It sits in the page, above
- * the words, and cannot be pressed.
+ * dances, then jumps; the delivery boy dances beside her, and confetti goes up
+ * once as the page opens. It sits in the page, above the words, and cannot be
+ * pressed.
  */
 export function Party({ girl = true }) {
     const [act, setAct] = useState(0);
