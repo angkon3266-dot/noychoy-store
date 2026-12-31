@@ -170,8 +170,8 @@ class HandleInertiaRequests extends Middleware
             ],
             // How long a product card shows each of its two photos (SecondPhoto.jsx).
             'photoSeconds' => (float) theme('card_photo_seconds', 2),
-            // Appearance → Conversion features (Chrome/CartFire.jsx).
-            'cartFire' => (bool) theme('cart_fire', true),
+            // Appearance → Conversion features (Chrome/HeavyBag.jsx).
+            'heavyBag' => (bool) theme('heavy_bag', true),
             // Admin → Menu → Floating buttons: the bag, loved items and the menu
             // button follow the shopper down the page (FloatingNav.jsx).
             'floatNav' => [
