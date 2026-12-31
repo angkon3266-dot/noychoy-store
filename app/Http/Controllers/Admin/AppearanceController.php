@@ -136,6 +136,7 @@ class AppearanceController extends Controller
             'delivery_days_inside_min' => ['nullable', 'integer', 'min:0', 'max:60'],
             'delivery_days_inside_max' => ['nullable', 'integer', 'min:0', 'max:60'],
             'sticky_buy_bar' => ['nullable', 'boolean'],
+            'cart_fire' => ['nullable', 'boolean'],
             'mascot_girl' => ['nullable', 'boolean'],
             'mascot_party' => ['nullable', 'boolean'],
             'mascot_gift' => ['nullable', 'boolean'],
@@ -378,7 +379,7 @@ class AppearanceController extends Controller
         Setting::put('home_content', $home);
 
         // Booleans (checkboxes)
-        foreach (['whatsapp_catalog', 'announcement_enabled', 'pinned_enabled', 'pinned_dismissible', 'free_shipping_bar', 'show_recently_viewed', 'show_reviews', 'show_frequently_bought', 'urgency_low_stock', 'show_delivery_estimate', 'sticky_buy_bar', 'mascot_girl', 'mascot_party', 'mascot_gift', 'mascot_delivery', 'mascot_tour', 'exit_intent', 'show_call_button', 'show_whatsapp_button', 'show_messenger_button', 'show_share_button', 'show_purchase_pop', 'cbar_enabled', 'footer_show_trust', 'trust_on_product', 'card_uppercase', 'card_show_logo', 'gift_enabled'] as $bool) {
+        foreach (['whatsapp_catalog', 'announcement_enabled', 'pinned_enabled', 'pinned_dismissible', 'free_shipping_bar', 'show_recently_viewed', 'show_reviews', 'show_frequently_bought', 'urgency_low_stock', 'show_delivery_estimate', 'sticky_buy_bar', 'cart_fire', 'mascot_girl', 'mascot_party', 'mascot_gift', 'mascot_delivery', 'mascot_tour', 'exit_intent', 'show_call_button', 'show_whatsapp_button', 'show_messenger_button', 'show_share_button', 'show_purchase_pop', 'cbar_enabled', 'footer_show_trust', 'trust_on_product', 'card_uppercase', 'card_show_logo', 'gift_enabled'] as $bool) {
             $current[$bool] = $request->boolean($bool);
         }
 

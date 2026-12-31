@@ -51,6 +51,18 @@ class MascotTest extends TestCase
             ->where('chrome.mascot.party', true));
     }
 
+    public function test_the_fire_on_the_cart_has_its_own_switch(): void
+    {
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page->where('chrome.cartFire', true));
+        $this->actingAs($this->admin())->get(route('admin.appearance'))->assertOk()->assertSee('name="cart_fire"', false);
+
+        $this->actingAs($this->admin())
+            ->post(route('admin.appearance.update'), ['homepage_template' => 'storefront'])
+            ->assertSessionHasNoErrors();
+
+        $this->get('/shop')->assertInertia(fn (Assert $page) => $page->where('chrome.cartFire', false));
+    }
+
     public function test_the_switches_can_be_found_from_the_admin_search(): void
     {
         $this->assertTrue(collect(\App\Support\AdminNav::searchIndex($this->admin()))->contains(fn ($row) => str_contains(json_encode($row), 'Animated characters')));

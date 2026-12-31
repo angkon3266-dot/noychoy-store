@@ -508,10 +508,21 @@ html.nc-app { scroll-behavior: auto; }
 /* The cart in the middle of the phone's bottom bar: a ringed circle that sits
    a little above the rest. With something in it, a light runs round the ring
    and the circle glows; as a piece lands, a ring spreads from it (CartDrop). */
-.nc-orb { position: relative; display: grid; place-items: center; width: 50px; height: 50px; margin-top: -20px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2px var(--color-navy), 0 0 0 4px var(--color-cream); transition: box-shadow .3s ease; }
+.nc-orb { position: relative; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2px var(--color-navy), 0 0 0 4px var(--color-cream); transition: box-shadow .3s ease; }
 .nc-orb-on { color: var(--sun-ink); background: linear-gradient(135deg, var(--sun-from) 20%, var(--sun-to) 130%); box-shadow: inset 0 0 0 1px var(--sun-from), 0 0 0 4px var(--color-cream), 0 8px 20px -6px var(--sun-from); }
 .nc-orb-on::before { content: ''; position: absolute; inset: -4px; border-radius: 999px; background: conic-gradient(transparent 20%, var(--sun-from) 62%, var(--color-navy) 78%, transparent 80%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); animation: nc-orbit 2.6s linear infinite; }
 .nc-orb-on::after { content: ''; position: absolute; z-index: -1; inset: -10px; border-radius: 999px; background: radial-gradient(closest-side, var(--sun-from), transparent); opacity: .3; animation: nc-glow 2.6s ease-in-out infinite; }
+/* The fire behind a cart button (CartFire): --k is how big, --heat how hot. */
+.nc-blaze { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
+.nc-blaze u { position: absolute; left: -46px; top: -62px; transform-origin: 46px 62px; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 150 30 / .75), rgb(255 90 20 / .28) 55%, transparent); opacity: calc(var(--heat) * .95); transition: opacity 1.4s ease; }
+.nc-blaze i { position: absolute; transform-origin: 50% 100%; scale: 0; opacity: 0; transition: scale 1.4s cubic-bezier(.3,.9,.4,1), opacity .5s ease; }
+.nc-blaze i[data-lit] { scale: var(--k); opacity: 1; }
+.nc-blaze b { position: absolute; inset: 0; transform-origin: 50% 100%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 64' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23ffb21c'/%3E%3Cstop offset='.45' stop-color='%23ff7a12'/%3E%3Cstop offset='1' stop-color='%23dd2c0a'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23fffbd6'/%3E%3Cstop offset='.5' stop-color='%23ffe04a'/%3E%3Cstop offset='1' stop-color='%23ffa21f'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23a)' d='M22 0c1 13 16 22 16 42 0 13-8 22-18 22S2 55 2 43c0-9 5-13 7-22 3 3 4 6 4 9C19 22 17 9 22 0z'/%3E%3Cpath fill='url(%23b)' d='M21 24c1 8 9 13 9 24 0 9-4 16-10 16s-10-6-10-14c0-6 3-8 4-13 2 2 3 4 3 6 3-5 2-12 4-19z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; animation: nc-lick 3s ease-in-out infinite; }
+.nc-blaze i:nth-of-type(even) b { animation-name: nc-lick-b; }
+.nc-blaze s { position: absolute; top: -18px; width: 4px; height: 4px; border-radius: 50%; background: #ff9a1f; opacity: 0; animation: nc-ember 1.6s ease-out infinite; }
+@keyframes nc-lick { 0%, 100% { transform: scale(1,.94) skewX(-3deg); } 7.1% { transform: scale(.9,1.14) skewX(5deg); } 17.7% { transform: scale(1.07,.86) skewX(-6deg); } 24.2% { transform: scale(.93,1.08) skewX(3deg); } 34.7% { transform: scale(.95,1.1) skewX(4deg); } 41.7% { transform: scale(1.05,.88) skewX(-4deg); } 49% { transform: scale(.9,1.18) skewX(6deg); } 59.5% { transform: scale(1.03,.93) skewX(-2deg); } 65.3% { transform: scale(1.02,.9) skewX(2deg); } 75.8% { transform: scale(.92,1.2) skewX(-5deg); } 83.3% { transform: scale(1.08,.84) skewX(4deg); } 91.1% { transform: scale(.96,1.05) skewX(-4deg); } }
+@keyframes nc-lick-b { 0%, 100% { transform: scaleX(-1) scale(.95,1.1) skewX(4deg); } 7.1% { transform: scaleX(-1) scale(1.05,.88) skewX(-4deg); } 17.7% { transform: scaleX(-1) scale(.9,1.18) skewX(6deg); } 24.2% { transform: scaleX(-1) scale(1.03,.93) skewX(-2deg); } 34.7% { transform: scaleX(-1) scale(1.02,.9) skewX(2deg); } 41.7% { transform: scaleX(-1) scale(.92,1.2) skewX(-5deg); } 49% { transform: scaleX(-1) scale(1.08,.84) skewX(4deg); } 59.5% { transform: scaleX(-1) scale(.96,1.05) skewX(-4deg); } 65.3% { transform: scaleX(-1) scale(1,.94) skewX(-3deg); } 75.8% { transform: scaleX(-1) scale(.9,1.14) skewX(5deg); } 83.3% { transform: scaleX(-1) scale(1.07,.86) skewX(-6deg); } 91.1% { transform: scaleX(-1) scale(.93,1.08) skewX(3deg); } }
+@keyframes nc-ember { 0% { opacity: 0; transform: none; } 18% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--drift), var(--rise)) scale(.3); } }
 /* Only a clip that keeps her waiting says so. */
 .nc-video-wait { animation: nc-fade .2s ease .25s both; }
 .nc-orb-bump { display: grid; animation: nc-bump .5s cubic-bezier(.22,1,.36,1); }
@@ -599,7 +610,9 @@ html.nc-app { scroll-behavior: auto; }
 
 @media (prefers-reduced-motion: reduce) {
     .nc-orb-on::before, .nc-orb-on::after, .nc-orb-bump, .nc-cart-ring { animation: none; }
-    .nc-cart-ring { display: none; }
+    .nc-cart-ring, .nc-blaze s { display: none; }
+    .nc-blaze b { animation: none; }
+    .nc-blaze i, .nc-blaze u { transition: none; }
     .nc-push, .nc-push-out, .nc-fade, .nc-sheet, .nc-skel, .nc-in, .nc-tick, .nc-roll-in, .nc-roll-out, .nc-side-panel, .nc-closing .nc-fade, .nc-closing .nc-sheet, .nc-closing .nc-side-panel { animation-duration: .01ms; animation-delay: 0s; }
     .nc-side-handle, .nc-side-words { transition: none; }
     .nc-btn:hover, .nc-btn:active { transform: none; }

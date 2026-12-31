@@ -3,6 +3,7 @@ import Icon, { WhatsApp } from '../Icons';
 import { useCart } from '../CartContext';
 import { HeartGlyph, useLoved } from '../Loved';
 import SmartLink from '../SmartLink';
+import CartFire from './CartFire';
 import { CartRing, Count, MenuGlyph, bagLabel } from './FloatingNav';
 import { useMobileNav } from './MobileDrawer';
 
@@ -45,10 +46,13 @@ export default function BottomNav() {
                         Menu
                     </button>
                     <button type="button" onClick={openDrawer} aria-haspopup="dialog" aria-label={bagLabel(count)} className={item}>
-                        <span data-cart-icon className={`nc-orb ${shown > 0 ? 'nc-orb-on' : ''}`}>
-                            <CartRing landed={landed} />
-                            <span key={landed} className={landed ? 'nc-orb-bump' : ''}><Icon name="bag" className="h-[23px] w-[23px]" strokeWidth={1.6} /></span>
-                            <Count count={shown} className="-right-1.5 -top-0.5 z-[2] bg-navy text-white ring-white" />
+                        <span className="relative -mt-5">
+                            <CartFire count={shown} landed={landed} />
+                            <span data-cart-icon className={`nc-orb ${shown > 0 ? 'nc-orb-on' : ''}`}>
+                                <CartRing landed={landed} />
+                                <span key={landed} className={landed ? 'nc-orb-bump' : ''}><Icon name="bag" className="h-[23px] w-[23px]" strokeWidth={1.6} /></span>
+                                <Count count={shown} className="-right-1.5 -top-0.5 z-[2] bg-navy text-white ring-white" />
+                            </span>
                         </span>
                         Cart
                     </button>

@@ -658,6 +658,7 @@
             @php $toggles = [
                 'free_shipping_bar' => 'Free-shipping progress bar',
                 'sticky_buy_bar' => 'Sticky mobile buy-bar',
+                'cart_fire' => 'Fire on the cart (grows with each item, full from 5)',
                 'urgency_low_stock' => 'Low-stock urgency badges',
                 'show_delivery_estimate' => 'Delivery estimate',
                 'show_reviews' => 'Product reviews & ratings',
