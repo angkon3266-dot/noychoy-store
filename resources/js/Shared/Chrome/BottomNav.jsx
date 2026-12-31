@@ -18,7 +18,7 @@ export default function BottomNav() {
     const whatsapp = chrome.floats?.whatsapp;
     // On a product the message already names it.
     const chat = (component === 'Product' && props.ui?.whatsapp?.url) || (whatsapp && `https://wa.me/${whatsapp.replace(/\D/g, '')}`);
-    const { count, openDrawer, landed } = useCart();
+    const { count, shown, openDrawer, landed } = useCart();
     const loved = useLoved();
     const nav = useMobileNav();
 
@@ -45,10 +45,10 @@ export default function BottomNav() {
                         Menu
                     </button>
                     <button type="button" onClick={openDrawer} aria-haspopup="dialog" aria-label={bagLabel(count)} className={item}>
-                        <span data-cart-icon className={`nc-orb ${count > 0 ? 'nc-orb-on' : ''}`}>
+                        <span data-cart-icon className={`nc-orb ${shown > 0 ? 'nc-orb-on' : ''}`}>
                             <CartRing landed={landed} />
                             <span key={landed} className={landed ? 'nc-orb-bump' : ''}><Icon name="bag" className="h-[23px] w-[23px]" strokeWidth={1.6} /></span>
-                            <Count count={count} className="-right-1.5 -top-0.5 z-[2] bg-navy text-white ring-white" />
+                            <Count count={shown} className="-right-1.5 -top-0.5 z-[2] bg-navy text-white ring-white" />
                         </span>
                         Cart
                     </button>

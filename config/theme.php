@@ -125,10 +125,9 @@ return [
         'low_stock_threshold' => 5,
         'sticky_buy_bar' => true,
         // The animated characters (resources/js/Shared/Mascot): the girl on
-        // the edge of the shop, the boy who runs a piece to the cart, and the
-        // checkout's pouring bag with the thank-you party.
+        // the edge of the shop, and the checkout's pouring bag with the
+        // thank-you party.
         'mascot_girl' => true,
-        'mascot_runner' => true,
         'mascot_party' => true,
         // Her size on a phone, as a percentage: she already grows and shrinks
         // with the width of the screen, and this is on top of that.

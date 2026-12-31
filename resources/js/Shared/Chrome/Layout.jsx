@@ -10,7 +10,7 @@ import MiniCart from './MiniCart';
 import Footer from './Footer';
 import FloatingStack from './FloatingStack';
 import BottomNav from './BottomNav';
-import BagThrow from './BagThrow';
+import CartDrop from './CartDrop';
 import usePhone from '../usePhone';
 import PushPrompt from './PushPrompt';
 import PurchasePop from './PurchasePop';
@@ -23,12 +23,10 @@ import QuickCheckoutHost from '../QuickCheckout';
 import PageGhost from '../PageGhost';
 import SidePop from '../SidePop';
 
-// The girl on the edge of the shop and the boy who runs a piece to the cart
-// (Shared/Mascot): one chunk, fetched once the page is idle, so neither costs
-// the first paint anything.
+// The girl on the edge of the shop (Shared/Mascot): fetched once the page is
+// idle, so she costs the first paint nothing.
 const loadMascot = () => import('../Mascot');
 const MascotStage = lazy(() => loadMascot().then((m) => ({ default: m.Stage })));
-const CartRunner = lazy(() => loadMascot().then((m) => ({ default: m.Runner })));
 
 // TextSizes::COMPONENT_PAGES, for <main data-fs-page>.
 const PAGE_GROUPS = {
@@ -56,7 +54,7 @@ export default function Layout({ children, focused = false }) {
 
 function Chrome({ children, focused }) {
     const { props, url, component } = usePage();
-    const { toast: said, drawer, thrown, setThrown, land } = useCart();
+    const { toast: said, drawer } = useCart();
 
     // Appearance → "Animated characters". Phones only (owner, 27 Dec 2026),
     // never for a shopper whose phone asks for less motion, and not until
@@ -67,7 +65,7 @@ function Chrome({ children, focused }) {
     const lively = loaded && phone;
     const setLively = setLoaded;
     useEffect(() => {
-        if (!phone || (!mascot.girl && !mascot.runner)) return undefined;
+        if (!phone || !mascot.girl) return undefined;
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
         // After the page itself has loaded, and then in a quiet moment: her
         // script and her first drawing used to start while the photos and the
@@ -86,7 +84,7 @@ function Chrome({ children, focused }) {
             window.removeEventListener('load', wait);
             if (idle) (window.requestIdleCallback ? window.cancelIdleCallback(idle) : clearTimeout(idle));
         };
-    }, [phone, mascot.girl, mascot.runner]);
+    }, [phone, mascot.girl]);
     // The bag says it itself, and the note would lie on its checkout button.
     const toast = drawer ? null : said;
 
@@ -191,18 +189,11 @@ function Chrome({ children, focused }) {
                     <PurchasePop />
                     <SidePop config={props.chrome?.sidePop} />
                     <BottomNav />
-                    {/* The girl catches the piece and throws it into the cart
-                        herself (Mascot/Stage). With her switched off the boy
-                        runs it there; the plain bag does it when neither is
-                        on, or loaded yet. */}
-                    {lively && mascot.girl ? null : lively && mascot.runner
-                        ? thrown && (
-                            <Suspense fallback={null}>
-                                <CartRunner key={thrown.id} piece={thrown} onLand={land} onDone={() => setThrown((t) => (t?.id === thrown.id ? null : t))} />
-                            </Suspense>
-                        )
-                        : <BagThrow />}
-                    {lively && mascot.girl && <Suspense fallback={null}><MascotStage /></Suspense>}
+                    {/* A piece added falls into the cart button. The girl, when
+                        she is on, catches it and throws it in (Mascot/Stage). */}
+                    {lively && mascot.girl
+                        ? <Suspense fallback={null}><MascotStage /></Suspense>
+                        : <CartDrop />}
                     <QuickPickHost />
                     <QuickCheckoutHost />
                 </div>

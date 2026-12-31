@@ -507,7 +507,7 @@ html.nc-app { scroll-behavior: auto; }
 
 /* The cart in the middle of the phone's bottom bar: a ringed circle that sits
    a little above the rest. With something in it, a light runs round the ring
-   and the circle glows; as a piece lands, a ring spreads from it (BagThrow). */
+   and the circle glows; as a piece lands, a ring spreads from it (CartDrop). */
 .nc-orb { position: relative; display: grid; place-items: center; width: 50px; height: 50px; margin-top: -20px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2px var(--color-navy), 0 0 0 4px var(--color-cream); transition: box-shadow .3s ease; }
 .nc-orb-on { color: var(--sun-ink); background: linear-gradient(135deg, var(--sun-from) 20%, var(--sun-to) 130%); box-shadow: inset 0 0 0 1px var(--sun-from), 0 0 0 4px var(--color-cream), 0 8px 20px -6px var(--sun-from); }
 .nc-orb-on::before { content: ''; position: absolute; inset: -4px; border-radius: 999px; background: conic-gradient(transparent 20%, var(--sun-from) 62%, var(--color-navy) 78%, transparent 80%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); animation: nc-orbit 2.6s linear infinite; }

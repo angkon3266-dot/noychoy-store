@@ -2315,7 +2315,7 @@ function Director({ component, url, cart, menuOpen, lang, gift, page }) {
             </div>
             </div>
             {/* The piece just added: what it was, and the photo she catches.
-                Above the drawers, as the delivery boy's card was. */}
+                Above the drawers. */}
             {card && (
                 <div key={card.id} className="nc-runcard inset-0" aria-hidden="false">
                     <div className="absolute right-3 top-[calc(env(safe-area-inset-top)+4.75rem)] w-[min(18.5rem,calc(100vw-1.5rem))]">

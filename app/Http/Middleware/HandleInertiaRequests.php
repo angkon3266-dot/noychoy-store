@@ -109,7 +109,6 @@ class HandleInertiaRequests extends Middleware
             // Appearance → "Animated characters" (resources/js/Shared/Mascot).
             'mascot' => [
                 'girl' => (bool) theme('mascot_girl', true),
-                'runner' => (bool) theme('mascot_runner', true),
                 'party' => (bool) theme('mascot_party', true),
                 // Her ৳50 gift: `offer` while she may still give it, `held`
                 // once it is on the cart. Read per response: it changes

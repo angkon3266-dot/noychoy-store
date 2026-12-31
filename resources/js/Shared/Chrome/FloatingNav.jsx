@@ -42,7 +42,7 @@ export function Count({ count, className = '' }) {
 }
 
 export default function FloatingNav({ menu, loved, bag, className = '' }) {
-    const { count, openDrawer, landed } = useCart();
+    const { count, shown, openDrawer, landed } = useCart();
     const nav = useMobileNav();
     const love = useLoved();
     const round = `pop-in relative hidden h-14 w-14 place-items-center rounded-full shadow-lg transition duration-200 hover:scale-105 active:scale-95 md:grid ${className}`;
@@ -66,7 +66,7 @@ export default function FloatingNav({ menu, loved, bag, className = '' }) {
                 <button type="button" onClick={openDrawer} aria-haspopup="dialog" aria-label={bagLabel(count)} title="Cart" data-cart-icon className={`${round} sun-grad`}>
                     <CartRing landed={landed} />
                     <Icon name="bag" className="h-[21px] w-[21px]" strokeWidth={1.7} />
-                    <Count count={count} className={badge} />
+                    <Count count={shown} className={badge} />
                 </button>
             )}
         </>

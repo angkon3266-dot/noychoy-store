@@ -26,7 +26,7 @@ export default function Header() {
     const { props, url } = usePage();
     const chrome = props.chrome || {};
     const { logo = {}, menuIcon = {}, menu = {}, urls = {}, storeName } = chrome;
-    const { count, openDrawer, landed } = useCart();
+    const { count, shown, openDrawer, landed } = useCart();
     const nav = useMobileNav();
     const [searchOpen, setSearchOpen] = useState(false);
     const [imgOk, setImgOk] = useState(true);
@@ -168,7 +168,7 @@ export default function Header() {
                             <button type="button" onClick={openDrawer} aria-haspopup="dialog" title="Cart" data-cart-icon className={`${iconBtn} hidden md:grid`} aria-label={bagLabel(count)}>
                                 <CartRing landed={landed} />
                                 <Icon name="bag" className="w-[22px] h-[22px]" strokeWidth={1.6} />
-                                <Count count={count} className="right-0 top-0 bg-orange text-navy ring-cream" />
+                                <Count count={shown} className="right-0 top-0 bg-orange text-navy ring-cream" />
                             </button>
                         </div>
                     </div>
