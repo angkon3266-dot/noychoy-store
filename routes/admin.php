@@ -40,6 +40,7 @@ use App\Http\Controllers\Admin\ReviewController;
 use App\Http\Controllers\Admin\SegmentController;
 use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\SmsController;
+use App\Http\Controllers\Admin\ShipToAddressController;
 use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\SystemConfigController;
 use App\Http\Controllers\Admin\UserController;
@@ -341,6 +342,10 @@ Route::middleware([\App\Http\Middleware\AdminSession::class, 'admin'])->group(fu
     Route::get('purchase-orders/{purchaseOrder}/items', [PurchaseOrderController::class, 'items'])->name('purchase-orders.items');
     Route::post('purchase-orders-fetch-image', [PurchaseOrderController::class, 'fetchImage'])->name('purchase-orders.fetch-image');
     Route::delete('purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'destroy'])->name('purchase-orders.destroy');
+    // Named ship-to addresses, saved and picked on the PO form.
+    Route::post('purchase-orders-addresses', [ShipToAddressController::class, 'store'])->name('purchase-orders.addresses.store');
+    Route::put('purchase-orders-addresses/{address}', [ShipToAddressController::class, 'update'])->name('purchase-orders.addresses.update');
+    Route::delete('purchase-orders-addresses/{address}', [ShipToAddressController::class, 'destroy'])->name('purchase-orders.addresses.destroy');
 
     // Products put aside to reorder, picked onto a PO later.
     Route::get('restock', [RestockController::class, 'index'])->name('restock.index');
