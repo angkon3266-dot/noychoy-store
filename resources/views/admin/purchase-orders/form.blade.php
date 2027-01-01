@@ -7,7 +7,7 @@
 
 <form method="POST" action="{{ $order->exists ? route('admin.purchase-orders.update', $order) : route('admin.purchase-orders.store') }}"
       x-data="poForm({{ Illuminate\Support\Js::from($initialItems) }}, {{ $order->exists ? 'true' : 'false' }})" x-ref="form"
-      @input="queueSave()" @change="queueSave()" @submit="onSubmit($event)" @po-import.window="importItems($event.detail)" class="pb-24">
+      @input="queueSave()" @change="queueSave()" @submit="onSubmit($event)" @po-import.window="importItems($event.detail)" class="po-form" data-no-float-save>
     @csrf
     <template x-if="exists"><input type="hidden" name="_method" value="PUT"></template>
 
@@ -65,18 +65,18 @@
 
                 <div class="space-y-4">
                     <template x-for="(item, i) in items" :key="i">
-                        <div class="rounded-lg border border-ink-100 p-3 overflow-x-auto" data-po-item>
-                            <div class="min-w-[560px]">
+                        <div class="rounded-lg border border-ink-100 p-3" data-po-item>
+                            <div>
                                 {{-- Top row: thumb + name + sku + delete --}}
-                                <div class="flex items-start gap-2">
+                                <div class="po-top">
                                     <span class="w-12 h-12 rounded-md bg-ink-100 overflow-hidden shrink-0 grid place-items-center text-ink-400 text-xs">
                                         <template x-if="item.image_url"><img :src="item.image_url" class="w-full h-full object-cover" alt=""></template>
                                         <template x-if="!item.image_url"><span>IMG</span></template>
                                     </span>
-                                    <input :name="`items[${i}][product_name]`" x-model="item.product_name" @change="matchProduct(item)" class="input flex-1" placeholder="Product name *" list="po-products">
-                                    <input :name="`items[${i}][sku]`" x-model="item.sku" class="input w-24" placeholder="SKU">
-                                    <button type="button" @click="duplicateItem(i)" class="shrink-0 text-ink-700/70 hover:bg-ink-100 rounded p-2" title="Duplicate product">⧉</button>
-                                    <button type="button" @click="removeItem(i)" class="shrink-0 text-red-600 hover:bg-red-50 rounded p-2" title="Remove product">🗑</button>
+                                    <input :name="`items[${i}][product_name]`" x-model="item.product_name" @change="matchProduct(item)" class="input po-name" placeholder="Product name *" list="po-products">
+                                    <input :name="`items[${i}][sku]`" x-model="item.sku" class="input po-sku" placeholder="SKU">
+                                    <button type="button" @click="duplicateItem(i)" class="shrink-0 text-ink-700/70 hover:bg-ink-100 rounded p-2" title="Duplicate product" aria-label="Duplicate product"><x-admin.icon name="copy" /></button>
+                                    <button type="button" @click="removeItem(i)" class="shrink-0 text-red-600 hover:bg-red-50 rounded p-2" title="Remove product" aria-label="Remove product"><x-admin.icon name="trash" /></button>
                                 </div>
 
                                 {{-- Which of our own products this line restocks. The name can be
@@ -96,10 +96,15 @@
                                 </div>
 
                                 {{-- Links: both optional, a PO never needs an Alibaba link --}}
-                                <div class="flex flex-wrap items-center gap-2 mt-2">
-                                    <input :name="`items[${i}][product_link]`" x-model="item.product_link" class="input flex-1 min-w-[180px]" placeholder="Supplier link (optional)">
-                                    <input :name="`items[${i}][image_url]`" x-model="item.image_url" class="input flex-1 min-w-[180px]" placeholder="Image URL (optional)">
-                                    <button type="button" x-show="item.product_link" @click="fetchImg(item)" title="Take the photo from the supplier link" class="btn-outline text-xs py-2 whitespace-nowrap"><x-admin.icon name="image" /> Auto-fetch</button>
+                                <div class="po-links mt-2">
+                                    <div class="po-link">
+                                        <input :name="`items[${i}][product_link]`" x-model="item.product_link" class="input" placeholder="Supplier link (optional)" aria-label="Supplier link">
+                                        <a x-show="linkOf(item)" :href="linkOf(item) || null" target="_blank" rel="noopener noreferrer" title="Open the supplier page in a new tab" class="btn-outline text-xs whitespace-nowrap">Open ↗</a>
+                                    </div>
+                                    <div class="po-link">
+                                        <input :name="`items[${i}][image_url]`" x-model="item.image_url" class="input" placeholder="Image URL (optional)" aria-label="Image URL">
+                                        <button type="button" x-show="item.product_link" @click="fetchImg(item)" title="Take the photo from the supplier link" class="btn-outline text-xs whitespace-nowrap"><x-admin.icon name="image" /> Auto-fetch</button>
+                                    </div>
                                 </div>
 
                                 {{-- Attributes --}}
@@ -123,7 +128,7 @@
                                         <span class="text-xs text-ink-700/50">Variants · total qty <strong x-text="itemQty(item)"></strong></span>
                                         <button type="button" @click="addVariant(item)" class="text-xs text-gold-700 hover:underline">+ Add row</button>
                                     </div>
-                                    <table class="w-full text-sm">
+                                    <table class="w-full text-sm po-variants">
                                         <thead>
                                             <tr class="text-left text-xs text-ink-700/50">
                                                 <template x-for="a in item.attribute_names" :key="a"><th class="py-1 pr-2" x-text="a"></th></template>
@@ -134,10 +139,10 @@
                                             <template x-for="(v, vi) in item.variants" :key="vi">
                                                 <tr>
                                                     <template x-for="a in item.attribute_names" :key="a">
-                                                        <td class="py-1 pr-2"><input x-model="v.attrs[a]" class="input py-1 text-sm" :placeholder="a"></td>
+                                                        <td class="py-1 pr-2" :data-label="a"><input x-model="v.attrs[a]" class="input py-1 text-sm" :placeholder="a" :aria-label="a"></td>
                                                     </template>
-                                                    <td class="py-1 pr-2"><input x-model.number="v.qty" type="number" min="0" class="input py-1 text-sm w-20"></td>
-                                                    <td><button type="button" @click="removeVariant(item, vi)" class="text-red-600 text-sm">×</button></td>
+                                                    <td class="py-1 pr-2" data-label="Qty"><input x-model.number="v.qty" type="number" min="0" class="input py-1 text-sm w-20" aria-label="Quantity"></td>
+                                                    <td class="po-variant-x"><button type="button" @click="removeVariant(item, vi)" class="text-red-600 text-sm px-2 py-1" title="Remove row" aria-label="Remove row">×</button></td>
                                                 </tr>
                                             </template>
                                             <tr x-show="!item.attribute_names.length">
@@ -175,7 +180,32 @@
                     <div><label class="label">Currency</label><input name="currency" x-model="currency" class="input" placeholder="USD"></div>
                     <div><label class="label">Rate → BDT</label><input name="exchange_rate" x-model.number="rate" type="number" step="0.0001" min="0" class="input" placeholder="e.g. 122"></div>
                 </div>
-                <div class="mt-2"><label class="label">Ship to <span class="font-normal text-ink-700/50">(printed on the PDF)</span></label><textarea name="ship_to" rows="3" class="input" placeholder="Forwarder / warehouse name, address, contact…">{{ old('ship_to', $order->ship_to) }}</textarea></div>
+                {{-- Ship to: typed, or filled from an address saved under a name. The
+                     PO keeps its own copy, so a later change to a saved address
+                     never rewrites an order already sent. The extra fields here have
+                     no name, so neither Save nor the autosave posts them. --}}
+                <div class="mt-2" x-data="shipTo(@js($addresses), @js((string) old('ship_to', $order->ship_to)), @js(route('admin.purchase-orders.addresses.store')))">
+                    <label class="label" for="po-ship-to">Ship to <span class="font-normal text-ink-700/50">(printed on the PDF)</span></label>
+                    <select x-show="saved.length" x-model="chosen" @change="pick()" class="input mb-2" aria-label="Saved addresses">
+                        <option value="">Choose a saved address…</option>
+                        <template x-for="a in saved" :key="a.id"><option :value="String(a.id)" :selected="String(a.id) === chosen" x-text="a.name"></option></template>
+                    </select>
+                    <textarea id="po-ship-to" name="ship_to" x-model="text" rows="4" class="input" placeholder="Forwarder / warehouse name, address, contact…"></textarea>
+
+                    <div x-show="!naming" class="flex flex-wrap items-center gap-2 mt-1 text-xs">
+                        <button type="button" x-show="current && changed" :disabled="busy" @click="store(current)" class="text-gold-700 hover:underline py-1" x-text="current ? 'Update “' + current.name + '”' : ''"></button>
+                        <button type="button" x-show="text.trim() && (!current || changed)" @click="startNaming('')" class="text-gold-700 hover:underline py-1" x-text="current ? 'Save as a new address' : 'Save this address'"></button>
+                        <button type="button" x-show="current && !changed" @click="startNaming(current.name, current)" class="text-gold-700 hover:underline py-1">Rename</button>
+                        <button type="button" x-show="current && !changed" :disabled="busy" @click="remove()" class="text-red-600 hover:underline py-1">Delete from saved</button>
+                        <span x-show="note" x-text="note" class="text-green-700" role="status"></span>
+                    </div>
+                    <div x-show="naming" x-cloak class="po-link mt-2" @input.stop @change.stop>
+                        <input x-ref="name" x-model="name" @keydown.enter.prevent="store(renaming)" @keydown.escape.stop="naming = false" maxlength="80" class="input" placeholder="Name, e.g. FRK Cargo Guangzhou" aria-label="Name for this address" autocomplete="off">
+                        <button type="button" :disabled="busy" @click="store(renaming)" class="btn-primary text-xs">Save</button>
+                        <button type="button" @click="naming = false; error = ''" class="btn-outline text-xs">Cancel</button>
+                    </div>
+                    <p x-show="error" x-text="error" class="text-xs text-red-600 mt-1" role="alert"></p>
+                </div>
                 <div class="mt-2"><label class="label">Courier / shipping name</label><input name="courier_name" value="{{ old('courier_name', $order->courier_name) }}" class="input" placeholder="Pathao, FedEx…"></div>
                 <div class="mt-2"><label class="label">Tracking &amp; shipping details</label><textarea name="courier_tracking" rows="4" class="input" placeholder="Tracking numbers, shipping address, forwarder notes…">{{ old('courier_tracking', $order->courier_tracking) }}</textarea></div>
                 <div class="grid grid-cols-2 gap-2 mt-2">
@@ -198,15 +228,19 @@
             </div>
         </div>
     </div>
-    {{-- Floating add buttons: reachable from anywhere down a long order
-         (the Items header ones scroll out of sight). --}}
-    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2">
-        <button type="button" @click="$dispatch('open-po-picker', { except: poId, currency })"
-                class="btn-outline bg-white rounded-full shadow-lg px-4 py-3 text-sm font-semibold whitespace-nowrap"><x-admin.icon name="repeat" /> Earlier PO</button>
-        <button type="button" @click="addItemAndFocus()"
-                class="btn-outline bg-white rounded-full shadow-lg px-4 py-3 text-sm font-semibold whitespace-nowrap">+ Blank</button>
-        <button type="button" @click="pickProducts('all')"
-                class="btn-primary rounded-full shadow-lg px-4 py-3 text-sm font-semibold whitespace-nowrap">+ Products</button>
+    {{-- One floating bar for adding lines and saving, reachable from anywhere
+         down a long order. Save lives in here, so the panel's own floating Save
+         stays off this form (data-no-float-save): the two used to sit on top of
+         each other on a phone (owner, 1 Jan 2027). The `fixed` class is what the
+         page's entrance animation looks for, so the bar stays put during it. --}}
+    <div class="po-bar fixed">
+        <p class="po-bar-state" :class="saveTone" x-text="saveLabel"></p>
+        <div class="po-bar-row">
+            <button type="button" @click="$dispatch('open-po-picker', { except: poId, currency })" class="btn-outline"><x-admin.icon name="repeat" /> Earlier PO</button>
+            <button type="button" @click="addItemAndFocus()" class="btn-outline"><x-admin.icon name="plus" /> Blank</button>
+            <button type="button" @click="pickProducts('all')" class="btn-outline"><x-admin.icon name="box" /> Products</button>
+            <button type="submit" class="btn-primary"><x-admin.icon name="check" /> <span x-text="exists ? 'Save & close' : 'Create'">{{ $order->exists ? 'Save & close' : 'Create' }}</span></button>
+        </div>
     </div>
 </form>
 
@@ -484,6 +518,54 @@
         };
     }
 
+    // The Ship to box: saved addresses to pick from, and saving what is typed
+    // under a name. Every request answers with the whole list.
+    function shipTo(saved, text, url) {
+        const same = (a, b) => (a || '').replace(/\r/g, '').trim() === (b || '').replace(/\r/g, '').trim();
+        return {
+            saved, text,
+            chosen: String(saved.find(a => same(a.address, text))?.id ?? ''),
+            naming: false, renaming: null, name: '', busy: false, error: '', note: '',
+            get current() { return this.saved.find(a => String(a.id) === this.chosen) || null; },
+            get changed() { return !!this.current && !same(this.current.address, this.text); },
+            pick() {
+                this.naming = false; this.error = ''; this.note = '';
+                if (this.current) this.text = this.current.address;
+            },
+            startNaming(name, renaming = null) {
+                this.name = name; this.renaming = renaming; this.naming = true; this.error = ''; this.note = '';
+                this.$nextTick(() => this.$refs.name.focus());
+            },
+            store(address = null) {
+                const name = this.naming ? this.name.trim() : address.name;
+                return this.send(address ? 'PUT' : 'POST', address, { name, address: this.text }, 'Saved');
+            },
+            remove() {
+                if (confirm('Delete “' + this.current.name + '” from your saved addresses? This purchase order keeps the text.')) this.send('DELETE', this.current, {}, 'Deleted');
+            },
+            async send(method, address, body, done) {
+                if (this.busy) return;
+                this.busy = true; this.error = ''; this.note = '';
+                try {
+                    const res = await fetch(url + (address ? '/' + address.id : ''), {
+                        method,
+                        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
+                        body: JSON.stringify(body),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (res.ok && data.ok) {
+                        this.saved = data.addresses; this.naming = false; this.note = done;
+                        this.$nextTick(() => { this.chosen = String(data.id ?? ''); });
+                    } else {
+                        this.error = res.status === 419 ? 'Session expired, reload the page.'
+                            : (data.errors ? Object.values(data.errors)[0][0] : 'Could not save that. Try again.');
+                    }
+                } catch (e) { this.error = 'Connection lost. Try again.'; }
+                this.busy = false;
+            },
+        };
+    }
+
     function poForm(initial, exists) {
         return {
             items: initial,
@@ -646,6 +728,15 @@
             removeAttr(item, name) { item.attribute_names = item.attribute_names.filter(a => a !== name); item.variants.forEach(v => { delete v.attrs[name]; }); },
             addVariant(item) { const attrs = {}; item.attribute_names.forEach(a => attrs[a] = ''); item.variants.push({ attrs, qty: 1 }); },
             removeVariant(item, vi) { item.variants.splice(vi, 1); if (!item.variants.length) this.addVariant(item); },
+            // The web page in a line's supplier link, for its Open button. The
+            // Alibaba app shares a sentence with the address inside it, and a
+            // typed one often lacks the https://. Anything else has no button.
+            linkOf(item) {
+                const typed = String(item.product_link || '').trim();
+                const found = typed.match(/https?:\/\/[^\s<>"']+/i)?.[0]
+                    || (/^[\w-]+(\.[\w-]+)+([\/?#]\S*)?$/.test(typed) ? 'https://' + typed : '');
+                try { return found ? new URL(found).href : ''; } catch (e) { return ''; }
+            },
             itemQty(item) { return (item.variants || []).reduce((s, v) => s + (Number(v.qty) || 0), 0); },
             async fetchImg(item) {
                 if (!item.product_link) return;

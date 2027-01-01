@@ -405,3 +405,36 @@ a.pl-name:hover { text-decoration: underline; text-underline-offset: 2px; }
 /* A long word or a wide table must not push a column past the screen. */
 [data-admin] main .grid > * { min-width: 0; }
 .badge > .ai { margin-right: .25em; }
+
+/* ── Purchase order form ─────────────────────────────────────────────────── */
+/* Room under the last card for the floating bar. */
+.po-form { padding-bottom: 7rem; }
+/* A line's fields wrap to the card's width; nothing runs off its edge. */
+.po-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; }
+[data-admin] .po-top .po-name { flex: 1 1 0; min-width: 0; width: auto; }
+[data-admin] .po-top .po-sku { flex: none; width: 6rem; }
+.po-links { display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.po-link { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+[data-admin] .po-link > .input { flex: 1 1 0; min-width: 0; width: auto; }
+.po-link > :is(a, button) { flex-shrink: 0; }
+/* The floating bar: add lines on the left, Save at the end. */
+.po-bar { position: fixed; z-index: 30; left: 50%; bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: .5rem; border: 1px solid var(--app-line); border-radius: 14px; background: #fff; box-shadow: 0 10px 32px rgb(23 40 61 / .2); }
+.po-bar-state { display: none; }
+.po-bar-row { display: flex; gap: .5rem; }
+.po-bar-row > * { white-space: nowrap; }
+@media (width < 40rem) {
+    [data-admin] .po-top .po-name { flex-basis: calc(100% - 3.5rem); }
+    [data-admin] .po-top .po-sku { flex: 1 1 0; min-width: 0; width: auto; }
+    .po-links { grid-template-columns: minmax(0, 1fr); }
+    /* Each variant is its own little block: a label over every field. */
+    .po-variants thead { display: none; }
+    .po-variants tbody tr:has(.po-variant-x) { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem .5rem; padding: .375rem 2rem .5rem 0; border-bottom: 1px solid var(--app-line); }
+    .po-variants td[data-label] { padding: 0; min-width: 0; }
+    .po-variants td[data-label]::before { content: attr(data-label); display: block; font-size: .75rem; color: var(--app-muted); }
+    [data-admin] .po-variants td[data-label] .input { width: 100%; }
+    .po-variant-x { position: absolute; right: 0; top: 1.5rem; }
+    .po-bar { left: 0; right: 0; bottom: 0; transform: none; padding: .375rem .75rem calc(.5rem + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: 0; box-shadow: 0 -6px 20px rgb(23 40 61 / .08); }
+    .po-bar-state { display: block; margin-bottom: .25rem; text-align: center; font-size: .6875rem; line-height: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .po-bar-row { gap: .375rem; }
+    [data-admin] .po-bar-row > * { flex: 1 1 auto; min-width: 0; flex-direction: column; justify-content: center; gap: .125rem; padding: .375rem .25rem; font-size: .75rem; line-height: 1rem; }
+}

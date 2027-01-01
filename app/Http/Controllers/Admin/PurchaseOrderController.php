@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\RestockItem;
+use App\Models\ShipToAddress;
 use App\Models\Supplier;
 use App\Services\PurchaseOrderPdf;
 use App\Support\ProductThumbs;
@@ -53,6 +54,7 @@ class PurchaseOrderController extends Controller
             'statuses' => PurchaseOrder::STATUSES,
             'products' => Product::orderBy('name')->get(['id', 'name', 'sku']),
             'restockCount' => RestockItem::waiting()->count(),
+            'addresses' => ShipToAddress::forForm(),
             'initialItems' => $this->initialItems($order, $this->startingProducts($request)),
         ]);
     }
@@ -95,6 +97,7 @@ class PurchaseOrderController extends Controller
             'statuses' => PurchaseOrder::STATUSES,
             'products' => Product::orderBy('name')->get(['id', 'name', 'sku']),
             'restockCount' => RestockItem::waiting()->count(),
+            'addresses' => ShipToAddress::forForm(),
             'initialItems' => $this->initialItems($purchaseOrder),
         ]);
     }
