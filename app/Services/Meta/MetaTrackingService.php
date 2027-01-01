@@ -66,7 +66,8 @@ class MetaTrackingService
             'Search' => $this->settings->get('track_search', true),
             'AddToCart' => $this->settings->get('track_addtocart', true),
             'InitiateCheckout' => $this->settings->get('track_initiatecheckout', true),
-            'Purchase' => $this->settings->get('track_purchase', true),
+            // What became of a purchase goes with the purchase: one switch.
+            'Purchase', self::DELIVERED => $this->settings->get('track_purchase', true),
             default => true,
         };
     }
@@ -137,6 +138,16 @@ class MetaTrackingService
      * Mozilla/5.0 first.
      */
     private const MACHINE_AGENT_PATTERN = '/facebookexternalhit|facebookcatalog|meta-externalagent|Google-InspectionTool|HeadlessChrome|^WhatsApp\/|^Viber\/|TelegramBot|Slackbot-LinkExpanding|Discordbot|LinkedInBot|Twitterbot|SkypeUriPreview/i';
+
+    /**
+     * The custom event that tells Meta an order reached its buyer.
+     *
+     * Every order is cash on delivery, so a Purchase is a promise: a third of
+     * the orders of early December 2026 were cancelled or refused, and Meta
+     * counted each as a sale. Its own name rather than a second Purchase,
+     * which would count the sale twice.
+     */
+    public const DELIVERED = 'OrderDelivered';
 
     /** The `origin` of a client context with no browser behind it at all. */
     private const NO_BROWSER = 'no_browser';
@@ -328,16 +339,13 @@ class MetaTrackingService
 
             $order = $lead->recoveredOrder
                 ?? Order::where('customer_phone', $lead->phone)->latest('id')->first();
-            [$first, $last] = $this->splitName($order->customer_name ?? $lead->name);
+            if ($order) {
+                return $this->hashUser($this->orderMatchData($order));
+            }
 
-            return $this->hashUser([
-                'ph' => $order->customer_phone ?? $lead->phone,
-                'em' => $order->customer_email ?? $lead->email,
-                'fn' => $first,
-                'ln' => $last,
-                'ct' => $order->city ?? null,
-                'st' => $order->district ?? null,
-            ]);
+            [$first, $last] = $this->splitName($lead->name);
+
+            return $this->hashUser(['ph' => $lead->phone, 'em' => $lead->email, 'fn' => $first, 'ln' => $last]);
         });
     }
 
@@ -430,6 +438,50 @@ class MetaTrackingService
             ]);
         }
 
+        return $this->send('Purchase', $this->hashUser($this->orderMatchData($order)), $this->orderCustomData($order) + [
+            'num_items' => (int) $order->items->sum('quantity'),
+            'customer_segmentation' => $this->segmentOf($order),
+        ], $eventId, context: $context);
+    }
+
+    /**
+     * The order reached its buyer: {@see self::DELIVERED}.
+     *
+     * Dated now and tied to its Purchase by order number, with the ids her
+     * browser had at checkout (orders.meta_ids), so Meta can lead it back to
+     * the same ad. Not a website event: nobody was on the site when the
+     * courier handed the parcel over.
+     *
+     * @return array{ok:bool,status:int,body:mixed,error:?string,ms:int}
+     */
+    public function delivered(Order $order, ?int $time = null): array
+    {
+        $order->loadMissing('items');
+        $ids = (array) $order->meta_ids;
+
+        return $this->send(self::DELIVERED, $this->hashUser($this->orderMatchData($order)),
+            $this->orderCustomData($order), 'delivered.'.$order->order_number, context: [
+                'action_source' => 'system_generated',
+                'fbc' => $ids['fbc'] ?? null,
+                'fbp' => $ids['fbp'] ?? null,
+                'external_id' => ($ids['external_id'] ?? null)
+                    ?: ($order->customer_id ? [MetaIdentity::pseudonym('customer:'.$order->customer_id)] : null),
+                'original_event_data' => array_filter([
+                    'event_name' => 'Purchase',
+                    'event_time' => $order->created_at?->getTimestamp(),
+                    'order_id' => (string) $order->order_number,
+                    'event_id' => (string) $order->order_number,
+                ]),
+            ] + self::noBrowserContext($time));
+    }
+
+    /**
+     * Who an order belongs to, as Meta's matching fields, not hashed yet.
+     *
+     * @return array<string, string|list<string>|null>
+     */
+    protected function orderMatchData(Order $order): array
+    {
         // Split the single stored name: Meta matches first and last separately,
         // and a full name in `fn` matches neither.
         [$first, $last] = $this->splitName($order->customer_name);
@@ -441,7 +493,7 @@ class MetaTrackingService
             ? ['city' => $order->city, 'district' => $order->district]
             : BdPlaces::cityAndDistrict($order->shipping_address);
 
-        return $this->send('Purchase', $this->hashUser([
+        return [
             'em' => $order->customer_email,
             'ph' => $order->customer_phone,
             'fn' => $first,
@@ -449,7 +501,13 @@ class MetaTrackingService
             'ct' => $place['city'] ?? null,
             'st' => $place['district'] ?? null,
             'country' => $this->country(),
-        ]), [
+        ];
+    }
+
+    /** What was bought, the same for a Purchase and for its delivery. */
+    protected function orderCustomData(Order $order): array
+    {
+        return [
             'content_type' => 'product',
             'contents' => $order->items->map(fn ($i) => [
                 'id' => $this->retailerForOrderItem($i),
@@ -459,8 +517,47 @@ class MetaTrackingService
             'content_ids' => $order->items->map(fn ($i) => $this->retailerForOrderItem($i))->values()->all(),
             'currency' => $this->currency(),
             'value' => (float) $order->total,
-            'num_items' => (int) $order->items->sum('quantity'),
-        ], $eventId, context: $context);
+            'order_id' => (string) $order->order_number,
+        ];
+    }
+
+    /**
+     * New buyer or returning one, in Meta's words. An earlier order that was
+     * cancelled or refused does not make her a customer.
+     */
+    protected function segmentOf(Order $order): ?string
+    {
+        if (blank($order->customer_phone)) {
+            return null;
+        }
+
+        return Order::where('customer_phone', $order->customer_phone)
+            ->where('id', '<', $order->getKey())
+            ->whereNotIn('status', Order::NOT_SALES)
+            ->exists() ? 'existing_customer_to_business' : 'new_customer_to_business';
+    }
+
+    /**
+     * The buyer's details for the browser's copy of her Purchase, hashed.
+     *
+     * Meta keeps the browser's copy when the two arrive together, and that
+     * copy knew her only by a phone number the Pixel read off the checkout
+     * form as 17…, without the 880, which matches nobody. Given to the Pixel
+     * by window.metaBuyer (partials/meta-pixel) on the confirmation page,
+     * which shows her these same details in the clear.
+     *
+     * One value per field, which is all the Pixel takes: of a renamed
+     * district's two spellings, the older and commoner one.
+     *
+     * @return array<string, string>
+     */
+    public function pixelBuyerData(Order $order): array
+    {
+        if (! $this->pixelEnabled() || ! $this->advancedMatching()) {
+            return [];
+        }
+
+        return array_map(fn (array $hashes) => end($hashes), array_filter($this->hashUser($this->orderMatchData($order))));
     }
 
     public function lead(string $phone, ?string $name, string $eventId): void
@@ -580,7 +677,8 @@ class MetaTrackingService
         // does not claim a website visit. It also lifts Meta's website-only
         // requirements for a user agent and a page URL, neither of which such
         // an order has.
-        $actionSource = $browser ? 'website' : 'phone_call';
+        // A delivery names its own source ({@see delivered()}).
+        $actionSource = $browser ? 'website' : ($context['action_source'] ?? 'phone_call');
         $started = microtime(true);
         try {
             if ($browser) {
@@ -612,6 +710,10 @@ class MetaTrackingService
                 // audit found being reported as the customer.
                 $userData = array_merge(array_filter($userData), array_filter([
                     'external_id' => $context['external_id'] ?? null,
+                    // Kept from the checkout, for a delivery; a typed-in
+                    // order never had any.
+                    'fbc' => $context['fbc'] ?? null,
+                    'fbp' => $context['fbp'] ?? null,
                 ]));
             }
 
@@ -631,6 +733,9 @@ class MetaTrackingService
             ];
             if ($browser) {
                 $event['event_source_url'] = $context['url'] ?? url()->current();
+            }
+            if (! empty($context['original_event_data'])) {
+                $event['original_event_data'] = $context['original_event_data'];
             }
 
             $payload = [

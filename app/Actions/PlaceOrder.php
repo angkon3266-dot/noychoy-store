@@ -401,6 +401,12 @@ class PlaceOrder
             return $order;
         });
 
+        // For the event that tells Meta the parcel arrived, days from now.
+        // After the order is safe, and never able to lose it.
+        rescue(fn () => $order->forceFill([
+            'meta_ids' => array_filter(\Illuminate\Support\Arr::only($context, ['fbc', 'fbp', 'external_id'])) ?: null,
+        ])->saveQuietly());
+
         $order = $order->fresh('items');
 
         if ($order->is_held) {

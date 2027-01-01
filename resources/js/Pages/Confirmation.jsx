@@ -26,6 +26,8 @@ export default function Confirmation({ order, purchase, trackUrl, estimate, stor
     // from the browser either.
     useEffect(() => {
         if (window.track && purchase) {
+            // Who bought, hashed by the server, so Meta can match this copy too.
+            if (window.metaBuyer) window.metaBuyer(purchase.buyer);
             window.track('Purchase', {
                 value: purchase.value,
                 currency: 'BDT',

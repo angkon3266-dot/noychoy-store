@@ -80,6 +80,28 @@
                 fbq('track', event, params, opts || {});
             } catch (e) {}
         };
+        // Adds the buyer's hashed details to the Pixel already on the page, for
+        // the Purchase it is about to send (Pages/Confirmation.jsx). Calling
+        // init a second time does not do it: fbevents.js ignores that once the
+        // first one carried anything. Before the script has loaded they go
+        // into the init still waiting in the queue, after that onto the
+        // Pixel's own record. Should Meta ever change that record, the
+        // Purchase goes out as it did without this.
+        window.metaBuyer = function (details) {
+            try {
+                var id = {!! \Illuminate\Support\Js::from((string) $pixelId) !!}, into = null;
+                if (fbq.instance && fbq.instance.pixelsByID && fbq.instance.pixelsByID[id]) {
+                    into = fbq.instance.pixelsByID[id].userData;
+                } else {
+                    (fbq.queue || []).forEach(function (call) {
+                        if (call[0] !== 'init' || String(call[1]) !== id) return;
+                        if (!call[2]) { call[2] = {}; if (call.length < 3) call.length = 3; }
+                        into = call[2];
+                    });
+                }
+                if (into) Object.keys(details || {}).forEach(function (k) { into[k] = details[k]; });
+            } catch (e) {}
+        };
     </script>
     @if($ip6Lookup)
     <script>

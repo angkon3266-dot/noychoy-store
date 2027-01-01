@@ -442,6 +442,7 @@ class CheckoutController extends Controller
                     : "prod-{$i->product_id}")->values(),
                 'numItems' => (int) $order->items->sum('quantity'),
                 'eventId' => $order->order_number,
+                'buyer' => (object) app(MetaTrackingService::class)->pixelBuyerData($order),
                 // Per-line detail for the Google purchase event. The ids are
                 // the same strings the product feed sends as g:id, which is
                 // what lets Google report revenue per product and re-target the
