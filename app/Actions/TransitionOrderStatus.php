@@ -77,6 +77,9 @@ class TransitionOrderStatus
         if ($changed) {
             $this->push($order->fresh(), $status);
             $this->whatsapp($order, $status);
+            if ($status === 'delivered') {
+                \App\Jobs\Meta\SendOrderDelivered::dispatch($order->fresh(), now()->getTimestamp());
+            }
         }
 
         return $changed;

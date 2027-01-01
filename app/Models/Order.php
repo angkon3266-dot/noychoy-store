@@ -187,6 +187,7 @@ class Order extends Model
         'source_channel', 'source_campaign', 'source_content', 'source_referrer', 'first_touch_channel', 'landing_path',
         'abandoned_cart_id', 'device', 'browser',
         'is_held', 'held_at', 'hold_reason', 'hold_meta', 'hold_resolved_at', 'hold_resolved_by', 'hold_outcome',
+        'meta_ids',
     ];
 
     protected $casts = [
@@ -210,6 +211,9 @@ class Order extends Model
         'is_held' => 'boolean',
         'held_at' => 'datetime',
         'hold_meta' => 'array',
+        // The browser's Meta ids at checkout (fbc, fbp, external_id), for the
+        // event that reports the delivery days later.
+        'meta_ids' => 'array',
         'hold_resolved_at' => 'datetime',
         // true = placed by the signed-in account, false = placed without
         // signing in, null = from before 27 Dec 2026 (Customer::canSee()).
