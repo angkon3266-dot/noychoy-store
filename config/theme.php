@@ -124,6 +124,7 @@ return [
         'urgency_low_stock' => true,
         'low_stock_threshold' => 5,
         'sticky_buy_bar' => true,
+        'heavy_bag' => true,                 // the cart's bag fills and sags with each piece, heaviest from five
         // The animated characters (resources/js/Shared/Mascot): the girl on
         // the edge of the shop, and the checkout's pouring bag with the
         // thank-you party.

@@ -3,6 +3,7 @@ import Icon, { WhatsApp } from '../Icons';
 import { useCart } from '../CartContext';
 import { HeartGlyph, useLoved } from '../Loved';
 import SmartLink from '../SmartLink';
+import HeavyBag, { HEAVIEST } from './HeavyBag';
 import { CartRing, Count, MenuGlyph, bagLabel } from './FloatingNav';
 import { useMobileNav } from './MobileDrawer';
 
@@ -20,6 +21,8 @@ export default function BottomNav() {
     const chat = (component === 'Product' && props.ui?.whatsapp?.url) || (whatsapp && `https://wa.me/${whatsapp.replace(/\D/g, '')}`);
     const { count, shown, openDrawer, landed } = useCart();
     const loved = useLoved();
+    // It hangs a little lower for each piece, when the bag shows weight.
+    const heavy = chrome.heavyBag === false ? 0 : 0.6;
     const nav = useMobileNav();
 
     const item = 'flex flex-col items-center justify-end gap-1 pb-1.5 text-[10.5px] font-medium tracking-[0.02em] text-navy';
@@ -45,9 +48,9 @@ export default function BottomNav() {
                         Menu
                     </button>
                     <button type="button" onClick={openDrawer} aria-haspopup="dialog" aria-label={bagLabel(count)} className={item}>
-                        <span data-cart-icon className={`nc-orb ${shown > 0 ? 'nc-orb-on' : ''}`}>
+                        <span data-cart-icon className={`nc-orb ${shown > 0 ? 'nc-orb-on' : ''}`} style={{ translate: `0 ${heavy * Math.min(HEAVIEST, shown)}px` }}>
                             <CartRing landed={landed} />
-                            <span key={landed} className={landed ? 'nc-orb-bump' : ''}><Icon name="bag" className="h-[23px] w-[23px]" strokeWidth={1.6} /></span>
+                            <HeavyBag count={shown} landed={landed} />
                             <Count count={shown} className="-right-1.5 -top-0.5 z-[2] bg-navy text-white ring-white" />
                         </span>
                         Cart

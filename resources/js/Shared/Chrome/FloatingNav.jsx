@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/react';
 import Icon from '../Icons';
 import { useCart } from '../CartContext';
 import { HeartGlyph, useLoved } from '../Loved';
+import HeavyBag from './HeavyBag';
 import { useMobileNav } from './MobileDrawer';
 
 // The menu button, loved items and the bag as buttons that float in the corner
@@ -65,7 +66,7 @@ export default function FloatingNav({ menu, loved, bag, className = '' }) {
             {bag && (
                 <button type="button" onClick={openDrawer} aria-haspopup="dialog" aria-label={bagLabel(count)} title="Cart" data-cart-icon className={`${round} sun-grad`}>
                     <CartRing landed={landed} />
-                    <Icon name="bag" className="h-[21px] w-[21px]" strokeWidth={1.7} />
+                    <HeavyBag count={shown} landed={landed} className="h-11 w-11" plain="h-[21px] w-[21px]" strokeWidth={1.7} />
                     <Count count={shown} className={badge} />
                 </button>
             )}

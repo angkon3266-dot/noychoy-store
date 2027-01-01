@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useCart } from '../CartContext';
+import { HEAVIEST } from './HeavyBag';
 
 /**
  * A piece going into the cart (owner, 30 Dec 2026: "courier boy concept baad.
@@ -54,6 +55,8 @@ function Drop({ piece, onLand, onDone }) {
         };
 
         const button = cartButton();
+        // The fuller the bag already is, the more the button and its bar give.
+        const heft = Math.min(1, ((piece.before || 0) + 1) / HEAVIEST);
         const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches || !photo.current.animate;
         if (still || !button) {
             live.current.onLand();
@@ -121,7 +124,7 @@ function Drop({ piece, onLand, onDone }) {
             ], { duration: 170, easing: 'ease-out' });
             move(button, [
                 { transform: 'none' },
-                { transform: 'translateY(9px) scale(1.3,.66)', offset: 0.16, easing: 'cubic-bezier(.3,0,.3,1)' },
+                { transform: `translateY(${6 + 5 * heft}px) scale(1.3,.66)`, offset: 0.16, easing: 'cubic-bezier(.3,0,.3,1)' },
                 { transform: 'translateY(-9px) scale(.88,1.16)', offset: 0.42 },
                 { transform: 'translateY(3px) scale(1.09,.93)', offset: 0.64 },
                 { transform: 'translateY(-1px) scale(.98,1.02)', offset: 0.83 },
@@ -132,8 +135,8 @@ function Drop({ piece, onLand, onDone }) {
             const bar = below && button.closest('nav');
             if (bar) {
                 move(bar, [
-                    { transform: 'none' }, { transform: 'translateY(7px)', offset: 0.2 }, { transform: 'none', offset: 0.5 }, { transform: 'translateY(2px)', offset: 0.72 }, { transform: 'none' },
-                ], { duration: 380, easing: 'ease-out', fill: 'none' });
+                    { transform: 'none' }, { transform: `translateY(${4 + 7 * heft}px)`, offset: 0.2 }, { transform: 'none', offset: 0.5 }, { transform: 'translateY(2px)', offset: 0.72 }, { transform: 'none' },
+                ], { duration: 320 + 200 * heft, easing: 'ease-out', fill: 'none' });
             }
             [...dust.current.children].forEach((el, i) => {
                 const [dx, dy] = DUST[i];

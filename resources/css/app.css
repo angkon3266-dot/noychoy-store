@@ -508,10 +508,14 @@ html.nc-app { scroll-behavior: auto; }
 /* The cart in the middle of the phone's bottom bar: a ringed circle that sits
    a little above the rest. With something in it, a light runs round the ring
    and the circle glows; as a piece lands, a ring spreads from it (CartDrop). */
-.nc-orb { position: relative; display: grid; place-items: center; width: 50px; height: 50px; margin-top: -20px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2px var(--color-navy), 0 0 0 4px var(--color-cream); transition: box-shadow .3s ease; }
+.nc-orb { position: relative; display: grid; place-items: center; width: 50px; height: 50px; margin-top: -20px; border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 2px var(--color-navy), 0 0 0 4px var(--color-cream); transition: box-shadow .3s ease, translate .9s cubic-bezier(.3,1.5,.5,1); }
 .nc-orb-on { color: var(--sun-ink); background: linear-gradient(135deg, var(--sun-from) 20%, var(--sun-to) 130%); box-shadow: inset 0 0 0 1px var(--sun-from), 0 0 0 4px var(--color-cream), 0 8px 20px -6px var(--sun-from); }
 .nc-orb-on::before { content: ''; position: absolute; inset: -4px; border-radius: 999px; background: conic-gradient(transparent 20%, var(--sun-from) 62%, var(--color-navy) 78%, transparent 80%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); animation: nc-orbit 2.6s linear infinite; }
 .nc-orb-on::after { content: ''; position: absolute; z-index: -1; inset: -10px; border-radius: 999px; background: radial-gradient(closest-side, var(--sun-from), transparent); opacity: .3; animation: nc-glow 2.6s ease-in-out infinite; }
+/* The cart's bag (HeavyBag): hung from its handle, it swings now and then,
+   further and slower the more it holds. */
+.nc-bag { transform-origin: 50% 20%; animation: nc-swing-bag 5s linear infinite; }
+@keyframes nc-swing-bag { 0%, 58%, 100% { transform: none; animation-timing-function: ease-in-out; } 66% { transform: rotate(var(--tilt)); animation-timing-function: ease-in-out; } 75% { transform: rotate(calc(var(--tilt) * -.8)); animation-timing-function: ease-in-out; } 84% { transform: rotate(calc(var(--tilt) * .5)); animation-timing-function: ease-in-out; } 92% { transform: rotate(calc(var(--tilt) * -.22)); animation-timing-function: ease-in-out; } }
 /* Only a clip that keeps her waiting says so. */
 .nc-video-wait { animation: nc-fade .2s ease .25s both; }
 .nc-orb-bump { display: grid; animation: nc-bump .5s cubic-bezier(.22,1,.36,1); }
@@ -600,6 +604,7 @@ html.nc-app { scroll-behavior: auto; }
 @media (prefers-reduced-motion: reduce) {
     .nc-orb-on::before, .nc-orb-on::after, .nc-orb-bump, .nc-cart-ring { animation: none; }
     .nc-cart-ring { display: none; }
+    .nc-bag { animation: none; }
     .nc-push, .nc-push-out, .nc-fade, .nc-sheet, .nc-skel, .nc-in, .nc-tick, .nc-roll-in, .nc-roll-out, .nc-side-panel, .nc-closing .nc-fade, .nc-closing .nc-sheet, .nc-closing .nc-side-panel { animation-duration: .01ms; animation-delay: 0s; }
     .nc-side-handle, .nc-side-words { transition: none; }
     .nc-btn:hover, .nc-btn:active { transform: none; }

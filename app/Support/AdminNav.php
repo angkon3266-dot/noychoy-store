@@ -204,6 +204,7 @@ class AdminNav
         ['appearance', 'Promises under the buy buttons', 'Appearance', 'cash on delivery 3 days return exchange quality promises product page', 'find=Promises under the buy buttons', 'branding'],
         ['appearance', 'Trust badges', 'Appearance', 'trust badges icons guarantee', 'find=Trust badges', 'branding'],
         ['appearance', 'Homepage sections', 'Appearance', 'homepage builder hero sections order slides', null, 'homepage'],
+        ['appearance', 'The cart\'s bag gets heavier', 'Appearance', 'cart bag heavy weight ojon full animation items', 'find=The cart\'s bag gets heavier', 'homepage'],
         ['appearance', 'Conversion features', 'Appearance', 'sticky buy bar low stock urgency recently viewed exit intent', 'find=Conversion features', 'homepage'],
         ['appearance', 'Animated characters', 'Appearance', 'mascot girl character animation checkout bag thank you party dancing confetti gift 50 taka coin long browsing phones only', 'find=Animated characters', 'homepage'],
         ['appearance', 'What the mascot says, and how often', 'Appearance', 'mascot girl speech lines talk say teach her per page per product category gap seconds times visit small talk best seller tap rope', 'find=What she says, and how often', 'homepage'],

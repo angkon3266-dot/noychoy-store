@@ -9,6 +9,7 @@ import PinnedMessage from './PinnedMessage';
 import Wordmark from './Wordmark';
 import { useCart } from '../CartContext';
 import { useMobileNav } from './MobileDrawer';
+import HeavyBag from './HeavyBag';
 import { CartRing, Count, MenuGlyph, bagLabel } from './FloatingNav';
 import { HeartGlyph, useLoved } from '../Loved';
 import { t } from '../i18n';
@@ -167,7 +168,7 @@ export default function Header() {
                             </button>
                             <button type="button" onClick={openDrawer} aria-haspopup="dialog" title="Cart" data-cart-icon className={`${iconBtn} hidden md:grid`} aria-label={bagLabel(count)}>
                                 <CartRing landed={landed} />
-                                <Icon name="bag" className="w-[22px] h-[22px]" strokeWidth={1.6} />
+                                <HeavyBag count={shown} landed={landed} className="h-9 w-9" plain="h-[22px] w-[22px]" />
                                 <Count count={shown} className="right-0 top-0 bg-orange text-navy ring-cream" />
                             </button>
                         </div>
