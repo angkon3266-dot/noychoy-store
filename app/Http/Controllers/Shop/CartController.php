@@ -60,9 +60,11 @@ class CartController extends Controller
             }
         }
 
+        $options = $cart->lineOptions();
+
         return \Inertia\Inertia::render('Cart', [
             'pageTitle' => 'Your Cart',
-            'items' => $cart->items()->map(function ($item) use ($cart) {
+            'items' => $cart->items()->map(function ($item) use ($cart, $options) {
                 $offerPct = $cart->lineOfferPercent($item);
 
                 return [
@@ -70,8 +72,7 @@ class CartController extends Controller
                     'name' => $item['name'],
                     'url' => route('product.show', $item['slug']),
                     'image' => $item['image'],
-                    'attributes' => ! empty($item['attributes'])
-                        ? collect($item['attributes'])->map(fn ($v) => "$v")->implode(', ') : null,
+                    'attributes' => $options[$item['key']] ?? null,
                     'price_text' => money($item['price']),
                     'qty' => $item['qty'],
                     'line_total_text' => money($item['price'] * $item['qty']),
@@ -234,6 +235,7 @@ class CartController extends Controller
     protected function miniPayload(array $extra = []): array
     {
         $ceilings = $this->cart->stockCeilings();
+        $options = $this->cart->lineOptions();
 
         return array_merge([
             'count' => $this->cart->count(),
@@ -268,7 +270,7 @@ class CartController extends Controller
                 'qty' => $i['qty'],
                 // The drawer's "+" stops here (null = no ceiling known).
                 'max_qty' => $ceilings[$i['key']] ?? null,
-                'options' => collect($i['attributes'] ?? [])->map(fn ($v) => "$v")->implode(', ') ?: null,
+                'options' => $options[$i['key']] ?? null,
                 'price_text' => money($i['price'] * $i['qty']),
                 'image' => $i['image'],
                 'url' => route('product.show', $i['slug']),

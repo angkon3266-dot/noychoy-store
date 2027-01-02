@@ -596,7 +596,7 @@ class AccountController extends Controller implements \Illuminate\Routing\Contro
         $skipped = 0;
         foreach ($order->items as $item) {
             $product = Product::find($item->product_id);
-            if (! $product || ! $product->isAvailable()) {
+            if (! $product || ! $product->isBuyable()) {
                 $skipped++;
                 continue;
             }

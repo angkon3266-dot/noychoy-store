@@ -104,7 +104,7 @@ class CreateManualOrder
                 }
 
                 // A pre-order sells at zero stock, here as on the site.
-                $limited = ! $product->isPreorder();
+                $limited = ! $product->isPreorderFor($variant);
 
                 $key = $product->id.':'.($variant?->id ?? 0);
                 $asked[$key] = ($asked[$key] ?? 0) + $qty;
@@ -209,6 +209,7 @@ class CreateManualOrder
                     'name' => $r['product']->name,
                     'sku' => $r['variant']->sku ?? $r['product']->sku,
                     'attributes' => $r['variant']->attributes ?? null,
+                    'is_preorder' => $r['product']->isPreorderFor($r['variant']),
                     'price' => $r['price'],
                     // Snapshot, so margin reporting survives a later cost change.
                     'cost_price' => $r['product']->cost_price,
@@ -218,7 +219,7 @@ class CreateManualOrder
                 ]);
 
                 if ($holdsStock) {
-                    $this->decrementStock($r['product'], $r['variant'], $r['qty']);
+                    $r['product']->shiftStock($r['variant'], -(int) $r['qty']);
                 }
             }
 
@@ -435,19 +436,6 @@ class CreateManualOrder
                 if ($attempt >= $attempts - 1) {
                     throw $e;
                 }
-            }
-        }
-    }
-
-    protected function decrementStock(?Product $product, ?ProductVariant $variant, int $qty): void
-    {
-        if ($variant) {
-            $variant->decrement('stock_quantity', $qty);
-        }
-        if ($product && $product->manage_stock) {
-            $product->decrement('stock_quantity', $qty);
-            if ($product->stock_quantity <= 0) {
-                $product->update(['in_stock' => false]);
             }
         }
     }

@@ -562,6 +562,7 @@ class OrderController extends Controller
                     // Shown beside the line name on the order, printed on the
                     // packing list, and the only record of which one she bought.
                     'attributes' => $variant?->attributes ?: null,
+                    'is_preorder' => $product->isPreorderFor($variant),
                     'price' => $price,
                     'cost_price' => $product->cost_price,
                     'transport_cost' => $product->transport_cost,
@@ -668,6 +669,7 @@ class OrderController extends Controller
                     'sku' => $v->sku,
                     'price' => (float) $v->effective_price,
                     'stock' => (int) $v->stock_quantity,
+                    'preorder' => $p->isPreorderFor($v),
                 ])->values(),
             ])->values(),
         ]);
@@ -1006,7 +1008,7 @@ class OrderController extends Controller
             }
 
             $stock = $variant ? (int) $variant->stock_quantity : (int) $product->stock_quantity;
-            if (($variant || $product->manage_stock) && $stock < $qty) {
+            if (($variant || $product->manage_stock) && $stock < $qty && ! $product->isPreorderFor($variant)) {
                 $notices[] = $name.': only '.max(0, $stock).' left, and '.$holder.' has '.$qty.'.';
             }
 
@@ -1535,7 +1537,7 @@ class OrderController extends Controller
 
         // A pre-order sells past zero, and an uncounted product goes by its
         // "sold out" switch (PlaceOrder::validateLines).
-        if ($by < 0 && $product && ! $product->isPreorder()) {
+        if ($by < 0 && $product && ! $product->isPreorderFor($variant)) {
             $need = -$by;
             $left = match (true) {
                 ! $product->manage_stock && ! $product->in_stock => 0,
@@ -1553,11 +1555,10 @@ class OrderController extends Controller
             }
         }
 
-        $variant?->increment('stock_quantity', $by);
-
-        if ($product && $product->manage_stock) {
-            $product->increment('stock_quantity', $by);
-            $product->update(['in_stock' => $product->fresh()->stock_quantity > 0]);
+        if ($product) {
+            $product->shiftStock($variant, $by);
+        } else {
+            $variant?->increment('stock_quantity', $by);
         }
     }
 

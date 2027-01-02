@@ -309,7 +309,7 @@ class TransitionOrderStatus
             $variant = $variants->get($item->variant_id);
             $need = (int) $lines->sum('quantity');
 
-            if (! $product || $product->isPreorder()) {
+            if (! $product || $product->isPreorderFor($variant)) {
                 continue;
             }
 
@@ -626,24 +626,15 @@ class TransitionOrderStatus
             // (PlaceOrder::validateLines): the other way round, cancelling an
             // order while a shopper buys the same piece deadlocks, and MySQL
             // may pick her checkout to fail.
-            //
-            // A variable product's stock_quantity is the sum of its variants, so
-            // the parent moves with the variant rather than instead of it.
             $product = Product::whereKey($item->product_id)->lockForUpdate()->first();
-            $floor = $floorAtZero && $delta < 0 && $product && ! $product->isPreorder();
-            $capped = fn (int $have) => $floor ? max($delta, -max(0, $have)) : $delta;
+            $variant = $item->variant_id
+                ? ProductVariant::whereKey($item->variant_id)->lockForUpdate()->first()
+                : null;
 
-            if ($product && $product->manage_stock) {
-                $product->increment('stock_quantity', $capped((int) $product->stock_quantity));
-                $product->refresh();
-                $product->update(['in_stock' => $product->stock_quantity > 0]);
-            }
-
-            if ($item->variant_id && $floor) {
-                $variant = ProductVariant::whereKey($item->variant_id)->lockForUpdate()->first();
-                $variant?->increment('stock_quantity', $capped((int) $variant->stock_quantity));
-            } elseif ($item->variant_id) {
-                ProductVariant::where('id', $item->variant_id)->increment('stock_quantity', $delta);
+            if ($product) {
+                $product->shiftStock($variant, $delta, $floorAtZero && ! $product->isPreorderFor($variant));
+            } else {
+                $variant?->increment('stock_quantity', $delta);
             }
         }
     }

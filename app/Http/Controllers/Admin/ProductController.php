@@ -60,7 +60,8 @@ class ProductController extends Controller
         $products = $this->filtered($request)
             // images: every row's quick-edit panel lists them (two queries a
             // row without this — 220+ on "show all").
-            ->with('primaryImage', 'category', 'categories', 'images');
+            ->with('primaryImage', 'category', 'categories', 'images')
+            ->with(['variants' => fn ($q) => $q->where('is_preorder', true)->where('is_active', true)]);
 
         // Sort: newest (default), product ID (serial), name, price, stock.
         $products = match ($request->query('sort')) {
@@ -210,6 +211,7 @@ class ProductController extends Controller
                             collect($v->attributes ?? [])->map(fn ($val, $key) => "$key: $val")->join(' / '),
                             $this->plainDecimal($v->price),
                             'stock '.$v->stock_quantity,
+                            $v->is_preorder ? 'pre-order' : '',
                             $v->sku,
                         ])->filter(fn ($part) => filled($part))->join(' — '))->join(' | '),
                         $p->is_featured ? 'yes' : '',
@@ -739,6 +741,7 @@ class ProductController extends Controller
                 'price' => $v->price,
                 'compare_at_price' => $v->compare_at_price,
                 'stock_quantity' => $v->stock_quantity,
+                'is_preorder' => $v->is_preorder,
                 'image_id' => $photoOf[$v->image_id] ?? null,
                 'is_active' => $v->is_active,
             ]);
@@ -839,7 +842,9 @@ class ProductController extends Controller
         $data = $request->validate([
             'price' => ['nullable', 'numeric', 'min:0'],
             'compare_at_price' => ['nullable', 'numeric', 'min:0'],
-            'stock_quantity' => ['nullable', 'integer', 'min:0'],
+            // Below zero only as far as it already is: a variation on pre-order
+            // owes those units, and a price fix must be able to post them back.
+            'stock_quantity' => ['nullable', 'integer', 'min:'.min(0, (int) $variant->stock_quantity)],
         ]);
 
         $wasAvailable = $product->isAvailable();
@@ -863,7 +868,7 @@ class ProductController extends Controller
         $cheapestCompare = (float) ($cheapest?->compare_at_price ?? 0);
         $product->compare_at_price = $cheapestCompare > (float) $product->price ? $cheapestCompare : null;
         $product->manage_stock = true;
-        $product->stock_quantity = (int) $variants->sum('stock_quantity');
+        $product->stock_quantity = Product::shelfCount($variants);
         $product->in_stock = $product->stock_quantity > 0;
         $product->save();
 
@@ -1323,6 +1328,10 @@ class ProductController extends Controller
 
     protected function validateData(Request $request, ?Product $product = null): array
     {
+        // A pre-order sells past zero, and the form posts the count back as it
+        // stands: refusing it would lock the product's page until the stock came.
+        $stockFloor = 'min:'.min(0, (int) $product?->stock_quantity, (int) $product?->variants()->min('stock_quantity'));
+
         if ($request->has('source_url')) {
             $request->merge(['source_url' => Product::cleanSourceUrl($request->input('source_url'))]);
         }
@@ -1351,7 +1360,7 @@ class ProductController extends Controller
             'variants' => ['nullable', 'array'],
             'variants.*.attrs' => ['nullable', 'array'],
             'variants.*.price' => ['nullable', 'numeric', 'min:0'],
-            'variants.*.stock' => ['nullable', 'integer', 'min:0'],
+            'variants.*.stock' => ['nullable', 'integer', $stockFloor],
             'variants.*.sku' => ['nullable', 'string', 'max:80'],
             'cost_price' => ['nullable', 'numeric', 'min:0'],
             'transport_cost' => ['nullable', 'numeric', 'min:0'],
@@ -1359,7 +1368,7 @@ class ProductController extends Controller
             'preorder_release_date' => ['nullable', 'date'],
             'preorder_note' => ['nullable', 'string', 'max:200'],
             'manage_stock' => ['nullable', 'boolean'],
-            'stock_quantity' => ['nullable', 'integer', 'min:0'],
+            'stock_quantity' => ['nullable', 'integer', $stockFloor],
             'status' => ['required', 'in:draft,published'],
             'tags' => ['nullable', 'string', 'max:255'],
             'colors' => ['nullable', 'string', 'max:255'],
@@ -1460,7 +1469,7 @@ class ProductController extends Controller
             $cheapestCompare = (float) ($cheapest['compare'] ?? 0);
             $validated['compare_at_price'] = $cheapestCompare > ($validated['price'] ?? 0) ? $cheapestCompare : null;
             $validated['manage_stock'] = true;
-            $validated['stock_quantity'] = collect($request->input('variants', []))->sum(fn ($v) => (int) ($v['stock'] ?? 0));
+            $validated['stock_quantity'] = collect($request->input('variants', []))->sum(fn ($v) => max(0, (int) ($v['stock'] ?? 0)));
             $validated['in_stock'] = $validated['stock_quantity'] > 0;
         } else {
             $validated['options'] = null;
@@ -1659,6 +1668,7 @@ class ProductController extends Controller
                 'price' => filled($row['price'] ?? null) ? (float) $row['price'] : null,
                 'compare_at_price' => filled($row['compare'] ?? null) ? (float) $row['compare'] : null,
                 'stock_quantity' => (int) ($row['stock'] ?? 0),
+                'is_preorder' => ! empty($row['preorder']),
                 'image_id' => $validImageIds->has($imageId) ? $imageId : null,
                 'is_active' => true,
             ];

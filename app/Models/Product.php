@@ -315,20 +315,119 @@ class Product extends Model
             ?: (Setting::get('google_product_category') ?: null);
     }
 
-    /** Resolved pre-order state: product flag OR its category default. */
+    /** The whole piece is a pre-order: product flag OR its category default. */
     public function isPreorder(): bool
     {
         return (bool) $this->is_preorder || (bool) ($this->category?->is_preorder);
     }
 
-    /** isPreorder() as a query: the same products, or with false all the others. */
+    /**
+     * Is this choice a pre-order? The whole piece, or only this variation
+     * (owner, 2 Jan 2027: black on pre-order while brown sells as usual).
+     */
+    public function isPreorderFor(?ProductVariant $variant): bool
+    {
+        return $this->isPreorder() || ($this->has_variants && (bool) $variant?->is_preorder);
+    }
+
+    /** The variations on pre-order by themselves; empty for a simple product. */
+    public function preorderVariants(): Collection
+    {
+        if (! $this->has_variants) {
+            return collect();
+        }
+
+        return ($this->relationLoaded('variants') ? $this->variants : $this->variants()->where('is_preorder', true)->get())
+            ->filter(fn ($v) => $v->is_preorder && $v->is_active)->values()->toBase();
+    }
+
+    /** Can this variation be bought: on the shelf, or on pre-order. */
+    public function canBuyVariant(ProductVariant $variant): bool
+    {
+        return (int) $variant->stock_quantity > 0 || $this->isPreorderFor($variant);
+    }
+
+    /** Can any of it be bought: in stock, or some or all of it on pre-order. */
+    public function isBuyable(): bool
+    {
+        return $this->status === 'published'
+            && ($this->isAvailable() || $this->isPreorder() || $this->preorderVariants()->isNotEmpty());
+    }
+
+    /**
+     * What a card or a search result calls a pre-order: the whole piece is one,
+     * or everything on the shelf is gone and a variation on pre-order is all
+     * that is left to buy. With brown in stock the card stays an ordinary one.
+     */
+    public function sellsOnPreorderOnly(): bool
+    {
+        return $this->isPreorder() || (! $this->isAvailable() && $this->isBuyable());
+    }
+
+    /**
+     * Products taking pre-orders, for the whole piece or for a variation; with
+     * false, all the others.
+     */
     public function scopePreorder($query, bool $preorder = true)
     {
         $inCategory = fn ($c) => $c->where('is_preorder', true);
+        $inVariant = fn ($v) => $v->where('is_preorder', true)->where('is_active', true);
 
         return $preorder
-            ? $query->where(fn ($w) => $w->where('is_preorder', true)->orWhereHas('category', $inCategory))
-            : $query->where('is_preorder', false)->whereDoesntHave('category', $inCategory);
+            ? $query->where(fn ($w) => $w->where('is_preorder', true)
+                ->orWhereHas('category', $inCategory)
+                ->orWhere(fn ($p) => $p->where('has_variants', true)->whereHas('variants', $inVariant)))
+            : $query->where('is_preorder', false)
+                ->whereDoesntHave('category', $inCategory)
+                ->where(fn ($p) => $p->where('has_variants', false)->orWhereDoesntHave('variants', $inVariant));
+    }
+
+    /**
+     * Put units back on the shelf ($by > 0) or take them off it ($by < 0).
+     * Every order that takes or returns stock goes through here. Call it with
+     * the product and the variation locked.
+     *
+     * A product with variations counts what is on the shelf across them. A
+     * variation on pre-order sells past zero, and those units are owed, not on
+     * any shelf: taken off the product's count too, five black pre-orders would
+     * have marked the piece sold out with three brown ones still there.
+     *
+     * With $floorAtZero a removal takes what is there and stops.
+     */
+    public function shiftStock(?ProductVariant $variant, int $by, bool $floorAtZero = false): void
+    {
+        $capped = fn (int $units, int $have) => $floorAtZero && $units < 0 ? max($units, -max(0, $have)) : $units;
+        $moved = $by;
+        $owed = false;
+
+        if ($variant) {
+            $before = (int) $variant->stock_quantity;
+            $moved = $capped($by, $before);
+            $variant->increment('stock_quantity', $moved);
+            // Any variation below zero, this one before the change included.
+            $owed = $before < 0 || $this->variants()->where('stock_quantity', '<', 0)->exists();
+        }
+
+        if (! $this->manage_stock) {
+            return;
+        }
+
+        $change = $owed
+            ? static::shelfCount($this->variants()->get()) - (int) $this->stock_quantity
+            : $capped($moved, (int) $this->stock_quantity);
+
+        if ($change !== 0) {
+            $this->increment('stock_quantity', $change);
+        }
+        if ((bool) $this->in_stock !== ($this->stock_quantity > 0)) {
+            $this->update(['in_stock' => $this->stock_quantity > 0]);
+        }
+    }
+
+    /** Units on the shelf across variations; one that is owed to pre-orders counts as none. */
+    public static function shelfCount(iterable $variants): int
+    {
+        return (int) collect($variants)->sum(fn ($v) => max(0, (int) $v->stock_quantity));
     }
 
     public function getAverageRatingAttribute(): ?float
@@ -518,15 +617,23 @@ class Product extends Model
      * The display fields (title/badge/highlight) ride along for the storefront.
      *
      * A tier with min_qty 1 is simply a discount on this product — it needs no
-     * bundle. A pre-order-only tier disappears the moment the product stops
-     * being a pre-order, so a "prebook and save" offer expires by itself.
+     * bundle. A pre-order-only tier disappears the moment the product (or the
+     * variation asked about) stops being a pre-order, so a "prebook and save"
+     * offer expires by itself.
      *
      * @return array<int, array{min_qty:int, percent:float, type:string, value:float, title:string, badge:string, highlight:bool, preorder_only:bool, label:string, save_each:float}>
      */
-    public function offerTiers(): array
+    public function offerTiers(?ProductVariant $variant = null): array
+    {
+        $isPreorder = $this->isPreorderFor($variant);
+
+        return array_values(array_filter($this->allOfferTiers(), fn ($t) => ! $t['preorder_only'] || $isPreorder));
+    }
+
+    /** Every tier, the pre-order-only ones included; the page shows those once a pre-order is picked. */
+    public function allOfferTiers(): array
     {
         $price = (float) $this->price;
-        $isPreorder = $this->isPreorder();
 
         return collect($this->quantity_offers ?? [])
             ->map(function ($t) use ($price) {
@@ -556,7 +663,7 @@ class Product extends Model
 
                 return $tier;
             })
-            ->filter(fn ($t) => $t['percent'] > 0 && (! $t['preorder_only'] || $isPreorder))
+            ->filter(fn ($t) => $t['percent'] > 0)
             ->sortBy('min_qty')
             ->values()
             ->all();
@@ -587,10 +694,10 @@ class Product extends Model
     }
 
     /** Best discount percent that applies at a given quantity (0 if none). */
-    public function offerPercentForQty(int $qty): float
+    public function offerPercentForQty(int $qty, ?ProductVariant $variant = null): float
     {
         $best = 0.0;
-        foreach ($this->offerTiers() as $tier) {
+        foreach ($this->offerTiers($variant) as $tier) {
             if ($qty >= $tier['min_qty']) {
                 $best = max($best, $tier['percent']);
             }

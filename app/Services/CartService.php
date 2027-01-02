@@ -170,7 +170,7 @@ class CartService
             'qty' => max(1, $qty),
             'attributes' => $variant?->attributes ?? [],
             'image' => $product->thumbnail,
-            'offers' => $product->offerTiers(),
+            'offers' => $product->offerTiers($variant),
             'category_id' => $product->category_id,
             'on_sale' => $product->is_on_sale,
         ];
@@ -243,23 +243,11 @@ class CartService
      */
     public function stockCeilings(): array
     {
-        $items = $this->items();
-        if ($items->isEmpty()) {
-            return [];
-        }
-
-        $products = Product::whereIn('id', $items->pluck('product_id')->filter()->unique())
-            ->with('category:id,is_preorder')->get(['id', 'category_id', 'manage_stock', 'stock_quantity', 'is_preorder'])->keyBy('id');
-        $variants = ProductVariant::whereIn('id', $items->pluck('variant_id')->filter()->unique())
-            ->get(['id', 'stock_quantity'])->keyBy('id');
-
         $ceilings = [];
-        foreach ($items as $item) {
-            $product = $products->get($item['product_id']);
-            if (! $product || $product->isPreorder()) {
+        foreach ($this->shelf() as [$item, $product, $variant]) {
+            if (! $product || $product->isPreorderFor($variant)) {
                 continue;
             }
-            $variant = $item['variant_id'] ? $variants->get($item['variant_id']) : null;
 
             if ($variant) {
                 $ceilings[$item['key']] = max(0, min(99, (int) $variant->stock_quantity));
@@ -269,6 +257,50 @@ class CartService
         }
 
         return $ceilings;
+    }
+
+    /**
+     * Each line's chosen options in words, and that it is a pre-order if it is
+     * one ("Black, Pre-order"), as the bag and the checkout print them. Read
+     * from the product as it is now: a bag is kept for weeks, and the stock may
+     * have arrived since the piece went in.
+     *
+     * @return array<string, ?string> line key => words, null when there are none
+     */
+    public function lineOptions(string $glue = ', '): array
+    {
+        return array_map(function ($line) use ($glue) {
+            [$item, $product, $variant] = $line;
+
+            return collect($item['attributes'] ?? [])->map(fn ($v) => "$v")->values()
+                ->when($product?->isPreorderFor($variant), fn ($c) => $c->push('Pre-order'))
+                ->implode($glue) ?: null;
+        }, $this->shelf());
+    }
+
+    /**
+     * Every line with the product and variation behind it as they are now.
+     *
+     * @return array<string, array{0:array, 1:?Product, 2:?ProductVariant}>
+     */
+    protected function shelf(): array
+    {
+        $items = $this->items();
+        if ($items->isEmpty()) {
+            return [];
+        }
+
+        $products = Product::whereIn('id', $items->pluck('product_id')->filter()->unique())
+            ->with('category:id,is_preorder')
+            ->get(['id', 'category_id', 'manage_stock', 'stock_quantity', 'is_preorder', 'has_variants'])->keyBy('id');
+        $variants = ProductVariant::whereIn('id', $items->pluck('variant_id')->filter()->unique())
+            ->get(['id', 'stock_quantity', 'is_preorder'])->keyBy('id');
+
+        return $items->mapWithKeys(fn ($item) => [$item['key'] => [
+            $item,
+            $products->get($item['product_id']),
+            $item['variant_id'] ? $variants->get($item['variant_id']) : null,
+        ]])->all();
     }
 
     public function remove(string $key): void

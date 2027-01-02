@@ -156,7 +156,8 @@ class MetaCatalogService
         }
 
         $outOfStock = $product->manage_stock ? $product->stock_quantity <= 0 : ! $product->in_stock;
-        if ($outOfStock && ! $this->settings->toggle('sync_out_of_stock')) {
+        if ($outOfStock && ! $product->isPreorder() && $product->preorderVariants()->isEmpty()
+            && ! $this->settings->toggle('sync_out_of_stock')) {
             return false;
         }
 

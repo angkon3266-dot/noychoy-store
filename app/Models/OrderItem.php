@@ -9,11 +9,12 @@ class OrderItem extends Model
 {
     protected $fillable = [
         'order_id', 'product_id', 'variant_id', 'name', 'sku',
-        'attributes', 'price', 'cost_price', 'transport_cost', 'quantity', 'subtotal',
+        'attributes', 'is_preorder', 'price', 'cost_price', 'transport_cost', 'quantity', 'subtotal',
     ];
 
     protected $casts = [
         'attributes' => 'array',
+        'is_preorder' => 'boolean',
         'price' => 'decimal:2',
         'cost_price' => 'decimal:2',
         'transport_cost' => 'decimal:2',
