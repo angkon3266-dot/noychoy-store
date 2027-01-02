@@ -203,7 +203,7 @@ class Schema
     public static function offer(Product $product): array
     {
         $availability = match (true) {
-            $product->isPreorder() => 'https://schema.org/PreOrder',
+            $product->sellsOnPreorderOnly() => 'https://schema.org/PreOrder',
             $product->isAvailable() => 'https://schema.org/InStock',
             default => 'https://schema.org/OutOfStock',
         };

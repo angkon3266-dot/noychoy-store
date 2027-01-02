@@ -90,7 +90,7 @@ class ProductFeedController extends Controller
                             'item_group_id' => '',
                             'title' => $p->name,
                             'description' => feed_description($p),
-                            'availability' => $live && ($p->isAvailable() || $p->isPreorder()) ? 'in stock' : 'out of stock',
+                            'availability' => $live && $p->isBuyable() ? 'in stock' : 'out of stock',
                             'status' => $live ? 'active' : 'archived',
                             'condition' => 'new',
                         ], $this->metaPrices(offer_pricing()->quote($p), $currency), [
@@ -115,7 +115,7 @@ class ProductFeedController extends Controller
                                     'id' => meta_content_id($p, $v),
                                     'item_group_id' => meta_content_id($p),
                                     'title' => trim($p->name.' '.$v->label),
-                                    'availability' => $live && ((int) $v->stock_quantity > 0 || $p->isPreorder()) ? 'in stock' : 'out of stock',
+                                    'availability' => $live && $p->canBuyVariant($v) ? 'in stock' : 'out of stock',
                                     'image_link' => $this->absUrl($v->image?->url ?: $primary->url),
                                 ] + $this->metaPrices(offer_pricing()->quote($p, $v), $currency));
                             }
@@ -227,7 +227,7 @@ class ProductFeedController extends Controller
                                     'g:item_group_id' => meta_content_id($p),
                                     'title' => Str::limit(trim($p->name.' '.$v->label), 150, ''),
                                     'g:image_link' => $this->absUrl($v->image?->url ?: $primary->url),
-                                    'g:availability' => ((int) $v->stock_quantity > 0 || $p->isPreorder()) ? 'in_stock' : 'out_of_stock',
+                                    'g:availability' => $p->canBuyVariant($v) ? 'in_stock' : 'out_of_stock',
                                     // Regular price, and what it sells for while
                                     // an offer is on (App\Support\OfferPricing).
                                     'g:price' => $money($quote['was'] ?? $quote['price']),
@@ -252,7 +252,7 @@ class ProductFeedController extends Controller
                         $quote = offer_pricing()->quote($p);
 
                         $this->googleItem($out, $base, $off + [
-                            'g:availability' => ($p->isAvailable() || $p->isPreorder()) ? 'in_stock' : 'out_of_stock',
+                            'g:availability' => $p->isBuyable() ? 'in_stock' : 'out_of_stock',
                             'g:price' => $money($quote['was'] ?? $quote['price']),
                             'g:sale_price' => $quote['was'] !== null ? $money($quote['price']) : null,
                             'g:sale_price_effective_date' => self::saleWindow($quote['offer']),

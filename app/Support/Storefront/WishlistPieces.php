@@ -32,7 +32,7 @@ class WishlistPieces
                     return $v ? [
                         'value' => (string) $value,
                         'variant_id' => $v->id,
-                        'in_stock' => (int) $v->stock_quantity > 0,
+                        'in_stock' => $p->canBuyVariant($v),
                         'price' => offer_pricing()->priceFor($p, $v),
                     ] : null;
                 })->filter()->values()->all(),
@@ -45,7 +45,7 @@ class WishlistPieces
             'url' => route('product.show', $p),
             'price' => $price,
             'content_id' => meta_content_id($p),
-            'available' => $p->isAvailable(),
+            'available' => $p->isBuyable(),
             'needs_page' => $p->has_variants && $sizes === null,
             'sizes' => $sizes,
         ];

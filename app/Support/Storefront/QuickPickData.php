@@ -68,8 +68,8 @@ class QuickPickData
             // the sheet used to swap pictures as it opened (2026-11-29).
             'image' => $p->thumbnail,
             'has_variants' => (bool) $p->has_variants && $options->isNotEmpty(),
-            'available' => $p->isAvailable(),
-            'preorder' => $p->isPreorder(),
+            'available' => $p->isBuyable(),
+            'preorder' => $p->sellsOnPreorderOnly(),
             'content_id' => meta_content_id($p),
             'add_url' => route('cart.add', $p),
             'buynow_url' => route('cart.buynow', $p),
@@ -79,7 +79,9 @@ class QuickPickData
             'variants' => $p->variants->map(fn ($v) => [
                 'id' => $v->id,
                 'attrs' => collect($v->attributes ?? [])->map(fn ($value) => (string) $value)->all(),
-                'in_stock' => (int) $v->stock_quantity > 0,
+                // Can be bought: on the shelf, or on pre-order.
+                'in_stock' => $p->canBuyVariant($v),
+                'preorder' => $p->isPreorderFor($v),
                 'image' => $v->image_id ? $p->images->firstWhere('id', $v->image_id)?->url : null,
                 'content_id' => meta_content_id($p, $v),
             ] + $priced($v))->values()->all(),

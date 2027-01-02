@@ -30,7 +30,7 @@
     </div>
     <div>
         <label class="label">Stock{{ $qVariant ? ' ('.collect($qVariant->attributes)->implode(' / ').')' : '' }}</label>
-        <input name="stock_quantity" type="number" min="0" class="input py-1 w-16 text-xs"
+        <input name="stock_quantity" type="number" min="{{ min(0, $qStock) }}" class="input py-1 w-16 text-xs"
                value="{{ $qTracks ? $qStock : '' }}" @disabled(! $qTracks) placeholder="∞"
                @if(! $qTracks) title="Stock isn't tracked for this product — turn it on in the editor." @endif>
     </div>

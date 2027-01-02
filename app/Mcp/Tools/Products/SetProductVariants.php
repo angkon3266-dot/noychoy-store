@@ -29,6 +29,7 @@ class SetProductVariants extends ProductTool
                 ->items($schema->object([
                     'attributes' => $schema->object()->description('Option name → value, e.g. {"Size":"7","Colour":"Gold"}.')->required(),
                     'stock' => $schema->integer(),
+                    'is_preorder' => $schema->boolean()->description('Take pre-orders for this variant only; it then sells past zero stock. Left out, it stays as it is.'),
                     'price' => $schema->number(),
                     'compare_at_price' => $schema->number(),
                     'sku' => $schema->string(),

@@ -498,6 +498,8 @@ class CatalogController extends Controller
                 'label' => $offer->badge_label ?: $offer->title,
             ] : null,
             'hasVariants' => (bool) $product->has_variants,
+            // The whole piece is a pre-order; `variants.*.preorder` is one choice.
+            'preorder' => $product->isPreorder(),
             'image' => $product->images->first()?->url ?? '',
             'attributes' => $product->options ?? [],   // [{name, values:[]}]
             'variants' => $product->variants->map(fn ($v) => [
@@ -505,15 +507,18 @@ class CatalogController extends Controller
                 'attrs' => $v->attributes ?? [],
                 'price' => (float) ($v->price ?? $product->price),
                 'compare' => (float) $v->compare_at_price,
+                // Can be bought: on the shelf, or on pre-order.
                 // Boolean only. The UI never shows a per-variant count, and
                 // the exact number is competitor-readable inventory. PlaceOrder
                 // re-validates the real quantity server-side, so a client that
                 // no longer knows it cannot over-order.
-                'inStock' => (int) $v->stock_quantity > 0,
+                'inStock' => $product->canBuyVariant($v),
+                'preorder' => $product->isPreorderFor($v),
                 // Variation photo — the gallery jumps to it when this variant is picked.
                 'image' => $v->image_id ? $product->images->firstWhere('id', $v->image_id)?->url : null,
             ])->values(),
-            'offers' => $product->offerTiers(),
+            // The pre-order-only ones too; the page counts those only for a pre-order.
+            'offers' => $product->allOfferTiers(),
         ];
 
         // "Recently viewed" strip (was computed inline in the Blade partial).

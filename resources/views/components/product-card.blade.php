@@ -2,7 +2,7 @@
 
 @php
     $available = $product->isAvailable();
-    $preorder = $product->isPreorder();
+    $preorder = $product->sellsOnPreorderOnly();
     $variable = $product->has_variants;
     // The listed price: the live offer off, the regular price struck through
     // (App\Support\OfferPricing) — the same figures ProductCardData sends React.

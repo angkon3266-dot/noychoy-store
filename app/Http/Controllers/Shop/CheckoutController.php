@@ -122,6 +122,7 @@ class CheckoutController extends Controller
 
         $compareAt = $this->cart->compareAtPrices();
         $ceilings = $this->cart->stockCeilings();
+        $options = $this->cart->lineOptions(' · ');
 
         return [
             'pageTitle' => 'Checkout',
@@ -132,8 +133,7 @@ class CheckoutController extends Controller
                 // Thumbnail and variant line for the summary card: the 450px
                 // card copy where one exists, the stored image otherwise.
                 'image' => ($src = $i['image'] ?? null) ? (image_variant($src) ?: $src) : null,
-                'attributes' => ! empty($i['attributes'])
-                    ? collect($i['attributes'])->map(fn ($v) => "$v")->implode(' · ') : null,
+                'attributes' => $options[$i['key']] ?? null,
                 'qty' => $i['qty'],
                 // Where "+" stops (null = nothing limits it).
                 'maxQty' => $ceilings[$i['key']] ?? null,

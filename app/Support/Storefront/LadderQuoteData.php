@@ -229,7 +229,7 @@ class LadderQuoteData
     /** Can this piece go in the cart at all — published, and in stock or on pre-order. */
     public static function buyable(Product $product): bool
     {
-        return $product->status === 'published' && ($product->isAvailable() || $product->isPreorder());
+        return $product->isBuyable();
     }
 
     /** "1450.00": the unit price as a map key, two decimals and no separators. */

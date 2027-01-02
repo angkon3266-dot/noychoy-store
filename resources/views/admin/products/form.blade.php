@@ -37,7 +37,7 @@
 
 {{-- Sold out and still on the shop: the same question the bell asks (owner,
      6 Oct 2026). Outside the main form — forms cannot nest. --}}
-@if($product->exists && $product->status === 'published' && $product->manage_stock && (int) $product->stock_quantity <= 0 && ! $product->isPreorder())
+@if($product->exists && $product->status === 'published' && $product->manage_stock && (int) $product->stock_quantity <= 0 && ! $product->isPreorder() && $product->preorderVariants()->isEmpty())
     <div class="rounded-md bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 text-sm mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p class="flex-1 min-w-[14rem]"><span class="font-semibold">This product is sold out.</span> Take it off the shop, or keep it up and take pre-orders?</p>
         <div class="flex gap-2">
@@ -54,7 +54,7 @@
 @php
     $vType = old('product_type', $product->has_variants ? 'variable' : 'simple');
     $vAttributes = collect(old('attributes', collect($product->options ?? [])->map(fn ($o) => ['name' => $o['name'] ?? '', 'values' => implode(', ', $o['values'] ?? [])])->all()))->values();
-    $vVariants = collect(old('variants', $product->variants->map(fn ($v) => ['attrs' => $v->attributes ?? [], 'price' => $v->price, 'compare' => $v->compare_at_price, 'stock' => $v->stock_quantity, 'sku' => $v->sku, 'image_id' => $v->image_id])->all()))->values();
+    $vVariants = collect(old('variants', $product->variants->map(fn ($v) => ['attrs' => $v->attributes ?? [], 'price' => $v->price, 'compare' => $v->compare_at_price, 'stock' => $v->stock_quantity, 'preorder' => $v->is_preorder, 'sku' => $v->sku, 'image_id' => $v->image_id])->all()))->values();
     $formConfig = [
         'type' => $vType,
         'attributes' => $vAttributes,
@@ -277,7 +277,7 @@
             <!-- Variations (variable products only) -->
             <div class="card p-6" x-show="type==='variable'" x-cloak>
                 <h2 class="font-semibold mb-1">Variations</h2>
-                <p class="text-xs text-ink-700/60 mb-4">Define options like <strong>Size</strong> and <strong>Colour</strong>, then set a price &amp; stock for each combination.</p>
+                <p class="text-xs text-ink-700/60 mb-4">Define options like <strong>Size</strong> and <strong>Colour</strong>, then set a price &amp; stock for each combination. Tick <strong>Pre-order</strong> on one to take pre-orders for it only, even at zero stock; the others sell as usual.</p>
 
                 {{-- Attributes --}}
                 <div class="space-y-2 mb-4">
@@ -299,7 +299,7 @@
                             <button type="button" @click="generate()" class="text-xs text-gold-700 hover:underline"><x-admin.icon name="repeat" /> Regenerate</button>
                         </div>
                         <div class="grid grid-cols-12 gap-2 text-xs text-ink-700/60 px-1">
-                            <span class="col-span-1">Image</span><span class="col-span-3">Variation</span><span class="col-span-2">Price ৳</span><span class="col-span-2">Compare ৳</span><span class="col-span-2">Stock</span><span class="col-span-2">SKU</span>
+                            <span class="col-span-1">Image</span><span class="col-span-2">Variation</span><span class="col-span-2">Price ৳</span><span class="col-span-2">Compare ৳</span><span class="col-span-2">Stock</span><span class="col-span-1 text-center">Pre-order</span><span class="col-span-2">SKU</span>
                         </div>
                         <template x-for="(v, i) in variants" :key="keyOf(v.attrs)">
                             <div class="grid grid-cols-12 gap-2 items-center">
@@ -326,10 +326,13 @@
                                         <button type="button" x-show="v.image_id" @click="v.image_id = ''; pick = false" class="text-xs text-red-600 hover:underline mt-2">Remove image</button>
                                     </div>
                                 </div>
-                                <span class="col-span-3 text-sm" x-text="label(v.attrs)"></span>
+                                <span class="col-span-2 text-sm" x-text="label(v.attrs)"></span>
                                 <input :name="`variants[${i}][price]`" x-model="v.price" type="number" step="0.01" class="input py-2 col-span-2" placeholder="0.00">
                                 <input :name="`variants[${i}][compare]`" x-model="v.compare" type="number" step="0.01" class="input py-2 col-span-2" placeholder="—" title="Original price (strike-through)">
                                 <input :name="`variants[${i}][stock]`" x-model="v.stock" type="number" class="input py-2 col-span-2" placeholder="0">
+                                <label class="col-span-1 flex justify-center py-2" title="Take pre-orders for this variation">
+                                    <input type="checkbox" :name="`variants[${i}][preorder]`" value="1" x-model="v.preorder" :aria-label="'Pre-order: ' + label(v.attrs)">
+                                </label>
                                 <input :name="`variants[${i}][sku]`" x-model="v.sku" class="input py-2 col-span-2" placeholder="SKU">
                                 <input type="hidden" :name="`variants[${i}][image_id]`" :value="v.image_id">
                                 <template x-for="(val, name) in v.attrs" :key="name">
@@ -414,9 +417,9 @@
 
                                 <p class="text-[11px] mt-2" :class="offerPercent(o) > 0 ? 'text-green-700' : 'text-ink-700/45'"
                                    x-text="offerSummary(o)"></p>
-                                <p x-show="o.preorder_only && !isPreorder" class="text-[11px] mt-1 text-amber-700">
+                                <p x-show="o.preorder_only && !takesPreorders" class="text-[11px] mt-1 text-amber-700">
                                     <x-admin.icon name="alert" /> This product isn’t marked as a pre-order, so this offer stays hidden until you tick
-                                    “Pre-order” above (or its category is a pre-order category).
+                                    “Pre-order” for it or one of its variations (or its category is a pre-order category).
                                 </p>
                             </div>
                         </template>
@@ -645,8 +648,9 @@
                  panel can warn when a pre-order-only offer would never show. --}}
             <div class="card p-6 space-y-4">
                 <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="is_preorder" value="1" x-model="isPreorder" @checked(old('is_preorder', $product->is_preorder))> <x-admin.icon name="calendar" /> Pre-order item</label>
-                <p class="text-xs text-ink-700/60 -mt-2">Shows a "Book now" button instead of the normal buy button. Sellable even with zero stock. Tip: you can also flag a whole category as pre-order under Categories.</p>
-                <div x-show="isPreorder" x-cloak class="space-y-3">
+                <p class="text-xs text-ink-700/60 -mt-2">Shows a "Book now" button instead of the normal buy button. Sellable even with zero stock. Only one colour or size? Tick Pre-order beside that variation instead. Tip: you can also flag a whole category as pre-order under Categories.</p>
+                <p x-show="!isPreorder && takesPreorders" x-cloak class="text-xs text-blue-700">On for <span class="font-medium" x-text="preorderLabels"></span> only. The date and note below are shown when a customer picks it.</p>
+                <div x-show="takesPreorders" x-cloak class="space-y-3">
                     <div>
                         <label class="label">Expected availability date</label>
                         <input name="preorder_release_date" type="date" value="{{ old('preorder_release_date', optional($product->preorder_release_date)->format('Y-m-d')) }}" class="input">

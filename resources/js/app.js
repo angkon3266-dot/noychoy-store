@@ -1675,6 +1675,10 @@ document.addEventListener('alpine:init', () => {
         // Blade has always passed it in the config; without this line the
         // property never existed and every x-model/x-show on it threw.
         isPreorder: !! config.isPreorder,
+        /** The variations ticked for pre-order by themselves. */
+        get preorderVariants() { return this.type === 'variable' ? this.variants.filter((v) => v.preorder) : []; },
+        get takesPreorders() { return this.isPreorder || this.preorderVariants.length > 0; },
+        get preorderLabels() { return this.preorderVariants.map((v) => Object.values(v.attrs).join(' / ')).join(', '); },
         price: Number(config.price) || 0,
         cost: Number(config.cost) || 0,
         transport: Number(config.transport) || 0,
@@ -1768,7 +1772,7 @@ document.addEventListener('alpine:init', () => {
                 const attrs = {};
                 combo.forEach(([n, v]) => { attrs[n] = v; });
                 const old = prev[this.keyOf(attrs)];
-                return { attrs, price: old ? old.price : '', compare: old ? old.compare : '', stock: old ? old.stock : 0, sku: old ? old.sku : '', image_id: old ? (old.image_id || '') : '' };
+                return { attrs, price: old ? old.price : '', compare: old ? old.compare : '', stock: old ? old.stock : 0, preorder: old ? !!old.preorder : false, sku: old ? old.sku : '', image_id: old ? (old.image_id || '') : '' };
             });
         },
     }));
