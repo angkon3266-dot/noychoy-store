@@ -14,12 +14,12 @@
      data-list-* and data-product-* attributes below. --}}
 <div x-data="productList({{ Js::from(route('admin.products.index')) }})" @submit="onSubmit($event)" @click="onClick($event)">
 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-    {{-- On a phone the eight filters stacked full width filled the whole first
+    {{-- On a phone the nine filters stacked full width filled the whole first
          screen before a single product showed, so below lg they fold behind
          one button — open on arrival whenever a filter is already applied.
          From lg up they share one row, shrinking to fit (owner, 2026-12-24);
          the buttons join that row once the screen is wide enough for both. --}}
-    @php $filtering = collect(request()->only(['status', 'type', 'tag', 'category', 'custom', 'sort']))->filter()->isNotEmpty() || request('per_page', '20') !== '20'; @endphp
+    @php $filtering = collect(request()->only(['status', 'type', 'preorder', 'tag', 'category', 'custom', 'sort']))->filter()->isNotEmpty() || request('per_page', '20') !== '20'; @endphp
     <form method="GET" data-list-filters data-no-lock class="flex flex-wrap gap-2 lg:w-full lg:flex-nowrap min-[1700px]:w-auto min-[1700px]:flex-1" x-data="{ more: @js($filtering) }">
         <input name="q" value="{{ request('q') }}" placeholder="Search products…" class="input py-2 w-48 max-lg:flex-1 lg:w-auto lg:min-w-0 lg:flex-[1.4]">
         <button type="button" @click="more = !more" class="btn-outline lg:hidden" :aria-expanded="more.toString()">
@@ -35,6 +35,12 @@
             <option value="">All types</option>
             <option value="simple" @selected(request('type')=='simple')>Simple</option>
             <option value="variable" @selected(request('type')=='variable')>Variable</option>
+        </select>
+        {{-- Each choice starts with its own word: a laptop cuts them short. --}}
+        <select name="preorder" onchange="submitForm(this.form)" class="input py-2 lg:w-auto lg:min-w-0 lg:flex-[1.4]" title="Filter by pre-order">
+            <option value="">All + pre-order</option>
+            <option value="yes" @selected(request('preorder')=='yes')>Pre-order only</option>
+            <option value="no" @selected(request('preorder')=='no')>Not pre-order</option>
         </select>
         <select name="tag" onchange="submitForm(this.form)" class="input py-2 lg:w-auto lg:min-w-0 lg:flex-1">
             <option value="">All tags</option>
@@ -183,6 +189,7 @@
                                               class="whitespace-nowrap"></span>
                                     </span>
                                     @if($product->has_variants)<span class="badge bg-violet-100 text-violet-700 text-[10px]">{{ $product->type_label }}</span>@endif
+                                    @if($product->isPreorder())<span class="badge bg-blue-100 text-blue-700 text-[10px]" title="{{ $product->is_preorder ? 'Taking pre-orders' : 'Taking pre-orders because its category is pre-order' }}">Pre-order</span>@endif
                                     @if($product->sku)<span>{{ $product->sku }}</span>@endif
                                     @foreach($product->tag_list as $t)<span class="badge bg-gold-50 text-gold-700 text-[10px]">{{ $t }}</span>@endforeach
                                 </div>
