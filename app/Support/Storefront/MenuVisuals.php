@@ -68,7 +68,7 @@ class MenuVisuals
             $used = [];
 
             return $collections->map(function (ProductCollection $c) use ($sold, &$used) {
-                $ranked = self::ranked(app(CollectionService::class)->query($c), $sold);
+                $ranked = self::ranked(app(CollectionService::class)->query($c)->inShopAll(), $sold);
                 $image = self::storedImage($c->image);
                 if (! $image) {
                     foreach ($ranked as $id) {

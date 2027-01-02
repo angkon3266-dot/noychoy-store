@@ -73,8 +73,8 @@
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $category->is_active ?? true))> Active (visible on the storefront)</label>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="is_preorder" value="1" @checked(old('is_preorder', $category->is_preorder ?? false))> Pre-order category</label>
             <div>
-                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="hide_from_shop" value="1" @checked(old('hide_from_shop', $category->hide_from_shop ?? false))> Hide from Shop All</label>
-                <p class="text-xs text-ink-700/50 mt-1">Its products stay off the Shop All page (/shop), even when they are in another category too. This category's own page and search still show them.</p>
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="hide_from_shop" value="1" @checked(old('hide_from_shop', $category->hide_from_shop ?? false))> Hide from Shop All, the homepage and Best Sellers</label>
+                <p class="text-xs text-ink-700/50 mt-1">Its products stay off those pages, even when they are in another category too. This category's own page and search still show them, and so does a homepage section you point at this category or pick them for.</p>
             </div>
 
             <button class="btn-primary w-full">{{ $category->exists ? 'Save category' : 'Create category' }}</button>

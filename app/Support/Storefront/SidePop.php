@@ -92,16 +92,18 @@ class SidePop
         $limit = max(1, min(8, (int) $s['limit']));
         $buyable = fn (Builder $q) => $q->where('in_stock', true)->whereHas('images');
 
+        // It opens on the homepage too, so its own picks leave out what the
+        // homepage leaves out; a collection or ticked pieces are the owner's.
         $query = match ($s['source']) {
-            'best' => Product::published()->bestsellers()->tap($buyable)->latest(),
-            'sale' => Product::published()->tap($buyable)->where(fn ($w) => $w
+            'best' => Product::inShopAll()->bestsellers()->tap($buyable)->latest(),
+            'sale' => Product::inShopAll()->tap($buyable)->where(fn ($w) => $w
                 ->whereRaw(offer_pricing()->listedPriceSql().' < products.price')
                 ->orWhereColumn('compare_at_price', '>', 'price'))->latest(),
             'collection' => ($c = Collection::active()->find((int) $s['collection_id']))
                 ? app(CollectionService::class)->query($c)->tap($buyable)->latest('products.created_at') : null,
             'products' => Product::published()->tap($buyable)->whereIn('id', (array) $s['product_ids']),
             'none' => null,
-            default => Product::published()->tap($buyable)->latest(),
+            default => Product::inShopAll()->tap($buyable)->latest(),
         };
 
         if (! $query) {

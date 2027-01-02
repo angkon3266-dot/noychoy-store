@@ -458,18 +458,20 @@ class Product extends Model
     }
 
     /**
-     * What Shop All (/shop) lists: every published piece except those in a
-     * category marked "Hide from Shop All" (owner, 29 Dec 2026, for Stock
-     * Clearance Sale), whether that is the piece's main category or an extra one.
+     * What Shop All, Best Sellers and the homepage's own picks choose from:
+     * every published piece except those in a category marked "Hide from Shop
+     * All, the homepage and Best Sellers" (owner, 29 Dec 2026 and 2 Jan 2027,
+     * for Stock Clearance Sale), whether that is the piece's main category or
+     * an extra one.
      */
     public function scopeInShopAll(Builder $query): Builder
     {
-        $query->where('status', 'published');
+        $query->where('products.status', 'published');
 
         if ($hidden = Category::hiddenFromShopIds()) {
             // NOT IN is never true for a null, so a piece without a main
             // category has to be let in by name.
-            $query->where(fn ($q) => $q->whereNull('category_id')->orWhereNotIn('category_id', $hidden))
+            $query->where(fn ($q) => $q->whereNull('products.category_id')->orWhereNotIn('products.category_id', $hidden))
                 ->whereDoesntHave('categories', fn ($c) => $c->whereIn('categories.id', $hidden));
         }
 

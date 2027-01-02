@@ -29,7 +29,7 @@ class UpdateCategory extends StoreTool
             'parent' => $schema->string()->description('Parent category id, slug or name; empty string = top level.'),
             'description' => $schema->string(),
             'is_active' => $schema->boolean(),
-            'hide_from_shop' => $schema->boolean()->description('true keeps its products off the Shop All page; its own page and search still show them.'),
+            'hide_from_shop' => $schema->boolean()->description('true keeps its products off Shop All, the homepage and Best Sellers; its own page and search still show them.'),
             'position' => $schema->integer(),
             'meta_title' => $schema->string(),
             'meta_description' => $schema->string(),

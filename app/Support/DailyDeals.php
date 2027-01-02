@@ -173,7 +173,7 @@ class DailyDeals
             }
         }
 
-        return [static::cardImage(Product::published()->latest()->first()?->thumbnail), route('shop')];
+        return [static::cardImage(Product::inShopAll()->latest()->first()?->thumbnail), route('shop')];
     }
 
     /**

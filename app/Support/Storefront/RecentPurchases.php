@@ -53,7 +53,7 @@ class RecentPurchases
             ->get(['id', 'customer_name', 'is_inside_dhaka', 'created_at']);
 
         $productIds = $orders->flatMap(fn ($o) => $o->items->pluck('product_id'))->filter()->unique();
-        $products = Product::published()->with('images')->whereIn('id', $productIds)->get()->keyBy('id');
+        $products = Product::inShopAll()->with('images')->whereIn('id', $productIds)->get()->keyBy('id');
 
         $out = [];
         foreach ($orders as $order) {
@@ -62,7 +62,8 @@ class RecentPurchases
                 continue;   // a test order
             }
 
-            // The dearest piece in the order that is still on sale here.
+            // The dearest piece in the order that is still on sale here, and not
+            // in a category kept off the homepage, where this pops up too.
             $item = $order->items
                 ->filter(fn ($i) => $products->has($i->product_id))
                 ->sortByDesc('price')

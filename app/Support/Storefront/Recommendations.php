@@ -29,7 +29,7 @@ class Recommendations
 
         // 1. The gift finder: the occasion's tag within the budget.
         if ($profile = GiftProfile::current()) {
-            $q = Product::published();
+            $q = Product::inShopAll();
             if ($tag = GiftProfile::occasionTag($profile)) {
                 $q->where('tags', 'like', '%'.$tag.'%');
             }
@@ -48,14 +48,16 @@ class Recommendations
         $seeds = $loved->merge(self::recentlyViewedIds())->map(fn ($id) => (int) $id)->unique()->take(8)->values()->all();
 
         if ($seeds !== []) {
-            $ids = $ids->merge(CoPurchase::idsFor($seeds, $seeds, $limit));
+            $bought = CoPurchase::idsFor($seeds, $seeds, $limit);
+            $shown = Product::inShopAll()->whereIn('id', $bought)->pluck('id')->flip();
+            $ids = $ids->merge(collect($bought)->filter(fn ($id) => $shown->has($id)));
 
             // 3. A young store has little co-purchase history: fill from the
             //    same categories as the seeds, most viewed first.
             if ($ids->unique()->count() < $limit) {
                 $categoryIds = Product::whereIn('id', $seeds)->pluck('category_id')->filter()->unique()->values();
                 if ($categoryIds->isNotEmpty()) {
-                    $ids = $ids->merge(Product::published()->whereIn('category_id', $categoryIds)
+                    $ids = $ids->merge(Product::inShopAll()->whereIn('category_id', $categoryIds)
                         ->whereNotIn('id', $seeds)->orderByDesc('views')->take($limit)->pluck('id'));
                 }
             }

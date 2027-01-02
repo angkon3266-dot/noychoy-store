@@ -246,6 +246,10 @@ class HomePageData
                 ? $query->whereIn('id', $ids)->get()->sortBy(fn ($r) => $ids->search($r->id))->values()
                 : $query->where('rating', 5)
                     ->where(fn ($q) => $q->whereNotNull('body')->orWhereNotNull('title'))
+                    // Each links to its piece, so none from a category kept off the homepage.
+                    ->when(\App\Models\Category::hiddenFromShopIds(), fn ($q, $hidden) => $q
+                        ->whereDoesntHave('product', fn ($p) => $p->where(fn ($w) => $w->whereIn('category_id', $hidden)
+                            ->orWhereHas('categories', fn ($c) => $c->whereIn('categories.id', $hidden)))))
                     ->latest()->take(6)->get();
 
             return $reviews->map(fn ($r) => [
@@ -259,10 +263,10 @@ class HomePageData
         });
     }
 
-    /** The lowest listed price among pieces that can be bought now, as text. */
+    /** The lowest listed price among the pieces Shop All sells now, as text. */
     protected static function fromPrice(): ?string
     {
-        $price = \Illuminate\Support\Facades\Cache::remember('home.from-price.v1', 600, fn () => (float) \App\Models\Product::published()->with('category', 'variants')->get()
+        $price = \Illuminate\Support\Facades\Cache::remember('home.from-price.v1', 600, fn () => (float) \App\Models\Product::inShopAll()->with('category', 'variants')->get()
             ->filter(fn ($p) => $p->isAvailable())
             ->map(fn ($p) => (float) offer_pricing()->quote($p)['price'])
             ->filter(fn ($v) => $v > 0)->min());

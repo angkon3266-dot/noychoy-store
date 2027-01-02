@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -65,8 +66,8 @@ class MascotPicks
      */
     public static function bestIds(int $limit = 6): array
     {
-        return (array) Cache::remember('mascot.best.v1.'.$limit, 3600, function () use ($limit) {
-            $sellable = fn () => Product::published()->where('in_stock', true)->whereHas('images');
+        return (array) Cache::remember('mascot.best.v1.'.$limit.'.'.implode('-', Category::hiddenFromShopIds()), 3600, function () use ($limit) {
+            $sellable = fn () => Product::inShopAll()->where('in_stock', true)->whereHas('images');
 
             $sold = OrderItem::query()
                 ->join('orders', 'orders.id', '=', 'order_items.order_id')

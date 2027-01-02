@@ -65,8 +65,8 @@ class Category extends Model
     }
 
     /**
-     * The categories Shop All leaves out ("Hide from Shop All" on the category's
-     * edit page), with their direct sub-categories, whose pieces the hidden
+     * The categories Shop All, the homepage and Best Sellers leave out (the
+     * "Hide from…" switch on the category's edit page), with their direct sub-categories, whose pieces the hidden
      * category's own page lists too.
      *
      * @return array<int, int>

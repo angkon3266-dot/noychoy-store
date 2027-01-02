@@ -53,12 +53,12 @@ class HomeController extends Controller
             // pointed it in Admin → Appearance → Homepage; "auto" is what the
             // section always did.
             return [
-                'featured' => $this->sectionProductIds('featured', fn ($n) => Product::published()->featured()->latest()->take($n)->pluck('id')->all()),
-                'new' => $this->sectionProductIds('new', fn ($n) => Product::published()->latest()->take($n)->pluck('id')->all()),
+                'featured' => $this->sectionProductIds('featured', fn ($n) => Product::inShopAll()->featured()->latest()->take($n)->pluck('id')->all()),
+                'new' => $this->sectionProductIds('new', fn ($n) => Product::inShopAll()->latest()->take($n)->pluck('id')->all()),
                 'best' => $this->sectionProductIds('best', fn ($n) => $this->bestSellerIds($n)),
                 // The collection spotlight's own row; "auto" there is newest first.
                 'spotlight' => home_content('show_spotlight')
-                    ? $this->sectionProductIds('spotlight', fn ($n) => Product::published()->latest()->take($n)->pluck('id')->all())
+                    ? $this->sectionProductIds('spotlight', fn ($n) => Product::inShopAll()->latest()->take($n)->pluck('id')->all())
                     : [],
                 // The hero band's product cards (when it shows products).
                 'hero' => home_content('hero_mode') === 'products' ? $this->heroProductIds() : [],
@@ -74,7 +74,11 @@ class HomeController extends Controller
         // Per-visitor rows — decided OUTSIDE the shared plan cache (they come
         // from this session's history, loves and gift-finder answers), but
         // hydrated in the same single query as everything else.
-        $recentIds = \App\Support\Storefront\Recommendations::recentlyViewedIds(8);
+        // A piece from a category kept off the homepage is not brought back by
+        // having been looked at.
+        $recentIds = \App\Support\Storefront\Recommendations::recentlyViewedIds(30);
+        $shown = $recentIds ? Product::inShopAll()->whereIn('id', $recentIds)->pluck('id')->flip() : collect();
+        $recentIds = collect($recentIds)->filter(fn ($id) => $shown->has($id))->take(8)->values()->all();
         $pickedIds = \App\Support\Storefront\Recommendations::pickedForYouIds(8, $recentIds);
 
         // One query hydrates every product used anywhere on the page.
@@ -237,6 +241,10 @@ class HomeController extends Controller
      * The ordered product ids for one of the homepage's product sections
      * ("featured", "best", "new"), from the source chosen for it in the admin:
      * hand-picked products, a collection, a category, or its automatic rule.
+     *
+     * A category hidden from the homepage (Product::scopeInShopAll) stays out
+     * of every one of these, except where the owner points the section at that
+     * very category or ticks the piece by hand: that is asking for it.
      */
     protected function sectionProductIds(string $key, \Closure $auto): array
     {
@@ -246,7 +254,7 @@ class HomeController extends Controller
             'products' => collect(home_content($key.'_product_ids') ?? [])
                 ->map(fn ($id) => (int) $id)->filter()->unique()->take($limit)->values()->all(),
             'collection' => ($collection = \App\Models\Collection::active()->find((int) home_content($key.'_collection_id')))
-                ? app(\App\Services\CollectionService::class)->query($collection)
+                ? app(\App\Services\CollectionService::class)->query($collection)->inShopAll()
                     ->orderByDesc('products.created_at')->take($limit)->pluck('products.id')->all()
                 : [],
             'category' => $this->sourceProductIds('category', (int) home_content($key.'_category_id') ?: null, $limit),
@@ -273,11 +281,11 @@ class HomeController extends Controller
             'products' => collect(home_content('hero_product_ids') ?? [])
                 ->map(fn ($id) => (int) $id)->filter()->unique()->values()->all(),
             'collection' => ($collection = \App\Models\Collection::active()->find((int) home_content('hero_collection_id')))
-                ? app(\App\Services\CollectionService::class)->query($collection)
+                ? app(\App\Services\CollectionService::class)->query($collection)->inShopAll()
                     ->orderByDesc('products.created_at')->take(self::HERO_MAX * 2)->pluck('products.id')->all()
                 : [],
             'category' => ($cat = (int) home_content('hero_category_id'))
-                ? Product::published()->tap($withPicture)
+                ? $this->categoryPool($cat)->tap($withPicture)
                     ->where(fn ($w) => $w->where('category_id', $cat)
                         ->orWhereHas('categories', fn ($c) => $c->where('categories.id', $cat)))
                     ->latest()->take($limit)->pluck('id')->all()
@@ -308,11 +316,17 @@ class HomeController extends Controller
             return [];
         }
 
-        return Product::published()
+        return Product::inShopAll()
             ->where('tags', 'like', '%'.addcslashes($tag, '%_\\').'%')
             ->latest()->get(['id', 'tags'])
             ->filter(fn ($p) => in_array($tag, array_map('mb_strtolower', $p->tag_list), true))
             ->take($limit)->pluck('id')->all();
+    }
+
+    /** What a section pointed at one category picks from. */
+    protected function categoryPool(int $categoryId): \Illuminate\Database\Eloquent\Builder
+    {
+        return in_array($categoryId, Category::hiddenFromShopIds(), true) ? Product::published() : Product::inShopAll();
     }
 
     /** Resolve a builder block's product source keyword to an ordered id list. */
@@ -322,14 +336,14 @@ class HomeController extends Controller
 
         return match ($source) {
             'best' => $this->bestSellerIds($limit),
-            'featured' => Product::published()->featured()->latest()->take($limit)->pluck('id')->all(),
+            'featured' => Product::inShopAll()->featured()->latest()->take($limit)->pluck('id')->all(),
             'category' => $categoryId
-                ? Product::published()
+                ? $this->categoryPool((int) $categoryId)
                     ->where(fn ($w) => $w->where('category_id', $categoryId)
                         ->orWhereHas('categories', fn ($c) => $c->where('categories.id', $categoryId)))
                     ->latest()->take($limit)->pluck('id')->all()
                 : [],
-            default => Product::published()->latest()->take($limit)->pluck('id')->all(), // new
+            default => Product::inShopAll()->latest()->take($limit)->pluck('id')->all(), // new
         };
     }
 
@@ -339,7 +353,7 @@ class HomeController extends Controller
      */
     protected function bestSellerIds(int $limit): array
     {
-        $best = Product::published()->bestsellers()->latest()->take($limit)->pluck('id');
+        $best = Product::inShopAll()->bestsellers()->latest()->take($limit)->pluck('id');
 
         if ($best->count() < $limit) {
             $topIds = OrderItem::query()
@@ -348,18 +362,19 @@ class HomeController extends Controller
                 ->select('product_id', DB::raw('SUM(quantity) as q'))
                 ->groupBy('product_id')->orderByDesc('q')
                 ->pluck('product_id')
-                ->reject(fn ($id) => $best->contains($id))
-                ->take($limit - $best->count());
+                ->reject(fn ($id) => $best->contains($id));
 
             if ($topIds->isNotEmpty()) {
-                // Keep only ids that are still published, preserving sales order.
-                $published = Product::published()->whereIn('id', $topIds)->pluck('id');
-                $best = $best->concat($topIds->filter(fn ($id) => $published->contains($id)));
+                // Keep only ids that may show here, preserving sales order. Cut
+                // to length after that, or a clearance piece that sold well
+                // would cost the next best seller its place.
+                $shown = Product::inShopAll()->whereIn('id', $topIds)->pluck('id')->flip();
+                $best = $best->concat($topIds->filter(fn ($id) => $shown->has($id))->take($limit - $best->count()));
             }
         }
 
         if ($best->count() < $limit) {
-            $fill = Product::published()->whereNotIn('id', $best)->latest()
+            $fill = Product::inShopAll()->whereNotIn('id', $best)->latest()
                 ->take($limit - $best->count())->pluck('id');
             $best = $best->concat($fill);
         }

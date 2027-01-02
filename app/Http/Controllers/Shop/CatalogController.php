@@ -48,7 +48,7 @@ class CatalogController extends Controller
     /** Curated best-sellers — the products you've flagged as bestsellers. */
     public function bestSellers(Request $request)
     {
-        $base = Product::published()->bestsellers()->search($request->query('q'));
+        $base = Product::inShopAll()->bestsellers()->search($request->query('q'));
 
         return $this->renderCatalog(
             $request, $base, 'shop', 'Best Sellers',
