@@ -41,6 +41,9 @@ class ProductController extends Controller
             ->when($request->query('status'), fn ($q, $s) => $q->where('status', $s))
             ->when($request->query('type') === 'simple', fn ($q) => $q->where('has_variants', false))
             ->when($request->query('type') === 'variable', fn ($q) => $q->where('has_variants', true))
+            // Pre-order by its own tick or its category's, as the shop sees it.
+            ->when($request->query('preorder') === 'yes', fn ($q) => $q->preorder())
+            ->when($request->query('preorder') === 'no', fn ($q) => $q->preorder(false))
             // Filter by category — matches the primary category or any pivot category.
             ->when($request->query('category'), fn ($q, $cid) => $q->where(fn ($w) => $w
                 ->where('category_id', (int) $cid)

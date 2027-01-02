@@ -321,6 +321,16 @@ class Product extends Model
         return (bool) $this->is_preorder || (bool) ($this->category?->is_preorder);
     }
 
+    /** isPreorder() as a query: the same products, or with false all the others. */
+    public function scopePreorder($query, bool $preorder = true)
+    {
+        $inCategory = fn ($c) => $c->where('is_preorder', true);
+
+        return $preorder
+            ? $query->where(fn ($w) => $w->where('is_preorder', true)->orWhereHas('category', $inCategory))
+            : $query->where('is_preorder', false)->whereDoesntHave('category', $inCategory);
+    }
+
     public function getAverageRatingAttribute(): ?float
     {
         $reviews = $this->relationLoaded('approvedReviews')
