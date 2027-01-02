@@ -27,6 +27,21 @@ class MetaProductMapper
     }
 
     /**
+     * What a product page's id is in the catalogue: "product" when the piece
+     * is an item of its own, "product_group" when only its variants are listed
+     * (/feed/meta.csv) and "prod-{id}" is their item_group_id. Sent as
+     * "product", such a view matches nothing (owner, 2026-12-29).
+     *
+     * For ViewContent only: AddToCart, checkout and Purchase always name the
+     * chosen variant, which is a "product". Asks the database rather than the
+     * loaded variants, since the product page loads only the active ones.
+     */
+    public function pageContentType(Product $product): string
+    {
+        return $product->has_variants && $product->variants()->exists() ? 'product_group' : 'product';
+    }
+
+    /**
      * Build every catalog item for a product.
      *
      * @return array<int, array{retailer_id:string, data:array}>

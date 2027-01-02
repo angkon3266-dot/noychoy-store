@@ -33,7 +33,7 @@ export default function Product(props) {
             window.track('ViewContent', {
                 content_ids: [product.meta_content_id],
                 content_name: product.name,
-                content_type: 'product',
+                content_type: product.meta_content_type || 'product',
                 value: product.price,
                 currency: 'BDT',
             }, { eventID: vcEventId });

@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductImage;
+use App\Models\ProductVariant;
 use App\Models\Setting;
 use App\Services\Meta\MetaTrackingService;
 use App\Support\MetaIdentity;
@@ -279,6 +281,50 @@ class MetaCapiPayloadTest extends TestCase
         // Meta counts one action twice.
         $this->assertStringContainsString($serverEventId, $html);
         $this->assertStringContainsString('vcEventId', $html);
+    }
+
+    /**
+     * The feed lists a piece with sizes as its variants only, so the page's
+     * own "prod-{id}" is their item_group_id and must be sent as a group.
+     */
+    public function test_a_view_names_the_catalogue_entry_the_feed_has(): void
+    {
+        $simple = $this->product();
+        $sized = Product::create(['name' => 'Bangle', 'slug' => 'bangle', 'status' => 'published',
+            'price' => 550, 'stock_quantity' => 5, 'in_stock' => true, 'has_variants' => true]);
+        // Switched off in the shop, still a row in the feed.
+        $off = ProductVariant::create(['product_id' => $sized->id, 'attributes' => ['Size' => '2.4'], 'stock_quantity' => 2, 'is_active' => false]);
+        // Ticked as having options but with none made: an ordinary row.
+        $empty = Product::create(['name' => 'Chain', 'slug' => 'chain', 'status' => 'published',
+            'price' => 700, 'stock_quantity' => 5, 'in_stock' => true, 'has_variants' => true]);
+
+        foreach ([$simple, $sized, $empty] as $p) {
+            ProductImage::create(['product_id' => $p->id, 'path' => 'products/x.jpg', 'is_primary' => true]);
+        }
+
+        $lines = array_map('str_getcsv', explode("\n", trim($this->get('/feed/meta.csv')->streamedContent())));
+        $feed = ['product' => array_column(array_slice($lines, 1), 0), 'product_group' => array_column(array_slice($lines, 1), 1)];
+
+        foreach ([[$simple, 'product'], [$sized, 'product_group'], [$empty, 'product']] as [$p, $type]) {
+            $page = $this->get('/product/'.$p->slug)->assertOk();
+            $sent = $this->lastEvent('ViewContent')['custom_data'];
+
+            $this->assertSame($type, $sent['content_type'], $p->name);
+            $this->assertSame(['prod-'.$p->id], $sent['content_ids']);
+            $this->assertContains($sent['content_ids'][0], $feed[$type]);
+
+            // The Pixel's copy says the same.
+            $page->assertInertia(fn ($i) => $i
+                ->where('product.meta_content_id', 'prod-'.$p->id)
+                ->where('product.meta_content_type', $type));
+        }
+
+        // A size put in the bag is a piece of its own.
+        $off->update(['is_active' => true]);
+        $this->post('/cart/add/bangle', ['variant_id' => $off->id, 'qty' => 1, 'event_id' => 'AddToCart.1']);
+        $sent = $this->lastEvent('AddToCart')['custom_data'];
+        $this->assertSame('product', $sent['content_type']);
+        $this->assertSame(["prod-{$sized->id}-var-{$off->id}"], $sent['content_ids']);
     }
 
     public function test_the_purchase_event_id_is_the_order_number(): void
