@@ -15,7 +15,9 @@ use App\Support\PurchaseOrderLines;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PurchaseOrderController extends Controller
 {
@@ -285,7 +287,79 @@ class PurchaseOrderController extends Controller
             return $this->autosaved($purchaseOrder);
         }
 
-        return redirect()->route('admin.purchase-orders.show', $purchaseOrder)->with('success', 'Purchase order updated.');
+        // "Split into 2 POs" on the form saves, then opens the split box there.
+        $split = $request->input('then') === 'split' ? ['split' => 1] : [];
+
+        return redirect()->route('admin.purchase-orders.show', [$purchaseOrder] + $split)->with('success', 'Purchase order updated.');
+    }
+
+    /**
+     * Move the ticked lines, or part of their quantity, off this PO onto a new
+     * one (owner, 2 Jan 2027). qty[line][row] is how many pieces of each variant
+     * row go; a line with no qty goes whole. Courier cost and tracking stay
+     * here: they belong to one parcel, and copying them would count it twice.
+     */
+    public function split(Request $request, PurchaseOrder $purchaseOrder)
+    {
+        $data = $request->validate([
+            'items' => ['required', 'array'],
+            'items.*' => ['integer'],
+            'qty' => ['nullable', 'array'],
+            'qty.*' => ['array'],
+            'qty.*.*' => ['nullable', 'integer', 'min:0'],
+            'version' => ['nullable', 'string'],
+        ], ['items.required' => 'Tick the products to move to the new PO.']);
+        $ids = collect($data['items'])->map(fn ($id) => (int) $id)->unique()->values();
+
+        [$new, $pieces] = DB::transaction(function () use ($purchaseOrder, $ids, $data) {
+            $po = PurchaseOrder::whereKey($purchaseOrder->getKey())->lockForUpdate()->firstOrFail();
+            $lines = $po->items()->get()->keyBy('id');
+            $refuse = fn (string $why) => throw ValidationException::withMessages(['items' => $why]);
+
+            // A page left open while the order was saved or split elsewhere is
+            // ticking lines and quantities that are no longer there.
+            if ($ids->diff($lines->keys())->isNotEmpty() || (isset($data['version']) && $data['version'] !== $po->linesVersion())) {
+                $refuse('This purchase order changed since the page was opened. Tick the products again.');
+            }
+
+            $moves = [];
+            foreach ($ids as $id) {
+                $rows = $lines[$id]->qtyRows();
+                $asked = $data['qty'][$id] ?? null;
+                $moves[$id] = array_map(fn ($row, $r) => $asked === null ? $row['qty'] : (int) ($asked[$r] ?? 0), $rows, array_keys($rows));
+                foreach ($rows as $r => $row) {
+                    if ($moves[$id][$r] > $row['qty']) {
+                        $refuse($lines[$id]->product_name.': only '.$row['qty'].' can be moved, not '.$moves[$id][$r].'.');
+                    }
+                }
+            }
+
+            $pieces = array_sum(array_map('array_sum', $moves));
+            if ($pieces === 0) {
+                $refuse('Enter how many pieces to move to the new PO.');
+            }
+            if ($pieces >= $lines->sum(fn ($line) => array_sum(array_column($line->qtyRows(), 'qty')))) {
+                $refuse('Leave at least one piece on this PO.');
+            }
+
+            $new = $po->replicate(['po_number', 'courier_cost', 'courier_name', 'courier_tracking', 'total_cost']);
+            $new->po_number = $po->nextSplitNumber();
+            $new->save();
+            foreach ($moves as $id => $move) {
+                $lines[$id]->moveTo($new, $move);
+            }
+
+            foreach ([$po, $new] as $order) {
+                $order->unsetRelation('items');
+                $order->recalculateTotal();
+                RestockItem::follow($order);
+            }
+
+            return [$new, $pieces];
+        });
+
+        return redirect()->route('admin.purchase-orders.show', $new)->with('success',
+            $pieces.' '.Str::plural('piece', $pieces).' moved from '.$purchaseOrder->po_number.' to this new PO, '.$new->po_number.'.');
     }
 
     /**

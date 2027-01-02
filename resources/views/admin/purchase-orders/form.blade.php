@@ -89,8 +89,8 @@
 
                                 {{-- Prices --}}
                                 <div class="flex flex-wrap items-end gap-2 mt-2">
-                                    <div><label class="label">Unit cost ({{ '' }}<span x-text="currency"></span>)</label><input :name="`items[${i}][unit_cost]`" x-model.number="item.unit_cost" type="number" step="0.01" min="0" class="input w-28"></div>
-                                    <div><label class="label">Target</label><input :name="`items[${i}][target_price]`" x-model.number="item.target_price" type="number" step="0.01" min="0" class="input w-24"></div>
+                                    <div><label class="label">Unit cost ({{ '' }}<span x-text="currency"></span>)</label><input :name="`items[${i}][unit_cost]`" x-model="item.unit_cost" type="number" step="0.01" min="0" class="input w-28" placeholder="0.00"></div>
+                                    <div><label class="label">Target</label><input :name="`items[${i}][target_price]`" x-model="item.target_price" type="number" step="0.01" min="0" class="input w-24"></div>
                                     <span class="text-sm text-green-700 pb-2" x-show="rate > 0">= ৳<span x-text="(item.unit_cost * rate).toFixed(0)"></span> each</span>
                                     <span class="text-xs text-ink-700/50 pb-2 ml-auto">Qty <strong x-text="itemQty(item)"></strong> · <span x-text="currency"></span> <span x-text="(itemQty(item) * (item.unit_cost||0)).toFixed(2)"></span></span>
                                 </div>
@@ -141,7 +141,7 @@
                                                     <template x-for="a in item.attribute_names" :key="a">
                                                         <td class="py-1 pr-2" :data-label="a"><input x-model="v.attrs[a]" class="input py-1 text-sm" :placeholder="a" :aria-label="a"></td>
                                                     </template>
-                                                    <td class="py-1 pr-2" data-label="Qty"><input x-model.number="v.qty" type="number" min="0" class="input py-1 text-sm w-20" aria-label="Quantity"></td>
+                                                    <td class="py-1 pr-2" data-label="Qty"><input x-model="v.qty" type="number" min="0" class="input py-1 text-sm w-20" aria-label="Quantity"></td>
                                                     <td class="po-variant-x"><button type="button" @click="removeVariant(item, vi)" class="text-red-600 text-sm px-2 py-1" title="Remove row" aria-label="Remove row">×</button></td>
                                                 </tr>
                                             </template>
@@ -178,7 +178,7 @@
                 <h2 class="font-semibold mb-3">Costs &amp; shipping</h2>
                 <div class="grid grid-cols-2 gap-2">
                     <div><label class="label">Currency</label><input name="currency" x-model="currency" class="input" placeholder="USD"></div>
-                    <div><label class="label">Rate → BDT</label><input name="exchange_rate" x-model.number="rate" type="number" step="0.0001" min="0" class="input" placeholder="e.g. 122"></div>
+                    <div><label class="label">Rate → BDT</label><input name="exchange_rate" x-model="rate" type="number" step="0.0001" min="0" class="input" placeholder="e.g. 122"></div>
                 </div>
                 {{-- Ship to: typed, or filled from an address saved under a name. The
                      PO keeps its own copy, so a later change to a saved address
@@ -209,13 +209,13 @@
                 <div class="mt-2"><label class="label">Courier / shipping name</label><input name="courier_name" value="{{ old('courier_name', $order->courier_name) }}" class="input" placeholder="Pathao, FedEx…"></div>
                 <div class="mt-2"><label class="label">Tracking &amp; shipping details</label><textarea name="courier_tracking" rows="4" class="input" placeholder="Tracking numbers, shipping address, forwarder notes…">{{ old('courier_tracking', $order->courier_tracking) }}</textarea></div>
                 <div class="grid grid-cols-2 gap-2 mt-2">
-                    <div><label class="label">Courier cost</label><input name="courier_cost" x-model.number="courier" type="number" step="0.01" min="0" class="input"></div>
-                    <div><label class="label">Processing %</label><input name="processing_pct" x-model.number="processing" type="number" step="0.01" min="0" class="input"></div>
+                    <div><label class="label">Courier cost</label><input name="courier_cost" x-model="courier" type="number" step="0.01" min="0" class="input"></div>
+                    <div><label class="label">Processing %</label><input name="processing_pct" x-model="processing" type="number" step="0.01" min="0" class="input"></div>
                 </div>
 
                 <dl class="mt-4 space-y-1.5 text-sm border-t border-ink-100 pt-3">
                     <div class="flex justify-between"><dt class="text-ink-700/60">Items</dt><dd><span x-text="currency"></span> <span x-text="itemsSubtotal.toFixed(2)"></span></dd></div>
-                    <div class="flex justify-between"><dt class="text-ink-700/60">Courier</dt><dd><span x-text="currency"></span> <span x-text="(courier||0).toFixed(2)"></span></dd></div>
+                    <div class="flex justify-between"><dt class="text-ink-700/60">Courier</dt><dd><span x-text="currency"></span> <span x-text="(Number(courier)||0).toFixed(2)"></span></dd></div>
                     <div class="flex justify-between"><dt class="text-ink-700/60">Processing</dt><dd><span x-text="currency"></span> <span x-text="processingFee.toFixed(2)"></span></dd></div>
                     <div class="flex justify-between font-semibold text-base border-t border-ink-100 pt-2"><dt>Total</dt><dd><span x-text="currency"></span> <span x-text="grandTotal.toFixed(2)"></span></dd></div>
                     <div class="flex justify-between text-xs text-ink-700/50" x-show="rate > 0"><dt>≈ in BDT</dt><dd>৳<span x-text="(grandTotal * rate).toFixed(0)"></span></dd></div>
@@ -225,6 +225,10 @@
 
                 <button class="btn-primary w-full mt-4" x-text="exists ? 'Save & close' : 'Create purchase order'">{{ $order->exists ? 'Save & close' : 'Create purchase order' }}</button>
                 <p class="text-center text-xs mt-2" :class="saveTone" x-text="saveLabel"></p>
+                {{-- Saves first, then opens the split box on the order's own page:
+                     what moves is always what was saved. --}}
+                <input type="hidden" name="then" x-ref="then" value="">
+                <button type="button" x-show="exists && totalQty > 1" @click="saveAndSplit()" class="btn-outline w-full mt-3"><x-admin.icon name="copy" /> Split into 2 POs</button>
             </div>
         </div>
     </div>
@@ -568,7 +572,13 @@
 
     function poForm(initial, exists) {
         return {
-            items: initial,
+            // Number boxes here use plain x-model, never x-model.number: that one
+            // writes the parsed number back into the box. Cutting the 5 off 12.5
+            // leaves "12.", which came back as "12" with the cursor at the
+            // front, so the 7 typed next made 712 (owner, 2 Jan 2027). They hold
+            // what was typed; the sums below turn it into numbers. A cost of 0
+            // opens as an empty box.
+            items: initial.map(it => ({ ...it, unit_cost: Number(it.unit_cost) ? it.unit_cost : '' })),
             // Autosave: every edit is posted in the background (debounced) to the
             // same store/update routes as JSON. A new PO is created on its first
             // autosave, after which the form keeps saving to that record.
@@ -638,6 +648,11 @@
                 if (this.submitAfterSave) { this.submitAfterSave = false; this.dirty = false; this.$nextTick(() => this.$refs.form.submit()); return; }
                 if (this.dirty && this.state !== 'error') this.save();
             },
+            saveAndSplit() {
+                if (!this.$refs.form.reportValidity()) return;
+                this.$refs.then.value = 'split';
+                this.$refs.form.requestSubmit();
+            },
             onSubmit(e) {
                 clearTimeout(this.timer);
                 // A create still in flight would be duplicated by the normal POST — wait for it.
@@ -679,7 +694,7 @@
                     }
                 } catch (e) { /* the line still saves as typed */ }
             },
-            addItem() { this.items.push({ product_id: null, linked_name: '', product_name: '', sku: '', unit_cost: 0, target_price: null, received_qty: 0, product_link: '', image_url: '', attribute_names: [], variants: [{ attrs: {}, qty: 1 }] }); },
+            addItem() { this.items.push({ product_id: null, linked_name: '', product_name: '', sku: '', unit_cost: '', target_price: null, received_qty: 0, product_link: '', image_url: '', attribute_names: [], variants: [{ attrs: {}, qty: 1 }] }); },
             addItemAndFocus() {
                 this.addItem();
                 this.focusItem(this.items.length - 1);
@@ -709,7 +724,7 @@
                 const rows = items.map(it => ({
                     product_id: it.product_id ?? null, linked_name: it.linked_name || '',
                     product_name: it.product_name || '', sku: it.sku || '',
-                    unit_cost: Number(it.unit_cost) || 0,
+                    unit_cost: Number(it.unit_cost) || '',
                     target_price: it.target_price ?? null,
                     received_qty: 0,
                     product_link: it.product_link || '', image_url: it.image_url || '',
@@ -759,3 +774,5 @@
     }
 </script>
 @endsection
+
+@include('admin.purchase-orders._share-script')

@@ -49,6 +49,59 @@ class PurchaseOrderItem extends Model
             : mb_strtolower(trim($this->product_name)) === mb_strtolower(trim($product->name));
     }
 
+    /**
+     * What this line orders, one row per variant; a plain line is one row.
+     *
+     * @return array<int, array{label: string, qty: int}>
+     */
+    public function qtyRows(): array
+    {
+        return collect($this->variants ?: [['qty' => $this->qty]])->values()->map(fn ($v) => [
+            'label' => implode(' / ', array_filter((array) ($v['attrs'] ?? []), fn ($value) => filled($value))),
+            'qty' => (int) ($v['qty'] ?? 0),
+        ])->all();
+    }
+
+    /**
+     * Move some of this line to another PO: $move is the pieces of each of its
+     * qtyRows(). All of it moves the line itself. Part of it leaves the rest
+     * here, along with what has been received, as far as the rest can hold it.
+     *
+     * @param  array<int, int>  $move
+     */
+    public function moveTo(PurchaseOrder $po, array $move): void
+    {
+        $left = array_sum(array_column($this->qtyRows(), 'qty')) - array_sum($move);
+
+        if ($left <= 0) {
+            $this->update(['purchase_order_id' => $po->id]);
+
+            return;
+        }
+        if (array_sum($move) === 0) {
+            return;
+        }
+
+        $variants = collect($this->variants ?: [])->values();
+        $with = fn (callable $qty) => $variants
+            ->map(fn ($v, $r) => ['qty' => $qty((int) ($v['qty'] ?? 0), $move[$r])] + $v)
+            ->filter(fn ($v) => $v['qty'] > 0)->values()->all() ?: null;
+        $received = min($this->received_qty, $left);
+
+        $this->replicate()->fill([
+            'purchase_order_id' => $po->id,
+            'qty' => array_sum($move),
+            'variants' => $with(fn ($has, $goes) => $goes),
+            'received_qty' => $this->received_qty - $received,
+        ])->save();
+
+        $this->update([
+            'qty' => $left,
+            'variants' => $with(fn ($has, $goes) => $has - $goes),
+            'received_qty' => $received,
+        ]);
+    }
+
     public function lineTotal(): float
     {
         return $this->qty * (float) $this->unit_cost;
