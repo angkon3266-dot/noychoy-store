@@ -72,6 +72,12 @@ class PurchaseOrder extends Model
         $this->saveQuietly();
     }
 
+    /** Changes whenever a line or a quantity does, so a page left open can be told from a fresh one. */
+    public function linesVersion(): string
+    {
+        return md5($this->items()->orderBy('id')->get()->map(fn ($i) => [$i->id, $i->qty, $i->variants])->toJson());
+    }
+
     /**
      * The number for a PO split off this one: PO-12 gives PO-12-2, then PO-12-3.
      * Null (so a fresh one is made) when that would pass the form's 40 letters.

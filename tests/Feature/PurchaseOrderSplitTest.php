@@ -42,10 +42,10 @@ class PurchaseOrderSplitTest extends TestCase
         return $po;
     }
 
-    protected function split(PurchaseOrder $po, array $ids, string $role = 'admin')
+    protected function split(PurchaseOrder $po, array $ids, string $role = 'admin', array $extra = [])
     {
         return $this->actingAs($this->user($role))->from(route('admin.purchase-orders.show', $po))
-            ->post(route('admin.purchase-orders.split', $po), ['items' => $ids]);
+            ->post(route('admin.purchase-orders.split', $po), ['items' => $ids] + $extra);
     }
 
     public function test_ticked_lines_move_whole_to_a_new_po(): void
@@ -111,6 +111,57 @@ class PurchaseOrderSplitTest extends TestCase
         $this->assertSame(3, $po->items()->count());
     }
 
+    /** Owner: "I can split 6 pcs in one PO and the rest 6 in another PO of the same product". */
+    public function test_part_of_a_quantity_moves_and_the_rest_stays(): void
+    {
+        $po = $this->po();
+        $ring = $po->items()->where('product_name', 'Pearl ring')->sole();
+        $ring->update(['received_qty' => 7]);
+        $before = (float) $po->total_cost;
+
+        $this->split($po, [$ring->id], extra: ['qty' => [$ring->id => ['6']], 'version' => $po->linesVersion()])->assertSessionHasNoErrors();
+
+        $new = PurchaseOrder::latest('id')->first();
+        $this->assertSame(3, $po->items()->count());
+        $this->assertSame([4, 4], [$ring->fresh()->qty, $ring->fresh()->received_qty]);
+        $this->assertSame(['Pearl ring', 6, 3, '2.00'], [$new->items->sole()->product_name, $new->items->sole()->qty, $new->items->sole()->received_qty, $new->items->sole()->unit_cost]);
+        $this->assertSame($before, round((float) $po->fresh()->total_cost + (float) $new->total_cost, 2));
+    }
+
+    public function test_each_variant_has_its_own_quantity(): void
+    {
+        $po = $this->po();
+        $hoops = $po->items()->where('product_name', 'Gold hoops')->sole();
+        $hoops->update(['received_qty' => 0, 'variants' => [
+            ['attrs' => ['Color' => 'Gold'], 'qty' => 12], ['attrs' => ['Color' => 'Silver'], 'qty' => 10], ['attrs' => ['Color' => 'Rose'], 'qty' => 8],
+        ]]);
+
+        $this->split($po, [$hoops->id], extra: ['qty' => [$hoops->id => ['6', '10', '']]])->assertSessionHasNoErrors();
+
+        $rows = fn ($item) => collect($item->variants)->mapWithKeys(fn ($v) => [$v['attrs']['Color'] => $v['qty']])->all();
+        $moved = PurchaseOrder::latest('id')->first()->items->sole();
+        $this->assertSame(['Gold' => 6, 'Silver' => 10], $rows($moved));
+        $this->assertSame(['Gold' => 6, 'Rose' => 8], $rows($hoops->fresh()));
+        $this->assertSame([16, 14], [$moved->qty, $hoops->fresh()->qty]);
+    }
+
+    public function test_it_refuses_too_many_none_all_and_a_stale_page(): void
+    {
+        $po = $this->po();
+        $ids = $po->items()->pluck('id')->all();
+        $stale = $po->linesVersion();
+
+        $this->split($po, [$ids[0]], extra: ['qty' => [$ids[0] => ['11']]])->assertSessionHasErrors('items');
+        $this->split($po, [$ids[0]], extra: ['qty' => [$ids[0] => ['-1']]])->assertSessionHasErrors();
+        $this->split($po, [$ids[0]], extra: ['qty' => [$ids[0] => ['0']]])->assertSessionHasErrors('items');
+        $this->split($po, $ids, extra: ['qty' => [$ids[0] => ['10'], $ids[1] => ['30'], $ids[2] => ['5']]])->assertSessionHasErrors('items');
+        $this->assertSame(1, PurchaseOrder::count());
+
+        $this->split($po, [$ids[0]], extra: ['qty' => [$ids[0] => ['4']], 'version' => $stale])->assertSessionHasNoErrors();
+        $this->split($po, [$ids[0]], extra: ['qty' => [$ids[0] => ['4']], 'version' => $stale])->assertSessionHasErrors('items');
+        $this->assertSame(2, PurchaseOrder::count());
+    }
+
     public function test_the_restock_list_follows_the_moved_product(): void
     {
         $po = $this->po();
@@ -140,7 +191,10 @@ class PurchaseOrderSplitTest extends TestCase
 
         $this->actingAs($this->user())->get($show)->assertOk()->assertSee('Split into 2 POs');
 
+        // One line of several pieces can still be split; one single piece cannot.
         $po->items()->limit(2)->get()->each->delete();
+        $this->get($show)->assertOk()->assertSee('Split into 2 POs');
+        $po->items()->update(['qty' => 1]);
         $this->get($show)->assertOk()->assertDontSee('Split into 2 POs');
     }
 

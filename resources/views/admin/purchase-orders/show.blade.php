@@ -25,7 +25,7 @@
     <a href="{{ route('admin.purchase-orders.pdf', $order) }}" class="btn-outline text-sm py-1.5"><x-admin.icon name="download" /> Export PDF</a>
     <a href="{{ route('admin.purchase-orders.export', $order) }}" class="btn-outline text-sm py-1.5"><x-admin.icon name="download" /> Export Excel</a>
     <a href="{{ route('admin.purchase-orders.edit', $order) }}" class="btn-outline text-sm py-1.5">Edit</a>
-    @if($order->items->count() > 1)
+    @if($order->items->sum('qty') > 1)
         <button type="button" x-data @click="$dispatch('open-po-split')" class="btn-outline text-sm py-1.5"><x-admin.icon name="copy" /> Split into 2 POs</button>
     @endif
     <form action="{{ route('admin.purchase-orders.destroy', $order) }}" method="POST" onsubmit="return confirm('Delete this purchase order?')">
@@ -113,22 +113,28 @@
 </div>
 
 {{--
-    "Split into 2 POs" (owner, 2 Jan 2027): tick what goes to a new PO, the rest
-    stays. Written inline, with no script of its own, because the edit form's
+    "Split into 2 POs" (owner, 2 Jan 2027): tick what goes to a new PO, and
+    how many pieces of it; the rest stays. Written inline, with no script of its own, because the edit form's
     Save swaps this page in without running its scripts. ?split=1 opens it.
 --}}
-@if($order->items->count() > 1)
+@if($order->items->sum('qty') > 1)
     <form method="POST" action="{{ route('admin.purchase-orders.split', $order) }}"
           x-data="{
-              open: @js(request()->boolean('split') || $errors->has('items')), checked: [],
-              lines: @js($order->items->map(fn ($i) => ['id' => $i->id, 'total' => $i->lineTotal()])->values()),
-              sum(moving) { return this.lines.filter(l => this.checked.includes(String(l.id)) === moving).reduce((s, l) => s + l.total, 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
-              get ready() { return this.checked.length > 0 && this.checked.length < this.lines.length; },
+              open: @js(request()->boolean('split') || $errors->has('items')),
+              lines: @js($order->items->map(fn ($i) => ['on' => false, 'cost' => (float) $i->unit_cost, 'rows' => array_map(fn ($r) => ['qty' => $r['qty'], 'move' => $r['qty']], $i->qtyRows())])->values()),
+              goes(l) { return l.on ? l.rows.reduce((s, r) => s + Math.min(Math.max(parseInt(r.move) || 0, 0), r.qty), 0) : 0; },
+              get moving() { return this.lines.reduce((s, l) => s + this.goes(l), 0); },
+              get all() { return this.lines.reduce((s, l) => s + l.rows.reduce((n, r) => n + r.qty, 0), 0); },
+              get ready() { return this.moving > 0 && this.moving < this.all; },
+              money(n) { return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+              get movingCost() { return this.lines.reduce((s, l) => s + this.goes(l) * l.cost, 0); },
+              get allCost() { return this.lines.reduce((s, l) => s + l.rows.reduce((n, r) => n + r.qty, 0) * l.cost, 0); },
           }"
           x-init="location.search.includes('split=') && history.replaceState(null, '', location.pathname)"
           @open-po-split.window="open = true" @keydown.escape.window="open = false"
           x-show="open" x-cloak class="fixed inset-0 z-[70] flex items-center justify-center p-4" style="display:none">
         @csrf
+        <input type="hidden" name="version" value="{{ $order->linesVersion() }}">
         <div class="absolute inset-0 bg-black/50" @click="open = false"></div>
         <div class="relative bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col" role="dialog" aria-modal="true" aria-labelledby="po-split-title">
             <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-ink-100">
@@ -141,7 +147,7 @@
                     @foreach($order->items as $it)
                         <li>
                             <label class="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-ink-50">
-                                <input type="checkbox" name="items[]" value="{{ $it->id }}" x-model="checked">
+                                <input type="checkbox" name="items[]" value="{{ $it->id }}" x-model="lines[{{ $loop->index }}].on">
                                 <span class="w-10 h-10 rounded-md bg-ink-100 overflow-hidden shrink-0 grid place-items-center text-ink-400 text-xs">
                                     @if($it->image_url)<img src="{{ $it->image_url }}" class="w-full h-full object-cover" alt="">@else IMG @endif
                                 </span>
@@ -151,18 +157,30 @@
                                 </span>
                                 <span class="text-xs text-ink-700/70 shrink-0 whitespace-nowrap text-right">Qty <strong>{{ $it->qty }}</strong><br>{{ $order->currency }} {{ number_format($it->lineTotal(), 2) }}</span>
                             </label>
+                            {{-- How many go: all of them unless changed. Off while the
+                                 line is not ticked, so an untouched box is not posted. --}}
+                            <div x-show="lines[{{ $loop->index }}].on" class="flex flex-wrap gap-2 px-3 pb-3 text-sm">
+                                @foreach($it->qtyRows() as $r => $row)
+                                    <label class="flex items-center gap-2 rounded-md border border-ink-100 px-3 py-2">
+                                        <span>{{ $row['label'] ?: 'Move' }}</span>
+                                        <input type="number" inputmode="numeric" min="0" max="{{ $row['qty'] }}" step="1" name="qty[{{ $it->id }}][{{ $r }}]"
+                                               x-model="lines[{{ $loop->parent->index }}].rows[{{ $r }}].move" :disabled="!lines[{{ $loop->parent->index }}].on" class="input py-1 text-sm w-20">
+                                        <span class="text-xs text-ink-700/60 whitespace-nowrap">of {{ $row['qty'] }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
                         </li>
                     @endforeach
                 </ul>
             </div>
             <div class="px-5 py-3 border-t border-ink-100">
-                <p class="text-sm">Stays here: <strong>{{ $order->currency }} <span x-text="sum(false)"></span></strong> · New PO: <strong>{{ $order->currency }} <span x-text="sum(true)"></span></strong></p>
+                <p class="text-sm">Stays here: <strong>{{ $order->currency }} <span x-text="money(allCost - movingCost)"></span></strong> (<span x-text="all - moving"></span> pcs) · New PO: <strong>{{ $order->currency }} <span x-text="money(movingCost)"></span></strong> (<span x-text="moving"></span> pcs)</p>
                 <p class="text-xs text-ink-700/50 mt-1">The new PO gets the same supplier, status, dates, rate, processing %, ship-to address and notes. Courier cost and tracking stay on this one.</p>
                 <div class="flex flex-wrap items-center justify-end gap-3 mt-3">
-                    <p x-show="checked.length === lines.length" class="text-xs text-red-600 flex-1">Leave at least one product on this PO.</p>
+                    <p x-show="moving === all" class="text-xs text-red-600 flex-1">Leave at least one piece on this PO.</p>
                     <button type="button" @click="open = false" class="text-sm text-ink-700/60 hover:text-ink-900">Cancel</button>
                     <button type="submit" :disabled="!ready" class="btn-primary text-sm disabled:opacity-50"
-                            x-text="checked.length ? 'Move ' + checked.length + (checked.length === 1 ? ' product' : ' products') + ' to a new PO' : 'Tick products to move'"></button>
+                            x-text="moving ? 'Move ' + moving + (moving === 1 ? ' piece' : ' pieces') + ' to a new PO' : 'Tick products to move'"></button>
                 </div>
             </div>
         </div>

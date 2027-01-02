@@ -228,7 +228,7 @@
                 {{-- Saves first, then opens the split box on the order's own page:
                      what moves is always what was saved. --}}
                 <input type="hidden" name="then" x-ref="then" value="">
-                <button type="button" x-show="exists && items.length > 1" @click="saveAndSplit()" class="btn-outline w-full mt-3"><x-admin.icon name="copy" /> Split into 2 POs</button>
+                <button type="button" x-show="exists && totalQty > 1" @click="saveAndSplit()" class="btn-outline w-full mt-3"><x-admin.icon name="copy" /> Split into 2 POs</button>
             </div>
         </div>
     </div>

@@ -294,36 +294,60 @@ class PurchaseOrderController extends Controller
     }
 
     /**
-     * Move the ticked lines off this PO onto a new one (owner, 2 Jan 2027).
-     * The lines themselves move, so their variants and received counts go with
-     * them. Courier cost and tracking stay here: they belong to one parcel, and
-     * copying them would count the cost twice.
+     * Move the ticked lines, or part of their quantity, off this PO onto a new
+     * one (owner, 2 Jan 2027). qty[line][row] is how many pieces of each variant
+     * row go; a line with no qty goes whole. Courier cost and tracking stay
+     * here: they belong to one parcel, and copying them would count it twice.
      */
     public function split(Request $request, PurchaseOrder $purchaseOrder)
     {
         $data = $request->validate([
             'items' => ['required', 'array'],
             'items.*' => ['integer'],
+            'qty' => ['nullable', 'array'],
+            'qty.*' => ['array'],
+            'qty.*.*' => ['nullable', 'integer', 'min:0'],
+            'version' => ['nullable', 'string'],
         ], ['items.required' => 'Tick the products to move to the new PO.']);
         $ids = collect($data['items'])->map(fn ($id) => (int) $id)->unique()->values();
 
-        $new = DB::transaction(function () use ($purchaseOrder, $ids) {
+        [$new, $pieces] = DB::transaction(function () use ($purchaseOrder, $ids, $data) {
             $po = PurchaseOrder::whereKey($purchaseOrder->getKey())->lockForUpdate()->firstOrFail();
-            $onThisPo = $po->items()->pluck('id');
+            $lines = $po->items()->get()->keyBy('id');
+            $refuse = fn (string $why) => throw ValidationException::withMessages(['items' => $why]);
 
-            // Every save of the form writes the lines afresh, so a page left
-            // open since then is ticking lines that are no longer there.
-            if ($ids->diff($onThisPo)->isNotEmpty()) {
-                throw ValidationException::withMessages(['items' => 'This purchase order changed since the page was opened. Tick the products again.']);
+            // A page left open while the order was saved or split elsewhere is
+            // ticking lines and quantities that are no longer there.
+            if ($ids->diff($lines->keys())->isNotEmpty() || (isset($data['version']) && $data['version'] !== $po->linesVersion())) {
+                $refuse('This purchase order changed since the page was opened. Tick the products again.');
             }
-            if ($ids->count() === $onThisPo->count()) {
-                throw ValidationException::withMessages(['items' => 'Leave at least one product on this PO.']);
+
+            $moves = [];
+            foreach ($ids as $id) {
+                $rows = $lines[$id]->qtyRows();
+                $asked = $data['qty'][$id] ?? null;
+                $moves[$id] = array_map(fn ($row, $r) => $asked === null ? $row['qty'] : (int) ($asked[$r] ?? 0), $rows, array_keys($rows));
+                foreach ($rows as $r => $row) {
+                    if ($moves[$id][$r] > $row['qty']) {
+                        $refuse($lines[$id]->product_name.': only '.$row['qty'].' can be moved, not '.$moves[$id][$r].'.');
+                    }
+                }
+            }
+
+            $pieces = array_sum(array_map('array_sum', $moves));
+            if ($pieces === 0) {
+                $refuse('Enter how many pieces to move to the new PO.');
+            }
+            if ($pieces >= $lines->sum(fn ($line) => array_sum(array_column($line->qtyRows(), 'qty')))) {
+                $refuse('Leave at least one piece on this PO.');
             }
 
             $new = $po->replicate(['po_number', 'courier_cost', 'courier_name', 'courier_tracking', 'total_cost']);
             $new->po_number = $po->nextSplitNumber();
             $new->save();
-            $po->items()->whereKey($ids)->update(['purchase_order_id' => $new->id]);
+            foreach ($moves as $id => $move) {
+                $lines[$id]->moveTo($new, $move);
+            }
 
             foreach ([$po, $new] as $order) {
                 $order->unsetRelation('items');
@@ -331,11 +355,11 @@ class PurchaseOrderController extends Controller
                 RestockItem::follow($order);
             }
 
-            return $new;
+            return [$new, $pieces];
         });
 
         return redirect()->route('admin.purchase-orders.show', $new)->with('success',
-            $ids->count().' '.Str::plural('product', $ids->count()).' moved from '.$purchaseOrder->po_number.' to this new PO, '.$new->po_number.'.');
+            $pieces.' '.Str::plural('piece', $pieces).' moved from '.$purchaseOrder->po_number.' to this new PO, '.$new->po_number.'.');
     }
 
     /**
