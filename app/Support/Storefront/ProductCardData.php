@@ -61,7 +61,7 @@ class ProductCardData
             // The offer's deadline, for the card's countdown. The card ticks it
             // down and asks the page for fresh prices when it runs out.
             'offer_ends' => $quote['offer']?->endsAtUnix(),
-            'preorder' => $p->isPreorder(),
+            'preorder' => $p->sellsOnPreorderOnly(),
             // "1-Year Warranty" — the same badge as beside the product page price.
             'warranty' => filled($p->warranty) ? trim($p->warranty) : null,
             'available' => $p->isAvailable(),

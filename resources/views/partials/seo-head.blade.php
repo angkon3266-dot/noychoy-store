@@ -115,7 +115,7 @@
     <meta property="og:type" content="product">
     <meta property="og:url" content="{{ route('product.show', $product) }}">
     <meta property="product:brand" content="{{ store_name() }}">
-    <meta property="product:availability" content="{{ ($product->isAvailable() || $product->isPreorder()) ? 'in stock' : 'out of stock' }}">
+    <meta property="product:availability" content="{{ $product->isBuyable() ? 'in stock' : 'out of stock' }}">
     <meta property="product:condition" content="new">
     {{-- Meta's reading, as in the catalogue feed: price is the regular one,
          sale_price what it lists at while an offer is on. --}}

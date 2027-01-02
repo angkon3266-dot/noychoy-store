@@ -295,6 +295,7 @@
                                     <span class="text-[11px] text-ink-700/50 pl-0.5" title="{{ $thumbs->slice(4)->pluck('name')->implode(', ') }}">+{{ $thumbs->count() - $shown->count() }}</span>
                                 @endif
                                 <span class="ol-sub pl-1">{{ $order->items_count }} {{ \Illuminate\Support\Str::plural('item', $order->items_count) }}</span>
+                                @if($thumbs->contains('is_preorder', true))<span class="badge bg-blue-100 text-blue-700 text-[10px]" title="{{ $thumbs->where('is_preorder', true)->map(fn ($i) => $i->name.($i->attributes ? ' ('.collect($i->attributes)->implode(', ').')' : ''))->implode(', ') }}">Pre-order</span>@endif
                             </div>
                         </td>
                         @if($bdCourierOn)

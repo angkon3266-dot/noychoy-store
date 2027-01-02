@@ -26,8 +26,10 @@ class ProductPageData
         string $vcEventId,
         Collection $recentlyViewed,
     ): array {
-        $preorder = $product->isPreorder();
-        $offerTiers = $product->offerTiers();
+        // Any of it: the whole piece, or a variation (the page shows the note
+        // once that one is picked).
+        $preorder = $product->isPreorder() || $product->preorderVariants()->isNotEmpty();
+        $offerTiers = $preorder ? $product->allOfferTiers() : $product->offerTiers();
 
         // What the piece lists at once the live offer is off
         // (App\Support\OfferPricing), and that offer's percentage.
@@ -89,7 +91,7 @@ class ProductPageData
                 // details card, PieceCard), plus the
                 // piece's own design line (PieceGuide). Null when it has neither.
                 'guide' => $guide,
-                'available' => $product->isAvailable(),
+                'available' => $product->isBuyable(),
                 'preorder' => $preorder ? [
                     'note' => $product->preorder_note ?: 'Reserve yours now — booked items ship within about 2 weeks.',
                     'eta' => ($product->preorder_release_date ?: now()->addDays(14))->format('d M Y'),

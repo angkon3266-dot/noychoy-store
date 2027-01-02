@@ -70,7 +70,7 @@ class KnowledgeSync extends Command
     {
         $y = fn ($v) => json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-        $availability = $p->isPreorder() ? 'preorder' : ($p->isAvailable() ? 'in_stock' : 'out_of_stock');
+        $availability = $p->sellsOnPreorderOnly() ? 'preorder' : ($p->isAvailable() ? 'in_stock' : 'out_of_stock');
 
         $pairs = [
             'type' => '"product"',
@@ -97,6 +97,7 @@ class KnowledgeSync extends Command
                 'attributes' => $v->attributes,
                 'price' => (float) ($v->effective_price ?? $v->price ?? $p->price),
                 'stock' => (int) $v->stock_quantity,
+                'preorder' => $p->isPreorderFor($v),
             ])->values()->all()),
             'images' => $y($p->images->map(fn ($i) => $i->url ?? $i->path)->filter()->values()->all()),
             'meta_title' => $y((string) $p->meta_title),

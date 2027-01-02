@@ -344,6 +344,7 @@ class PlaceOrder
             // reporting stays accurate even if the product's cost changes later).
             foreach ($this->cart->items() as $item) {
                 $product = $products->get($item['product_id']);
+                $variant = $variants->get($item['variant_id']);
 
                 $order->items()->create([
                     'product_id' => $item['product_id'],
@@ -351,6 +352,7 @@ class PlaceOrder
                     'name' => $item['name'],
                     'sku' => $item['sku'],
                     'attributes' => $item['attributes'],
+                    'is_preorder' => (bool) $product?->isPreorderFor($variant),
                     'price' => $item['price'],
                     'cost_price' => $product?->cost_price,
                     'transport_cost' => $product?->transport_cost,
@@ -358,7 +360,7 @@ class PlaceOrder
                     'subtotal' => $item['price'] * $item['qty'],
                 ]);
 
-                $this->decrementStock($product, $variants->get($item['variant_id']), (int) $item['qty']);
+                $product?->shiftStock($variant, -(int) $item['qty']);
             }
 
             $order->history()->create($screen['hold']
@@ -520,7 +522,7 @@ class PlaceOrder
             }
 
             // Stock check (pre-orders intentionally sell past zero).
-            if (! $product->isPreorder()) {
+            if (! $product->isPreorderFor($variant)) {
                 $qty = (int) $item['qty'];
 
                 // Untracked stock: the manual "sold out" toggle is the only signal
@@ -557,14 +559,14 @@ class PlaceOrder
             // cut or withdrawn. Refresh the snapshot either way; only make the
             // customer re-confirm when the offer got WORSE, since a better one
             // costs them nothing.
-            $liveTiers = $product->offerTiers();
+            $liveTiers = $product->offerTiers($variant);
             $snapshot = $item['offers'] ?? [];
 
             if (CartService::offerSignature($liveTiers) !== CartService::offerSignature($snapshot)) {
                 $this->cart->refreshLineOffers($item['key'], $liveTiers);
 
                 $qty = (int) $item['qty'];
-                if (round($product->offerPercentForQty($qty), 2) < round($this->cart->lineOfferPercent($item), 2)) {
+                if (round($product->offerPercentForQty($qty, $variant), 2) < round($this->cart->lineOfferPercent($item), 2)) {
                     $offersReduced[] = $item['name'];
                 }
             }
@@ -612,20 +614,6 @@ class PlaceOrder
                 if ($attempt >= $attempts - 1) {
                     throw $e;
                 }
-            }
-        }
-    }
-
-    /** Decrement stock on the already-locked models (validated ≥ qty above). */
-    protected function decrementStock(?Product $product, ?ProductVariant $variant, int $qty): void
-    {
-        if ($variant) {
-            $variant->decrement('stock_quantity', $qty);
-        }
-        if ($product && $product->manage_stock) {
-            $product->decrement('stock_quantity', $qty);
-            if ($product->stock_quantity <= 0) {
-                $product->update(['in_stock' => false]);
             }
         }
     }

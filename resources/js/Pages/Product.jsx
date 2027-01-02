@@ -234,13 +234,20 @@ function usePurchase(pp) {
 
     const attributes = pp.attributes || [];
     const variants = pp.variants || [];
-    const offers = (pp.offers || []).map((o) => ({ min_qty: Number(o.min_qty), percent: Number(o.percent) }));
 
     const matched = useMemo(() => {
         if (!pp.hasVariants) return null;
         if (attributes.some((a) => !selected[a.name])) return null;
         return variants.find((v) => attributes.every((a) => String(v.attrs[a.name]) === String(selected[a.name]))) || null;
     }, [pp.hasVariants, attributes, variants, selected]);
+
+    // Is what she would buy a pre-order? The whole piece, or only the variation
+    // she picked (owner, 2 Jan 2027: black on pre-order, brown as usual). With
+    // nothing picked yet, only when pre-orders are all there is to buy.
+    const sellable = variants.filter((v) => v.inStock);
+    const preorder = !!pp.preorder || (matched
+        ? !!matched.preorder
+        : !!pp.hasVariants && sellable.length > 0 && sellable.every((v) => v.preorder));
 
     const variantId = pp.hasVariants ? (matched ? String(matched.id) : '') : 'none';
     // The regular unit the cart line carries — the ladder quote is keyed by it.
@@ -259,6 +266,9 @@ function usePurchase(pp) {
 
     // A quantity tier comes off the full price on top of the live offer — the
     // cart takes both from the regular price, so they add up.
+    const offers = (pp.offers || [])
+        .filter((o) => !o.preorder_only || preorder)
+        .map((o) => ({ min_qty: Number(o.min_qty), percent: Number(o.percent) }));
     const offerPercent = offers.reduce((best, o) => (qty >= o.min_qty && o.percent > best ? o.percent : best), 0);
     const price = less(unitPrice, offerPercent + livePct);
     const savings = Math.round(unitPrice * offerPercent / 100 * qty * 100) / 100;
@@ -275,6 +285,13 @@ function usePurchase(pp) {
 
     const valueInStock = (name, val) =>
         variants.some((v) => String(v.attrs[name]) === String(val) && v.inStock);
+
+    // This value only comes as a pre-order, on a piece where others do not: the
+    // button says so before she picks it.
+    const valuePreorder = (name, val) => {
+        const these = sellable.filter((v) => String(v.attrs[name]) === String(val));
+        return !pp.preorder && these.length > 0 && these.every((v) => v.preorder);
+    };
 
     // Before the options are chosen: the cheapest variant, as listed.
     const fromPrice = () => {
@@ -316,7 +333,7 @@ function usePurchase(pp) {
     const makeAddEvent = useCallback(() => newEventId('AddToCart'), []);
 
     return {
-        img, setImg, qty, setQty, selected, selectAttr, valueInStock,
+        img, setImg, qty, setQty, selected, selectAttr, valueInStock, valuePreorder, preorder,
         matched, variantId, unitPrice, compareAt, onSale, discountPct,
         offerPercent, price, savings, canBuy, priceText, compareText, makeAddEvent, addTrack,
         hasVariants: !!pp.hasVariants,
@@ -918,9 +935,9 @@ const GalleryVideo = forwardRef(function GalleryVideo({ src, poster, on, warm, l
 });
 
 /* ── Buy box ──────────────────────────────────────────────────────────────── */
-function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints, pieceCard, guideLang, setGuideLang, sizeGuide, reviews, loved, lovesCount, ui, chrome, ladderQuote, onOpenReviews }) {
+function BuyBox({ product, purchase, offerTiers: allTiers, pdpOffers, myOffers, pdpPoints, pieceCard, guideLang, setGuideLang, sizeGuide, reviews, loved, lovesCount, ui, chrome, ladderQuote, onOpenReviews }) {
     const { add, gift } = useCart();
-    const preorder = product.preorder;
+    const preorder = purchase.preorder ? product.preorder : null;
     const lang = chrome?.lang || 'en';
     const ladderText = ladderPriceLine(ladderQuote, purchase, product, lang);
     const [sizing, setSizing] = useState(false);
@@ -943,6 +960,7 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
         if (purchase.canBuy) buyPiece(product, purchase);
     };
 
+    const offerTiers = allTiers.filter((t) => !t.preorder_only || purchase.preorder);
     const hasBundle = offerTiers.some((t) => t.min_qty >= 2);
     const allPreorder = offerTiers.length > 0 && offerTiers.every((t) => t.preorder_only);
 
@@ -1087,7 +1105,8 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
                 </ul>
             )}
 
-            {product.low_stock != null && (
+            {/* Counts what is on the shelf, so it says nothing about a pre-order. */}
+            {product.low_stock != null && !purchase.preorder && (
                 <div className="mt-4 flex items-center gap-2 text-sm text-danger-600 font-medium">
                     <span className="relative flex h-2 w-2">
                         <span className="animate-ping absolute h-2 w-2 rounded-full bg-danger-400 opacity-75"></span>
@@ -1134,7 +1153,7 @@ function BuyBox({ product, purchase, offerTiers, pdpOffers, myOffers, pdpPoints,
 
             {/* Actions: how many, Add to cart with what it comes to, and Buy now
                 across the full width (owner, 27 Dec 2026). */}
-            {(product.available || preorder) ? (
+            {product.available ? (
                 <>
                     <div className="mt-6 flex gap-2.5">
                         <QtyBox qty={purchase.qty} setQty={purchase.setQty} />
@@ -1180,7 +1199,10 @@ function buyPiece(product, purchase) {
     openBuyNow(product.buynow_url, { ...buyFields(purchase), event_id: purchase.makeAddEvent() }, {
         name: product.name,
         image: purchase.matched?.image || purchase.img || product.images?.[0]?.url,
-        attributes: purchase.matched ? Object.entries(purchase.selected).map(([k, v]) => `${k}: ${v}`).join(', ') : null,
+        attributes: [
+            ...(purchase.matched ? Object.entries(purchase.selected).map(([k, v]) => `${k}: ${v}`) : []),
+            ...(purchase.preorder ? ['Pre-order'] : []),
+        ].join(', ') || null,
         qty: purchase.qty,
         price: purchase.price,
     });
@@ -1197,8 +1219,8 @@ function showPickers() {
 }
 
 function StockChip({ product, purchase }) {
-    const soldOut = !product.preorder && (!product.available || (purchase.matched && !purchase.variantInStock));
-    const [text, tone, dot] = product.preorder
+    const soldOut = !product.available || (purchase.matched && !purchase.variantInStock);
+    const [text, tone, dot] = purchase.preorder
         ? ['Pre-order', 'bg-promo-50 text-promo-700', 'bg-promo-600']
         : soldOut ? ['Sold out', 'bg-danger-50 text-danger-700', 'bg-danger-500'] : ['In stock', 'bg-success-50 text-success-700', 'bg-success-600'];
     return (
@@ -1295,7 +1317,7 @@ function ladderPriceLine(quote, purchase, product, lang) {
  * ৳1,450" under a line saying "you pay ৳1,400").
  */
 function ladderSaving(quote, purchase, product) {
-    if (!quote?.by_price || !(product.available || product.preorder)) return null;
+    if (!quote?.by_price || !product.available) return null;
     if (purchase.matched && !purchase.variantInStock) return null;
 
     const rows = quote.by_price[Number(purchase.unitPrice).toFixed(2)] || quote.by_price[quote.default_price_key];
@@ -1363,6 +1385,7 @@ function AttributePickers({ purchase, sizeAttr = null, onFindSize }) {
                                     className={`rounded-[14px] border-[1.5px] bg-white min-h-12 min-w-12 px-4 text-[14px] font-medium transition duration-200 ${isSel ? 'border-orange text-navy shadow-[0_0_0_3px_rgb(243_139_24/0.25)]' : 'border-line text-navy hover:border-navy'} ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
                                 >
                                     {val}
+                                    {purchase.valuePreorder(attr.name, val) && <span className="block text-[11px] font-semibold leading-tight text-promo-700">Pre-order</span>}
                                 </button>
                             );
                         })}
@@ -1899,7 +1922,7 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
     const ls = (!purchase.hasVariants || purchase.matched) ? ladderSaving(ladderQuote, purchase, product) : null;
     const pay = ls && ls.saving > 0 ? Math.max(0, full - ls.saving) : full;
     const [scrolled, setScrolled] = useState(false);
-    const preorder = product.preorder;
+    const preorder = purchase.preorder ? product.preorder : null;
 
     useEffect(() => {
         const onScroll = () => setScrolled(window.scrollY > 700);
@@ -1921,7 +1944,7 @@ function StickyBar({ product, purchase, ui, ladderQuote }) {
         return () => io.disconnect();
     }, [product.id]);
 
-    if (!ui.stickyBar || (!product.available && !preorder)) return null;
+    if (!ui.stickyBar || !product.available) return null;
 
     const visible = !ctaOnScreen && (scrolled || (typeof window !== 'undefined' && window.innerWidth < 768));
 

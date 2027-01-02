@@ -250,6 +250,7 @@
                                                 {{ $item->name }}
                                             @endif
                                             @if($item->attributes)<span class="text-xs text-ink-700/50">({{ collect($item->attributes)->implode(', ') }})</span>@endif
+                                            @if($item->is_preorder)<span class="badge bg-blue-100 text-blue-700 text-[10px]" title="Ordered as a pre-order">Pre-order</span>@endif
                                             <div class="text-xs text-ink-700/40">
                                                 @if($itemProduct)Product ID #{{ $itemProduct->serial }}@endif
                                                 @if($item->sku) · SKU {{ $item->sku }}@endif
@@ -402,7 +403,7 @@
                                                 <option value="">Choose the option…</option>
                                                 <template x-for="v in line.product.variants" :key="v.id">
                                                     <option :value="v.id"
-                                                            x-text="v.label + ' · ' + money(v.price) + (v.stock > 0 ? ' · ' + v.stock + ' left' : ' · out of stock')"></option>
+                                                            x-text="v.label + ' · ' + money(v.price) + (v.stock > 0 ? ' · ' + v.stock + ' left' : (v.preorder ? ' · pre-order' : ' · out of stock'))"></option>
                                                 </template>
                                             </select>
                                             <p class="mt-1 text-[11px] text-red-600" x-show="needsVariant(line)">

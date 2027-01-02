@@ -119,6 +119,12 @@ export function QuickPickHost() {
     const missing = options.filter((o) => !selected[o.name]).map((o) => o.name.toLowerCase());
     const soldOutCombo = matched && !matched.in_stock;
     const simple = data && !data.has_variants;
+    // The choice she made, or the whole piece while she has not made one.
+    const preorder = matched ? matched.preorder : data?.preorder;
+    const valuePreorder = (name, value) => {
+        const these = variants.filter((v) => String(v.attrs[name]) === String(value) && v.in_stock);
+        return !data?.preorder && these.length > 0 && these.every((v) => v.preorder);
+    };
     const canAdd = !!data && data.available !== false && (simple || (matched && matched.in_stock));
 
     const addToBag = async () => {
@@ -141,7 +147,10 @@ export function QuickPickHost() {
         const piece = {
             name: data.name,
             image: line?.image || data.image,
-            attributes: line ? options.map((o) => `${o.name}: ${selected[o.name]}`).join(', ') : null,
+            attributes: [
+                ...(line ? options.map((o) => `${o.name}: ${selected[o.name]}`) : []),
+                ...(preorder ? ['Pre-order'] : []),
+            ].join(', ') || null,
             qty: 1,
             price: line ? line.price : data.from?.price,
         };
@@ -150,7 +159,7 @@ export function QuickPickHost() {
         openBuyNow(url, { variant_id: line ? line.id : '', qty: 1, event_id: newEventId('AddToCart') }, piece);
     };
 
-    let label = data?.preorder ? 'Add pre-order to bag' : 'Add to bag';
+    let label = preorder ? 'Add pre-order to bag' : 'Add to bag';
     if (data && !simple && missing.length) label = `Choose ${missing.join(' & ')}`;
     if (soldOutCombo) label = 'Sold out';
     if (data && data.available === false) label = 'Sold out';
@@ -245,6 +254,7 @@ export function QuickPickHost() {
                                                     className={`rounded-[14px] border-[1.5px] bg-white min-h-12 min-w-12 px-4 text-[14px] font-medium text-navy transition duration-200 ${isSel ? 'border-orange shadow-[0_0_0_3px_rgb(243_139_24/0.25)]' : 'border-line hover:border-navy'} ${!inStock ? 'opacity-40 line-through cursor-not-allowed' : ''}`}
                                                 >
                                                     {val}
+                                                    {valuePreorder(o.name, val) && <span className="block text-[11px] font-semibold leading-tight text-promo-700">Pre-order</span>}
                                                 </button>
                                             );
                                         })}
@@ -265,7 +275,7 @@ export function QuickPickHost() {
                             </button>
                             {data.buynow_url && (
                                 <button type="button" onClick={buyNow} disabled={!canAdd} aria-haspopup="dialog" className="nc-btn nc-btn-buy mt-2.5 w-full">
-                                    {data.preorder ? 'Book Now' : 'Buy Now'} <span aria-hidden="true">→</span>
+                                    {preorder ? 'Book Now' : 'Buy Now'} <span aria-hidden="true">→</span>
                                 </button>
                             )}
                             <SmartLink href={productUrl} onClick={close} className="mt-3 flex items-center justify-center gap-1 text-[13px] text-ink-700/80 hover:text-ink-900">

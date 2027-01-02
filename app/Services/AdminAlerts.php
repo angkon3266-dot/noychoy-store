@@ -234,14 +234,14 @@ class AdminAlerts
      * A published product that has sold out asks what to do with it (owner,
      * 6 Oct 2026): take it off the shop, or keep it up and take pre-orders.
      * Either answer clears the alert by itself. A pre-order is sellable at
-     * zero stock, so it is not "out" at all.
+     * zero stock, so it is not "out" at all, and nor is a piece with a
+     * variation still taking them.
      */
     protected function outOfStock(): array
     {
         return $this->guard(fn () => Product::where('status', 'published')
             ->where('manage_stock', true)->where('stock_quantity', '<=', 0)
-            ->where(fn ($q) => $q->where('is_preorder', false)->orWhereNull('is_preorder'))
-            ->whereDoesntHave('category', fn ($q) => $q->where('is_preorder', true))
+            ->preorder(false)
             ->orderByDesc('updated_at')->limit(self::PER_SOURCE)
             ->with('images')
             ->get(['id', 'name', 'slug', 'category_id', 'updated_at'])

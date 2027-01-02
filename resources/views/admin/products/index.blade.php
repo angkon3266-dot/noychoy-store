@@ -189,7 +189,8 @@
                                               class="whitespace-nowrap"></span>
                                     </span>
                                     @if($product->has_variants)<span class="badge bg-violet-100 text-violet-700 text-[10px]">{{ $product->type_label }}</span>@endif
-                                    @if($product->isPreorder())<span class="badge bg-blue-100 text-blue-700 text-[10px]" title="{{ $product->is_preorder ? 'Taking pre-orders' : 'Taking pre-orders because its category is pre-order' }}">Pre-order</span>@endif
+                                    @if($product->isPreorder())<span class="badge bg-blue-100 text-blue-700 text-[10px]" title="{{ $product->is_preorder ? 'Taking pre-orders' : 'Taking pre-orders because its category is pre-order' }}">Pre-order</span>
+                                    @elseif(($preorderVariants = $product->preorderVariants())->isNotEmpty())<span class="badge bg-blue-100 text-blue-700 text-[10px]" title="Taking pre-orders for these variations only">Pre-order: {{ $preorderVariants->map(fn ($v) => collect($v->attributes)->implode(' / '))->implode(', ') }}</span>@endif
                                     @if($product->sku)<span>{{ $product->sku }}</span>@endif
                                     @foreach($product->tag_list as $t)<span class="badge bg-gold-50 text-gold-700 text-[10px]">{{ $t }}</span>@endforeach
                                 </div>

@@ -160,14 +160,20 @@ class CatalogApi
      * the admin form does; an empty list turns it back into a simple product.
      *
      * @param  array<int,array{name:string,values:array<int,string>}>  $options
-     * @param  array<int,array<string,mixed>>  $variants  attributes, price, compare_at_price, stock, sku, image_id
+     * @param  array<int,array<string,mixed>>  $variants  attributes, price, compare_at_price, stock, is_preorder, sku, image_id
      */
     public function setVariants(Product $product, array $options, array $variants): Product
     {
         $wasAvailable = $product->isAvailable();
         $oldPrice = (float) $product->price;
 
-        DB::transaction(function () use ($product, $options, $variants) {
+        // A caller that says nothing about pre-orders leaves them as they are:
+        // the rebuild would otherwise switch one off without a word.
+        $key = fn ($attrs) => collect((array) $attrs)->map(fn ($v) => trim((string) $v))->filter(fn ($v) => $v !== '')->sortKeys()->toJson();
+        $preorders = $product->variants()->where('is_preorder', true)->get()
+            ->mapWithKeys(fn ($v) => [$key($v->getAttribute('attributes')) => true]);
+
+        DB::transaction(function () use ($product, $options, $variants, $key, $preorders) {
             $product->variants()->delete();
 
             if ($variants === []) {
@@ -197,6 +203,9 @@ class CatalogApi
                     'price' => filled($row['price'] ?? null) ? (float) $row['price'] : null,
                     'compare_at_price' => filled($row['compare_at_price'] ?? null) ? (float) $row['compare_at_price'] : null,
                     'stock_quantity' => $stock,
+                    'is_preorder' => array_key_exists('is_preorder', $row)
+                        ? filter_var($row['is_preorder'], FILTER_VALIDATE_BOOLEAN)
+                        : $preorders->has($key($attrs)),
                     'image_id' => $validImageIds->has($imageId) ? $imageId : null,
                     'is_active' => true,
                 ]);
@@ -376,6 +385,7 @@ class CatalogApi
                 'price' => $v->price !== null ? (float) $v->price : null,
                 'compare_at_price' => $v->compare_at_price !== null ? (float) $v->compare_at_price : null,
                 'stock' => (int) $v->stock_quantity,
+                'is_preorder' => (bool) $v->is_preorder,
                 'image_id' => $v->image_id,
             ])->values()->all() : [],
             'url' => route('product.show', $product),

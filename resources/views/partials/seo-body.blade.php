@@ -82,7 +82,7 @@
         <p style="font-size:1.35rem;font-weight:600;margin:0 0 .5rem">
             {{ config('store.currency_symbol', '৳') }}{{ number_format(offer_pricing()->priceFor($product)) }}
             <span style="font-size:.85rem;font-weight:400">
-                — {{ ($product->isAvailable() || $product->isPreorder()) ? 'In stock' : 'Out of stock' }},
+                — {{ $product->isBuyable() ? 'In stock' : 'Out of stock' }},
                 cash on delivery all over Bangladesh
             </span>
         </p>

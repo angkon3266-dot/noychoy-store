@@ -93,7 +93,9 @@ class MetaProductMapper
             'item_group_id' => $this->retailerId($product),
             'title' => $this->truncate($product->name.' '.$variant->label, 200),
             'description' => $this->description($product),
-            'availability' => $this->availabilityFromStock($variant->stock_quantity, $product),
+            'availability' => $product->isPreorderFor($variant)
+                ? 'available for order'
+                : $this->availabilityFromStock($variant->stock_quantity, $product),
             'condition' => config('meta.defaults.condition', 'new'),
             'price' => $regular,
             'sale_price' => $sale,
@@ -151,7 +153,7 @@ class MetaProductMapper
 
     private function availability(Product $product): string
     {
-        if ($product->is_preorder) {
+        if ($product->is_preorder || $product->sellsOnPreorderOnly()) {
             return 'available for order';
         }
 

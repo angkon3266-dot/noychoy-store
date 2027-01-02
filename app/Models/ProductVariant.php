@@ -9,7 +9,7 @@ class ProductVariant extends Model
 {
     protected $fillable = [
         'product_id', 'sku', 'attributes', 'price', 'compare_at_price', 'stock_quantity',
-        'image_id', 'is_active',
+        'is_preorder', 'image_id', 'is_active',
     ];
 
     protected $casts = [
@@ -17,6 +17,7 @@ class ProductVariant extends Model
         'price' => 'decimal:2',
         'compare_at_price' => 'decimal:2',
         'stock_quantity' => 'integer',
+        'is_preorder' => 'boolean',
         'is_active' => 'boolean',
     ];
 

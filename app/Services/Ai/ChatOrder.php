@@ -244,7 +244,7 @@ class ChatOrder
                 'message' => 'No published piece matches "'.$reference.'". Use search_products to show the customer what is close, and let them pick one.'];
         }
 
-        if (! $product->isAvailable() && ! $product->isPreorder()) {
+        if (! $product->isBuyable()) {
             return ['ok' => false, 'reason' => 'sold_out',
                 'message' => $product->name.' is sold out. Offer something similar with search_products.'];
         }
@@ -264,13 +264,14 @@ class ChatOrder
                         // the order summary shows the offer as a saving.
                         'price' => money(offer_pricing()->priceFor($product, $v)),
                         'in_stock' => (int) $v->stock_quantity > 0,
+                        'preorder' => $product->isPreorderFor($v),
                     ])->values()->all(),
                     'message' => filled($variant)
                         ? 'We do not have that one, or the answer matched more than one. Tell the customer plainly which options we DO have, in their language, and let them pick — never substitute a different size or colour for them.'
                         : 'Ask the customer which one they want, in their own language, then call this tool again with their answer.'];
             }
 
-            if ((int) $chosen->stock_quantity <= 0) {
+            if (! $product->canBuyVariant($chosen)) {
                 return ['ok' => false, 'reason' => 'variant_sold_out', 'variant' => $chosen->label,
                     'message' => 'That option is sold out. Offer the ones that are still in stock.'];
             }
