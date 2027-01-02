@@ -335,6 +335,7 @@ Route::middleware([\App\Http\Middleware\AdminSession::class, 'admin'])->group(fu
     Route::get('purchase-orders/{purchaseOrder}/edit', [PurchaseOrderController::class, 'edit'])->name('purchase-orders.edit');
     Route::put('purchase-orders/{purchaseOrder}', [PurchaseOrderController::class, 'update'])->name('purchase-orders.update');
     Route::post('purchase-orders/{purchaseOrder}/status', [PurchaseOrderController::class, 'updateStatus'])->name('purchase-orders.status');
+    Route::post('purchase-orders/{purchaseOrder}/split', [PurchaseOrderController::class, 'split'])->name('purchase-orders.split');
     Route::get('purchase-orders/{purchaseOrder}/export', [PurchaseOrderController::class, 'export'])->name('purchase-orders.export');
     Route::get('purchase-orders/{purchaseOrder}/pdf', [PurchaseOrderController::class, 'pdf'])->name('purchase-orders.pdf');
     Route::get('purchase-orders-earlier', [PurchaseOrderController::class, 'earlier'])->name('purchase-orders.earlier');

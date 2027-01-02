@@ -72,6 +72,18 @@ class PurchaseOrder extends Model
         $this->saveQuietly();
     }
 
+    /**
+     * The number for a PO split off this one: PO-12 gives PO-12-2, then PO-12-3.
+     * Null (so a fresh one is made) when that would pass the form's 40 letters.
+     */
+    public function nextSplitNumber(): ?string
+    {
+        for ($n = 2; static::where('po_number', $this->po_number.'-'.$n)->exists(); $n++);
+        $number = $this->po_number.'-'.$n;
+
+        return blank($this->po_number) || mb_strlen($number) > 40 ? null : $number;
+    }
+
     public function totalInBdt(): ?float
     {
         return $this->exchange_rate ? round((float) $this->total_cost * (float) $this->exchange_rate, 2) : null;

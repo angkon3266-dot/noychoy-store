@@ -15,7 +15,9 @@ use App\Support\PurchaseOrderLines;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PurchaseOrderController extends Controller
 {
@@ -285,7 +287,55 @@ class PurchaseOrderController extends Controller
             return $this->autosaved($purchaseOrder);
         }
 
-        return redirect()->route('admin.purchase-orders.show', $purchaseOrder)->with('success', 'Purchase order updated.');
+        // "Split into 2 POs" on the form saves, then opens the split box there.
+        $split = $request->input('then') === 'split' ? ['split' => 1] : [];
+
+        return redirect()->route('admin.purchase-orders.show', [$purchaseOrder] + $split)->with('success', 'Purchase order updated.');
+    }
+
+    /**
+     * Move the ticked lines off this PO onto a new one (owner, 2 Jan 2027).
+     * The lines themselves move, so their variants and received counts go with
+     * them. Courier cost and tracking stay here: they belong to one parcel, and
+     * copying them would count the cost twice.
+     */
+    public function split(Request $request, PurchaseOrder $purchaseOrder)
+    {
+        $data = $request->validate([
+            'items' => ['required', 'array'],
+            'items.*' => ['integer'],
+        ], ['items.required' => 'Tick the products to move to the new PO.']);
+        $ids = collect($data['items'])->map(fn ($id) => (int) $id)->unique()->values();
+
+        $new = DB::transaction(function () use ($purchaseOrder, $ids) {
+            $po = PurchaseOrder::whereKey($purchaseOrder->getKey())->lockForUpdate()->firstOrFail();
+            $onThisPo = $po->items()->pluck('id');
+
+            // Every save of the form writes the lines afresh, so a page left
+            // open since then is ticking lines that are no longer there.
+            if ($ids->diff($onThisPo)->isNotEmpty()) {
+                throw ValidationException::withMessages(['items' => 'This purchase order changed since the page was opened. Tick the products again.']);
+            }
+            if ($ids->count() === $onThisPo->count()) {
+                throw ValidationException::withMessages(['items' => 'Leave at least one product on this PO.']);
+            }
+
+            $new = $po->replicate(['po_number', 'courier_cost', 'courier_name', 'courier_tracking', 'total_cost']);
+            $new->po_number = $po->nextSplitNumber();
+            $new->save();
+            $po->items()->whereKey($ids)->update(['purchase_order_id' => $new->id]);
+
+            foreach ([$po, $new] as $order) {
+                $order->unsetRelation('items');
+                $order->recalculateTotal();
+                RestockItem::follow($order);
+            }
+
+            return $new;
+        });
+
+        return redirect()->route('admin.purchase-orders.show', $new)->with('success',
+            $ids->count().' '.Str::plural('product', $ids->count()).' moved from '.$purchaseOrder->po_number.' to this new PO, '.$new->po_number.'.');
     }
 
     /**
