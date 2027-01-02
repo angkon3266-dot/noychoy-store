@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { usePage } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
+import SmartLink, { isInertiaUrl } from '../SmartLink';
 
 // Type-ahead product search (desktop dropdown + mobile bar) — same
 // /search/suggest contract as the Alpine searchBox component.
@@ -42,9 +43,20 @@ export default function SearchBox({ compact = false, lux = false, autoFocus = fa
         }, 250);
     };
 
+    // In place, like any link: a full page load would leave the search's own
+    // history entry behind, and Back would show the same page twice.
+    const onSubmit = (e) => {
+        const shop = urls.shop || '/shop';
+        if (!isInertiaUrl(shop)) return;
+        e.preventDefault();
+        if (!q.trim()) return;
+        clearTimeout(timer.current);
+        router.get(shop, { q: q.trim() }, { onSuccess: onNavigate });
+    };
+
     return (
         <div className="relative" ref={boxRef}>
-            <form action={urls.shop || '/shop'} method="GET" role="search" className={lux ? 'relative' : ''}>
+            <form action={urls.shop || '/shop'} method="GET" role="search" onSubmit={onSubmit} className={lux ? 'relative' : ''}>
                 {lux && (
                     <svg aria-hidden="true" className="absolute left-0 top-1/2 -translate-y-1/2 w-6 h-6 text-ink-900/40" fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24"><path strokeLinecap="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
                 )}
@@ -65,7 +77,7 @@ export default function SearchBox({ compact = false, lux = false, autoFocus = fa
             {lux && open && results.length > 0 && (
                 <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[55vh] overflow-y-auto no-scrollbar">
                     {results.map((r) => (
-                        <a key={r.url} href={r.url} onClick={onNavigate} className="group flex items-center gap-3 rounded-2xl bg-mist-50 p-2 pr-3 hover:bg-white hover:shadow-[0_10px_30px_-18px_rgb(0_0_0/0.4)] transition">
+                        <SmartLink key={r.url} href={r.url} onClick={onNavigate} className="group flex items-center gap-3 rounded-2xl bg-mist-50 p-2 pr-3 hover:bg-white hover:shadow-[0_10px_30px_-18px_rgb(0_0_0/0.4)] transition">
                             <span className="w-14 h-14 rounded-xl bg-mist-100 overflow-hidden shrink-0">
                                 {r.thumb && <img src={r.thumb} className="w-full h-full object-cover transition duration-500 group-hover:scale-105" alt="" />}
                             </span>
@@ -73,14 +85,14 @@ export default function SearchBox({ compact = false, lux = false, autoFocus = fa
                                 <span className="block text-[13px] leading-snug line-clamp-2 text-ink-900">{r.name}</span>
                                 <span className="block text-xs font-semibold text-ink-900/70 mt-0.5">{r.price}</span>
                             </span>
-                        </a>
+                        </SmartLink>
                     ))}
                 </div>
             )}
             {!lux && open && results.length > 0 && (
                 <div className={`absolute ${compact ? 'right-0 w-80' : 'inset-x-0'} mt-1 max-h-96 overflow-y-auto rounded-xl border border-ink-100 bg-white shadow-xl z-50 p-2`}>
                     {results.map((r) => (
-                        <a key={r.url} href={r.url} onClick={onNavigate} className="flex items-center gap-3 rounded-lg p-2 hover:bg-mist-50">
+                        <SmartLink key={r.url} href={r.url} onClick={onNavigate} className="flex items-center gap-3 rounded-lg p-2 hover:bg-mist-50">
                             <span className="w-10 h-10 rounded-lg bg-mist-100 overflow-hidden shrink-0">
                                 {r.thumb && <img src={r.thumb} className="w-full h-full object-cover" alt="" />}
                             </span>
@@ -88,7 +100,7 @@ export default function SearchBox({ compact = false, lux = false, autoFocus = fa
                                 <span className="block text-sm truncate">{r.name}</span>
                                 <span className="block text-xs font-semibold text-ink-900/70">{r.price}</span>
                             </span>
-                        </a>
+                        </SmartLink>
                     ))}
                 </div>
             )}

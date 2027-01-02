@@ -12,6 +12,7 @@ import { useMobileNav } from './MobileDrawer';
 import HeavyBag from './HeavyBag';
 import { CartRing, Count, MenuGlyph, bagLabel } from './FloatingNav';
 import { HeartGlyph, useLoved } from '../Loved';
+import { useOverlay } from '../overlay';
 import { t } from '../i18n';
 
 // The storefront header (redesigned 2026-10-24; restyled 27 Dec 2026 after the
@@ -51,9 +52,16 @@ export default function Header() {
         return () => window.removeEventListener('keydown', esc);
     }, [searchOpen, openMenu]);
 
+    // The phone's Back button closes the search, like every other layer.
+    useOverlay(searchOpen, () => setSearchOpen(false));
+
     // No display utility in here: each use says grid / hidden sm:grid itself,
     // so two display classes never compete on one element.
     const iconBtn = 'relative place-items-center items-center justify-center w-10 h-10 rounded-full text-[#17283d] hover:bg-[#17283d]/[0.06] transition-colors duration-300';
+    // Small phones and tablets: the name sits a touch left of the middle, so
+    // Shop All and search both fit beside it (owner, 2 Jan 2027: "add a small
+    // search button just beside the shop all in mobile").
+    const middle = menu.showSearch ? 'left-1/2 max-[429px]:left-[calc(50%-20px)] md:max-lg:left-[calc(50%-24px)]' : 'left-1/2';
     const items = menu.items || [];
     const active = openMenu !== null ? items[openMenu] : null;
     const visuals = useMenuVisuals(chrome.menuVisualsUrl, openMenu !== null);
@@ -93,11 +101,11 @@ export default function Header() {
                             <Wordmark name={storeName} className="text-[28px] leading-[38px] text-navy" />
                         </SmartLink>
                         {logo.center ? (
-                            <SmartLink href={logo.centerLink} className="lg:hidden absolute left-1/2 flex min-h-11 max-w-[56%] -translate-x-1/2 items-center" aria-label={`${storeName} — home`}>
+                            <SmartLink href={logo.centerLink} className={`lg:hidden absolute ${middle} flex min-h-11 max-w-[34%] sm:max-w-[56%] -translate-x-1/2 items-center`} aria-label={`${storeName} — home`}>
                                 <img src={logo.center} alt="" height={logo.centerH} decoding="async" className="logo-center w-auto max-w-full object-contain" />
                             </SmartLink>
                         ) : (
-                            <SmartLink href={urls.home || '/'} className="lg:hidden absolute left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-1.5" aria-label={`${storeName} — home`}>
+                            <SmartLink href={urls.home || '/'} className={`lg:hidden absolute ${middle} flex min-h-11 -translate-x-1/2 items-center gap-1.5`} aria-label={`${storeName} — home`}>
                                 {logo.mobile && <img src={logo.mobile} alt="" height={24} decoding="async" fetchPriority="high" className="h-6 w-auto shrink-0 max-[349px]:hidden" />}
                                 <Wordmark name={storeName} className="text-[19px] leading-[30px] text-navy min-[350px]:text-[21px] min-[380px]:text-[23px]" />
                             </SmartLink>
@@ -119,14 +127,14 @@ export default function Header() {
                             ))}
                         </nav>
 
-                        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5 ml-auto lg:ml-0">
+                        <div className="flex shrink-0 items-center gap-1 max-[389px]:gap-0 sm:gap-1.5 ml-auto lg:ml-0">
                             {/* Phones: the whole shop, one tap from any page (owner,
                                 27 Dec 2026: "put a Shop All button at the top right").
                                 The girl starts her hello from here (Mascot/Stage). */}
                             <SmartLink
                                 href={urls.shop}
                                 data-mascot-top
-                                className={`lg:hidden inline-flex h-8 items-center whitespace-nowrap rounded-full bg-navy px-3 text-[12px] font-semibold tracking-[0.01em] text-[#fcfaf6] active:bg-[#223852] ${menu.showSearch ? 'max-[389px]:hidden' : ''}`}
+                                className="lg:hidden inline-flex h-8 items-center whitespace-nowrap rounded-full bg-navy px-3 max-[389px]:px-2.5 text-[12px] font-semibold tracking-[0.01em] text-[#fcfaf6] active:bg-[#223852]"
                                 lang="en"
                             >
                                 {t(chrome.lang, 'header.shopAll')}
@@ -140,7 +148,7 @@ export default function Header() {
                             )}
                             <SmartLink href={urls.track} className="hidden min-[1440px]:inline mr-1 px-1 text-[13px] font-medium text-soft transition-colors hover:text-navy whitespace-nowrap">Track order</SmartLink>
                             {menu.showSearch && (
-                                <button type="button" onClick={() => { setSearchOpen(!searchOpen); setOpenMenu(null); }} className={`${iconBtn} inline-flex max-lg:order-last max-lg:-mr-2.5 max-lg:h-11 max-lg:w-11 2xl:w-44 2xl:justify-start 2xl:gap-2 2xl:bg-sand/70 2xl:px-4`} aria-label="Search" aria-expanded={searchOpen}>
+                                <button type="button" onClick={() => { setSearchOpen(!searchOpen); setOpenMenu(null); }} className={`${iconBtn} inline-flex max-md:-mr-2.5 max-lg:h-11 max-lg:w-11 2xl:w-44 2xl:justify-start 2xl:gap-2 2xl:bg-sand/70 2xl:px-4`} aria-label="Search" aria-expanded={searchOpen}>
                                     <Icon name={searchOpen ? 'close' : 'search'} className="w-5 h-5 max-lg:h-[22px] max-lg:w-[22px] 2xl:w-4 2xl:h-4" strokeWidth={1.7} />
                                     <span className="hidden 2xl:inline text-[13px] text-soft">Search jewelry</span>
                                 </button>
