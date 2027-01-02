@@ -536,7 +536,7 @@ if (! function_exists('site_menu')) {
             'label' => 'Shop All', 'type' => 'link', 'url' => route('shop'), 'icon' => null, 'glyph' => 'discover',
             'new_tab' => false, 'badge' => null, 'view_all_mobile' => false, 'children' => [], 'columns' => [],
         ]];
-        foreach ($cats->whereNull('parent_id')->sortBy('position') as $cat) {
+        foreach ($cats->whereNull('parent_id')->where('slug', '!=', Category::PREBOOK)->sortBy('position') as $cat) {
             $children = $cats->where('parent_id', $cat->id)->sortBy('position')
                 ->map(fn ($c) => ['label' => $c->name, 'url' => route('category.show', $c->slug), 'new_tab' => false])
                 ->values()->all();

@@ -341,6 +341,29 @@ class CatalogController extends Controller
     {
         abort_unless($category->is_active, 404);
 
+        // One page, one address: the printed one.
+        if ($category->isPrebook()) {
+            return redirect()->route('pre-book', $request->query(), 301, ['Cache-Control' => 'no-store']);
+        }
+
+        return $this->categoryPage($request, $category);
+    }
+
+    /**
+     * /pre-book, the address on the printed thank-you card. It must never be a
+     * dead end: with the category hidden, the shop opens instead.
+     */
+    public function preBook(Request $request)
+    {
+        $category = Category::active()->firstWhere('slug', Category::PREBOOK);
+
+        return $category
+            ? $this->categoryPage($request, $category)
+            : redirect()->route('shop', [], 302, ['Cache-Control' => 'no-store']);
+    }
+
+    protected function categoryPage(Request $request, Category $category)
+    {
         $base = $category->shopQuery()->search($request->query('q'));
 
         // Its own sidebar when the owner has given it one (Categories → edit →

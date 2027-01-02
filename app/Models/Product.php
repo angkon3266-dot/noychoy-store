@@ -235,6 +235,21 @@ class Product extends Model
         return $this->belongsToMany(Category::class);
     }
 
+    /**
+     * File it under exactly these categories. A piece filed under Pre-book can
+     * only be booked ahead, so it is a pre-order from then on.
+     *
+     * @param  array<int, int>  $categoryIds
+     */
+    public function fileUnder(array $categoryIds): void
+    {
+        $this->categories()->sync($categoryIds);
+
+        if (! $this->is_preorder && Category::whereIn('id', $categoryIds)->where('slug', Category::PREBOOK)->exists()) {
+            $this->update(['is_preorder' => true]);
+        }
+    }
+
     public function images(): HasMany
     {
         return $this->hasMany(ProductImage::class)->orderBy('position');

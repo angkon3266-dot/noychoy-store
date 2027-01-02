@@ -14,7 +14,7 @@ class DiscoverController extends Controller
         $tiles = is_array($tiles) ? array_values(array_filter($tiles, fn ($t) => filled($t['image'] ?? null))) : [];
 
         // Fallback: if the admin hasn't set up Discover tiles, show top-level categories.
-        $categories = $tiles ? collect() : Category::whereNull('parent_id')->where('is_active', true)->orderBy('name')->take(12)->get();
+        $categories = $tiles ? collect() : Category::mainListed()->orderBy('name')->take(12)->get();
 
         return \Inertia\Inertia::render('Discover', [
             'pageTitle' => 'Discover',

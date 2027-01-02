@@ -648,7 +648,7 @@
                  panel can warn when a pre-order-only offer would never show. --}}
             <div class="card p-6 space-y-4">
                 <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" name="is_preorder" value="1" x-model="isPreorder" @checked(old('is_preorder', $product->is_preorder))> <x-admin.icon name="calendar" /> Pre-order item</label>
-                <p class="text-xs text-ink-700/60 -mt-2">Shows a "Book now" button instead of the normal buy button. Sellable even with zero stock. Only one colour or size? Tick Pre-order beside that variation instead. Tip: you can also flag a whole category as pre-order under Categories.</p>
+                <p class="text-xs text-ink-700/60 -mt-2">Shows a "Book now" button instead of the normal buy button. Sellable even with zero stock. Only one colour or size? Tick Pre-order beside that variation instead. Tip: you can also flag a whole category as pre-order under Categories. A piece in the Pre-book category is always a pre-order, and shows on the Pre-book page instead of Shop All.</p>
                 <p x-show="!isPreorder && takesPreorders" x-cloak class="text-xs text-blue-700">On for <span class="font-medium" x-text="preorderLabels"></span> only. The date and note below are shown when a customer picks it.</p>
                 <div x-show="takesPreorders" x-cloak class="space-y-3">
                     <div>

@@ -176,7 +176,7 @@ class AppServiceProvider extends ServiceProvider
         // into a single set.
         View::composer(['shop.*', 'components.shop.*', 'layouts.shop'], function ($view) {
             $shared = once(function () {
-                $nav = Category::active()->whereNull('parent_id')
+                $nav = Category::mainListed()
                     ->with(['children' => fn ($q) => $q->active()])
                     ->orderBy('position')->get();
 

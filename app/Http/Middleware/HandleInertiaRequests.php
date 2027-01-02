@@ -83,7 +83,7 @@ class HandleInertiaRequests extends Middleware
 
     protected function chrome(): array
     {
-        $nav = Category::active()->whereNull('parent_id')
+        $nav = Category::mainListed()
             ->with(['children' => fn ($q) => $q->active()])
             ->orderBy('position')->get();
 

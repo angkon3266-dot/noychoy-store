@@ -116,7 +116,7 @@ class CollectionService
             'in_stock' => $q->where('products.in_stock', $operator === 'is_true'),
             'featured' => $q->where('products.is_featured', $operator === 'is_true'),
             'bestseller' => $q->where('products.is_bestseller', $operator === 'is_true'),
-            'preorder' => $this->applyPreorder($q, $operator === 'is_true'),
+            'preorder' => $q->preorder($operator === 'is_true'),
             'has_variants' => $q->where('products.has_variants', $operator === 'is_true'),
             'on_sale' => $this->applyOnSale($q, $operator === 'is_true'),
 
@@ -204,18 +204,6 @@ class CollectionService
             'is' => $q->where($column, $value),
             default => null,
         };
-    }
-
-    /** A product ticked as a pre-order, or with a variation that is one. */
-    protected function applyPreorder(Builder $q, bool $preorder): void
-    {
-        $inVariant = fn ($v) => $v->where('is_preorder', true)->where('is_active', true);
-
-        $preorder
-            ? $q->where(fn ($w) => $w->where('products.is_preorder', true)
-                ->orWhere(fn ($p) => $p->where('products.has_variants', true)->whereHas('variants', $inVariant)))
-            : $q->where('products.is_preorder', false)
-                ->where(fn ($p) => $p->where('products.has_variants', false)->orWhereDoesntHave('variants', $inVariant));
     }
 
     protected function applyOnSale(Builder $q, bool $onSale): void

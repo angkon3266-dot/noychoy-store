@@ -110,6 +110,8 @@ Route::get('/robots.txt', function () {
 })->name('robots');
 Route::get('/shop', [CatalogController::class, 'index'])->name('shop');
 Route::get('/best-sellers', [CatalogController::class, 'bestSellers'])->name('best-sellers');
+// Printed on the thank-you card as a QR code: this address must keep working.
+Route::get('/pre-book', [CatalogController::class, 'preBook'])->name('pre-book');
 
 // Web-push subscription (public — works for guests and members).
 Route::middleware('throttle:20,1')->group(function () {
