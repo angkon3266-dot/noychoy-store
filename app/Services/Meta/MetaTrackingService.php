@@ -168,7 +168,7 @@ class MetaTrackingService
     public function viewContent(Product $product, string $eventId, array $user = [], ?array $context = null): void
     {
         $this->send('ViewContent', $this->hashUser($user), [
-            'content_type' => 'product',
+            'content_type' => $this->mapper->pageContentType($product),
             'content_ids' => [$this->contentId($product)],
             'content_name' => $product->name,
             'currency' => $this->currency(),

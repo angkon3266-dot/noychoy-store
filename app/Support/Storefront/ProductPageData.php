@@ -5,6 +5,7 @@ namespace App\Support\Storefront;
 use App\Models\Offer;
 use App\Models\Product;
 use App\Services\LoyaltyService;
+use App\Services\Meta\MetaProductMapper;
 use App\Services\WebPushService;
 use App\Support\OfferPricing;
 use Illuminate\Support\Collection;
@@ -105,6 +106,7 @@ class ProductPageData
                     'url' => route('category.show', $product->category),
                 ] : null,
                 'meta_content_id' => meta_content_id($product),
+                'meta_content_type' => app(MetaProductMapper::class)->pageContentType($product),
                 'add_url' => route('cart.add', $product),
                 'buynow_url' => route('cart.buynow', $product),
                 'review_url' => route('review.store', $product),
