@@ -65,7 +65,7 @@ class SitemapController extends Controller
                 if (! $c->shopQuery()->exists()) {
                     return;
                 }
-                $add(route('category.show', $c->slug), $c->updated_at?->toAtomString(), 'weekly', '0.7');
+                $add($c->pageUrl(), $c->updated_at?->toAtomString(), 'weekly', '0.7');
             });
 
             $collections = app(CollectionService::class);

@@ -75,7 +75,7 @@ class CollectionRules
             'on_sale' => ['label' => 'On sale', 'type' => 'boolean', 'operators' => self::BOOL_OPS, 'hint' => 'Compare-at price is set and higher than the price.'],
             'featured' => ['label' => 'Featured', 'type' => 'boolean', 'operators' => self::BOOL_OPS],
             'bestseller' => ['label' => 'Bestseller flag', 'type' => 'boolean', 'operators' => self::BOOL_OPS],
-            'preorder' => ['label' => 'Pre-order', 'type' => 'boolean', 'operators' => self::BOOL_OPS],
+            'preorder' => ['label' => 'Pre-order', 'type' => 'boolean', 'operators' => self::BOOL_OPS, 'hint' => 'Every pre-order, Pre-book pieces included. For Pre-book pieces alone, use Category is Pre-book.'],
             'has_variants' => ['label' => 'Has options', 'type' => 'boolean', 'operators' => self::BOOL_OPS],
             'created' => ['label' => 'Date added', 'type' => 'date', 'operators' => self::DATE_OPS],
         ];

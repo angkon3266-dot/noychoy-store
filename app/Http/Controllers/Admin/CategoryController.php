@@ -58,7 +58,7 @@ class CategoryController extends Controller
             'parents' => Category::whereNotIn('id', $invalid)->orderBy('name')->get(),
             'filterFacets' => $filters->settings($category, $filters->index($category->shopQuery())),
             'filtersEnabled' => $filters->active($category),
-            'filterPageUrl' => route('category.show', $category->slug),
+            'filterPageUrl' => $category->pageUrl(),
             // "Show these first": picked from the pieces on its page.
             'showFirst' => \App\Support\ShowFirstPicker::props(
                 $category,
@@ -127,6 +127,10 @@ class CategoryController extends Controller
 
     public function destroy(Category $category)
     {
+        if ($category->isPrebook()) {
+            return back()->with('error', 'Pre-book cannot be deleted: its page address is printed on your thank-you card. Untick "Active" to hide it.');
+        }
+
         $category->delete();
 
         return redirect()->route('admin.categories.index')->with('success', 'Category deleted.');

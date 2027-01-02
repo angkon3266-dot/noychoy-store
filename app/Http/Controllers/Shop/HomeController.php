@@ -104,7 +104,7 @@ class HomeController extends Controller
         $categories = $scrollerIds->isNotEmpty()
             ? Category::active()->whereIn('id', $scrollerIds)->get()
                 ->sortBy(fn ($c) => $scrollerIds->search($c->id))->values()
-            : Category::active()->whereNull('parent_id')->orderBy('position')->take(10)->get();
+            : Category::mainListed()->orderBy('position')->take(10)->get();
 
         // Custom section blocks: hydrate products + video meta from the plan.
         $sections = collect($plan['sections'])->map(function ($b) use ($pick) {

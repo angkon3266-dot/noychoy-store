@@ -85,7 +85,7 @@ class ProductController extends Controller
         $allTags = Product::whereNotNull('tags')->where('tags', '!=', '')->pluck('tags')
             ->flatMap(fn ($t) => array_map('trim', explode(',', $t)))->filter()->unique()->sort()->values();
 
-        $bulkCategories = Category::orderBy('name')->get(['id', 'name']);
+        $bulkCategories = Category::orderBy('name')->get(['id', 'name', 'slug']);
         $sourceLinks = $this->sourceLinks($products->getCollection());
 
         return view('admin.products.index', compact('products', 'allTags', 'bulkCategories', 'sourceLinks'));
@@ -349,7 +349,7 @@ class ProductController extends Controller
                     'tags' => $data['tags'] ?? null,
                 ]);
                 if ($categoryId) {
-                    $product->categories()->sync([$categoryId]);
+                    $product->fileUnder([$categoryId]);
                 }
                 $created++;
             } catch (\Throwable $e) {
@@ -1053,7 +1053,7 @@ class ProductController extends Controller
     public function bulk(Request $request)
     {
         $data = $request->validate([
-            'action' => ['required', 'in:publish,draft,feature,unfeature,bestseller,unbestseller,meta_video_on,meta_video_off,delete,category,generate_serials,tag_add,tag_remove,tag_replace,restock,purchase_order'],
+            'action' => ['required', 'in:publish,draft,feature,unfeature,bestseller,unbestseller,meta_video_on,meta_video_off,delete,category,prebook,generate_serials,tag_add,tag_remove,tag_replace,restock,purchase_order'],
             'ids' => ['required', 'array', 'min:1'],
             'ids.*' => ['integer'],
             'category_ids' => ['nullable', 'array', 'required_if:action,category'],
@@ -1084,6 +1084,7 @@ class ProductController extends Controller
         }
 
         $catIds = array_values(array_unique(array_map('intval', $data['category_ids'] ?? [])));
+        $prebook = $data['action'] === 'prebook' ? Category::where('slug', Category::PREBOOK)->firstOrFail() : null;
         $query = Product::whereIn('id', $data['ids']);
         $count = (clone $query)->count();
 
@@ -1105,16 +1106,24 @@ class ProductController extends Controller
             'meta_video_on' => $query->get()->each->update(['meta_video' => true]),
             'meta_video_off' => $query->get()->each->update(['meta_video' => false]),
             'delete' => $query->get()->each->delete(),
+            // Onto /pre-book, keeping the categories it has.
+            'prebook' => $query->with('categories')->get()->each(function ($p) use ($prebook) {
+                if (! $p->category_id) {
+                    $p->update(['category_id' => $prebook->id]);
+                }
+                $p->fileUnder($p->categories->pluck('id')->push($p->category_id, $prebook->id)->unique()->values()->all());
+            }),
             // Replace all: set the product's categories to exactly the chosen set,
             // primary = the first selected category.
             'category' => $query->get()->each(function ($p) use ($catIds) {
                 $p->update(['category_id' => $catIds[0] ?? null]);
-                $p->categories()->sync($catIds);
+                $p->fileUnder($catIds);
             }),
         };
 
         $msg = match ($data['action']) {
             'category' => "$count product(s) set to ".count($catIds).' selected category(ies).',
+            'prebook' => "$count product(s) added to the Pre-book page. They are pre-orders now and stay off Shop All.",
             'meta_video_on' => "Videos of $count product(s) will be sent to Meta.",
             'meta_video_off' => "Videos of $count product(s) will no longer be sent to Meta. They stay on the website.",
             'delete' => "$count product(s) deleted.",
@@ -1532,7 +1541,7 @@ class ProductController extends Controller
     /** Sync the many-to-many categories pivot from validated data. */
     protected function syncCategories(array $data, Product $product): void
     {
-        $product->categories()->sync($data['_category_ids'] ?? []);
+        $product->fileUnder($data['_category_ids'] ?? []);
     }
 
     /** Apply a drag-reordered image sequence (posted as image_order[] of ids). */

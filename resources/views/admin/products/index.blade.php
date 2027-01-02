@@ -95,6 +95,9 @@
         <button type="button" @click="run('unbestseller')" class="text-gold-700 hover:underline">Unmark bestseller</button>
         <button type="button" @click="run('meta_video_on')" class="text-gold-700 hover:underline" title="Send the uploaded videos of these products to the Meta catalogue">Meta video on</button>
         <button type="button" @click="run('meta_video_off')" class="text-gold-700 hover:underline" title="Stop sending these products' videos to Meta and remove them from the catalogue. The website still shows them.">Meta video off</button>
+        @if($bulkCategories->contains('slug', \App\Models\Category::PREBOOK))
+            <button type="button" @click="run('prebook')" class="text-gold-700 hover:underline" title="Show them on /pre-book as pre-orders and take them off Shop All">Add to Pre-book</button>
+        @endif
         @if(auth()->user()?->canAccess('purchase-orders'))
             <button type="button" @click="run('restock')" class="text-gold-700 hover:underline" title="Put them aside to reorder later">Add to restock list</button>
             <button type="button" @click="run('purchase_order')" class="text-gold-700 hover:underline" title="Start a new purchase order with these products">Create purchase order</button>

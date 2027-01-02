@@ -14,6 +14,15 @@ class Category extends Model
     // "Show these first" on its shop page (first_product_ids).
     use HasShowFirst;
 
+    /**
+     * The Pre-book category (owner, 2 Jan 2027). Its page is /pre-book, an
+     * address printed on the thank-you card as a QR code, so the slug is fixed
+     * and the category can be hidden but not deleted. Its pieces are always
+     * pre-orders (Product::fileUnder) and stay off Shop All (hide_from_shop);
+     * the 15% off is an ordinary offer on this category (Admin → Offers).
+     */
+    public const PREBOOK = 'pre-book';
+
     protected $fillable = [
         'name', 'slug', 'parent_id', 'description', 'image', 'product_template', 'google_category',
         'position', 'is_active', 'is_preorder', 'hide_from_shop', 'meta_title', 'meta_description', 'pdp_points',
@@ -50,6 +59,17 @@ class Category extends Model
         'pdp_points' => 'array',
         'filters' => 'array',
     ];
+
+    public function isPrebook(): bool
+    {
+        return $this->slug === self::PREBOOK;
+    }
+
+    /** Where shoppers see it. */
+    public function pageUrl(): string
+    {
+        return $this->isPrebook() ? route('pre-book') : route('category.show', $this->slug);
+    }
 
     /**
      * The published pieces this category's page lists: filed under it or one
@@ -138,6 +158,16 @@ class Category extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    /**
+     * The main categories a list makes up by itself: homepage tiles, footer,
+     * Discover, the menu of a shop that has not set one. Pre-book is for the
+     * people who have its link; the owner can still put it in the menu.
+     */
+    public function scopeMainListed($query)
+    {
+        return $query->active()->whereNull('parent_id')->where('slug', '!=', self::PREBOOK);
     }
 
     public function getRouteKeyName(): string
